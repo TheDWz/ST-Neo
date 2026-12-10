@@ -122,6 +122,9 @@ What the disc holds (surveyed):
   - Camera: pitch 30° from the tutorial screenshots (ground axes slope ~0.52). Node 10000 is a light,
     not a camera. `camerabounds` is a box over the ~200 m school lot. The distance (2500 m) is an
     estimate.
+    Pitch 30° checked by rendering the portable social studies next to `screen_teacher_Placement`:
+    same flatness. Default yaw is open: that screenshot and the portable's build sprite match yaw 315,
+    while the M2 sprites (art, arcade, burger…) match yaw 45, so 45 stays.
   - Xref (1020) matrices hold only Z rotations on palms, so the palms stand upright.
   - Waves: the crest meshes are static; the texture headers carry UV-scroll key tracks
     (docs/formats.md). Track 0 (v scroll) is decoded; the fade track is not. Playback is deferred to M5.
