@@ -125,6 +125,9 @@ What the disc holds (surveyed):
     Pitch 30° checked by rendering the portable social studies next to `screen_teacher_Placement`:
     same flatness. Default yaw is open: that screenshot and the portable's build sprite match yaw 315,
     while the M2 sprites (art, arcade, burger…) match yaw 45, so 45 stays.
+    Settled by the user's memory of the game: on spawn the view is isometric, looking at the school
+    gate, with the entrance at the south and the back of the school at the north. Yaw 315 puts the
+    Farmland and City gates at the lot's near corner (`724d23a` and the following commit).
   - Xref (1020) matrices hold only Z rotations on palms, so the palms stand upright.
   - Waves: the crest meshes are static; the texture headers carry UV-scroll key tracks
     (docs/formats.md). Track 0 (v scroll) is decoded; the fade track is not. Playback is deferred to M5.

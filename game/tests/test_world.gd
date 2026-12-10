@@ -135,17 +135,17 @@ func test_game_camera_zoom_rotate_pan() -> void:
 	var max_height := cam.visible_height()
 	check(max_height > min_height * 5.0, "zooming out increases visible height")
 
-	# 4 rotations return to the starting yaw (45 deg).
-	check(_approx(cam.yaw_deg, 45.0), "yaw starts at 45 deg")
+	# 4 rotations return to the starting yaw (315 deg).
+	check(_approx(cam.yaw_deg, 315.0), "yaw starts at 315 deg")
 	for _i in 4:
 		cam.rotate_left()
 		cam.finish_rotation()
-	check(_approx(cam.yaw_deg, 45.0), "4 left rotations return to 45 deg (got %.2f)" % cam.yaw_deg)
+	check(_approx(cam.yaw_deg, 315.0), "4 left rotations return to 315 deg (got %.2f)" % cam.yaw_deg)
 
 	for _i in 4:
 		cam.rotate_right()
 	cam.finish_rotation()
-	check(_approx(cam.yaw_deg, 45.0), "4 right rotations return to 45 deg (got %.2f)" % cam.yaw_deg)
+	check(_approx(cam.yaw_deg, 315.0), "4 right rotations return to 315 deg (got %.2f)" % cam.yaw_deg)
 
 	# Panning scales with FOV and clamps to bounds.
 	var box := AABB(Vector3(-20.0, 0.0, -30.0), Vector3(40.0, 10.0, 60.0))

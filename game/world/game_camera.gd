@@ -3,11 +3,13 @@ extends Camera3D
 ## Near-isometric narrow-FOV game camera with stepped 90-degree rotation,
 ## FOV zoom, and yaw-relative panning clamped to world bounds.
 
-const _DEFAULT_YAW_DEG := 45.0
+# Spawn view: isometric with the school gate at the bottom of the screen and the lot behind it
+# (Farmland's and City's gates sit at the lot corner nearest the camera at this yaw).
+const _DEFAULT_YAW_DEG := 315.0
 const _MIN_GODOT_FOV_DEG := 1.0
 const _MAX_GODOT_FOV_DEG := 179.0
 
-@export var pitch_deg := 30.0  # tutorial screenshots: ground axes slope ~0.52 at 45° yaw, sin(30°) = 0.5
+@export var pitch_deg := 30.0  # tutorial screenshots: ground axes slope ~0.52 at a diagonal yaw, sin(30°) = 0.5
 @export var distance := 2500.0  # estimate: at max zoom (0.09) about the 200 m school lot fills the view
 @export var fov_to_degrees_scale := 57.2958
 @export var min_fov := 0.009
@@ -24,7 +26,7 @@ var bounds := AABB()
 var target := Vector3.ZERO
 ## Current zoom FOV in scenario INI units (clamped to [min_fov, max_fov]).
 var zoom_fov := 0.09
-## Current yaw angle in degrees (starts at 45 degrees).
+## Current yaw angle in degrees (starts at 315 degrees).
 var yaw_deg := _DEFAULT_YAW_DEG
 ## Enables continuous keyboard and screen-edge panning in _process().
 var pan_input_active := true
@@ -67,6 +69,9 @@ func configure_scenario(settings: Dictionary) -> void:
 	if max_fov < min_fov:
 		max_fov = min_fov
 	zoom_fov = max_fov
+	finish_rotation()
+	yaw_deg = _DEFAULT_YAW_DEG
+	_target_yaw_deg = _DEFAULT_YAW_DEG
 	if settings.has("far_clip"):
 		var far_clip := float(settings["far_clip"])
 		if far_clip > 0.0:
