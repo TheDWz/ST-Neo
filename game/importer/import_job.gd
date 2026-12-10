@@ -3,7 +3,7 @@ extends RefCounted
 ## Imports School Tycoon assets from a disc image, disc folder, or installed copy into user://import/.
 ## Runs synchronously in run() using WorkerThreadPool for parallel conversion.
 
-const IMPORTER_VERSION := 1
+const IMPORTER_VERSION := 2
 
 const _COPY_EXTS := {"wav": true, "tga": true, "jpg": true, "ogg": true}
 const _KV_EXTS := {"ini": true, "psys": true, "sndt": true}
@@ -66,7 +66,7 @@ func get_progress() -> Dictionary:
 	return snap
 
 
-## Returns true when out_dir/manifest.json exists, has importer_version 1, and lists
+## Returns true when out_dir/manifest.json exists, has the current importer_version, and lists
 ## the exact same Data/ paths and byte sizes as source.
 static func is_current(source: String, out_dir: String = "user://import") -> bool:
 	var resolved_out := _resolve_path(out_dir)

@@ -59,6 +59,49 @@ static func _decode_vec2_array(bytes: PackedByteArray, start: int, count: int) -
 	return out
 
 
+## Links parsed meshes into a depth-first joint hierarchy using each parent's child_refs and nodes.
+## Sets parent (-1 for root), slot (-1 for root) and local (12-float 3x4 row-vector matrix).
+## Returns false after push_error() if meshes remain outside the hierarchy.
+static func link_hierarchy(meshes: Array[Dictionary]) -> bool:
+	if meshes.is_empty():
+		return true
+	meshes[0]["parent"] = -1
+	meshes[0]["slot"] = -1
+	meshes[0]["local"] = _identity_matrix()
+	var nxt := _walk_hierarchy(meshes, 0, 1)
+	if nxt != meshes.size():
+		push_error("MeshDecoder: %d meshes outside the hierarchy" % (meshes.size() - nxt))
+		return false
+	return true
+
+
+static func _identity_matrix() -> PackedFloat32Array:
+	return PackedFloat32Array([
+		1.0, 0.0, 0.0,
+		0.0, 1.0, 0.0,
+		0.0, 0.0, 1.0,
+		0.0, 0.0, 0.0,
+	])
+
+
+static func _walk_hierarchy(meshes: Array[Dictionary], k: int, nxt: int) -> int:
+	var child_refs: PackedInt32Array = meshes[k]["child_refs"]
+	var nodes: Array = meshes[k]["nodes"]
+	for i in range(child_refs.size() - 1, -1, -1):
+		if nxt >= meshes.size():
+			return nxt
+		var ref := child_refs[i]
+		var c := nxt
+		nxt += 1
+		var child := meshes[c]
+		child["parent"] = k
+		child["slot"] = ref
+		var mat: PackedFloat32Array = (nodes[ref] as Dictionary)["matrix"]
+		child["local"] = mat
+		nxt = _walk_hierarchy(meshes, c, nxt)
+	return nxt
+
+
 ## Parses all meshes stored back-to-back in a .mesh file.
 ## Returns [] after push_error() on any format or bounds error.
 static func parse_all(bytes: PackedByteArray) -> Array[Dictionary]:
@@ -75,6 +118,9 @@ static func parse_all(bytes: PackedByteArray) -> Array[Dictionary]:
 		pos = mesh["end"]
 	if (meshes[0]["library"] as String).is_empty():
 		return _fail_all("first mesh has no material library")
+	if not link_hierarchy(meshes):
+		var empty: Array[Dictionary] = []
+		return empty
 	return meshes
 
 
@@ -267,15 +313,24 @@ static func _parse_one(bytes: PackedByteArray, base: int) -> Dictionary:
 			return _fail("truncated smoothing groups at 0x%x" % pos)
 		pos += ntri * 4
 
-	# 9. Scene nodes (skipped)
+	# 9. Scene nodes (per-node animation frames skipped)
+	var nodes: Array[Dictionary] = []
 	for _i in nnodes:
 		if not _has(bytes, pos, 56):
 			return _fail("truncated scene node at 0x%x" % pos)
+		var matrix := bytes.slice(pos, pos + 48).to_float32_array()
+		var ident := bytes.decode_u32(pos + 48)
 		var blob_len := bytes.decode_u32(pos + 52)
 		pos += 56
 		if not _has(bytes, pos, blob_len):
 			return _fail("truncated scene node blob at 0x%x" % pos)
+		var data := bytes.slice(pos, pos + blob_len)
 		pos += blob_len
+		nodes.append({
+			"id": ident,
+			"matrix": matrix,
+			"data": data,
+		})
 	if not _mul_fits(nnodes, 4, total - pos):
 		return _fail("truncated node animation flags at 0x%x" % pos)
 	var anim_nodes := 0
@@ -291,9 +346,16 @@ static func _parse_one(bytes: PackedByteArray, base: int) -> Dictionary:
 			return _fail("truncated animated node matrices at 0x%x" % pos)
 		pos += anim_nodes * node_anim_bytes
 
-	# 10. Trailing u32 table (0xB0)
+	# 10. Child slots (0xB0)
 	if not _mul_fits(n_b0, 4, total - pos):
-		return _fail("truncated trailing table at 0x%x" % pos)
+		return _fail("truncated child slots at 0x%x" % pos)
+	var child_refs := PackedInt32Array()
+	child_refs.resize(n_b0)
+	for i in n_b0:
+		var ref := bytes.decode_u32(pos + i * 4)
+		if ref >= nnodes:
+			return _fail("child slot %d out of range (%d)" % [ref, nnodes])
+		child_refs[i] = ref
 	pos += n_b0 * 4
 
 	# 11. Material library name (flag 0x20000)
@@ -487,6 +549,8 @@ static func _parse_one(bytes: PackedByteArray, base: int) -> Dictionary:
 		"face_normals": face_normals,
 		"smooth": smooth,
 		"corner_refs": corner_refs,
+		"nodes": nodes,
+		"child_refs": child_refs,
 		"lightmaps": lightmaps,
 		"sections": {
 			"indices": [indices_start, indices_end],

@@ -3,7 +3,7 @@ extends TestCase
 
 
 static func _tmp_dir(name: String) -> String:
-	return OS.get_user_data_dir().path_join("test_tmp").path_join(name)
+	return OS.get_user_data_dir().path_join("test_tmp").path_join("%s_%d" % [name, OS.get_process_id()])
 
 
 static func _write_file(path: String, bytes: PackedByteArray) -> bool:
@@ -72,6 +72,14 @@ func test_fake_install_import() -> void:
 	check_eq(FileAccess.get_file_as_bytes(json_path), sentinel, "second run did not rewrite output")
 	check_eq(second_report["started"], report["started"], "second run returned stored report")
 	check(second_ms < 500.0, "second run returned immediately (%.1f ms)" % second_ms)
+
+	# A manifest from importer_version 1 must not be treated as current.
+	var manifest_path := out_dir.path_join("manifest.json")
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+	check_eq(int(manifest.get("importer_version", 0)), ImportJob.IMPORTER_VERSION, "manifest has current importer_version")
+	manifest["importer_version"] = 1
+	check(_write_file(manifest_path, JSON.stringify(manifest, "\t", true).to_utf8_buffer()), "write v1 manifest")
+	check(not ImportJob.is_current(src_dir, out_dir), "importer_version 1 manifest is not current")
 
 	# Verify running via WorkerThreadPool.add_task (as the UI does) works cleanly.
 	ImportJob.remove_dir_recursive(out_dir)
