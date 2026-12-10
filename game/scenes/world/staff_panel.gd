@@ -8,6 +8,12 @@ signal fire_requested(member: Person)
 
 const CANDIDATE_COUNT := 5
 const _STAFF_NAMES_FILE := "ui/staff_names_text.json"
+## Building named in the original's refusal message, by staff type.
+const _OFFICE_BUILDING_NAMES := {
+	"Maintainance": "Maintenance",
+	"Janitor": "Janitor",
+	"Landscaper": "Landscaping",
+}
 
 var _ui_built := false
 var _type_select: OptionButton = null
@@ -16,6 +22,8 @@ var _fun_label: Label = null
 var _strictness_label: Label = null
 var _skill_label: Label = null
 var _salary_label: Label = null
+var _office_message: Label = null
+var _office_slots_label: Label = null
 var _prev_button: Button = null
 var _next_button: Button = null
 var _hire_button: Button = null
@@ -42,7 +50,9 @@ func setup(import_dir: String, sim: SchoolSim) -> void:
 	if import_dir != _import_dir:
 		_import_dir = import_dir
 		_surnames = _load_surnames(_import_dir)
+	_disconnect_sim()
 	_sim = sim
+	_connect_sim()
 	_rebuild_staff_types()
 	refresh_hired()
 
@@ -50,6 +60,7 @@ func setup(import_dir: String, sim: SchoolSim) -> void:
 ## Clears all candidates, types, and hired staff entries.
 func clear() -> void:
 	_ensure_ui()
+	_disconnect_sim()
 	_sim = null
 	_staff_types = PackedStringArray()
 	_current_type = ""
@@ -150,6 +161,7 @@ func _ensure_ui() -> void:
 	if _ui_built:
 		return
 	_ui_built = true
+	visibility_changed.connect(_on_visibility_changed)
 
 	var margin := MarginContainer.new()
 	margin.name = "Margin"
@@ -180,6 +192,7 @@ func _ensure_ui() -> void:
 	vbox.add_child(card)
 
 	var card_margin := MarginContainer.new()
+	card_margin.name = "CardMargin"
 	card_margin.add_theme_constant_override("margin_left", 6)
 	card_margin.add_theme_constant_override("margin_top", 6)
 	card_margin.add_theme_constant_override("margin_right", 6)
@@ -211,6 +224,17 @@ func _ensure_ui() -> void:
 	_salary_label = Label.new()
 	_salary_label.name = "SalaryLabel"
 	card_box.add_child(_salary_label)
+
+	_office_message = Label.new()
+	_office_message.name = "OfficeMessageLabel"
+	_office_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_office_message.visible = false
+	card_box.add_child(_office_message)
+
+	_office_slots_label = Label.new()
+	_office_slots_label.name = "OfficeSlotsLabel"
+	_office_slots_label.visible = false
+	card_box.add_child(_office_slots_label)
 
 	var nav_row := HBoxContainer.new()
 	nav_row.name = "NavRow"
@@ -320,20 +344,118 @@ func _update_candidate_card() -> void:
 	var has_cand := c != null
 	_prev_button.disabled = _candidates.size() <= 1
 	_next_button.disabled = _candidates.size() <= 1
-	_hire_button.disabled = not has_cand
+	var slots := _office_slots()
+	var no_office := _needs_office() and slots <= 0
+	_hire_button.disabled = not has_cand or no_office
+	_office_message.visible = no_office
+	_office_slots_label.visible = _needs_office() and slots > 0
+	if no_office:
+		_office_message.text = _office_refusal()
+	else:
+		_office_message.text = ""
+	_office_slots_label.text = "Office slots free: %d" % slots if _office_slots_label.visible else ""
 	if not has_cand:
 		_candidate_title.text = "No candidates"
 		_fun_label.text = "Fun: -"
 		_strictness_label.text = "Strictness: -"
 		_skill_label.text = "Skill: -"
 		_salary_label.text = "Salary: -"
+		_fun_label.visible = true
+		_strictness_label.visible = true
+		_skill_label.visible = true
+		_salary_label.visible = true
+		_office_message.visible = false
+		_office_slots_label.visible = false
 		return
 	var label_name := c.name if not c.name.is_empty() else _display_staff_type(_current_type)
 	_candidate_title.text = "%s (%d/%d)" % [label_name, _candidate_index + 1, _candidates.size()]
-	_fun_label.text = "Fun: %d / 10" % c.fun
-	_strictness_label.text = "Strictness: %d / 10" % c.strictness
-	_skill_label.text = "Skill: %d / 10" % c.skill
+	if _shows_stats():
+		_fun_label.text = "Fun: %d / 10" % c.fun
+		_strictness_label.text = "Strictness: %d / 10" % c.strictness
+		_skill_label.text = "Skill: %d / 10" % c.skill
+	else:
+		_fun_label.text = "Fun: -"
+		_strictness_label.text = "Strictness: -"
+		_skill_label.text = "Skill: -"
 	_salary_label.text = "Salary: $%d / day" % c.salary
+	_fun_label.visible = not no_office
+	_strictness_label.visible = not no_office
+	_skill_label.visible = not no_office
+	_salary_label.visible = not no_office
+
+
+## Free office slots for the selected type; 0 when the type needs no office.
+func _office_slots() -> int:
+	if not _needs_office():
+		return 0
+	return _sim.office_slots(_current_type) if _sim != null else 0
+
+
+## True when the selected type hires into an office building.
+func _needs_office() -> bool:
+	return SchoolSim.OFFICE_OF.has(_current_type)
+
+
+## True for the staff types whose Fun, Strictness and Skill the original rolls.
+func _shows_stats() -> bool:
+	var key := _current_type.to_lower()
+	return key == "teacher" or key == "coach"
+
+
+func _office_refusal() -> String:
+	var building := String(_OFFICE_BUILDING_NAMES.get(_current_type,
+			_display_staff_type(_current_type)))
+	return "You must build more %s buildings in order to hire more staff." % building
+
+
+func _connect_sim() -> void:
+	if _sim == null:
+		return
+	if not _sim.hired.is_connected(_on_staff_changed):
+		_sim.hired.connect(_on_staff_changed)
+	if not _sim.fired.is_connected(_on_staff_changed):
+		_sim.fired.connect(_on_staff_changed)
+	var session := _sim.session
+	if session != null:
+		if not session.placed.is_connected(_on_buildings_changed):
+			session.placed.connect(_on_buildings_changed)
+		if not session.removed.is_connected(_on_buildings_removed):
+			session.removed.connect(_on_buildings_removed)
+
+
+func _disconnect_sim() -> void:
+	if _sim == null or not is_instance_valid(_sim):
+		return
+	if _sim.hired.is_connected(_on_staff_changed):
+		_sim.hired.disconnect(_on_staff_changed)
+	if _sim.fired.is_connected(_on_staff_changed):
+		_sim.fired.disconnect(_on_staff_changed)
+	var session := _sim.session
+	if session != null and is_instance_valid(session):
+		if session.placed.is_connected(_on_buildings_changed):
+			session.placed.disconnect(_on_buildings_changed)
+		if session.removed.is_connected(_on_buildings_removed):
+			session.removed.disconnect(_on_buildings_removed)
+
+
+func _on_visibility_changed() -> void:
+	if visible:
+		_update_candidate_card()
+
+
+func _on_staff_changed(_member: Person) -> void:
+	if visible:
+		_update_candidate_card()
+
+
+func _on_buildings_changed(_id: int) -> void:
+	if visible:
+		_update_candidate_card()
+
+
+func _on_buildings_removed(_id: int, _refund: int) -> void:
+	if visible:
+		_update_candidate_card()
 
 
 func _on_type_selected(index: int) -> void:

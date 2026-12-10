@@ -254,3 +254,56 @@ func test_world_view_people_on_farmland() -> void:
 	check_eq(crowd.staff_views().size(), 0, "no staff character nodes remain")
 
 	view.free()
+
+
+func test_staff_panel_refuses_hires_without_office_slots() -> void:
+	var imp_dir := OS.get_environment("ST_IMPORT")
+	if imp_dir.is_empty():
+		skip("ST_IMPORT is not set")
+		return
+
+	var packed: PackedScene = load(_WORLD_VIEW_SCENE_PATH)
+	check(packed != null, "world_view.tscn loads")
+	if packed == null:
+		return
+
+	var view: Control = packed.instantiate()
+	view.call("set_import_dir", imp_dir)
+	check(bool(view.call("select_level", "Farmland")), "select Farmland")
+	var session: BuildSession = view.call("get_build_session")
+	var staff_panel := view.get_node("MarginContainer/VBoxContainer/Content/RightPanel/StaffPanel") as StaffPanel
+	check(session != null and staff_panel != null, "BuildSession and StaffPanel exist after level load")
+	if session == null or staff_panel == null:
+		view.free()
+		return
+
+	var rows := "Margin/Root/CandidateCard/CardMargin/CardRows"
+	var message := staff_panel.get_node(rows + "/OfficeMessageLabel") as Label
+	var slots_label := staff_panel.get_node(rows + "/OfficeSlotsLabel") as Label
+	var hire_button := staff_panel.get_node(rows + "/NavRow/HireButton") as Button
+	var fun_label := staff_panel.get_node(rows + "/FunLabel") as Label
+
+	view.call("set_staff_panel_visible", true)
+	check(staff_panel.select_staff_type("Maintainance"), "select Maintainance")
+	check(message.visible, "no office: refusal message shown")
+	check_eq(message.text,
+			"You must build more Maintenance buildings in order to hire more staff.",
+			"no office: the original's refusal text")
+	check(hire_button.disabled, "no office: Hire is disabled")
+	check(not slots_label.visible, "no office: no free-slot line")
+	check(not fun_label.visible, "no office: candidate stats are hidden")
+
+	var office_def := session.catalog.by_unique_name("MaintenanceSmall")
+	check(office_def != null, "MaintenanceSmall exists in catalog")
+	if office_def == null:
+		view.free()
+		return
+	var office := session.place(office_def, session.grid.size / 2 + Vector2i(0, 25), 0)
+	check(office > 0, "placed MaintenanceSmall through the session")
+	check(not message.visible, "with an office: refusal message hidden")
+	check(slots_label.visible, "with an office: free-slot line shown")
+	check_eq(slots_label.text, "Office slots free: 2", "small office: 2 free slots")
+	check(not hire_button.disabled, "with an office: Hire is enabled")
+	check_eq(fun_label.text, "Fun: -", "maintenance candidates show no Fun, like the original")
+
+	view.free()
