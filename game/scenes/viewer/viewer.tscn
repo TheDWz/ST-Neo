@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scenes/viewer/viewer.gd" id="1_viewer"]
 [ext_resource type="Script" path="res://viewer/orbit_camera.gd" id="2_camera"]
+[ext_resource type="PackedScene" path="res://scenes/viewer/audio_browser.tscn" id="3_audio"]
 
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 1
@@ -91,7 +92,7 @@ layout_mode = 2
 
 [node name="SpriteRect" type="TextureRect" parent="Tabs/Models/InfoRow"]
 visible = false
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(296, 153)
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 5
@@ -102,3 +103,6 @@ layout_mode = 2
 size_flags_vertical = 3
 column_titles_visible = true
 hide_root = true
+
+[node name="Audio" parent="Tabs" instance=ExtResource("3_audio")]
+layout_mode = 2

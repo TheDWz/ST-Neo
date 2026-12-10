@@ -9,7 +9,7 @@ const _MUSIC_COUNT := 53
 
 
 static func _tmp_dir() -> String:
-	return OS.get_user_data_dir().path_join("test_tmp").path_join("audio_browser")
+	return TestCase.tmp_dir().path_join("audio_browser")
 
 
 static func _remove_tree(path: String) -> void:

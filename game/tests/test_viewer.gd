@@ -179,5 +179,9 @@ func test_real_import_catalog_and_art_large() -> void:
 		check(viewer.call("get_current_model") != null, "art_large_exterior model loaded")
 		var parts_tree: Tree = viewer.get_node("Tabs/Models/Parts")
 		check(_count_tree_items(parts_tree.get_root()) > 0, "art_large_exterior Parts tree non-empty")
+		var sprite: TextureRect = viewer.get_node("Tabs/Models/InfoRow/SpriteRect")
+		check(sprite.visible and sprite.texture != null, "original build-menu render shown")
+		var audio_tree: Tree = viewer.get_node("Tabs/Audio/MarginContainer/VBoxContainer/Tree")
+		check(_count_tree_items(audio_tree.get_root()) > 1000, "audio tab lists the imported sounds")
 
 		viewer.free()
