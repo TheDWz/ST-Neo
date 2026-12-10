@@ -30,7 +30,7 @@ static func last_unsupported() -> String:
 
 
 ## Returns {"name": String, "images": [{"name": String, "blob": PackedByteArray}, ...]},
-## or {} after push_error(). The widget records after the images are skipped.
+## or {} after push_error(). See widgets() for the widget records.
 static func entries(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() < 0x58:
 		return _fail("file too short for the header")
@@ -72,6 +72,68 @@ static func entries(bytes: PackedByteArray) -> Dictionary:
 		"name": bytes.slice(0xC, name_end).get_string_from_ascii(),
 		"images": images,
 	}
+
+
+## Returns the widget records' image placements, or [] after push_error():
+## [{"name", "frames": [{"rect": [x, y, w, h], "ms": float, "layers": [{"src": [x, y, w, h],
+## "dst": [x, y], "image": image index}]}]}]. Layout: tools/bin2png.py widgets().
+static func widgets(bytes: PackedByteArray) -> Array:
+	if bytes.size() < 0x58:
+		_fail("file too short for the header")
+		return []
+	var nimg := _u32(bytes, 0x50)
+	var nrec := _u32(bytes, 0x54)
+	if 0x58 + 4 * (nrec + nimg) > bytes.size():
+		_fail("record table")
+		return []
+	var image_at := {}
+	for i in nimg:
+		var off := _u32(bytes, 0x58 + 4 * (nrec + i))
+		if not image_at.has(off):  # shared offsets resolve to the first entry
+			image_at[off] = i
+	var out: Array = []
+	for k in nrec:
+		var o := _u32(bytes, 0x58 + 4 * k)
+		if o + 68 > bytes.size():
+			_fail("widget record past end of file")
+			return []
+		var nframes := _u32(bytes, o + 64)
+		if o + 68 + 4 * nframes > bytes.size():
+			_fail("frame table past end of file")
+			return []
+		var frames: Array = []
+		for j in nframes:
+			var f := _u32(bytes, o + 68 + 4 * j)
+			if f + 32 > bytes.size() or _u32(bytes, f + 24) != 0:
+				_fail("frame record")
+				return []
+			var nlayers := _u32(bytes, f + 20)
+			var layers_at := _u32(bytes, f + 28)
+			if nlayers > 0 and layers_at + 28 * nlayers > bytes.size():  # unused offset when empty
+				_fail("layers past end of file")
+				return []
+			var layers: Array = []
+			for L in nlayers:
+				var lo := layers_at + 28 * L
+				var img := _u32(bytes, lo + 24)
+				if not image_at.has(img):
+					_fail("layer image offset")
+					return []
+				layers.append({
+					"src": [bytes.decode_s32(lo), bytes.decode_s32(lo + 4), bytes.decode_s32(lo + 8), bytes.decode_s32(lo + 12)],
+					"dst": [bytes.decode_s32(lo + 16), bytes.decode_s32(lo + 20)],
+					"image": image_at[img],
+				})
+			frames.append({
+				"rect": [bytes.decode_s32(f), bytes.decode_s32(f + 4), bytes.decode_s32(f + 8), bytes.decode_s32(f + 12)],
+				"ms": bytes.decode_float(f + 16),
+				"layers": layers,
+			})
+		var name_end := o
+		while name_end < o + 64 and bytes[name_end] != 0:
+			name_end += 1
+		out.append({"name": bytes.slice(o, name_end).get_string_from_ascii(), "frames": frames})
+	return out
 
 
 ## Decodes one image blob to RGBA8, or null. Unsupported variants set last_unsupported()

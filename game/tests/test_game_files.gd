@@ -2,7 +2,7 @@ extends TestCase
 
 
 static func _tmp_root(subdir: String) -> String:
-	return OS.get_user_data_dir().path_join("test_tmp").path_join(subdir)
+	return TestCase.tmp_dir().path_join(subdir)
 
 
 static func _rm_tree(path: String) -> void:

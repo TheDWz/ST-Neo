@@ -51,5 +51,7 @@ func _initialize() -> void:
 			else:
 				passed += 1
 				print("ok   ", label)
+	if DirAccess.dir_exists_absolute(TestCase.tmp_dir()):
+		ImportJob.remove_dir_recursive(TestCase.tmp_dir())
 	print("\n%d passed, %d failed, %d skipped" % [passed, failed, skipped])
 	quit(1 if failed else 0)

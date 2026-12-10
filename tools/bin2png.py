@@ -15,7 +15,7 @@ def u32(d, o):
 
 
 def entries(d):
-    """-> (container name, [(image name, image blob)]). The widget records after the images are skipped."""
+    """-> (container name, [(image name, image blob)]). See widgets() for the widget records."""
     assert u32(d, 0) in (0, 100), f"unknown .bin version {u32(d, 0)}"
     nimg, nrec = u32(d, 0x50), u32(d, 0x54)
     table = 0x58 + 4 * nrec  # the widget record offsets come first, then the image offsets
@@ -27,6 +27,34 @@ def entries(d):
         assert o + 64 + size <= len(d), "image past end of file"
         out.append((d[o:d.index(b"\0", o)].decode("cp1252"), d[o + 64:o + 64 + size]))
     return d[0xC:d.index(b"\0", 0xC)].decode("cp1252"), out
+
+
+def widgets(d):
+    """-> [{"name", "frames": [{"rect": [x, y, w, h], "ms", "layers": [{"src": [x, y, w, h], "dst": [x, y],
+    "image": index}]}]}]. Only the image-placement part is decoded: a record is a 64-byte name, u32 frame
+    count and that many frame offsets; a frame is i32 x, y, w, h, f32 (66.7 = 15 fps), u32 layer count, u32 0,
+    u32 offset of its layers; a layer is i32 source x, y, w, h, i32 destination x, y, u32 file offset of its
+    image entry. The rect is -1s on most widgets (layout probably comes from elsewhere; M6)."""
+    nimg, nrec = u32(d, 0x50), u32(d, 0x54)
+    image_at = {}
+    for i in range(nimg):
+        image_at.setdefault(u32(d, 0x58 + 4 * (nrec + i)), i)  # shared offsets resolve to the first entry
+    out = []
+    for k in range(nrec):
+        o = u32(d, 0x58 + 4 * k)
+        frames = []
+        for j in range(u32(d, o + 64)):
+            f = u32(d, o + 68 + 4 * j)
+            *rect, ms, nlayers, zero, layers_at = struct.unpack_from("<4if3I", d, f)
+            assert zero == 0, "frame record"
+            layers = []
+            for L in range(nlayers):
+                *src, dx, dy, img = struct.unpack_from("<6iI", d, layers_at + 28 * L)
+                assert img in image_at, "layer image offset"
+                layers.append({"src": src, "dst": [dx, dy], "image": image_at[img]})
+            frames.append({"rect": rect, "ms": ms, "layers": layers})
+        out.append({"name": d[o:d.index(b"\0", o)].decode("cp1252"), "frames": frames})
+    return out
 
 
 def image(b):
@@ -91,11 +119,17 @@ def ui_bins(root):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--widgets":  # one JSON line per file, for the importer's tests
+        import json
+        for p in ui_bins(sys.argv[2]):
+            print(json.dumps({"file": os.path.relpath(p, sys.argv[2]), "widgets": widgets(open(p, "rb").read())}))
+        sys.exit(0)
     if sys.argv[1] in ("--check", "--manifest"):
         import hashlib, json
         ok, skipped = 0, []
         for p in ui_bins(sys.argv[2]):
             rel = os.path.relpath(p, sys.argv[2])
+            widgets(open(p, "rb").read())  # strict checks
             for i, (name, blob) in enumerate(entries(open(p, "rb").read())[1]):
                 try:
                     w, h, rgba = image(blob)

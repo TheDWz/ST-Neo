@@ -342,7 +342,7 @@ func test_build_art_large_exterior() -> void:
 		check((built_aabb.end - expected_aabb.end).length() < 1e-3,
 				"AABB end mismatch: built=%s expected=%s" % [str(built_aabb.end), str(expected_aabb.end)])
 
-	var tmp_dir := OS.get_user_data_dir().path_join("test_tmp")
+	var tmp_dir := TestCase.tmp_dir()
 	DirAccess.make_dir_recursive_absolute(tmp_dir)
 	var glb_path := tmp_dir.path_join("art_large_exterior.glb")
 	var save_err := MeshBuilder.save_glb(scene, glb_path)

@@ -3,7 +3,6 @@ extends TestCase
 
 const _SGT_COUNT := 23
 const _WAVE_COUNT := 53
-const _TMP := "/test_tmp"
 
 
 func _cleanup(paths: PackedStringArray) -> void:
@@ -36,7 +35,7 @@ func test_music() -> void:
 	var beach := SgtExtract.extract(FileAccess.get_file_as_bytes(music.path_join("FF_beach.sgt")))
 	check_eq(beach.size(), 3, "FF_beach wave count")
 	var has_ffmpeg := OS.execute("ffmpeg", ["-version"]) == 0
-	var dir := OS.get_user_data_dir() + _TMP
+	var dir := TestCase.tmp_dir()
 	DirAccess.make_dir_recursive_absolute(dir)
 	var made := PackedStringArray()
 	for i in beach.size():

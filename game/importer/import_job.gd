@@ -562,6 +562,12 @@ func _import_ui_bin(orig_path: String, bytes: PackedByteArray, out_dir: String) 
 	var jerr := _write_text_raw(out_dir.path_join("index.json"), JSON.stringify(index_rows, "\t"))
 	if not jerr.is_empty():
 		return jerr
+	var widgets := UiBin.widgets(bytes)
+	if widgets.is_empty() and bytes.decode_u32(0x54) > 0:
+		return "UiBin.widgets failed"
+	var werr2 := _write_text_raw(out_dir.path_join("widgets.json"), JSON.stringify(widgets))
+	if not werr2.is_empty():
+		return werr2
 
 	if not local_unsupported.is_empty():
 		_mutex.lock()

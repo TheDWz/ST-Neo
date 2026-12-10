@@ -25,3 +25,8 @@ func skip(reason: String) -> void:
 ## Directory holding an extracted copy of the player's game files, or "" when unset.
 static func st_data() -> String:
 	return OS.get_environment("ST_DATA")
+
+
+## Scratch directory for this test run, per process so parallel runs (worktrees share user://) don't collide.
+static func tmp_dir() -> String:
+	return OS.get_user_data_dir().path_join("test_tmp/%d" % OS.get_process_id())

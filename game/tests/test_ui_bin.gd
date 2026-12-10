@@ -210,3 +210,26 @@ func test_all_images_match_manifest() -> void:
 	if movie_frames > 0:
 		print("tmovie.bin first %d frames: %.2f ms/frame" % [
 			movie_frames, float(movie_usec) / movie_frames / 1000.0])
+
+
+func test_all_widgets_match_reference() -> void:
+	var root := TestCase.st_data()
+	if root.is_empty():
+		skip("ST_DATA is not set")
+		return
+	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	var output: Array = []
+	var code := OS.execute("python3", ["-I", repo.path_join("tools/bin2png.py"), "--widgets", root], output)
+	check_eq(code, 0, "bin2png.py --widgets failed")
+	var files := 0
+	for text in "".join(PackedStringArray(output)).split("\n"):
+		if text.strip_edges().is_empty():
+			continue
+		var row: Dictionary = JSON.parse_string(text)
+		var bytes := FileAccess.get_file_as_bytes(root.path_join(String(row["file"])))
+		# JSON numbers come back as floats; compare through the same serialisation
+		var want := JSON.stringify(row["widgets"])
+		var got := JSON.stringify(JSON.parse_string(JSON.stringify(UiBin.widgets(bytes))))
+		check_eq(got, want, String(row["file"]) + ": widgets")
+		files += 1
+	check_eq(files, 53, "number of UI containers")

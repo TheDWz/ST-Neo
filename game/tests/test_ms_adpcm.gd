@@ -1,7 +1,6 @@
 extends TestCase
 ## Compares MsAdpcm with ffmpeg's adpcm_ms decoder and checks 16-bit PCM pass-through.
 
-const _TMP := "/test_tmp"
 
 
 func _has_ffmpeg() -> bool:
@@ -9,7 +8,7 @@ func _has_ffmpeg() -> bool:
 
 
 func _tmp_dir() -> String:
-	var dir := OS.get_user_data_dir() + _TMP
+	var dir := TestCase.tmp_dir()
 	DirAccess.make_dir_recursive_absolute(dir)
 	return dir
 

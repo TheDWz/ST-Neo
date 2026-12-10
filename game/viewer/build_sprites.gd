@@ -7,18 +7,22 @@ const DIALOG_DIR := "ui/ingameui/buildmenu/_builddialog.bin"
 
 
 ## Returns the sprite's texture, or null if the name is unknown or not imported.
+## Names match case-insensitively, as in the original (the INIs say Woodshop_Large, the file WoodShop_Large).
 static func texture_for(import_dir: String, sprite_name: String) -> Texture2D:
 	var dir := import_dir.path_join(DIALOG_DIR)
-	var index_path := dir.path_join("index.json")
-	if sprite_name.is_empty() or not FileAccess.file_exists(index_path):
+	var widgets_path := dir.path_join("widgets.json")
+	if sprite_name.is_empty() or not FileAccess.file_exists(widgets_path):
 		return null
-	var rows: Variant = JSON.parse_string(FileAccess.get_file_as_string(index_path))
-	if not rows is Array:
+	var widgets: Variant = JSON.parse_string(FileAccess.get_file_as_string(widgets_path))
+	if not widgets is Array:
 		return null
-	# shortcut: matches image names directly; most INI names (Art_Large) differ from the
-	# image names (L_ART). Replaced by the widget-record mapping in M2 phase A.
-	for row: Dictionary in rows:
-		if String(row["name"]).nocasecmp_to(sprite_name) == 0 and row.has("width"):
-			var img := Image.load_from_file(dir.path_join("%d.png" % int(row["index"])))
-			return ImageTexture.create_from_image(img) if img != null else null
+	for w: Dictionary in widgets:
+		var frames: Array = w["frames"]
+		if String(w["name"]).nocasecmp_to(sprite_name) != 0 or frames.is_empty():
+			continue
+		var layers: Array = frames[0]["layers"]
+		if layers.is_empty():
+			return null
+		var img := Image.load_from_file(dir.path_join("%d.png" % int(layers[0]["image"])))
+		return ImageTexture.create_from_image(img) if img != null else null
 	return null

@@ -3,7 +3,7 @@ extends TestCase
 
 
 static func _tmp_dir(name: String) -> String:
-	return OS.get_user_data_dir().path_join("test_tmp").path_join(name)
+	return TestCase.tmp_dir().path_join(name)
 
 
 static func _write_file(path: String, bytes: PackedByteArray) -> bool:
