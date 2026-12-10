@@ -123,8 +123,8 @@ What the disc holds (surveyed):
     not a camera. `camerabounds` is a box over the ~200 m school lot. The distance (2500 m) is an
     estimate.
   - Xref (1020) matrices hold only Z rotations on palms, so the palms stand upright.
-  - Waves: the crest meshes are static with an `Idle` clip of 11.1 s; how they move is not found, so
-    they stay static.
+  - Waves: the crest meshes are static; the texture headers carry UV-scroll key tracks
+    (docs/formats.md). Track 0 (v scroll) is decoded; the fade track is not. Playback is deferred to M5.
 - **C done** (Gemini, `6a92bcd`): `Scenario`, `World`, `GameCamera` and the World viewer tab.
 - **D done** (DeepSeek, `2dc24ed`): `AmbientSound`.
 - **B running** (Gemini): scene-node sidecars and world attachments (importer v4).

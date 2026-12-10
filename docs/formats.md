@@ -171,7 +171,15 @@ Sound payload (type 62, subtype `sound`), offsets from the payload start; string
 
 Interpreted from the 5 terrain sound nodes; the delay meaning is inferred from the values.
 
-The 3 wave-crest meshes are static and carry an `Idle` clip of 11.1 s; how the original moves them is not known.
+The wave-crest meshes are static (`Idle` clip, 11.1 s): the waves move through their **texture animation**.
+Animated textures (clouds, crests, `WaterMoving`, the janitor's conveyor `Convier`, `tornado`) insert *t* bytes at
+`0x72`, before the header tail (`tools/tex2png.py` skips them):
+
+- 52 zero bytes, then f32 duration (crest 3.667 s, conveyor 40 s), f32 30 (fps), f32 1/30.
+- Key tracks: u32 *n*, then *n* keys of 5 × f32 (time, 1/(next time − time), ?, value, ?).
+- Track 0 is a v-offset scroll: the crest slides 0 → 0.69 over 3.67 s and eases out; the conveyor runs
+  0 → −4.0 over 8.6 s. The later tracks (9 keys on `CrestE`, values 0–1, likely the fade) and the bytes after
+  them are not decoded. Playback is deferred to the animation work in M5.
 
 ## UI containers `Data/UI/**/*.bin` — images and widget placements verified, `tools/bin2png.py`
 
