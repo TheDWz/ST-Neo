@@ -132,3 +132,15 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
   `StarRatingBonus` (Portable Math 0.20) and creeps up as student stats grow.
 - **Saves** (`Data/saved_games/*.sts`): tagged sections (`[BEGIN_SIM_SAVE]`, `[SIM_VARS]`…); money is
   an i32 in `[SIM_VARS]` and the day follows it. Usable for setting up oracle runs; not decoded further.
+- **Students' stats** (from the save's `[STUDENT_ENTRY]` records): each student has six trait bytes
+  (IQ, Athletic, Friendly, Cute, Clutz, Rowdy, within `studenttraits.ini`'s ranges) and four stats on a
+  0–100 scale: obedience, academics, athletics, happiness. They arrive by school bus with stats already
+  set from their traits (athletics ≈ 12.4 × Athletic − 21 on arrival).
+- **Report card:** each row is about 100 × √(class average / 100) (average 33.6 → 57–58, 73.7 → 85–86).
+  Facilities falls about 3 points a day as buildings wear.
+- **Daily change** with one skill-10, strictness-2 teacher and no other buildings:
+  - academics rises fast enough to reach 100 for everyone by Day 3 (report card 52 → 100);
+  - athletics falls a steady 4.5 a day (≈ `BaseAthleticsDegredationFactor` 0.07 × 64);
+  - obedience rises 3–5 a day;
+  - happiness falls 2–3 a day, with occasional 12-point drops (no food or fun on the lot).
+- **Dropping out:** a student leaves when a stat reaches 0. All three who left on Day 7 had athletics 0.0.
