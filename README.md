@@ -17,8 +17,11 @@ The asset pipeline works (milestone M1). Nothing is playable yet. See [ROADMAP.m
 - **In Godot:** open `game/` and run it. The first screen imports your disc (drive, `.iso`, `.bin`/`.cue`
   or an installed copy) into `user://import/`: models as `.glb`, textures and UI images as PNG, sounds and music as
   WAV, and game rules and text as JSON. A full import takes about 40 seconds.
-- **From the command line:**
-  `godot --headless --path game -s res://importer/import_cli.gd -- /path/to/SchoolV1.cue [out_dir]`
+- **From the command line** (the first command is needed once per checkout, to build Godot's script class cache):
+  ```
+  godot --headless --path game --import
+  godot --headless --path game -s res://importer/import_cli.gd -- /path/to/SchoolV1.cue [out_dir]
+  ```
 - **Research tools:** in `tools/`; they are also the test oracles. Format notes are in [docs/formats.md](docs/formats.md).
 
 ## Playing the original today
