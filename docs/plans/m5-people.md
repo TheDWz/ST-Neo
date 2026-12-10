@@ -144,3 +144,19 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
   - obedience rises 3–5 a day;
   - happiness falls 2–3 a day, with occasional 12-point drops (no food or fun on the lot).
 - **Dropping out:** a student leaves when a stat reaches 0. All three who left on Day 7 had athletics 0.0.
+- **Fitted per-second model** (second run: 4× speed, a skill-3, strictness-8, fun-1 teacher, 34 days of
+  daily saves; first run: skill 10):
+  - Every game second, every student loses the `*Degredation*` factors: obedience 0.05,
+    academics 0.075, athletics 0.07, happiness 0.05. Measured exactly (−5.00, −7.50, −7.00 a day) on
+    days with no teaching.
+  - In class with a teacher: academics + (0.40 + `AcademicTickPerSkillPoint` × skill) per second;
+    obedience + (≈0.08 + `ObedienceTickPerSkillPoint` × strictness); happiness +
+    `HappinessTickPerSkillPoint` × fun. Net academics ≈ +30 a day at skill 3, ≈ +52–56 at skill 10.
+  - Athletics loses ≈ 5.4 a day net (a small gain of ≈ 1.6 a day offsets the decay; source unknown).
+  - Happiness falls ≈ 2 a day with the teacher and ≈ 18.7 a day without, so unmet needs (no food or
+    restroom on the lot) drain ≈ 0.14 per second. Not separated further.
+  - Per-student noise of up to ±20 a day (a student who skips class): tests need tolerances.
+- **Teaching stops around Day 19** with no maintenance staff: from then on, students only decay, drop out
+  within 3 days, and new ones arrive to replace them. The likely cause is the classroom wearing out
+  (`DecayRate` 0.0005/s = 20 days), not yet confirmed on its condition bar.
+- **Days with no students** pay no income but still charge salaries and running costs.
