@@ -56,7 +56,9 @@ func test_dropping_out_and_rolls() -> void:
 		var p := Person.roll_student(type, rng)
 		check(p.traits[0] >= 2 and p.traits[0] <= 7 and p.traits[3] >= 3, "traits within the ranges")
 		check(p.academics >= 0.0 and p.academics <= 100.0 and p.happiness == 55.0, "arrival stats in range")
-	var teacher := Person.roll_staff(PersonType.new(), rng)
+	var teacher_type := PersonType.new()
+	teacher_type.type = "Teacher"
+	var teacher := Person.roll_staff(teacher_type, rng)
 	check(teacher.is_staff and teacher.salary >= 100 and teacher.skill <= 10, "staff roll")
 
 
@@ -233,3 +235,15 @@ func test_gym_repairs_and_offices_on_farmland() -> void:
 	check_eq(in_gym, 12, "twelve students in the gym")
 	session.free()
 	world.free()
+
+
+func test_support_staff_keep_ini_stats() -> void:
+	var t := PersonType.new()
+	t.type = "Maintainance"
+	t.skill = 8
+	t.salary = 200
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	for i in 20:
+		var p := Person.roll_staff(t, rng)
+		check(p.skill == 8 and p.fun == 0 and p.salary >= 200 and p.salary <= 300, "INI stats, salary %d" % p.salary)
