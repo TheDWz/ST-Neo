@@ -84,7 +84,9 @@ func test_synthetic_catalog_and_viewer() -> void:
 			["MeshExterior", "Data\\Buildings\\Academic\\Art\\Large\\Art_Large_Exterior.mesh"],
 			["FriendlyName", "Deluxe_Art_Name"],
 			["Cost", "16000"],
+			["SpriteNameOfRender", "WrongSprite"],
 			["SpriteNameOfRender", "Art_Large"],
+			["SpriteNameOfRender", ""],
 		]],
 	]
 	var trees_ini := [

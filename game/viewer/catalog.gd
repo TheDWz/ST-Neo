@@ -91,8 +91,10 @@ static func _load_ini_links(root: String) -> Dictionary:
 			for pair: Variant in pairs as Array:
 				if pair is Array and (pair as Array).size() >= 2:
 					var k := String((pair as Array)[0]).to_lower()
-					if not kv.has(k):
-						kv[k] = String((pair as Array)[1])
+					var v := String((pair as Array)[1])
+					# Later non-empty duplicate wins (Entertainment.ini lists MiniGolf then GoCart).
+					if not kv.has(k) or not v.is_empty():
+						kv[k] = v
 
 			var friendly_raw := String(kv.get("friendlyname", ""))
 			var base_title := String(strings.get(friendly_raw, friendly_raw))
