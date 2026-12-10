@@ -22,12 +22,21 @@ scripts, terrain paths and shaders, each tagged with the milestone that handles 
 later milestones: UI widget layout records (M6), the intro cartoon's playback speed (M6), the developer-logo animation and
 two hint-box images in an undecoded variant, and skeleton/animation data inside `.mesh` (M5).
 
-## M2 — Asset viewer
+## M2 — Asset viewer ✅
 A Godot scene to browse every building, prop and character with textures, play every sound and
 music segment, and preview particle systems.
 
 **Done when** a model from each building category renders correctly next to a screenshot of the
 original.
+Met: `game/scenes/viewer/viewer.tscn` browses all 306 `.glb` models (with `.mesh` joint hierarchy,
+per-part visibility toggles hiding LOD1+ and Dead/Dirty/Filthy states by default, and the original's
+pre-rendered `_builddialog.bin` sprite beside each building), plays all 1077 imported sounds and
+MS-ADPCM music segments, and previews all 94 `.psys` particle systems live. A side-by-side comparison
+sheet (`game/tools/compare_renders.gd`) matches the original build-menu renders across all 7 building
+categories. Accepted gaps: trees show their rest pose (animation-driven poses are M5), hand-held props
+on people need the skeleton (M5), decorative items have no `_builddialog.bin` sprites, particle
+emitters are not yet attached to building node-62 points (stretch goal), and particle motion is based
+on the `.psys` comments rather than captured footage of the original.
 
 ## M3 — World
 Load the Beach, City and Farmland scenarios: terrain, sky, water, ambient sound. Camera controls

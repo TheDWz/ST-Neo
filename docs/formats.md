@@ -151,17 +151,26 @@ Scene node types (the u32 id; the matrix is the node's placement in its mesh's s
 | 1020 | `….mesh.attach=xrefnode,…` | reference to another mesh (terrain) |
 | 10000, 107, 1013, 1014, 1019, 50001 | — | not decoded (50001 contains `MULTITEXTURE_…`) |
 
-## UI containers `Data/UI/**/*.bin` — images verified, `tools/bin2png.py`
+## UI containers `Data/UI/**/*.bin` — images and widget placements verified, `tools/bin2png.py`
 
-3214 of 3384 images decode; checked visually (menus, HUD icons, cursors with soft alpha edges, intro
-frames). Container layout:
+3214 of 3384 images and all 638 widget records (53 UI `.bin` files) decode; checked visually (menus,
+HUD icons, cursors with soft alpha edges, intro frames, build-menu renders). Container layout:
 
 - **Header.** u32 version (100, or 0 in two older files), 8 bytes, 64-byte NUL-terminated name at `0x0C`, then u32 *n* images
   at `0x50` and u32 *r* widget records at `0x54`.
 - **Offset tables.** At `0x58`: *r* × u32 record offsets, then *n* × u32 image offsets. Several entries can share
   one offset (repeated images, and repeated frames in `tmovie.bin`).
 - **Image entry.** A 64-byte name, then an image whose own size field gives its extent.
-- **Widget records.** 80 bytes each: a 64-byte name, u32 count, and offsets into further data. These hold the screen layout and are not decoded yet.
+- **Widget records** (`tools/bin2png.py --widgets`, `UiBin.widgets`): only the image-placement part is
+  decoded.
+  - Record header: 64-byte NUL-terminated name, u32 frame count *f*, then *f* × u32 frame offsets
+    (from file start).
+  - **Frame** (32 bytes): 4 × i32 rect (`x, y, w, h`), f32 duration in ms (`66.7` = 15 fps), u32 layer
+    count *L*, u32 `0`, u32 file offset of its layers. On most widgets the rect is `(-1, -1, -1, -1)`
+    (screen layout probably comes from elsewhere; M6).
+  - **Layer** (28 bytes each, *L* back to back): 4 × i32 source rect (`x, y, w, h`), 2 × i32
+    destination (`x, y`), u32 file offset of the image entry (matches the image offset table; shared
+    offsets resolve to the first entry).
 
 **Image** (all little-endian, 33-byte header):
 
@@ -224,7 +233,8 @@ spawn at a particle-system node (type 62) on a mesh.
 - `MaxParticlesHighDetail` / `MaxParticlesLowDetail`: particle caps.
 - `EmitScalarReference`: reference size for scaling the system to an object, e.g. `4.0f`.
 - `MinPixels` / `MaxPixels`: screen-size clamps.
-- `DragConstant`: also appears at the top level in 17 files.
+- `DragConstant`: also appears at the top level in 17 files (leftover body line after commenting out
+  `//LinearDrag = {`, so parsers ignore it).
 - Flags, enabled when present: `AdditiveTextures` (additive blend; otherwise alpha blend),
   `AnimateTextures`, `VisCheckOnCreation`, `LightOnCreation`.
 

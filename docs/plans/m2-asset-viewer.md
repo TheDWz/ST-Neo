@@ -96,3 +96,43 @@ screenshots in the done check.
 - The plan is also committed as `docs/plans/m2-asset-viewer.md`.
 
 ## Progress log
+
+- **2026-12-09, Phase A done:** Decoded the `.mesh` depth-first joint hierarchy and reverse-order child
+  slots in `tools/mesh2obj.py` (verified 306/306 files, 1653 sub-meshes) and ported it to
+  `MeshDecoder` and `MeshBuilder` (named `Node3D` hierarchy preserved in `.glb`, nothing hidden at
+  import). Bumped `ImportJob.IMPORTER_VERSION` to 2 and documented the hierarchy and scene-node types
+  in `docs/formats.md`.
+- **2026-12-09, Phase B done:** Decoded UI `.bin` widget image placements (`tools/bin2png.py --widgets`
+  and `UiBin.widgets`, 638 widget records across 53 UI `.bin` files) so `BuildSprites` resolves each
+  building's `_builddialog.bin` sprite by name. Built `game/scenes/viewer/viewer.tscn` (`Models` tab)
+  with `Catalog`, `OrbitCamera`, per-part visibility checkboxes (hiding `LOD1`–`LOD9` and
+  `*Dead*`/`*Dirty*`/`*Filth*` variants by default), and the original render beside each building.
+  Fixed duplicate INI key handling in `Catalog` so `GoCarts` in `Entertainment.ini` resolves its
+  `GoCart` sprite instead of the earlier `MiniGolf` line.
+- **2026-12-09, Phase C done:** Added `AudioCatalog` and the `Audio` tab (`audio_browser.tscn`),
+  listing all imported WAVs, OGGs, `.sndt` tables and MS-ADPCM music segments and playing them through
+  `AudioStreamPlayer`.
+- **2026-12-09, Phase D done:** Documented the `.psys` module semantics in `docs/formats.md` and built
+  `Psys`, `PsysEmitter` (CPU simulation + `MultiMeshInstance3D` billboard renderer), and the
+  `Particles` tab (`particles_browser.tscn`). Verified live in a windowed viewer on
+  `waterspurtfountaine` (textured additive spray rising from the origin grid).
+- **2026-12-09, Phase E done — M2 COMPLETE:** Ran `game/tools/compare_renders.gd` across all 7 building
+  categories (Academic, Administration, Athletic, Decorative, Entertainment, Food, Restrooms) plus
+  extra spot checks (`gocart_exterior`, `rollercoaster_exterior`, `green_large`). Every building
+  matches its `_builddialog.bin` render in shape, parts and textures.
+  - **Verification:**
+    - Full Godot test suite (all `ST_*` data): **74 passed, 0 failed, 0 skipped**
+    - Godot test suite (no game data): **57 passed, 0 failed, 17 skipped**
+    - `tools/mesh2obj.py --check`: **306 ok, 0 failed** (`MeshDecoder`: 306 files / 1653 meshes in 921 ms)
+    - `tools/bin2png.py --check`: **3214 images ok, 170 unsupported**; **638 widget records** across 53 UI `.bin` files
+    - `ImportJob` (`IMPORTER_VERSION = 2`) full `ST_DATA` import: **34.91 s**, 0 errors
+    - `Catalog`: **306/306** `.glb` files cataloged, 0 missing INI meshes
+    - `AudioCatalog`: **1077/1077** sound and music streams loaded in 36.21 s
+    - `Psys` / `PsysEmitter`: **94/94** `.psys` systems parsed and simulated (3 s each) in 0.34 s
+  - **Accepted gaps:**
+    - Trees render in their rest pose; canopies and clean/dirty states are posed by animation clips (M5).
+    - Hand-held props on people attach to skeleton bones (`Bip01 R Hand`), which need the skeleton (M5).
+    - Decorative items have no pre-rendered sprites in `_builddialog.bin` (checked visually on their own).
+    - Stretch goal of attaching particle emitters directly to building node-62 points is deferred.
+    - Particle system semantics are interpreted from the `.psys` comments and have not been compared
+      against footage of the original game in motion.

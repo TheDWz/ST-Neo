@@ -12,11 +12,18 @@ developer or publisher. "School Tycoon" is used only to say which game's files S
 
 ## Status
 
-The asset pipeline works (milestone M1). Nothing is playable yet. See [ROADMAP.md](ROADMAP.md).
+The asset pipeline (M1) and asset viewer (M2) work. Nothing is playable yet. See [ROADMAP.md](ROADMAP.md).
 
 - **In Godot:** open `game/` and run it. The first screen imports your disc (drive, `.iso`, `.bin`/`.cue`
   or an installed copy) into `user://import/`: models as `.glb`, textures and UI images as PNG, sounds and music as
   WAV, and game rules and text as JSON. A full import takes about 40 seconds.
+- **Asset viewer:** once your disc is imported, click **Open Viewer** on the importer screen (or launch it directly):
+  ```
+  godot --path game res://scenes/viewer/viewer.tscn
+  godot --path game res://scenes/viewer/viewer.tscn -- --import-dir=/path/to/import
+  ```
+  It has three tabs: **Models** (all 306 models with part visibility toggles and the original build-menu renders),
+  **Audio** (sounds, `.sndt` tables and music), and **Particles** (live preview of all 94 `.psys` systems).
 - **From the command line** (the first command is needed once per checkout, to build Godot's script class cache):
   ```
   godot --headless --path game --import
