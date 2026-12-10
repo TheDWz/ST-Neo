@@ -71,6 +71,14 @@ Behaviour not covered by the INIs gets reverse-engineered, written up in `docs/`
 
 **Done when** a school runs a full day and students' stats move the way they do in the original.
 
+## M5.5 — Interiors and events
+The parts of the original beyond the overhead map, seen in gameplay videos (`docs/reference-video.md`):
+3D interior views of buildings with students in them (classrooms, cafeteria, gym, labs, arcade, diner and
+more), rides such as the roller coaster, and disasters and events (tornado, fire, food poisoning).
+
+**Done when** every building with an interior opens it, and each disaster or event plays out and affects
+the school the way it does in the original.
+
 ## M6 — UI and text
 Main menu, options and in-game panels rebuilt from the `.bin` layouts, strings from `.eng`.
 Tooltips, info panels, banners and hints.
