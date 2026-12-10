@@ -62,8 +62,7 @@ func get_value(section: String, key: String, default: float = 0.0) -> float:
 
 func _load_file(path: String) -> void:
 	if not FileAccess.file_exists(path):
-		push_warning("SimRules: missing file %s" % path)
-		return
+		return  # the defaults are the original's own values
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not parsed is Array:
 		push_warning("SimRules: invalid JSON in %s" % path)

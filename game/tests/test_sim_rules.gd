@@ -59,7 +59,6 @@ func test_fixture_values() -> void:
 
 
 func test_missing_files_keep_defaults() -> void:
-	expected_errors = 2  # one push_warning per missing file
 	var dir := TestCase.tmp_dir().path_join("sim_rules_missing")
 	ImportJob.remove_dir_recursive(dir)
 
