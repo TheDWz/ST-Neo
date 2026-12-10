@@ -121,6 +121,47 @@ back to back** (1653 in all): the first is the scene root; the rest are LODs and
 
 Flag `0x4000` (another sub-object) never occurs on the disc.
 
+## UI containers `Data/UI/**/*.bin` — images verified, `tools/bin2png.py`
+
+3214 of 3384 images decode; checked visually (menus, HUD icons, cursors with soft alpha edges, intro
+frames). Container layout:
+
+- **Header.** u32 version (100, or 0 in two older files), 8 bytes, 64-byte NUL-terminated name at `0x0C`, then u32 *n* images
+  at `0x50` and u32 *r* widget records at `0x54`.
+- **Offset tables.** At `0x58`: *r* × u32 record offsets, then *n* × u32 image offsets. Several entries can share
+  one offset (repeated images, and repeated frames in `tmovie.bin`).
+- **Image entry.** A 64-byte name, then an image whose own size field gives its extent.
+- **Widget records.** 80 bytes each: a 64-byte name, u32 count, and offsets into further data. These hold the screen layout and are not decoded yet.
+
+**Image** (all little-endian, 33-byte header):
+
+| Offset | Field |
+|---|---|
+| 0 | `CD` |
+| 2 | u32 size of the whole image, header included |
+| 6 / 8 | u16 width / height |
+| 10 | 0 = unpacked, 1 = run-length rows |
+| 11 | palette entry count *p* (≤ 255) |
+| 12–16 | `00 0F ?? ?? 03` (unknown) |
+| 17 | 4 × u32 rect (x0, y0, x1, y1), usually (0, 0, w−1, h−1) |
+| 33 | *p* × u16 RGB555 palette (bits 10–14 red, 5–9 green, 0–4 blue) |
+
+- **Unpacked:** *w*×*h* palette indices follow; the image is opaque.
+- **Run-length:** *h* × u32 row start offsets (from the `CD`), then the rows. Each row is a sequence of
+  operations; pixels not written are transparent:
+  - `00`: end of row
+  - `01 u16 n`: skip n pixels
+  - `02 u16 n`: n × (index, alpha 0–31) pairs
+  - `80+n`: n copies of the next index
+  - `C0+n`: n literal indices
+- **Not decoded:** the 168 frames of the developer-logo animation in `SPLASH/catsplash.bin` (rows are compressed further; the row
+  table is missing), and one "Hint" image each in `progress.bin` and `tutorial.bin` (row opcode `04`).
+  `SPLASH/tmovie.bin` is the 1890-frame (557 unique) 800×600 intro cartoon: it decodes, but at
+  play time rather than import (about 1 GB as RGBA).
+
+Other `.bin` files: `CatCore/DX8/compiled_pc/VShader*.bin` (6) are compiled Direct3D vertex shaders and are not used.
+`Data/main.bin` is a UI container with the same layout.
+
 ## Music `.sgt` / `.spt` / `.aud` — partly understood
 
 - `.sgt` are DirectMusic segments (`RIFF`/`DMSG`) whose wave tracks **embed whole RIFF WAVE files**
@@ -142,7 +183,6 @@ Flag `0x4000` (another sub-object) never occurs on the disc.
 
 | Ext | Count | Notes |
 |---|---|---|
-| `.bin` | 60 | UI layouts (53 under `Data/UI/`), e.g. `main.bin` starts with u32 100 then the name `main` |
 | `.sts` | 27 | Saved simulation state (challenges in `Data/CHALLENGES/GAMES`): scenario path, then `[BEGIN_SIM_SAVE]` |
 | `.nvo` | 7 | Shader fragments for the NVIDIA `nvlinker.dll` (skinning) |
 | `.cdf` | 2 | Fonts (`ComixHeavy`) |
