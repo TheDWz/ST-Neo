@@ -130,7 +130,7 @@ func test_game_camera_zoom_rotate_pan() -> void:
 	cam.configure_scenario({"min_fov": 0.05, "max_fov": 0.2})
 	check(_approx(cam.zoom_fov, 0.05), "start_fov is clamped to the map's limits")
 	cam.configure_scenario({"unique_name": "City", "min_fov": 0.008, "max_fov": 0.2})
-	check(_approx(cam.zoom_fov, 0.033), "City starts at its own measured zoom")
+	check(_approx(cam.zoom_fov, 0.059), "City starts at its own measured zoom")
 	cam.configure_scenario({"min_fov": 0.009, "max_fov": 0.09})
 
 	# Zoom clamps at both ends without engine errors (even when min_fov * scale < 1 deg).
@@ -138,12 +138,12 @@ func test_game_camera_zoom_rotate_pan() -> void:
 		cam.zoom_in()
 	check(_approx(cam.zoom_fov, 0.009), "zoom_in clamps at min_fov (got %.5f)" % cam.zoom_fov)
 	check(cam.fov >= 1.0, "Godot Camera3D.fov stays >= 1.0 (got %.3f)" % cam.fov)
-	var min_height := cam.visible_height()
+	var min_height := cam.visible_width()
 
 	for _i in 40:
 		cam.zoom_out()
 	check(_approx(cam.zoom_fov, 0.09), "zoom_out clamps at max_fov (got %.5f)" % cam.zoom_fov)
-	var max_height := cam.visible_height()
+	var max_height := cam.visible_width()
 	check(max_height > min_height * 5.0, "zooming out increases visible height")
 
 	# 4 rotations return to the starting yaw (315 deg).

@@ -148,3 +148,6 @@ What the disc holds (surveyed):
   yaw is 315 on every map (Beach's arch is diagonal in the original too), so the per-map facing was
   reverted. Starting zoom by best image match: Farmland 0.018, Beach 0.017, City 0.033 (City has a
   wider zoom range; no rule found to derive it, so it is a per-map value).
+- **The FOV is horizontal** (videos B and C are stock 4:3): Farmland's spawn view at 4:3 needs vertical
+  FOV 0.0235 against 0.018 at 16:9, which is the same horizontal width. `GameCamera` now uses
+  `KEEP_WIDTH`, and the start zooms are horizontal: 0.032 by default, City 0.059.

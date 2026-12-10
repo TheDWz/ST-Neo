@@ -36,3 +36,6 @@ __pycache__/
 /disc/
 /extracted/
 /st-data/
+
+# Local session log
+/log.md

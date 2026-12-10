@@ -1,21 +1,26 @@
-# Reference: gameplay video
+# Reference: gameplay videos
 
-A no-commentary longplay of the original, 1:27:30 long: <https://youtu.be/hprrTKGwiH4>. It is our
-best record of how the game moves and behaves, which the disc files can't show. Use it as a
-reference only. Nothing from it goes into the repo.
+Gameplay videos of the original are our best record of how the game moves and behaves, which the
+disc files can't show. Use them as reference only. Nothing from them goes into the repo.
 
-**Caveat:** it was recorded with a community widescreen patch at 1280×720. The stock game is 4:3,
-so the horizontal framing and UI placement may differ from an unpatched game. Our camera keeps the
-vertical FOV, so it compares directly with these 16:9 frames.
+| Video | Length | Format | Content |
+|---|---|---|---|
+| A <https://youtu.be/hprrTKGwiH4> | 1:27:30 | 16:9, community widescreen patch | longplay, all 3 maps, menus, challenges |
+| B <https://youtu.be/0Mct-gLZIcY> | 31:04 | 4:3, stock | Beach Instant Action |
+| C <https://youtu.be/liVNP4_ubJE> | 2:15 | 4:3 at 640×480, stock | challenge "Relaxing 1st Day On The Job" (Farmland) |
 
-Times are video time (h:mm:ss). Milestones refer to `ROADMAP.md`.
+**The zoom FOV is horizontal.** Farmland's spawn view shows the same width in video A at 16:9 and
+video C at 4:3, so the game holds the horizontal FOV fixed; `GameCamera` uses `KEEP_WIDTH`. All FOV
+numbers below are horizontal, in scenario units.
+
+Times are video time (h:mm:ss). Unprefixed times are video A. Milestones refer to `ROADMAP.md`.
 
 ## Already used (M3 camera)
 - **0:01:44** Farmland Instant Action: the spawn view. Yaw 315, a 35° pitch (the lot fences slope
-  0.573), zoom FOV 0.018 (best image match).
+  0.573), zoom FOV 0.032 (best image match; C 0:10 agrees at 4:3).
 - **1:21:08** Beach (Fitness Fanatic challenge): spawn view at the same yaw; the HOLLYWOOD
-  HIGHSCHOOL arch sits at a diagonal. Zoom 0.017.
-- **1:26:44** City Instant Action: spawn view at the same yaw, zoom 0.033 (City's wider range).
+  HIGHSCHOOL arch sits at a diagonal. Zoom 0.030.
+- **1:26:44** City Instant Action: spawn view at the same yaw, zoom 0.059 (City's wider range).
 - **0:01:48–0:02:30**, **1:26:48–1:27:08**: after a few seconds the camera flies from the gate to
   the lot, zooms out, then settles in on open ground. **Not done yet.**
 
@@ -56,6 +61,18 @@ Times are video time (h:mm:ss). Milestones refer to `ROADMAP.md`.
 
 **M8 Audio**
 - The whole video has game audio: music changes, UI clicks, ambience, crowds.
+
+## Video B and C highlights (stock 4:3)
+- C 0:12–0:20: the build menu's category row and the paths palette ("Paths, $5 each").
+- C 0:16, C 0:44: the building card (Capacity, Value, Condition, MOVE/SELL); the teacher card
+  (Strict, Fun, Ability, Salary, Fire).
+- C 0:24: the HIRE STAFF card (Fun, Strictness, Skill, Salary).
+- C 1:24: the placement hint "Right Click to Rotate, Shift Click to Clone".
+- C 1:48: a locked building, with the text saying what unlocks it.
+- C 2:08: "CONGRATULATIONS!! YOU PASSED!" (best time vs your time, QUIT/PLAY).
+- B 8:20–10:00: maintenance and food-poisoning warning icons over buildings; a building fire.
+- B 15:40: the finance panel (staff and building expenses).
+- B 2:20, B 3:00: math class and gym interiors.
 
 ## Not on the roadmap yet
 - **Interior views.** Clicking a building switches to a 3D view of its room with students in it:

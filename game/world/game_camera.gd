@@ -7,7 +7,7 @@ extends Camera3D
 # Beach's arch sits at a diagonal).
 const _DEFAULT_YAW_DEG := 315.0
 # shortcut: City's start zoom is measured from the video, not derived; replace if the game's rule is found.
-const _START_FOV_BY_MAP := {"city": 0.033}
+const _START_FOV_BY_MAP := {"city": 0.059}
 const _MIN_GODOT_FOV_DEG := 1.0
 const _MAX_GODOT_FOV_DEG := 179.0
 
@@ -15,9 +15,9 @@ const _MAX_GODOT_FOV_DEG := 179.0
 @export var distance := 2500.0  # estimate: at max zoom (0.09) about the 200 m school lot fills the view
 @export var fov_to_degrees_scale := 57.2958
 @export var min_fov := 0.009
-## Zoom on spawn, in scenario FOV units: the best image match to a gameplay video's spawn views
-## (Farmland 0.018, Beach 0.017). City, with its wider zoom range, starts wider; see _START_FOV_BY_MAP.
-@export var start_fov := 0.018
+## Zoom on spawn, in scenario FOV units: the best image match to gameplay videos' spawn views
+## (Farmland 0.032, Beach 0.030). City, with its wider zoom range, starts wider; see _START_FOV_BY_MAP.
+@export var start_fov := 0.032
 @export var max_fov := 0.09
 @export var zoom_step := 1.18
 @export var pan_speed := 0.9
@@ -44,6 +44,8 @@ var _dragging := false
 
 
 func _ready() -> void:
+	# Scenario FOVs are horizontal: a 4:3 and a 16:9 video of the same spawn view show the same width.
+	keep_aspect = Camera3D.KEEP_WIDTH
 	near = 1.0
 	far = maxf(far, distance + 1000.0)
 	zoom_fov = clampf(zoom_fov, min_fov, max_fov)
@@ -131,7 +133,7 @@ func pan_step(dir: Vector2, delta: float) -> void:
 	if dir == Vector2.ZERO or delta <= 0.0:
 		return
 	var move := dir.normalized() if dir.length() > 1.0 else dir
-	var speed := pan_speed * visible_height() * delta
+	var speed := pan_speed * visible_width() * delta
 	target += _horizontal_right() * (move.x * speed)
 	target += _horizontal_forward() * (move.y * speed)
 	_clamp_target()
@@ -150,13 +152,13 @@ func handle_input(event: InputEvent) -> void:
 			_dragging = mb.pressed
 	elif event is InputEventMouseMotion and _dragging:
 		var mm := event as InputEventMouseMotion
-		var vp_height := 600.0
+		var vp_width := 800.0
 		var vp := get_viewport()
 		if vp != null:
 			var rect := vp.get_visible_rect()
-			if rect.size.y > 0.0:
-				vp_height = rect.size.y
-		var units_per_px := (visible_height() / vp_height) * drag_pan_sensitivity
+			if rect.size.x > 0.0:
+				vp_width = rect.size.x
+		var units_per_px := (visible_width() / vp_width) * drag_pan_sensitivity
 		var pitch_sin := maxf(sin(deg_to_rad(clampf(pitch_deg, 5.0, 89.0))), 0.2)
 		target -= _horizontal_right() * (mm.relative.x * units_per_px)
 		target += _horizontal_forward() * (mm.relative.y * units_per_px / pitch_sin)
@@ -171,8 +173,8 @@ func handle_input(event: InputEvent) -> void:
 				rotate_right()
 
 
-## Returns the vertical world span visible at the look-at target for the current zoom FOV.
-func visible_height() -> float:
+## Returns the horizontal world span visible at the look-at target for the current zoom FOV.
+func visible_width() -> float:
 	var fov_deg := clampf(zoom_fov * fov_to_degrees_scale, 0.01, _MAX_GODOT_FOV_DEG)
 	return 2.0 * distance * tan(deg_to_rad(fov_deg) * 0.5)
 
