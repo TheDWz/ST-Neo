@@ -1,0 +1,104 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/viewer/viewer.gd" id="1_viewer"]
+[ext_resource type="Script" path="res://viewer/orbit_camera.gd" id="2_camera"]
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 1
+background_color = Color(0.28, 0.28, 0.3, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.65
+
+[node name="Viewer" type="HSplitContainer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+split_offset = 280
+script = ExtResource("1_viewer")
+
+[node name="Sidebar" type="VBoxContainer" parent="."]
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="FilterEdit" type="LineEdit" parent="Sidebar"]
+layout_mode = 2
+placeholder_text = "Filter models..."
+clear_button_enabled = true
+
+[node name="CatalogTree" type="Tree" parent="Sidebar"]
+layout_mode = 2
+size_flags_vertical = 3
+hide_root = true
+
+[node name="Tabs" type="TabContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+current_tab = 0
+
+[node name="Models" type="VBoxContainer" parent="Tabs"]
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/_tab_index = 0
+
+[node name="ViewportContainer" type="SubViewportContainer" parent="Tabs/Models"]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 3.0
+stretch = true
+
+[node name="Viewport" type="SubViewport" parent="Tabs/Models/ViewportContainer"]
+own_world_3d = true
+size = Vector2i(640, 420)
+render_target_update_mode = 4
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Tabs/Models/ViewportContainer/Viewport"]
+environment = SubResource("Environment_1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Tabs/Models/ViewportContainer/Viewport"]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 0, 0)
+light_energy = 0.85
+
+[node name="OrbitCamera" type="Camera3D" parent="Tabs/Models/ViewportContainer/Viewport"]
+fov = 45.0
+script = ExtResource("2_camera")
+
+[node name="ModelRoot" type="Node3D" parent="Tabs/Models/ViewportContainer/Viewport"]
+
+[node name="InfoRow" type="HBoxContainer" parent="Tabs/Models"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="MetaBox" type="VBoxContainer" parent="Tabs/Models/InfoRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 4
+
+[node name="TitleLabel" type="Label" parent="Tabs/Models/InfoRow/MetaBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Select a model"
+
+[node name="CostLabel" type="Label" parent="Tabs/Models/InfoRow/MetaBox"]
+visible = false
+layout_mode = 2
+
+[node name="SpriteRect" type="TextureRect" parent="Tabs/Models/InfoRow"]
+visible = false
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Parts" type="Tree" parent="Tabs/Models"]
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+size_flags_vertical = 3
+column_titles_visible = true
+hide_root = true

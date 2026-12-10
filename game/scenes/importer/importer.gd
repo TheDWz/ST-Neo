@@ -8,6 +8,7 @@ const _MAX_SHOWN_ERRORS := 20
 @onready var _choose_folder_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ChooseFolderButton
 @onready var _choose_image_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ChooseImageButton
 @onready var _import_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ImportButton
+@onready var _open_viewer_button: Button = $MarginContainer/VBoxContainer/SourceButtons/OpenViewerButton
 @onready var _path_label: Label = $MarginContainer/VBoxContainer/PathLabel
 @onready var _status_label: Label = $MarginContainer/VBoxContainer/StatusLabel
 @onready var _progress_box: VBoxContainer = $MarginContainer/VBoxContainer/ProgressBox
@@ -33,6 +34,7 @@ func _ready() -> void:
 	_choose_folder_button.pressed.connect(_on_choose_folder_pressed)
 	_choose_image_button.pressed.connect(_on_choose_image_pressed)
 	_import_button.pressed.connect(_on_import_pressed)
+	_open_viewer_button.pressed.connect(_on_open_viewer_pressed)
 	_cancel_button.pressed.connect(_on_cancel_pressed)
 	_folder_dialog.dir_selected.connect(_on_source_selected)
 	_image_dialog.file_selected.connect(_on_source_selected)
@@ -94,6 +96,7 @@ func _refresh_source_status() -> void:
 		_import_button.disabled = true
 		_import_button.text = "Import"
 		_status_label.visible = false
+		_open_viewer_button.visible = false
 		_already_imported = false
 		return
 	_already_imported = ImportJob.is_current(_source_path, _OUT_DIR)
@@ -102,9 +105,11 @@ func _refresh_source_status() -> void:
 		_status_label.text = "Already imported"
 		_status_label.visible = true
 		_import_button.text = "Import again"
+		_open_viewer_button.visible = true
 	else:
 		_status_label.visible = false
 		_import_button.text = "Import"
+		_open_viewer_button.visible = false
 
 
 func _on_import_pressed() -> void:
@@ -114,6 +119,7 @@ func _on_import_pressed() -> void:
 	_choose_folder_button.disabled = true
 	_choose_image_button.disabled = true
 	_import_button.disabled = true
+	_open_viewer_button.visible = false
 	_status_label.visible = false
 	_summary_label.visible = false
 	_errors_text.visible = false
@@ -192,3 +198,9 @@ func _on_import_finished(report: Dictionary) -> void:
 		_errors_text.visible = false
 
 	_refresh_source_status()
+	if errors_count == 0 and not bool(report.get("cancelled", false)):
+		_open_viewer_button.visible = true
+
+
+func _on_open_viewer_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/viewer/viewer.tscn")
