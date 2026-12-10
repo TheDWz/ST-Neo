@@ -37,6 +37,8 @@ One texture blob format is used both for the 160 loose `.tex` files and inside `
 |---|---|
 | `0x00` | signature `07 10 00 00 00 00` |
 | `0x06` | source file name (e.g. `barnFront.tga`), NUL-terminated |
+| `0x4B` | render state byte (interpreted, not proven): bit `0x10` no depth write / blended (water, decals, glows), `0x20` depth write, `0x08` alpha test |
+| `0x4C` | blend byte: bit `0x20` multiply (only the 4 terrain detail maps `bumpmap*Inverse*`, `DetailMapInvertb`), bit `0x10` additive (light beams, glows, lasers, `add.tga`); verified visually on the farmland lot against the tutorial screenshot |
 | `0x72` | marker `01 00 00 30` |
 | `0x76` | u32 width |
 | `0x7A` | u32 height |
@@ -116,10 +118,12 @@ parts (names such as `stuff_LOD1,pixels=300`, `JOINT_WHEEL`), which use the firs
     (*k* + 1) × u16, *K* keyframes.
 15. Flag `0x40000`: 4 × u32 counts, then that many u32, u32, u32 and u16.
 16. Flag `0x100000`: *N* × u32.
-17. Version ≥ 54: lightmap channels. u32 *c*, *c* × u32 "present" flags, then for each present channel a header of 7 u32s: (UV count *L*, *T*, 0, 8, 1.0f, 1.0f, ?). Then *L* × 2 f32 UVs (0–1), then *T* × 4 u16 (atlas page, UV a, UV b, UV c). The page indexes `_LtMap.mob`.
+17. Version ≥ 54: lightmap channels. u32 *c*, *c* × u32 "present" flags, then for each present channel a header of 7 u32s: (UV count *L*, *T*, 0, 8, 1.0f, 1.0f, ?). Then *L* × 2 f32 UVs (0–1), then *T* × 4 u16 (atlas page, UV a, UV b, UV c). The page indexes `_LtMap.mob`; terrains keep theirs in the scenario's `DataFiles/` folder. Lightmapped faces ignore the corner colour (`Art_Small_Exterior` and the Beach terrain store near-black colours there).
 18. Version ≥ 55: 8 × u32; if the last is non-zero, 88 bytes + *V* × u32.
 
 Flag `0x4000` (another sub-object) never occurs on the disc.
+
+`MULTITEXTURE_FLAG` (scene node 50001) is not terrain blending: it lists the frames of the animated flag texture (`AFlag01`…, materials 32 and 39–47 on Farmland).
 
 ### Hierarchy and scene nodes
 

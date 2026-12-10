@@ -15,6 +15,8 @@ const _FROM_GODOT_BASIS := Basis(
 )
 
 
+const BLEND_PREFIX := "st_blend_"
+
 static func _to_godot(v: Vector3) -> Vector3:
 	return Vector3(v.x, v.z, -v.y)
 
@@ -54,6 +56,14 @@ static func _make_material(mat_id: int, lm_page: int, textures: Array[Texture2D]
 	if mat_id >= 0 and mat_id < textures.size() and textures[mat_id] != null:
 		var tex := textures[mat_id]
 		mat.albedo_texture = tex
+		var blend: String = tex.get_meta("blend", "")
+		if not blend.is_empty():  # a layer drawn over what is below it: texture only, no lighting
+			mat.vertex_color_use_as_albedo = false
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_MUL if blend == "mul" else BaseMaterial3D.BLEND_MODE_ADD
+			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			mat.resource_name = BLEND_PREFIX + blend  # glTF has no mul/add blend: load_glb restores it by name (the exporter may append digits)
+			return mat
 		if _texture_has_alpha(tex, alpha_cache):
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			mat.alpha_scissor_threshold = 0.5
@@ -139,6 +149,7 @@ static func _build_array_mesh(m: Dictionary, textures: Array[Texture2D],
 
 	for key: Vector2i in groups:
 		var tris: Array = groups[key]
+		var lit := key.y >= 0 and key.y < lightmaps.size() and lightmaps[key.y] != null
 		var verts := PackedVector3Array()
 		var norms := PackedVector3Array()
 		var uv1s := PackedVector2Array()
@@ -156,7 +167,9 @@ static func _build_array_mesh(m: Dictionary, textures: Array[Texture2D],
 				var v_idx := indices[ci]
 				var uv_idx := corner_uv[ci]
 				var sm_idx := corner_smooth[ci] if has_smooth else t
-				var col := corner_color[ci]
+				# Lightmapped faces ignore the vertex colour: some meshes store near-black colours there
+				# (Art_Small_Exterior: every corner). glTF always multiplies COLOR_0, so write white.
+				var col := Color.WHITE if lit else corner_color[ci]
 				var lm_uv_idx := lm_corner_uv[ci] if has_lm else -1
 				var vkey := "%d:%d:%d:%d:%d" % [v_idx, uv_idx, sm_idx, col.to_rgba32(), lm_uv_idx]
 				var local_idx: int
@@ -227,6 +240,29 @@ static func build(meshes: Array[Dictionary], textures: Array[Texture2D],
 		var parent_node: Node3D = root if parent_idx < 0 else built[parent_idx]
 		parent_node.add_child(node)
 	return root
+
+
+## Loads a .glb written by save_glb, restoring what glTF cannot store. Null on failure.
+static func load_glb(path: String) -> Node3D:
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(path, state) != OK:
+		return null
+	var scene := doc.generate_scene(state) as Node3D
+	if scene == null:
+		return null
+	for mi in scene.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		for s in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(s) as BaseMaterial3D
+			if mat == null or not mat.resource_name.begins_with(BLEND_PREFIX):
+				continue
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_MUL if mat.resource_name.trim_prefix(BLEND_PREFIX).begins_with("mul") else BaseMaterial3D.BLEND_MODE_ADD
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.vertex_color_use_as_albedo = false
+	return scene
 
 
 ## Exports a Node3D scene to a .glb file using GLTFDocument.

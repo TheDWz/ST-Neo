@@ -140,12 +140,7 @@ func select_entry(entry: Dictionary) -> bool:
 	if glb_path.is_empty() or not FileAccess.file_exists(glb_path):
 		return false
 
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	var err := doc.append_from_file(glb_path, state)
-	if err != OK:
-		return false
-	var scene := doc.generate_scene(state)
+	var scene := MeshBuilder.load_glb(glb_path)
 	if scene == null:
 		return false
 

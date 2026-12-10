@@ -655,3 +655,23 @@ func test_hierarchy_global_transforms() -> void:
 					rel, i, diff, str(actual_xf), str(expected_xf)
 				])
 		scene.free()
+
+
+func test_terrain_detail_layer_multiplies() -> void:
+	var imp := OS.get_environment("ST_IMPORT")
+	if imp.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var scene := MeshBuilder.load_glb(imp.path_join("terrain/farmland/terrain.glb"))
+	check(scene != null, "farmland terrain loads")
+	if scene == null:
+		return
+	var mul := 0
+	for mi in scene.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		for s in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(s) as BaseMaterial3D
+			if mat != null and mat.blend_mode == BaseMaterial3D.BLEND_MODE_MUL:
+				mul += 1
+	check(mul > 0, "the detail map is restored as a multiply layer")
+	scene.free()

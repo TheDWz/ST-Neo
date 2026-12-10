@@ -124,3 +124,14 @@ func test_all_textures_match_manifest() -> void:
 	check_eq(counts["PAL8"], 351, "PAL8 rows")
 	check_eq(counts["BGRA8"], 160, "BGRA8 rows")
 	print("TexDecoder decoded %d textures in %d ms" % [rows.size(), usec / 1000])
+
+
+func test_blend_mode_from_state_byte() -> void:
+	var b := PackedByteArray()
+	b.resize(0x80)
+	check_eq(TexDecoder.blend_mode(b), "", "plain texture")
+	b[0x4C] = 0x20
+	check_eq(TexDecoder.blend_mode(b), "mul", "detail map")
+	b[0x4C] = 0x10
+	check_eq(TexDecoder.blend_mode(b), "add", "glow")
+	check_eq(TexDecoder.blend_mode(PackedByteArray([1, 2])), "", "short blob")

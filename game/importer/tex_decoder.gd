@@ -127,6 +127,19 @@ static func decode_payload(bytes: PackedByteArray) -> Dictionary:
 	return result
 
 
+## Blend mode from the header's state byte at 0x4C: "mul" (bit 0x20: only the terrain detail maps carry
+## it), "add" (bit 0x10: glows, light beams, lasers) or "" for the normal alpha/opaque path.
+static func blend_mode(bytes: PackedByteArray) -> String:
+	if bytes.size() <= 0x4C:
+		return ""
+	var state := bytes[0x4C]
+	if state & 0x20:
+		return "mul"
+	if state & 0x10:
+		return "add"
+	return ""
+
+
 ## Returns mip 0 as an image (RGBA8 for BGRA8/PAL8, the raw blocks for DXT3), or null on failure.
 static func decode(bytes: PackedByteArray) -> Image:
 	var info := decode_payload(bytes)

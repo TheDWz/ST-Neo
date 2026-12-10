@@ -3,7 +3,7 @@ extends RefCounted
 ## Imports School Tycoon assets from a disc image, disc folder, or installed copy into user://import/.
 ## Runs synchronously in run() using WorkerThreadPool for parallel conversion.
 
-const IMPORTER_VERSION := 2
+const IMPORTER_VERSION := 3
 
 const _COPY_EXTS := {"wav": true, "tga": true, "jpg": true, "ogg": true}
 const _KV_EXTS := {"ini": true, "psys": true, "sndt": true}
@@ -291,15 +291,23 @@ func _mesh_prep_worker(worker_idx: int) -> void:
 				var lib_name := String(meshes[0]["library"]).get_file().to_lower()
 				var tex_imgs: Array[Image] = []
 				var lm_imgs: Array[Image] = []
+				var blends: Array = []
 				if not lib_name.is_empty():
 					tex_imgs = _load_mob_images(out_dir.path_join(lib_name))
+					var blend_path := out_dir.path_join(lib_name).path_join("blend.json")
+					if FileAccess.file_exists(blend_path):
+						var bj = JSON.parse_string(FileAccess.get_file_as_string(blend_path))
+						blends = bj if bj is Array else []
 					var suffix_idx := lib_name.rfind("_materials.mob")
 					if suffix_idx >= 0:
 						var ltmap_name := lib_name.substr(0, suffix_idx) + "_ltmap.mob"
 						lm_imgs = _load_mob_images(out_dir.path_join(ltmap_name))
+						if lm_imgs.is_empty():  # terrain keeps its lightmap in the scenario's DataFiles folder
+							lm_imgs = _load_mob_images(out_dir.path_join("datafiles").path_join(ltmap_name))
 				_mesh_prep[i] = {
 					"meshes": meshes,
 					"tex_imgs": tex_imgs,
+					"blends": blends,
 					"lm_imgs": lm_imgs,
 				}
 		i += _worker_count
@@ -318,6 +326,9 @@ func _finish_mesh(prep: Dictionary, out_path: String) -> String:
 	textures.resize(tex_imgs.size())
 	for i in tex_imgs.size():
 		textures[i] = ImageTexture.create_from_image(tex_imgs[i]) if tex_imgs[i] != null else null
+		var blends: Array = prep.get("blends", [])
+		if textures[i] != null and i < blends.size() and not String(blends[i]).is_empty():
+			textures[i].set_meta("blend", blends[i])  # read by MeshBuilder._make_material
 
 	var lightmaps: Array[Texture2D] = []
 	lightmaps.resize(lm_imgs.size())
@@ -425,8 +436,10 @@ func _import_mob(bytes: PackedByteArray, out_dir: String) -> String:
 		return "MobReader failed"
 	var pngs: Array[PackedByteArray] = []
 	pngs.resize(entries.size())
+	var blends: Array[String] = []
 	for i in entries.size():
 		var blob: PackedByteArray = entries[i]["blob"]
+		blends.append(TexDecoder.blend_mode(blob))
 		var img := TexDecoder.decode(blob)
 		if img == null:
 			return "TexDecoder failed at entry %d" % i
@@ -444,7 +457,7 @@ func _import_mob(bytes: PackedByteArray, out_dir: String) -> String:
 		var werr := _write_bytes_raw(out_dir.path_join("%d.png" % i), pngs[i])
 		if not werr.is_empty():
 			return werr
-	return ""
+	return _write_bytes_raw(out_dir.path_join("blend.json"), JSON.stringify(blends).to_utf8_buffer())
 
 
 func _import_kv(bytes: PackedByteArray, out_path: String) -> String:
