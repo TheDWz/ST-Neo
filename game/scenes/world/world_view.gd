@@ -113,6 +113,8 @@ func step(real_delta: float) -> void:
 			_sim.advance(game_dt)
 		if _crowd != null:
 			_crowd.advance(game_dt)
+	if is_interior_open():
+		_interior_view.sync_occupants(game_dt)
 	_refresh_hud()
 
 
@@ -308,6 +310,8 @@ func open_interior(building_id: int) -> bool:
 	var title := _building_display_name(def)
 	if not _interior_view.open_building(_resolved_import_dir, def, title):
 		return false
+	if _sim != null:
+		_interior_view.bind_sim(_resolved_import_dir, _sim, building_id, _crowd)
 	_interior_building_id = building_id
 	_build_panel.visible = false
 	_viewport_container.visible = false
@@ -1083,11 +1087,15 @@ func _on_staff_fire_requested(member: Person) -> void:
 
 
 func _on_people_changed(_student: Person) -> void:
+	if is_interior_open():
+		_interior_view.sync_occupants(0.0)
 	_refresh_hud(true)
 
 
 func _on_staff_changed(_member: Person) -> void:
 	_staff_panel.refresh_hired()
+	if is_interior_open():
+		_interior_view.sync_occupants(0.0)
 	_refresh_hud(true)
 
 
@@ -1116,6 +1124,8 @@ func _on_disaster_ended(_kind: String) -> void:
 
 
 func _on_buildings_changed(_id: int) -> void:
+	if is_interior_open():
+		_interior_view.sync_occupants(0.0)
 	_refresh_hud(true)
 
 

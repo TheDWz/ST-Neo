@@ -188,6 +188,39 @@ func duplicate_model_for(type: PersonType) -> Node3D:
 	return tmpl.duplicate() as Node3D if tmpl != null else null
 
 
+## Loads and caches a character model template in `cache` (glb path -> Node3D) and returns a
+## duplicate for `type`, or null if missing. Shared by Crowd and InteriorOccupants.
+static func duplicate_model_from_cache(import_dir: String, type: PersonType, cache: Dictionary) -> Node3D:
+	if type == null or import_dir.is_empty():
+		return null
+	var glb := PeopleCatalog.glb_path(import_dir, type)
+	if glb.is_empty():
+		return null
+	var tmpl: Node3D = null
+	if cache.has(glb):
+		tmpl = cache[glb] as Node3D
+	elif FileAccess.file_exists(glb):
+		tmpl = MeshBuilder.load_glb(glb)
+		cache[glb] = tmpl
+	else:
+		cache[glb] = null
+	return tmpl.duplicate() as Node3D if tmpl != null else null
+
+
+## Frees all cached template Node3D instances stored in `cache` and clears the dictionary.
+static func free_template_cache(cache: Dictionary) -> void:
+	for key in cache:
+		var tmpl: Variant = cache[key]
+		if tmpl is Node and is_instance_valid(tmpl):
+			(tmpl as Node).free()
+	cache.clear()
+
+
+## Returns the loaded ActionPointDef map (lower-case ini path -> ActionPointDef).
+func get_action_point_defs() -> Dictionary:
+	return _ap_defs
+
+
 func _on_enrolled(student: Person) -> void:
 	if _views.has(student) or _world == null or _session == null:
 		return
@@ -1011,11 +1044,7 @@ func _template_for(glb_path: String) -> Node3D:
 
 
 func _free_templates() -> void:
-	for key in _templates:
-		var tmpl: Variant = _templates[key]
-		if tmpl is Node and is_instance_valid(tmpl):
-			(tmpl as Node).free()
-	_templates.clear()
+	free_template_cache(_templates)
 
 
 ## Loads the original game's sad emoticon from <import_dir>/textures/emoticon/emoticon_sad.png.

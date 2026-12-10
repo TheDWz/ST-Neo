@@ -44,6 +44,8 @@ var _room_scene: Node3D = null
 var _room_aabb := AABB()
 var _cameras: Array[Dictionary] = []
 var _action_points: Array[Dictionary] = []
+var _named_points: Dictionary = {}
+var _occupants := InteriorOccupants.new()
 var _camera_index := 0
 var _base_fov := _DEFAULT_VFOV_DEG
 var _zoom_mult := 1.0
@@ -169,6 +171,11 @@ static func default_visible(node_name: String) -> bool:
 	return true
 
 
+## Applies default_visible() recursively to all Node3D descendants of `root`.
+static func apply_default_visibility(root: Node) -> void:
+	_apply_default_visibility(root, true)
+
+
 ## Opens `def`'s interior (or outdoor ride/field) from `import_dir`. Returns false on failure.
 func open_building(import_dir: String, def: BuildingDef, display_name: String = "") -> bool:
 	var glb := mesh_path_for(import_dir, def)
@@ -207,6 +214,7 @@ func open_glb(glb_path: String, title: String = "", outdoor: bool = false) -> bo
 	_cameras = read_cameras(nodes_path)
 	if FileAccess.file_exists(nodes_path):
 		_action_points = ActionPointDef.points_in(nodes_path)
+		_named_points = InteriorOccupants.read_named_points(nodes_path)
 	if _cameras.is_empty():
 		_cameras = [_build_fallback_camera(_room_aabb)]
 
@@ -218,6 +226,7 @@ func open_glb(glb_path: String, title: String = "", outdoor: bool = false) -> bo
 
 ## Unloads the active room and clears occupants, cameras, and action points.
 func clear() -> void:
+	_occupants.clear()
 	clear_occupants()
 	if _room_scene != null:
 		if is_instance_valid(_room_scene):
@@ -229,6 +238,7 @@ func clear() -> void:
 	_room_aabb = AABB()
 	_cameras.clear()
 	_action_points.clear()
+	_named_points.clear()
 	_camera_index = 0
 	_base_fov = _DEFAULT_VFOV_DEG
 	_zoom_mult = 1.0
@@ -239,11 +249,51 @@ func clear() -> void:
 
 ## Removes and frees all occupant nodes placed under the occupants root.
 func clear_occupants() -> void:
+	_occupants.clear_occupants()
 	if _occupants_root == null or not is_instance_valid(_occupants_root):
 		return
 	for child in _occupants_root.get_children():
 		_occupants_root.remove_child(child)
 		child.free()
+
+
+## Connects the open interior to `sim` for placed `building_id` and populates its current occupants.
+## Reuses `crowd`'s cached character models and action-point definitions when provided.
+func bind_sim(import_dir: String, sim: SchoolSim, building_id: int,
+		crowd: Crowd = null, seed_value: int = 1) -> void:
+	_bind()
+	clear_occupants()
+	if sim == null or building_id <= 0:
+		_occupants.clear()
+		return
+	_occupants.setup(import_dir, sim, building_id, _current_def, _occupants_root,
+			_action_points, _named_points, crowd, seed_value)
+	_occupants.sync(0.0)
+
+
+## Disconnects from SchoolSim and removes live occupants.
+func unbind_sim() -> void:
+	_occupants.clear()
+	clear_occupants()
+
+
+## Syncs live occupants with SchoolSim and advances animations/wandering by `game_dt` game seconds.
+func sync_occupants(game_dt: float = 0.0) -> void:
+	_occupants.sync(game_dt)
+
+
+## Returns metadata for every live occupant managed from SchoolSim.
+func get_occupant_entries() -> Array[Dictionary]:
+	return _occupants.get_entries()
+
+
+## Returns the number of occupants currently inside the room.
+func get_occupant_count() -> int:
+	if _occupants.is_bound():
+		return _occupants.get_count()
+	if _occupants_root == null or not is_instance_valid(_occupants_root):
+		return 0
+	return _occupants_root.get_child_count()
 
 
 ## Part 2 hook: places occupant Node3D instances at mesh-space transforms (or action point dicts).
