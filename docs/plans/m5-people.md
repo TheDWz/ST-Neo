@@ -163,3 +163,7 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
 - **Churn from athletics:** with no gym, athletics runs out first, so students start dropping out from
   about Day 6 and new ones arrive the next morning to refill the seats.
 - **Days with no students** pay no income but still charge salaries and running costs.
+- **A worn-out classroom also stops enrolment:** left running to Day 151, the school had 0 students from
+  some point on while salaries kept going, until money went negative.
+- **Bankruptcy:** at negative money the game shows "Bankrupt! 3 days left until you lose your school",
+  advising to fire staff or sell buildings. What happens after the 3 days is not observed yet (M7).
