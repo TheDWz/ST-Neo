@@ -23,6 +23,8 @@ const _FALLBACK_PITCH_DEG := 35.0
 const _FALLBACK_MARGIN := 1.12
 const _OUTDOOR_CAMERA_GROUPS: PackedStringArray = ["entertainment", "athletic"]
 
+var _margin: MarginContainer = null
+var _top_bar: HBoxContainer = null
 var _back_button: Button = null
 var _title_label: Label = null
 var _prev_cam_button: Button = null
@@ -39,6 +41,7 @@ var _room_root: Node3D = null
 var _occupants_root: Node3D = null
 
 var _bound := false
+var _compact := false
 var _current_def: BuildingDef = null
 var _room_scene: Node3D = null
 var _room_aabb := AABB()
@@ -220,6 +223,7 @@ func open_glb(glb_path: String, title: String = "", outdoor: bool = false) -> bo
 
 	_configure_environment(outdoor)
 	_title_label.text = title if not title.is_empty() else glb_path.get_file().get_basename()
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	select_camera(0)
 	return true
 
@@ -245,6 +249,8 @@ func clear() -> void:
 	if _bound:
 		_title_label.text = ""
 		_update_camera_controls()
+		if _viewport != null and is_instance_valid(_viewport):
+			_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 ## Removes and frees all occupant nodes placed under the occupants root.
@@ -369,6 +375,23 @@ func zoom_out() -> void:
 	_apply_zoom()
 
 
+## Enables or disables compact preview mode (hides the top bar and outer margins for info panel previews).
+func set_compact_mode(enabled: bool) -> void:
+	_bind()
+	_compact = enabled
+	_top_bar.visible = not enabled
+	var pad := 0 if enabled else 8
+	_margin.add_theme_constant_override("margin_left", pad)
+	_margin.add_theme_constant_override("margin_top", pad)
+	_margin.add_theme_constant_override("margin_right", pad)
+	_margin.add_theme_constant_override("margin_bottom", pad)
+
+
+## Returns true when rendered in compact info-panel preview mode.
+func is_compact_mode() -> bool:
+	return _compact
+
+
 ## Returns the currently open BuildingDef, or null if opened directly via open_glb().
 func get_building_def() -> BuildingDef:
 	return _current_def
@@ -430,6 +453,8 @@ func _bind() -> void:
 	if _bound:
 		return
 	_bound = true
+	_margin = $MarginContainer
+	_top_bar = $MarginContainer/VBoxContainer/TopBar
 	_back_button = $MarginContainer/VBoxContainer/TopBar/BackButton
 	_title_label = $MarginContainer/VBoxContainer/TopBar/TitleLabel
 	_prev_cam_button = $MarginContainer/VBoxContainer/TopBar/PrevCameraButton
@@ -452,6 +477,8 @@ func _bind() -> void:
 	_zoom_out_button.pressed.connect(zoom_out)
 	_viewport_container.gui_input.connect(_on_viewport_gui_input)
 	_update_camera_controls()
+	if _room_scene == null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 func _on_back_pressed() -> void:
@@ -459,6 +486,8 @@ func _on_back_pressed() -> void:
 
 
 func _on_viewport_gui_input(event: InputEvent) -> void:
+	if _compact:
+		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:

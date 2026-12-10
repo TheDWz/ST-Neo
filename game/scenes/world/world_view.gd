@@ -30,6 +30,9 @@ var _build_panel: BuildPanel = null
 var _right_panel: VBoxContainer = null
 var _building_info_panel: PanelContainer = null
 var _building_name_label: Label = null
+var _building_preview_interior: InteriorView = null
+var _building_expand_button: Button = null
+var _building_no_peeking_card: PanelContainer = null
 var _building_inside_button: Button = null
 var _building_close_button: Button = null
 var _report_card_panel: ReportCardPanel = null
@@ -90,6 +93,10 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_clear_hire_ghost()
+		if _building_preview_interior != null and is_instance_valid(_building_preview_interior):
+			_building_preview_interior.clear()
+		if _interior_view != null and is_instance_valid(_interior_view):
+			_interior_view.clear()
 		if _crowd != null and is_instance_valid(_crowd):
 			_crowd.clear()
 
@@ -115,6 +122,8 @@ func step(real_delta: float) -> void:
 			_crowd.advance(game_dt)
 	if is_interior_open():
 		_interior_view.sync_occupants(game_dt)
+	elif is_preview_interior_active():
+		_building_preview_interior.sync_occupants(game_dt)
 	_refresh_hud()
 
 
@@ -237,6 +246,24 @@ func get_interior_view() -> InteriorView:
 	return _interior_view
 
 
+## Returns the compact InteriorView used for the live preview inside the building info panel.
+func get_preview_interior_view() -> InteriorView:
+	_bind()
+	return _building_preview_interior
+
+
+## Returns true while the building info panel's live interior preview is visible and open.
+func is_preview_interior_active() -> bool:
+	return _selected_building_id > 0 and _building_info_panel != null and _building_info_panel.visible \
+			and _building_preview_interior != null and _building_preview_interior.visible
+
+
+## Returns true while the building info panel is showing the "No peeking" card.
+func is_no_peeking_visible() -> bool:
+	return _selected_building_id > 0 and _building_info_panel != null and _building_info_panel.visible \
+			and _building_no_peeking_card != null and _building_no_peeking_card.visible
+
+
 ## Returns true while a building's interior view is open.
 func is_interior_open() -> bool:
 	return _interior_building_id > 0 and _interior_view != null and _interior_view.visible
@@ -266,6 +293,16 @@ func select_building(building_id: int) -> bool:
 	_selected_building_id = building_id
 	_building_name_label.text = _building_display_name(def)
 	var can_enter := InteriorView.has_interior(_resolved_import_dir, def)
+	var preview_ok := false
+	if can_enter:
+		preview_ok = _building_preview_interior.open_building(_resolved_import_dir, def, _building_name_label.text)
+		if preview_ok and _sim != null:
+			_building_preview_interior.bind_sim(_resolved_import_dir, _sim, building_id, _crowd)
+	else:
+		_building_preview_interior.clear()
+	_building_preview_interior.visible = preview_ok
+	_building_expand_button.visible = preview_ok
+	_building_no_peeking_card.visible = not preview_ok
 	_building_inside_button.visible = can_enter
 	_building_inside_button.disabled = not can_enter
 	_building_info_panel.visible = true
@@ -292,6 +329,10 @@ func select_building_at(p: Vector3) -> int:
 func clear_building_selection() -> void:
 	_bind()
 	_selected_building_id = 0
+	_building_preview_interior.clear()
+	_building_preview_interior.visible = false
+	_building_expand_button.visible = false
+	_building_no_peeking_card.visible = false
 	_building_info_panel.visible = false
 	_sync_right_panel()
 
@@ -675,6 +716,9 @@ func _bind() -> void:
 	_right_panel = $MarginContainer/VBoxContainer/Content/RightPanel
 	_building_info_panel = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel
 	_building_name_label = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/NameLabel
+	_building_preview_interior = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/PreviewInterior
+	_building_expand_button = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/ExpandButton
+	_building_no_peeking_card = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/NoPeekingCard
 	_building_inside_button = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons/InsideButton
 	_building_close_button = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons/CloseButton
 	_report_card_panel = $MarginContainer/VBoxContainer/Content/RightPanel/ReportCardPanel
@@ -687,6 +731,7 @@ func _bind() -> void:
 
 	_camera.accept_unhandled_keys = false
 	_camera.pan_input_active = false
+	_building_preview_interior.set_compact_mode(true)
 
 	_level_select.item_selected.connect(_on_level_selected)
 	_zoom_in_button.pressed.connect(_on_zoom_in_pressed)
@@ -705,6 +750,7 @@ func _bind() -> void:
 	_viewport_container.mouse_entered.connect(_on_viewport_mouse_entered)
 	_viewport_container.mouse_exited.connect(_on_viewport_mouse_exited)
 	_viewport_container.gui_input.connect(_on_viewport_gui_input)
+	_building_expand_button.pressed.connect(_on_building_inside_pressed)
 	_building_inside_button.pressed.connect(_on_building_inside_pressed)
 	_building_close_button.pressed.connect(clear_building_selection)
 	_interior_view.closed.connect(close_interior)
@@ -1089,6 +1135,8 @@ func _on_staff_fire_requested(member: Person) -> void:
 func _on_people_changed(_student: Person) -> void:
 	if is_interior_open():
 		_interior_view.sync_occupants(0.0)
+	elif is_preview_interior_active():
+		_building_preview_interior.sync_occupants(0.0)
 	_refresh_hud(true)
 
 
@@ -1096,6 +1144,8 @@ func _on_staff_changed(_member: Person) -> void:
 	_staff_panel.refresh_hired()
 	if is_interior_open():
 		_interior_view.sync_occupants(0.0)
+	elif is_preview_interior_active():
+		_building_preview_interior.sync_occupants(0.0)
 	_refresh_hud(true)
 
 
@@ -1126,6 +1176,8 @@ func _on_disaster_ended(_kind: String) -> void:
 func _on_buildings_changed(_id: int) -> void:
 	if is_interior_open():
 		_interior_view.sync_occupants(0.0)
+	elif is_preview_interior_active():
+		_building_preview_interior.sync_occupants(0.0)
 	_refresh_hud(true)
 
 
