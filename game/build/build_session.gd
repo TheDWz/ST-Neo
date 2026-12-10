@@ -158,6 +158,11 @@ func building_at(cell: Vector2i) -> int:
 	return s if _placed.has(s) else 0
 
 
+## The Node3D of placed building `id`, or null.
+func node_of(id: int) -> Node3D:
+	return _placed[id]["node"] if _placed.has(id) else null
+
+
 ## Game seconds since building `id` was placed.
 func age_of(id: int) -> float:
 	return clock.total_seconds - float(_placed[id]["built_at"]) if _placed.has(id) else 0.0

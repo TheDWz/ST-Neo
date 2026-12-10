@@ -80,8 +80,7 @@ func entrance_cell(id: int) -> Vector2i:
 	var def := _session.def_of(id)
 	if def == null:
 		return _NO_CELL
-	var entry: Dictionary = _session._placed[id]
-	var node := entry.get("node") as Node3D
+	var node := _session.node_of(id)
 	if node == null:
 		return _NO_CELL
 	var xf: Variant = _entrance_transform(def)
@@ -150,7 +149,7 @@ func _entrance_transform(def: BuildingDef) -> Variant:
 	if _def_entrances.has(def.mesh_exterior):
 		return _def_entrances[def.mesh_exterior]
 	var xf: Variant = null
-	var glb := BuildingCatalog.glb_path(_session._import_dir, def.mesh_exterior)
+	var glb := BuildingCatalog.glb_path(_session.import_dir, def.mesh_exterior)
 	if not glb.is_empty():
 		var nodes_path := glb.get_basename() + ".nodes.json"
 		if FileAccess.file_exists(nodes_path):
