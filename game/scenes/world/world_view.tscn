@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://world/world.gd" id="2_world"]
 [ext_resource type="Script" path="res://world/game_camera.gd" id="3_camera"]
 [ext_resource type="Script" path="res://scenes/world/build_panel.gd" id="4_build_panel"]
+[ext_resource type="Script" path="res://scenes/world/report_card_panel.gd" id="5_report_card_panel"]
+[ext_resource type="Script" path="res://scenes/world/staff_panel.gd" id="6_staff_panel"]
 
 [node name="WorldView" type="Control"]
 layout_mode = 3
@@ -74,6 +76,16 @@ custom_minimum_size = Vector2(70, 0)
 layout_mode = 2
 text = "Day 0"
 
+[node name="StudentsLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar"]
+custom_minimum_size = Vector2(95, 0)
+layout_mode = 2
+text = "Students: 0"
+
+[node name="StarsLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar"]
+custom_minimum_size = Vector2(85, 0)
+layout_mode = 2
+text = "Stars 0.00"
+
 [node name="SpeedPauseButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
 layout_mode = 2
 toggle_mode = true
@@ -94,6 +106,20 @@ text = "2x"
 layout_mode = 2
 toggle_mode = true
 text = "4x"
+
+[node name="HudSpacer" type="Control" parent="MarginContainer/VBoxContainer/HudBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="StaffButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+layout_mode = 2
+toggle_mode = true
+text = "Staff"
+
+[node name="ReportCardButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+layout_mode = 2
+toggle_mode = true
+text = "Report Card"
 
 [node name="Content" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -123,3 +149,20 @@ script = ExtResource("2_world")
 [node name="GameCamera" type="Camera3D" parent="MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport"]
 current = true
 script = ExtResource("3_camera")
+
+[node name="RightPanel" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content"]
+visible = false
+custom_minimum_size = Vector2(250, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ReportCardPanel" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel"]
+visible = false
+layout_mode = 2
+script = ExtResource("5_report_card_panel")
+
+[node name="StaffPanel" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("6_staff_panel")

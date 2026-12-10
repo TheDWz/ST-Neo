@@ -18,9 +18,16 @@ var _rotate_right_button: Button = null
 var _status_label: Label = null
 var _money_label: Label = null
 var _day_label: Label = null
+var _students_label: Label = null
+var _stars_label: Label = null
+var _staff_button: Button = null
+var _report_card_button: Button = null
 var _speed_buttons: Dictionary = {}  # speed (int) -> Button
 var _speed_group: ButtonGroup = null
 var _build_panel: BuildPanel = null
+var _right_panel: VBoxContainer = null
+var _report_card_panel: ReportCardPanel = null
+var _staff_panel: StaffPanel = null
 var _viewport_container: SubViewportContainer = null
 var _viewport: SubViewport = null
 var _world: World = null
@@ -33,6 +40,9 @@ var _levels: Array[Dictionary] = []
 var _hovered := false
 
 var _session: BuildSession = null
+var _sim: SchoolSim = null
+var _nav: NavGrid = null
+var _crowd: Crowd = null
 var _placing_def: BuildingDef = null
 var _ghost: Node3D = null
 var _ghost_mat: StandardMaterial3D = null
@@ -40,6 +50,9 @@ var _ghost_rot := 0
 var _ghost_cell := Vector2i.ZERO
 var _has_ghost_point := false
 var _last_ground_point := Vector3.ZERO
+var _hiring_candidate: Person = null
+var _hire_ghost: Node3D = null
+var _hire_ghost_mat: StandardMaterial3D = null
 var _bulldozing := false
 var _paint_kind := ""
 var _paint_style := 0
@@ -50,6 +63,8 @@ var _stroke_tiles := 0
 var _stroke_cost := 0
 var _stroke_refusal := ""
 var _last_day := -1
+var _last_students := -1
+var _last_stars_text := ""
 
 
 func _ready() -> void:
@@ -63,12 +78,33 @@ func _ready() -> void:
 		set_import_dir(import_dir)
 
 
-func _process(_delta: float) -> void:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_clear_hire_ghost()
+		if _crowd != null and is_instance_valid(_crowd):
+			_crowd.clear()
+
+
+func _process(delta: float) -> void:
 	if _camera != null:
 		_camera.pan_input_active = is_visible_in_tree() and _is_view_hovered() and not _is_text_focused()
-	if _session != null and _session.clock.day != _last_day:
-		_last_day = _session.clock.day
-		_day_label.text = "Day %d" % _last_day
+	step(delta)
+
+
+## Advances the clock, SchoolSim, Crowd, and HUD by `real_delta` real seconds (scaled by speed).
+func step(real_delta: float) -> void:
+	_bind()
+	if _session == null:
+		return
+	var prev_total := _session.clock.total_seconds
+	_session.clock.advance(real_delta)
+	var game_dt := _session.clock.total_seconds - prev_total
+	if game_dt > 0.0:
+		if _sim != null:
+			_sim.advance(game_dt)
+		if _crowd != null:
+			_crowd.advance(game_dt)
+	_refresh_hud()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -77,6 +113,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
+			if _hiring_candidate != null:
+				cancel_hire()
+				get_viewport().set_input_as_handled()
+				return
 			if not _paint_kind.is_empty():
 				end_paint()
 				get_viewport().set_input_as_handled()
@@ -141,6 +181,136 @@ func get_build_session() -> BuildSession:
 	return _session
 
 
+## Returns the active SchoolSim for the loaded level, or null if no level is loaded.
+func get_school_sim() -> SchoolSim:
+	_bind()
+	return _sim
+
+
+## Returns the active NavGrid for the loaded level, or null if no level is loaded.
+func get_nav_grid() -> NavGrid:
+	_bind()
+	return _nav
+
+
+## Returns the active Crowd node under World, or null if no level is loaded.
+func get_crowd() -> Crowd:
+	_bind()
+	return _crowd
+
+
+## Shows or hides the Staff hiring/management panel and syncs its HUD toggle button.
+func set_staff_panel_visible(show_panel: bool) -> void:
+	_bind()
+	_staff_panel.visible = show_panel
+	_staff_button.set_pressed_no_signal(show_panel)
+	_sync_right_panel()
+
+
+## Shows or hides the Report Card panel and syncs its HUD toggle button.
+func set_report_card_visible(show_panel: bool) -> void:
+	_bind()
+	_report_card_panel.visible = show_panel
+	_report_card_button.set_pressed_no_signal(show_panel)
+	if show_panel and _sim != null:
+		_report_card_panel.update_from_sim(_sim)
+	_sync_right_panel()
+
+
+## Enters drop-to-hire mode for `candidate`, adding a translucent ghost under the World.
+func begin_hire(candidate: Person) -> bool:
+	_bind()
+	if _session == null or _sim == null or _crowd == null or candidate == null or candidate.type == null:
+		return false
+	_clear_ghost()
+	_clear_paint()
+	_clear_hire_ghost()
+	_bulldozing = false
+	_build_panel.set_bulldoze_pressed(false)
+	_build_panel.clear_selection()
+
+	var ghost := _crowd.duplicate_model_for(candidate.type)
+	if ghost == null:
+		ghost = Node3D.new()
+		var mi := MeshInstance3D.new()
+		var cap := CapsuleMesh.new()
+		cap.radius = 0.25
+		cap.height = 1.6
+		mi.mesh = cap
+		mi.position = Vector3(0.0, 0.8, 0.0)
+		ghost.add_child(mi)
+	else:
+		_pose_ghost_idle(ghost)
+
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = _GHOST_OK_COLOR
+	_apply_ghost_material(ghost, mat)
+
+	ghost.name = "HireGhost"
+	_world.add_child(ghost)
+	_hiring_candidate = candidate
+	_hire_ghost = ghost
+	_hire_ghost_mat = mat
+
+	var mid := _session.grid.corner_of(_session.grid.size / 2)
+	set_hire_ground_point(Vector3(mid.x, _world.start_point().y, mid.y))
+	var label_name := candidate.name if not candidate.name.is_empty() else candidate.type.type
+	_status_label.text = "Drop %s (right-click to cancel)" % label_name
+	return true
+
+
+## Snaps the active hire ghost to the cell under `p` and tints it green/red by walkability.
+func set_hire_ground_point(p: Vector3) -> void:
+	_bind()
+	if _session == null or _hiring_candidate == null or _hire_ghost == null:
+		return
+	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
+	var centre := _session.grid.corner_of(cell) + Vector2(0.5, 0.5)
+	_hire_ghost.position = Vector3(centre.x, _world.start_point().y, centre.y)
+	var walkable := _session.grid.in_bounds(cell) and _session.grid.state(cell) == LotGrid.FREE
+	if _hire_ghost_mat != null:
+		_hire_ghost_mat.albedo_color = _GHOST_OK_COLOR if walkable else _GHOST_BAD_COLOR
+
+
+## Drops the active hire candidate on `p` if its cell is walkable. Returns true on success.
+func confirm_hire_at(p: Vector3) -> bool:
+	_bind()
+	if _session == null or _sim == null or _crowd == null or _hiring_candidate == null:
+		return false
+	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
+	if not _session.grid.in_bounds(cell) or _session.grid.state(cell) != LotGrid.FREE:
+		_status_label.text = "blocked"
+		return false
+	var candidate := _hiring_candidate
+	var centre := _session.grid.corner_of(cell) + Vector2(0.5, 0.5)
+	_crowd.set_next_hire_position(centre)
+	_clear_hire_ghost()
+	_sim.hire(candidate)
+	var label_name := candidate.name if not candidate.name.is_empty() else (candidate.type.type if candidate.type != null else "Staff")
+	_status_label.text = "Hired %s" % label_name
+	return true
+
+
+## Cancels drop-to-hire mode and frees the hire ghost.
+func cancel_hire() -> void:
+	_bind()
+	_clear_hire_ghost()
+	_status_label.text = ""
+
+
+## Fires `member` from SchoolSim and removes their on-screen node.
+func fire_staff(member: Person) -> bool:
+	_bind()
+	if _sim == null or member == null or not _sim.staff.has(member):
+		return false
+	var label_name := member.name if not member.name.is_empty() else (member.type.type if member.type != null else "Staff")
+	_sim.fire(member)
+	_status_label.text = "Fired %s" % label_name
+	return true
+
+
 ## Starts placing `def_id`, adding a translucent tinted ghost under the World.
 func begin_placement(def_id: String) -> bool:
 	_bind()
@@ -158,6 +328,7 @@ func begin_placement(def_id: String) -> bool:
 
 	_clear_ghost()
 	_clear_paint()
+	_clear_hire_ghost()
 	_bulldozing = false
 	_build_panel.set_bulldoze_pressed(false)
 	_build_panel.hide_path_styles()
@@ -227,22 +398,24 @@ func confirm_placement(keep_tool: bool) -> int:
 	return id
 
 
-## Ends any active placement, bulldoze, or ground-painting mode and frees the ghost.
+## Ends any active placement, hire, bulldoze, or ground-painting mode and frees the ghost.
 func cancel_placement() -> void:
 	_bind()
 	_clear_ghost()
 	_clear_paint()
+	_clear_hire_ghost()
 	_bulldozing = false
 	_build_panel.set_bulldoze_pressed(false)
 	_build_panel.clear_selection()
 	_status_label.text = ""
 
 
-## Activates bulldoze mode (cancelling any active placement ghost or ground painting).
+## Activates bulldoze mode (cancelling any active placement ghost, hire, or ground painting).
 func begin_bulldoze() -> void:
 	_bind()
 	_clear_ghost()
 	_clear_paint()
+	_clear_hire_ghost()
 	if _session == null:
 		_bulldozing = false
 		_build_panel.set_bulldoze_pressed(false)
@@ -273,6 +446,7 @@ func bulldoze_at(p: Vector3) -> int:
 func begin_paint(kind: String, style: int = 0) -> void:
 	_bind()
 	_clear_ghost()
+	_clear_hire_ghost()
 	_bulldozing = false
 	_build_panel.set_bulldoze_pressed(false)
 	var normalized := kind.strip_edges().to_lower()
@@ -321,6 +495,10 @@ func _bind() -> void:
 
 	_money_label = $MarginContainer/VBoxContainer/HudBar/MoneyLabel
 	_day_label = $MarginContainer/VBoxContainer/HudBar/DayLabel
+	_students_label = $MarginContainer/VBoxContainer/HudBar/StudentsLabel
+	_stars_label = $MarginContainer/VBoxContainer/HudBar/StarsLabel
+	_staff_button = $MarginContainer/VBoxContainer/HudBar/StaffButton
+	_report_card_button = $MarginContainer/VBoxContainer/HudBar/ReportCardButton
 	_speed_group = ButtonGroup.new()
 	var speed_nodes: Dictionary = {
 		0: $MarginContainer/VBoxContainer/HudBar/SpeedPauseButton,
@@ -335,6 +513,9 @@ func _bind() -> void:
 		_speed_buttons[speed] = btn
 
 	_build_panel = $MarginContainer/VBoxContainer/Content/BuildPanel
+	_right_panel = $MarginContainer/VBoxContainer/Content/RightPanel
+	_report_card_panel = $MarginContainer/VBoxContainer/Content/RightPanel/ReportCardPanel
+	_staff_panel = $MarginContainer/VBoxContainer/Content/RightPanel/StaffPanel
 	_viewport_container = $MarginContainer/VBoxContainer/Content/ViewportContainer
 	_viewport = $MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport
 	_world = $MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport/World
@@ -348,9 +529,13 @@ func _bind() -> void:
 	_zoom_out_button.pressed.connect(_on_zoom_out_pressed)
 	_rotate_left_button.pressed.connect(_on_rotate_left_pressed)
 	_rotate_right_button.pressed.connect(_on_rotate_right_pressed)
+	_staff_button.toggled.connect(set_staff_panel_visible)
+	_report_card_button.toggled.connect(set_report_card_visible)
 	_build_panel.building_selected.connect(_on_build_panel_selected)
 	_build_panel.paint_selected.connect(_on_build_panel_paint_selected)
 	_build_panel.bulldoze_toggled.connect(_on_build_panel_bulldoze_toggled)
+	_staff_panel.hire_requested.connect(_on_staff_hire_requested)
+	_staff_panel.fire_requested.connect(_on_staff_fire_requested)
 	_viewport_container.mouse_entered.connect(_on_viewport_mouse_entered)
 	_viewport_container.mouse_exited.connect(_on_viewport_mouse_exited)
 	_viewport_container.gui_input.connect(_on_viewport_gui_input)
@@ -389,16 +574,39 @@ func _load_level_at(index: int) -> bool:
 	_session = BuildSession.new()
 	_session.name = "BuildSession"
 	add_child(_session)
+	# WorldView.step() advances clock, SchoolSim, and Crowd together in lockstep.
+	_session.set_process(false)
 	if DirAccess.dir_exists_absolute(_resolved_import_dir.path_join("buildings")):
 		_session.setup(_resolved_import_dir, _world)
 	else:
 		_session.setup(_resolved_import_dir, _world, BuildingCatalog.new())
+
+	_nav = NavGrid.new()
+	_nav.setup(_session)
+
+	var people_catalog := PeopleCatalog.load_from(_resolved_import_dir) \
+			if DirAccess.dir_exists_absolute(_resolved_import_dir.path_join("people")) \
+			else PeopleCatalog.new()
+	_sim = SchoolSim.new()
+	_sim.setup(_session, people_catalog)
+	_sim.enrolled.connect(_on_people_changed)
+	_sim.left.connect(_on_people_changed)
+	_sim.hired.connect(_on_staff_changed)
+	_sim.fired.connect(_on_staff_changed)
+
+	_crowd = Crowd.new()
+	_crowd.name = "People"
+	_world.add_child(_crowd)
+	_crowd.setup(_resolved_import_dir, _world, _session, _sim, _nav)
+
 	_session.ledger.changed.connect(_on_money_changed)
+	_session.placed.connect(_on_buildings_changed)
+	_session.removed.connect(_on_buildings_removed)
 	_on_money_changed(_session.ledger.money)
-	_last_day = _session.clock.day
-	_day_label.text = "Day %d" % _last_day
 	_select_speed(1)
 	_build_panel.setup(_resolved_import_dir, _session.catalog, _session.rules)
+	_staff_panel.setup(_resolved_import_dir, _sim)
+	_refresh_hud(true)
 
 	var desc := String(lvl["description"])
 	_status_label.text = desc if not desc.is_empty() else String(lvl["name"])
@@ -408,18 +616,58 @@ func _load_level_at(index: int) -> bool:
 func _clear_session() -> void:
 	_clear_ghost()
 	_clear_paint()
+	_clear_hire_ghost()
 	_bulldozing = false
+	if _crowd != null:
+		if is_instance_valid(_crowd):
+			_crowd.clear()
+			if _crowd.get_parent() != null:
+				_crowd.get_parent().remove_child(_crowd)
+			_crowd.free()
+		_crowd = null
+	if _sim != null:
+		if _sim.enrolled.is_connected(_on_people_changed):
+			_sim.enrolled.disconnect(_on_people_changed)
+		if _sim.left.is_connected(_on_people_changed):
+			_sim.left.disconnect(_on_people_changed)
+		if _sim.hired.is_connected(_on_staff_changed):
+			_sim.hired.disconnect(_on_staff_changed)
+		if _sim.fired.is_connected(_on_staff_changed):
+			_sim.fired.disconnect(_on_staff_changed)
+		_sim = null
+	_nav = null
 	if _session != null:
 		if _session.ledger.changed.is_connected(_on_money_changed):
 			_session.ledger.changed.disconnect(_on_money_changed)
+		if _session.placed.is_connected(_on_buildings_changed):
+			_session.placed.disconnect(_on_buildings_changed)
+		if _session.removed.is_connected(_on_buildings_removed):
+			_session.removed.disconnect(_on_buildings_removed)
 		if _session.get_parent() != null:
 			_session.get_parent().remove_child(_session)
 		_session.free()
 		_session = null
 	_last_day = -1
+	_last_students = -1
+	_last_stars_text = ""
 	_money_label.text = "$0"
 	_day_label.text = "Day 0"
+	_students_label.text = "Students: 0"
+	_stars_label.text = "Stars 0.00"
 	_build_panel.clear()
+	_staff_panel.clear()
+	_report_card_panel.clear()
+
+
+func _clear_hire_ghost() -> void:
+	if _hire_ghost != null:
+		if is_instance_valid(_hire_ghost):
+			if _hire_ghost.get_parent() != null:
+				_hire_ghost.get_parent().remove_child(_hire_ghost)
+			_hire_ghost.free()
+		_hire_ghost = null
+	_hire_ghost_mat = null
+	_hiring_candidate = null
 
 
 func _clear_ghost() -> void:
@@ -467,6 +715,8 @@ func _paint_stroke_to(cell: Vector2i) -> void:
 func _apply_paint_cell(cell: Vector2i) -> bool:
 	if _paint_kind == _ERASE_KIND:
 		if _session.unpaint(cell):
+			if _nav != null:
+				_nav.refresh_cell(cell)
 			_stroke_tiles += 1
 			return true
 		return false
@@ -484,6 +734,8 @@ func _apply_paint_cell(cell: Vector2i) -> bool:
 	if not _session.paint(cell, _paint_kind, _paint_style):
 		_stroke_refusal = "blocked"
 		return false
+	if _nav != null:
+		_nav.refresh_cell(cell)
 	if not already_same:
 		_stroke_tiles += 1
 		_stroke_cost += money_before - _session.ledger.money
@@ -540,7 +792,7 @@ func _ground_point_at(vp_pos: Vector2) -> Variant:
 
 
 func _on_viewport_gui_input(event: InputEvent) -> void:
-	if _session == null or (_ghost == null and not _bulldozing and _paint_kind.is_empty()):
+	if _session == null or (_ghost == null and _hiring_candidate == null and not _bulldozing and _paint_kind.is_empty()):
 		return
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
@@ -557,6 +809,10 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 			elif _painting_stroke:
 				_painting_stroke = false
 				_has_last_paint_cell = false
+		elif _hiring_candidate != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0:
+			var hit: Variant = _ground_point_at(_viewport_pos_from_event(mm.position))
+			if hit is Vector3:
+				set_hire_ground_point(hit as Vector3)
 		elif _ghost != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0:
 			var hit: Variant = _ground_point_at(_viewport.get_mouse_position())
 			if hit is Vector3:
@@ -578,16 +834,25 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 				_viewport_container.accept_event()
 				return
 			if mb.pressed:
-				var hit: Variant = _ground_point_at(_viewport.get_mouse_position())
-				if _ghost != null:
+				if _hiring_candidate != null:
+					var hit: Variant = _ground_point_at(_viewport_pos_from_event(mb.position))
 					if hit is Vector3:
-						set_ghost_ground_point(hit as Vector3)
-					confirm_placement(mb.shift_pressed)
-				elif _bulldozing and hit is Vector3:
-					bulldoze_at(hit as Vector3)
+						confirm_hire_at(hit as Vector3)
+				else:
+					var hit: Variant = _ground_point_at(_viewport.get_mouse_position())
+					if _ghost != null:
+						if hit is Vector3:
+							set_ghost_ground_point(hit as Vector3)
+						confirm_placement(mb.shift_pressed)
+					elif _bulldozing and hit is Vector3:
+						bulldoze_at(hit as Vector3)
 			_viewport_container.accept_event()
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
-			if not _paint_kind.is_empty():
+			if _hiring_candidate != null:
+				if mb.pressed:
+					cancel_hire()
+				_viewport_container.accept_event()
+			elif not _paint_kind.is_empty():
 				if mb.pressed:
 					end_paint()
 				_viewport_container.accept_event()
@@ -636,6 +901,74 @@ func _on_build_panel_bulldoze_toggled(active: bool) -> void:
 		begin_bulldoze()
 	else:
 		cancel_placement()
+
+
+func _on_staff_hire_requested(candidate: Person) -> void:
+	begin_hire(candidate)
+
+
+func _on_staff_fire_requested(member: Person) -> void:
+	fire_staff(member)
+
+
+func _on_people_changed(_student: Person) -> void:
+	_refresh_hud(true)
+
+
+func _on_staff_changed(_member: Person) -> void:
+	_staff_panel.refresh_hired()
+	_refresh_hud(true)
+
+
+func _on_buildings_changed(_id: int) -> void:
+	_refresh_hud(true)
+
+
+func _on_buildings_removed(_id: int, _refund: int) -> void:
+	_refresh_hud(true)
+
+
+func _sync_right_panel() -> void:
+	_right_panel.visible = _staff_panel.visible or _report_card_panel.visible
+
+
+func _refresh_hud(force_card: bool = false) -> void:
+	if _session == null:
+		return
+	if _session.clock.day != _last_day:
+		_last_day = _session.clock.day
+		_day_label.text = "Day %d" % _last_day
+	var count := _sim.students.size() if _sim != null else 0
+	if count != _last_students:
+		_last_students = count
+		_students_label.text = "Students: %d" % count
+	var stars := _sim.star_rating() if _sim != null else 0.0
+	var stars_text := "Stars %.2f" % stars
+	if stars_text != _last_stars_text:
+		_last_stars_text = stars_text
+		_stars_label.text = stars_text
+	if _sim != null and (_report_card_panel.visible or force_card):
+		_report_card_panel.update_from_sim(_sim)
+
+
+static func _pose_ghost_idle(root: Node) -> void:
+	var ap := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap == null:
+		return
+	var list := ap.get_animation_list()
+	if list.is_empty():
+		return
+	var clip := String(list[0])
+	for cname in list:
+		var lower := String(cname).to_lower()
+		if lower == "idle":
+			clip = String(cname)
+			break
+		if lower.begins_with("idle"):
+			clip = String(cname)
+	ap.play(clip)
+	ap.seek(0.0, true)
+	ap.pause()
 
 
 func _on_level_selected(index: int) -> void:

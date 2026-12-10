@@ -5,6 +5,8 @@ extends RefCounted
 
 signal enrolled(student: Person)
 signal left(student: Person)
+signal hired(member: Person)
+signal fired(member: Person)
 
 ## Fitted per-second gains in class on top of the INI's per-point factors.
 const ACADEMICS_CLASS_BASE := 0.40
@@ -83,10 +85,13 @@ func candidates(staff_type: String, count: int = 5) -> Array[Person]:
 func hire(p: Person) -> void:
 	p.id = _take_id()
 	staff.append(p)
+	hired.emit(p)
 
 
 func fire(p: Person) -> void:
-	staff.erase(p)
+	if staff.has(p):
+		staff.erase(p)
+		fired.emit(p)
 
 
 ## Working classrooms (placed academic buildings that haven't worn out), in placing order.
@@ -135,6 +140,28 @@ func teachers_of_classes() -> Array[Person]:
 		if p.type != null and p.type.type == "Teacher":
 			out.append(p)
 	return out.slice(0, classrooms().size())
+
+
+## Building id of `p`'s assigned classroom, or 0 if none (same placing order as teaching/seats).
+func classroom_of(p: Person) -> int:
+	if p == null:
+		return 0
+	var rooms := classrooms()
+	if rooms.is_empty():
+		return 0
+	if p.is_staff:
+		var teachers := teachers_of_classes()
+		var idx := teachers.find(p)
+		return rooms[idx] if idx >= 0 and idx < rooms.size() else 0
+	var s_idx := students.find(p)
+	if s_idx < 0:
+		return 0
+	var seat_end := 0
+	for room_id in rooms:
+		seat_end += seats(session.def_of(room_id))
+		if s_idx < seat_end:
+			return room_id
+	return 0
 
 
 ## The star rating: the buildings' StarRatingBonus plus a small student term.
