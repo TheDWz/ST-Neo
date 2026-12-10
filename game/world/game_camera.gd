@@ -7,8 +7,8 @@ const _DEFAULT_YAW_DEG := 45.0
 const _MIN_GODOT_FOV_DEG := 1.0
 const _MAX_GODOT_FOV_DEG := 179.0
 
-@export var pitch_deg := 45.0
-@export var distance := 1500.0
+@export var pitch_deg := 30.0  # tutorial screenshots: ground axes slope ~0.52 at 45° yaw, sin(30°) = 0.5
+@export var distance := 2500.0  # estimate: at max zoom (0.09) about the 200 m school lot fills the view
 @export var fov_to_degrees_scale := 57.2958
 @export var min_fov := 0.009
 @export var max_fov := 0.09

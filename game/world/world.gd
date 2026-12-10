@@ -200,21 +200,10 @@ static func _load_glb(path: String) -> Node3D:
 		var empty := Node3D.new()
 		empty.name = path.get_file().get_basename()
 		return empty
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	var err := doc.append_from_file(path, state)
-	if err != OK:
-		push_error("World: failed to load glb %s (err=%d)" % [path, err])
-		return null
-	var scene := doc.generate_scene(state)
+	var scene := MeshBuilder.load_glb(path)
 	if scene == null:
-		push_error("World: generate_scene returned null for %s" % path)
-		return null
-	if scene is Node3D:
-		return scene as Node3D
-	var wrapper := Node3D.new()
-	wrapper.add_child(scene)
-	return wrapper
+		push_error("World: failed to load glb %s" % path)
+	return scene
 
 
 ## Returns true for valid mesh-less .glb placeholders (such as sounds.glb) exported with a
