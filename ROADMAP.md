@@ -6,16 +6,21 @@ earlier ones. Format details go in [docs/formats.md](docs/formats.md) as they ar
 ## M0 — Foundation ✅
 Repo, license, research tools (`tools/`), format notes, Windows kit for the original game.
 
-## M1 — Asset pipeline
+## M1 — Asset pipeline ✅
 Turn the player's own disc into assets Godot can load.
-- Decode `.mesh` (geometry) and `.mob` (materials/objects) and export to glTF.
-- Port the `.tex` decoder (LZO1X + mip chain) to the importer.
-- Pull the embedded WAVs out of `.sgt` music segments.
-- Parse `.ini`, `.psys`, `.sndt` and `.eng` into Godot resources.
-- First-run importer in Godot: the player picks their disc, ISO or install folder, and converted
-  assets are written to `user://`.
+- Decode `.mesh` (geometry, with lightmap UVs) and export to glTF, textured from the `.mob` texture containers.
+- Port the `.tex`/`.mob` texture decoder (LZO1X; BGRA8, DXT3 and paletted) to the importer.
+- Pull the embedded WAVs out of `.sgt` music segments (MS-ADPCM, decoded at play time).
+- Parse `.ini`, `.psys`, `.sndt` and `.eng` into JSON.
+- Extract the UI images from the `Data/UI` `.bin` containers.
+- First-run importer in Godot: the player picks their disc, ISO, BIN/CUE or install folder, and converted
+  assets are written to `user://import/` (also available from the command line).
 
 **Done when** every file on the disc imports with no errors and a report lists anything skipped.
+Met: all 2410 files import in about 40 s with 0 errors. The report lists 50 skipped files (saves, fonts, DirectMusic
+scripts, terrain paths and shaders, each tagged with the milestone that handles it) and 170 unsupported UI images. Left for
+later milestones: UI widget layout records (M6), the intro cartoon's playback speed (M6), the developer-logo animation and
+two hint-box images in an undecoded variant, and skeleton/animation data inside `.mesh` (M4).
 
 ## M2 — Asset viewer
 A Godot scene to browse every building, prop and character with textures, play every sound and

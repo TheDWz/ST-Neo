@@ -12,14 +12,14 @@ developer or publisher. "School Tycoon" is used only to say which game's files S
 
 ## Status
 
-Early research. Nothing is playable yet. See [ROADMAP.md](ROADMAP.md).
+The asset pipeline works (milestone M1). Nothing is playable yet. See [ROADMAP.md](ROADMAP.md).
 
-What works today:
-- `tools/bin2iso.py`: turns a raw `.bin` disc rip into a mountable `.iso`
-- `tools/isextract.py`: unpacks the game files from the disc's installer and MD5-verifies each one
-- `tools/tex2png.py`: decodes the game's `.tex` textures to PNG
-
-Format research lives in [docs/formats.md](docs/formats.md).
+- **In Godot:** open `game/` and run it. The first screen imports your disc (drive, `.iso`, `.bin`/`.cue`
+  or an installed copy) into `user://import/`: models as `.glb`, textures and UI images as PNG, sounds and music as
+  WAV, and game rules and text as JSON. A full import takes about 40 seconds.
+- **From the command line:**
+  `godot --headless --path game -s res://importer/import_cli.gd -- /path/to/SchoolV1.cue [out_dir]`
+- **Research tools:** in `tools/`; they are also the test oracles. Format notes are in [docs/formats.md](docs/formats.md).
 
 ## Playing the original today
 
@@ -32,6 +32,8 @@ python3 -I tools/bin2iso.py SchoolV1.bin              # -> SchoolV1.iso
 7z x SchoolV1.iso -odisc                              # or mount the ISO
 python3 -I tools/isextract.py disc extracted          # unpack + verify the game files
 python3 -I tools/tex2png.py extracted/Data/Textures/studentshadow.tex out.png
+python3 -I tools/mesh2obj.py extracted/Data/Buildings/Academic/Art/Large/Art_Large_Exterior.mesh out/
+python3 -I tools/bin2png.py extracted/Data/UI/SHELL/Main/Main.bin out/
 ```
 
 ## Contributing

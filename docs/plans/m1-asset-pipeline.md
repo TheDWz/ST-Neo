@@ -121,3 +121,11 @@ skipped.
   (1653 sub-meshes) exactly to EOF, with lightmap UVs; checked in Blender. `tools/bin2png.py` decodes 3214 of
   3384 UI images; the rest (the logo animation and two hint boxes) are reported as unsupported. Specs are in
   `docs/formats.md`.
+- **2026-12-09, Phase D done (Gemini) — M1 COMPLETE:** `ImportJob` (parallel workers, each with its own
+  `GameFiles`; `.glb` export runs sequentially on the job thread because `ImageTexture`/`GLTFDocument` deadlock on
+  pool threads while the caller waits), `import_cli.gd`, and the first-run importer scene. Verified:
+  - from `SchoolV1.bin`: 2410 files imported, 50 skipped (with reasons), 170 unsupported UI images, **0 errors, 38.8 s**
+  - from the extracted folder: 35.9 s
+  - so the native-code gate is NOT needed
+  - imported `.glb` checked in Blender with back-face culling on; music WAVs probe as MS-ADPCM 44.1 kHz stereo
+  - full test suite: 58/58
