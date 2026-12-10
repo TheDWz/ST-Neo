@@ -13,11 +13,12 @@ const DURATION := 20.0
 ## Happiness each student loses over an earthquake (measured: -16 against a quiet day). The hurricane's
 ## effect couldn't be separated from its wrecked classroom's, so it has none here.
 const EARTHQUAKE_HAPPINESS := -16.0
-## shortcut: the tornado's path, speed, reach and life are read off one sighting (gone within 30 s,
-## crossing beyond the lot); measure one that hits buildings before trusting them.
+## The tornado: four sightings in the original spawned around the lot's edge (by the road, the barn,
+## the fields), were gone within about 16 s and hit nothing; morale dipped 1-5 points.
+## shortcut: speed and reach are guesses (no hit was ever seen); TornadoDamage applies per second in reach.
 const TORNADO_SPEED := 8.0
 const TORNADO_RADIUS := 6.0
-const TORNADO_LIFE := 30.0
+const TORNADO_LIFE := 16.0
 
 var kind := ""  ## the disaster under way, "" when none
 var time_left := 0.0
@@ -74,7 +75,7 @@ func _damage_all(amount: float) -> void:
 		_sim.damage(id, amount)
 
 
-# From a random point on the lot's edge, toward a random point near the middle, so it may hit buildings.
+# From a random point on the lot's edge, in a random direction: it may cross the lot or wander off it.
 func _aim_tornado() -> void:
 	var grid := _sim.session.grid
 	var lo := grid.corner_of(Vector2i.ZERO)
@@ -84,8 +85,7 @@ func _aim_tornado() -> void:
 	var edges := [Vector2(lerpf(lo.x, hi.x, t), lo.y), Vector2(lerpf(lo.x, hi.x, t), hi.y),
 			Vector2(lo.x, lerpf(lo.y, hi.y, t)), Vector2(hi.x, lerpf(lo.y, hi.y, t))]
 	tornado_xz = edges[rng.randi_range(0, 3)]
-	var target := (lo + hi) / 2.0 + Vector2(rng.randf_range(-0.2, 0.2) * (hi.x - lo.x), rng.randf_range(-0.2, 0.2) * (hi.y - lo.y))
-	tornado_dir = (target - tornado_xz).normalized()
+	tornado_dir = Vector2.RIGHT.rotated(rng.randf_range(0.0, TAU))
 
 
 # Lot space, the same as LotGrid.corner_of (placed nodes sit under a parent at the origin).

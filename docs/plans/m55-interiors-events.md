@@ -138,3 +138,7 @@ ticker messages ("TORNADO!!!").
 - **Arcade:** happiness rose less than the M5 model predicts for a Fun 7 teacher (+9.4, +0.9, +4.6 on
   the first days against +16), so this run can't isolate the arcade's effect; the Fun term may be
   weaker at high Fun. Needs a controlled run.
+- **Tornado** (three more, with six Port-O-Potties spread over the lot): each spawned around the lot's
+  edge (beside the road by the school, by the barn, over the fields), was gone within about 16 s and hit
+  nothing; morale dipped 1–5 points. A direct hit was never seen, so its damage (TornadoDamage 3.7) is
+  unmeasured.
