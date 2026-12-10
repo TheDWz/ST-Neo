@@ -122,6 +122,15 @@ func test_game_camera_zoom_rotate_pan() -> void:
 	cam.max_fov = 0.09
 	cam.zoom_fov = 0.05
 
+	# Spawn view: loading a level zooms to start_fov (clamped) and resets the yaw.
+	cam.yaw_deg = 45.0
+	cam.configure_scenario({"min_fov": 0.009, "max_fov": 0.09})
+	check(_approx(cam.zoom_fov, cam.start_fov), "level load zooms to start_fov")
+	check(_approx(cam.yaw_deg, 315.0), "level load resets the yaw")
+	cam.configure_scenario({"min_fov": 0.05, "max_fov": 0.2})
+	check(_approx(cam.zoom_fov, 0.05), "start_fov is clamped to the map's limits")
+	cam.configure_scenario({"min_fov": 0.009, "max_fov": 0.09})
+
 	# Zoom clamps at both ends without engine errors (even when min_fov * scale < 1 deg).
 	for _i in 40:
 		cam.zoom_in()

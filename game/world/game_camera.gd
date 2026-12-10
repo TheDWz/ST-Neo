@@ -13,6 +13,9 @@ const _MAX_GODOT_FOV_DEG := 179.0
 @export var distance := 2500.0  # estimate: at max zoom (0.09) about the 200 m school lot fills the view
 @export var fov_to_degrees_scale := 57.2958
 @export var min_fov := 0.009
+## Zoom on spawn, in scenario FOV units: "zoomed in a bit on the front of the school". Estimated from
+## the dirt grain of the tutorial's Day 0 screenshot (about 5 steps in from Farmland's 0.09).
+@export var start_fov := 0.04
 @export var max_fov := 0.09
 @export var zoom_step := 1.18
 @export var pan_speed := 0.9
@@ -68,7 +71,7 @@ func configure_scenario(settings: Dictionary) -> void:
 		max_fov = float(settings["max_fov"])
 	if max_fov < min_fov:
 		max_fov = min_fov
-	zoom_fov = max_fov
+	zoom_fov = clampf(start_fov, min_fov, max_fov)
 	finish_rotation()
 	yaw_deg = _DEFAULT_YAW_DEG
 	_target_yaw_deg = _DEFAULT_YAW_DEG

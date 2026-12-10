@@ -48,11 +48,11 @@ Met: the viewer's **World** tab (`game/world/`, `game/scenes/world/`) loads all 
 dome, fog, the xref'd palms, trees, props and signs, the particle systems, and the ambient sound
 emitters (loops and random one-shots). `GameCamera` zooms between the scenario's FOV limits, rotates in
 90° steps and pans by keys, screen edge or drag inside the map's `camerabounds`, starting at the
-school gate (the map's `spawn` point) with the gate at the bottom of the screen; its 30° pitch is
+school gate (the map's `spawn` point), zoomed in a bit, with the entrance south and the lot north; its 30° pitch is
 measured from the tutorial screenshots. `game/tools/compare_world.gd` sets each map beside the disc's
 in-game screenshots: the empty Farmland lot matches the Day 0 screenshot. Accepted gaps: the wave
 crests and other animated textures are static (scroll tracks decoded, fade not; playback with the M5
-animation work), the camera distance is an estimate, City cars are static, and the
+animation work), the camera distance and the starting zoom (from the Day 0 screenshot's dirt grain) are estimates, City cars are static, and the
 scenario music (DirectMusic) is M8. Pathing data (`Path.dat`, footprints, spawn points) is M4/M5.
 
 ## M4 — Building
