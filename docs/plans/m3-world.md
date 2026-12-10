@@ -111,3 +111,22 @@ What the disc holds (surveyed):
 - The plan is also committed as `docs/plans/m3-world.md`.
 
 ## Progress log
+- **A done** (`4b90bdb`, `660d359`):
+  - The lightmap fallback was needed, but the beige farmland had a different cause: the terrain detail
+    maps are multiply layers. Texture header byte `0x4C` marks multiply and additive textures.
+  - glTF cannot store multiply/additive blending, so `MeshBuilder.load_glb` restores it from the
+    material name.
+  - Lightmapped faces ignore the corner colour (the Beach terrain and `Art_Small_Exterior` were black).
+    The building sheet is unchanged.
+  - `MULTITEXTURE_FLAG` turned out to be the animated flag, not terrain blending.
+  - Camera: pitch 30° from the tutorial screenshots (ground axes slope ~0.52). Node 10000 is a light,
+    not a camera. `camerabounds` is a box over the ~200 m school lot. The distance (2500 m) is an
+    estimate.
+  - Xref (1020) matrices hold only Z rotations on palms, so the palms stand upright.
+  - Waves: the crest meshes are static with an `Idle` clip of 11.1 s; how they move is not found, so
+    they stay static.
+- **C done** (Gemini, `6a92bcd`): `Scenario`, `World`, `GameCamera` and the World viewer tab.
+- **D done** (DeepSeek, `2dc24ed`): `AmbientSound`.
+- **B running** (Gemini): scene-node sidecars and world attachments (importer v4).
+- **E**: `game/tools/compare_world.gd` makes the sheet. Farmland zoomed in matches the Day 0
+  tutorial screenshot.
