@@ -1,0 +1,113 @@
+# M3 plan: World
+
+## Context
+M2 is done and pushed: every model, sound and particle system can be browsed, and buildings match the
+original's build-menu renders. The roadmap's M3 is to load the Beach, City and Farmland scenarios
+(terrain, sky, water, ambient sound) with camera controls matching the original.
+**Done when:** each scenario's empty map looks like the original's.
+
+What the disc holds (surveyed):
+- `Data/Terrain/Levels.ini` lists the 3 levels. `Data/Scenario/{beach,City,FarmLand}.ini` give each one:
+  - its terrain meshes: `terrain.mesh`, plus `sounds.mesh` for ambient sound
+  - `SkyMesh=data/terrain/sky.mesh`
+  - `AuxillaryFolder`: `DataFiles/` holds `terrain_LtMap.mob` and `Path.dat`
+  - fog and sky-fog blocks
+  - `Min/MaxZoomFOV`: 0.009–0.09; City is 0.008–0.2
+- Each `terrain.mesh` is one big mesh (5k–12k triangles) with scene nodes:
+  - **1020 xrefs** place other meshes: 141 palms, the wave crests and the Hollywood sign on Beach;
+    cars, buildings and trees on City; oaks, bushes and fences on Farmland
+  - **50003 `camerabounds`**
+  - footprint, unwalkable and spawn nodes (M4/M5 material)
+  - `MULTITEXTURE_FLAG` (50001), listing material slots
+  - 3 × type 10000, probably cameras or lights
+  - 1013, 1014 (polylines) and 1019, not identified yet
+- `sounds.mesh`: type-62 `sound` attachments with WAV lists, radius and timing, e.g. beach and city
+  ambience, and the farm chickens.
+- As imported today, the terrain looks wrong in Blender: beige farmland, checkerboard patches on the
+  beach. Two likely causes:
+  - the importer only looks for `_LtMap.mob` next to the mesh, not in `DataFiles/`
+  - Blender drops the vertex-colour and lightmap multiply
+  So the first step is to judge it in Godot.
+- **Reference images (your choice):** the disc's own in-game screenshots, i.e. the tutorial
+  backgrounds and the loading screens. The camera controls you remember: **rotation snaps to 90°**,
+  and **panning by screen edge or arrow keys**. Zoom and rotate are also HUD buttons (the game's help
+  text says so).
+
+## Phases
+
+**A. Terrain look: reverse engineering (me, critical path)**
+1. Importer: when no lightmap sits next to the mesh, fall back to `<mesh dir>/datafiles/<lib>_ltmap.mob`.
+   Re-import the 3 terrains and judge them in the Godot viewer, both shaded and unshaded: baked
+   vertex light plus Godot's own lights would double-light them.
+2. Only for what still looks wrong: decode the `MULTITEXTURE_FLAG` slots and how the terrain blends its
+   textures, with `mesh2obj` as the oracle. Check against the tutorial screenshots.
+3. Xref placement: render the beach palms at their 1020 matrices and confirm they stand upright and at
+   a plausible size, without assuming the slot convention.
+4. Camera from evidence:
+   - pitch from the diamond ratio of square plots in the tutorial screenshots
+   - whether the 10000 nodes are cameras
+   - calibrate the zoom FOV against a building of known footprint
+   - pan limits from `camerabounds`
+5. Waves: the crest meshes aren't vertex-animated (only the computer lab's fans are). Find how they
+   move (node frames or texture scroll); if that isn't found, keep them static.
+
+**B. Scene nodes sidecar (Gemini, after A2–A3 fix the formats; importer v3)**
+- `mesh2obj` first: decode node payloads.
+  - 1020: target mesh and attach keyword
+  - 62: subtype, then the `.psys` path or the sound parameters
+  - 50003 / 50000: name and shape
+- The importer writes `<name>.nodes.json` beside each `.glb`: id, mesh index, file-space matrix and the
+  decoded payload. `IMPORTER_VERSION = 3`. Relabel the `Path.dat` skip reason to M5.
+- One generic attachment pass at runtime turns 1020 into instanced `.glb`s, 62/particle into a
+  `PsysEmitter` and 62/sound into ambient players. It serves terrain, `sounds.mesh` and buildings, so
+  M2's stretch goal of particles on buildings comes with it.
+
+**C. World loader + camera (→ Gemini, starts now)**
+- `game/world/`: a `World` scene built from `Levels.ini` and the scenario JSON. It loads the terrain
+  meshes, the sky mesh (following the camera), the fog settings and the ambient pass from B.
+- `GameCamera`:
+  - a narrow-FOV perspective view
+  - zoom between the scenario's Min/MaxZoomFOV, with mouse wheel and buttons
+  - rotation in 90° steps
+  - panning with arrow keys, screen edges and drag, clamped to `camerabounds`
+  - pitch, distance and FOV scale are parameters, filled in from A4
+- A scenario picker in the viewer (or a "World" scene reached from it).
+
+**D. Ambient sound (→ DeepSeek, starts now)**
+- `AmbientSound`: builds `AudioStreamPlayer3D` loops and random one-shots (the chickens) from a
+  type-62 sound payload, written against a hand-made fixture with the field layout I give it.
+  Scenario music waits for M8 (DirectMusic).
+
+**E. Done check + close-out (me)**
+- Extend `game/tools/compare_renders.gd`: each scenario at the default camera, next to the disc's
+  in-game screenshots. Review the sheet, update the docs, tick M3, push.
+
+## Out of scope (stated in the roadmap at close-out)
+- Pathing and placement data: `Path.dat`, footprints, unwalkable areas, spawn points and grid
+  entrances go to M4/M5.
+- The scenario music (`DM_beach_music`, DirectMusic) goes to M8.
+- City cars and the 1014 polylines stay static.
+
+## Delegation and order
+- C and D start immediately in worktrees. Every agy run uses `--remote-control`.
+- I do A while they run, check on them myself, and review and merge each part.
+- B follows A, because it needs the decoded payloads.
+
+## Verification
+- Run all tests, with and without data.
+- `mesh2obj --check` still reports 306/306; the nodes sidecar matches the oracle.
+- A re-import from `SchoolV1.bin` has 0 errors.
+- Each scenario loads in the World scene with no engine errors.
+- The camera zooms, rotates and pans within bounds.
+- Ambient loops play near their sources.
+- The comparison sheet matches the disc screenshots in camera angle, ground look and the placement of
+  trees and props.
+- `git ls-files`: no game data.
+
+## Risk and ETA
+- Unknowns: terrain texture blending (A2) and the wave animation (A5). If the lightmap fallback fixes
+  the look, A shrinks a lot.
+- Rough ETA: **5–9 hours**.
+- The plan is also committed as `docs/plans/m3-world.md`.
+
+## Progress log
