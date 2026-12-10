@@ -113,3 +113,18 @@ ticker messages ("TORNADO!!!").
   camera jumps to the disaster and stays there; the ticker reads "TORNADO!!!". A tornado spawned
   beyond the fields and was gone within 30 s without touching the lot. An earthquake on a worn
   classroom (condition 0.44) was followed by "Fire!!", and by the next day's save the classroom was gone.
+- **Earthquake** (supervised: Portable Math, a Fun 3 / Strictness 10 teacher, 10 students): the
+  classroom went from 0.894 to 0.405 in the day, 0.44 beyond normal wear, which is EarthquakeDamage
+  0.022 for 20 seconds if the value is per second. The ground darkens with dust and cracks and the view
+  shakes; morale fell from 93 to 80 while it lasted. Students' happiness fell 19.9 on the day against
+  3.5 on the next quiet day: about −16 each from the quake.
+- **Hurricane** (same school, the classroom at the 0.33 wear floor): rain over the whole screen and a
+  cloud model over the lot; morale fell from 55 to 30. The classroom went to condition 0.000 and stayed
+  standing at 0 (disaster damage goes past the wear floor); students fell from 8 to 3.
+- **Repair marker:** a red, spinning wrench in a circle (`OBJECTS/WRENCH`) floats over a building at
+  the 0.33 wear floor.
+- **Strict teachers cost happiness:** the quiet day with a Fun 3 / Strictness 10 teacher lost 3.5
+  happiness where the M5 model predicts +4, and the ticker said "Your teachers are too strict". M5 runs
+  had strictness 4–8. Not modelled yet.
+- **Random happiness drops** appear again: the second quiet day lost 12.9 on average with a wide spread
+  (sd 8.3), as in M5's runs. Still unexplained.
