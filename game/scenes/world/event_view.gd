@@ -10,9 +10,6 @@ const _TORNADO_NODES_REL := "objects/tornado/tornado.nodes.json"
 const _EARTHQUAKE_NODES_REL := "objects/earthquake/earthquake.nodes.json"
 const _HURRICANE_GLB_REL := "objects/hurricane/hurricane.glb"
 const _HURRICANE_NODES_REL := "objects/hurricane/hurricane.nodes.json"
-const _HURRICANE_CLOUD_TEX_REL := "objects/hurricane/hurricane_materials.mob/0.png"
-const _WIND_A_GLB_REL := "objects/wind/wind-a.glb"
-const _WIND_B_GLB_REL := "objects/wind/wind-b.glb"
 const _WRENCH_GLB_REL := "objects/wrench/wrench_small.glb"
 
 const _TORNADO_SPIN_RAD_PER_SEC := 3.2
@@ -20,8 +17,6 @@ const _QUAKE_SHAKE_WIDTH_FRAC := 0.0085
 const _QUAKE_GRID_DIVS := 4
 const _HURRICANE_RAIN_HEIGHT := 34.0
 const _HURRICANE_CLOUD_HEIGHT := 26.0
-const _HURRICANE_WIND_COUNT := 10
-const _HURRICANE_WIND_SPEED := 26.0
 const _WRENCH_FLOAT_CLEARANCE := 1.0
 const _WRENCH_BOB_AMP := 0.3
 const _WRENCH_BOB_SPEED := 2.4
@@ -40,7 +35,6 @@ var _rng := RandomNumberGenerator.new()
 var _disaster_root: Node3D = null
 var _disaster_kind := ""
 var _tornado_model: Node3D = null
-var _wind_gusts: Array[Dictionary] = []  # {"node": Node3D, "speed": float, "base_y": float, "phase": float}
 
 var _anim_players: Array[AnimationPlayer] = []
 var _disaster_emitters: Array[PsysEmitter] = []
@@ -137,8 +131,6 @@ func advance(dt: float) -> void:
 		_tornado_model.rotate_y(_TORNADO_SPIN_RAD_PER_SEC * dt)
 	elif _disaster_kind == "earthquake":
 		_update_earthquake_shake()
-	elif _disaster_kind == "hurricane":
-		_advance_wind_gusts(dt)
 
 	for ap in _anim_players:
 		if is_instance_valid(ap):
@@ -247,7 +239,6 @@ func _clear_disaster() -> void:
 	_reset_camera_shake()
 	_disaster_kind = ""
 	_tornado_model = null
-	_wind_gusts.clear()
 	_anim_players.clear()
 	_disaster_emitters.clear()
 	if _disaster_root != null:
@@ -313,20 +304,31 @@ func _add_fire(id: int) -> void:
 
 	var sub_x := span_x / (1.0 if count == 1 else 2.0)
 	var sub_z := span_z / (1.0 if count == 1 else 2.0)
-	var fire_y := minf(1.2, height * 0.35)
-	var smoke_y := maxf(1.2, height * 0.75)
+	var fire_y := maxf(1.2, height * 0.7)
+	var smoke_y := maxf(2.0, height * 0.95)
 	var emitters: Array[PsysEmitter] = []
 
 	for i in count:
 		var off := offsets[i]
 		var fire_overrides := {
 			"range": 0.0,
-			"default_particle_size": 1.8 if count == 3 else 1.4,
+			"default_particle_size": 3.0 if count == 3 else 2.2,
+			"default_lifespan": 1.6,
+			"growth_rate": PackedFloat32Array([0.15, -0.35]),
+			"alpha_function": PackedFloat32Array([180.0, 255.0, 220.0, 0.0]),
 			"volume_generator": {
-				"particles_per_second": 9.0,
+				"particles_per_second": 16.0,
 				"geometry_type": "box",
-				"emit_offset": Vector3(-sub_x * 0.5, -sub_z * 0.5, 0.0),
-				"emit_dimensions": Vector3(sub_x, sub_z, minf(1.0, height * 0.3)),
+				"emit_offset": Vector3(-sub_x * 0.5, -sub_z * 0.5, -0.4),
+				"emit_dimensions": Vector3(sub_x, sub_z, 0.8),
+			},
+			"initial_velocity": {
+				"boundary_offset": Vector3(0.0, 0.0, 2.2),
+				"boundary_dimensions": Vector3(0.6, 0.6, 1.0),
+			},
+			"initial_variance": {
+				"color1": Color(1.0, 0.42, 0.05, 1.0),
+				"color2": Color(1.0, 0.88, 0.18, 1.0),
 			},
 		}
 		var fire_em := _create_emitter(_FIRE_STEMS[i % _FIRE_STEMS.size()], root, fire_overrides, true)
@@ -336,12 +338,26 @@ func _add_fire(id: int) -> void:
 
 		var smoke_overrides := {
 			"range": 0.0,
-			"default_particle_size": 1.0 if count == 3 else 0.7,
+			"default_particle_size": 2.4 if count == 3 else 1.8,
+			"default_lifespan": 4.5,
+			"growth_rate": PackedFloat32Array([0.2, 0.35]),
+			"alpha_function": PackedFloat32Array([0.0, 200.0, 235.0, 180.0, 0.0]),
 			"volume_generator": {
-				"particles_per_second": 3.0,
+				"particles_per_second": 7.0,
 				"geometry_type": "box",
 				"emit_offset": Vector3(-sub_x * 0.5, -sub_z * 0.5, 0.0),
-				"emit_dimensions": Vector3(sub_x, sub_z, 0.5),
+				"emit_dimensions": Vector3(sub_x, sub_z, 0.6),
+			},
+			"initial_variance": {
+				"color1": Color(0.24, 0.22, 0.22, 1.0),
+				"color2": Color(0.38, 0.34, 0.32, 1.0),
+			},
+			"color_blend": {
+				"enabled": true,
+				"blend_over_particle_life": true,
+				"dest_color1": Color(0.14, 0.14, 0.14, 1.0),
+				"dest_color2": Color(0.20, 0.20, 0.20, 1.0),
+				"timing": PackedFloat32Array([0.0, 1.0]),
 			},
 		}
 		var smoke_em := _create_emitter(_SMOKE_STEMS[i % _SMOKE_STEMS.size()], root, smoke_overrides, true)
@@ -454,9 +470,9 @@ func _build_tornado() -> void:
 			_tornado_model = model
 			_register_idle_animation(model)
 
-	# Sidecar particle attachments (TornadoTop at the upper funnel).
+	# Storm-cloud cap at the funnel top (from tornado.nodes.json -> TornadoTop.PSYS).
+	var top_psys_rel := "data/particles/TornadoTop.PSYS"
 	var nodes_path := _import_dir.path_join(_TORNADO_NODES_REL)
-	var added_top := false
 	if FileAccess.file_exists(nodes_path):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(nodes_path))
 		if parsed is Array:
@@ -464,30 +480,47 @@ func _build_tornado() -> void:
 				if not entry_var is Dictionary:
 					continue
 				var entry := entry_var as Dictionary
-				if String(entry.get("kind", "")) != "particles":
-					continue
-				var psys_rel := String(entry.get("psys", ""))
-				if psys_rel.to_lower().ends_with("tornadotrail.psys"):
-					continue  # tornadotrail.json has ParticlesPerSecond=0; base swirl uses tornado.json below
-				var world_mat := _parse_matrix(entry.get("world", []))
-				var em := _spawn_emitter_from_game_path(psys_rel, _disaster_root, {}, true)
-				if em != null:
-					if world_mat.size() == 12:
-						em.position = MeshBuilder.local_to_transform(world_mat).origin
-					if psys_rel.to_lower().ends_with("tornadotop.psys"):
-						added_top = true
-	if not added_top:
-		var top_em := _spawn_emitter("tornadotop", _disaster_root, {}, true)
-		if top_em != null:
-			top_em.position = Vector3(0.0, 48.0, 0.0)
+				if String(entry.get("kind", "")) == "particles" \
+						and String(entry.get("psys", "")).to_lower().ends_with("tornadotop.psys"):
+					top_psys_rel = String(entry.get("psys", ""))
+					break
+	var top_em := _spawn_emitter_from_game_path(top_psys_rel, _disaster_root, {
+		"range": 0.0,
+		"default_particle_size": 24.0,
+		"volume_generator": {
+			"particles_per_second": 12.0,
+			"emit_offset": Vector3(-9.0, -9.0, -2.0),
+			"emit_dimensions": Vector3(18.0, 18.0, 4.0),
+		},
+		"initial_variance": {
+			"color1": Color(0.42, 0.44, 0.48, 1.0),
+			"color2": Color(0.62, 0.64, 0.68, 1.0),
+		},
+	}, true)
+	if top_em != null:
+		top_em.position = Vector3(0.0, 49.0, 0.0)
 
 	# Ground-level swirling dust and debris chunks around the funnel base.
-	var base_em := _spawn_emitter("tornado", _disaster_root, {}, true)
+	var base_em := _spawn_emitter("tornado", _disaster_root, {
+		"range": 0.0,
+		"default_particle_size": 5.5,
+		"initial_variance": {
+			"color1": Color(0.55, 0.49, 0.42, 1.0),
+			"color2": Color(0.38, 0.34, 0.30, 1.0),
+		},
+	}, true)
 	if base_em != null:
-		base_em.position = Vector3(0.0, 0.8, 0.0)
-	var chunks_em := _spawn_emitter("tornadochunks", _disaster_root, {"range": 0.0}, true)
+		base_em.position = Vector3(0.0, 1.0, 0.0)
+	var chunks_em := _spawn_emitter("tornadochunks", _disaster_root, {
+		"range": 0.0,
+		"default_particle_size": 1.6,
+		"initial_variance": {
+			"color1": Color(0.65, 0.58, 0.50, 1.0),
+			"color2": Color(0.45, 0.40, 0.35, 1.0),
+		},
+	}, true)
 	if chunks_em != null:
-		chunks_em.position = Vector3(0.0, 1.0, 0.0)
+		chunks_em.position = Vector3(0.0, 1.2, 0.0)
 
 
 func _sync_tornado_position() -> void:
@@ -504,6 +537,22 @@ func _build_earthquake() -> void:
 
 	# Place earthquake.json emitters from earthquake.nodes.json (every 3rd point to stay light),
 	# shifted so they stay centred on any map's lot (Farmland/City are already 0..200 x -200..0).
+	var quake_overrides := {
+		"range": 0.0,
+		"default_particle_size": 4.2,
+		"default_lifespan": 1.8,
+		"alpha_function": PackedFloat32Array([210.0, 255.0, 180.0, 0.0]),
+		"volume_generator": {
+			"particles_per_second": 4.0,
+		},
+		"initial_velocity": {
+			"boundary_offset": Vector3(0.0, 0.0, 3.0),
+			"boundary_dimensions": Vector3(0.0, 0.0, 4.0),
+		},
+		"planar_acceleration": {
+			"direction": Vector3(0.0, 0.0, -5.0),
+		},
+	}
 	var nodes_path := _import_dir.path_join(_EARTHQUAKE_NODES_REL)
 	var placed_from_nodes := false
 	if FileAccess.file_exists(nodes_path):
@@ -530,9 +579,9 @@ func _build_earthquake() -> void:
 				var shift := lot_center - src_center
 				for i in range(0, raw_points.size(), 3):
 					var p := raw_points[i]
-					var em := _spawn_emitter("earthquake", _disaster_root, {"range": 0.0}, true)
+					var em := _spawn_emitter("earthquake", _disaster_root, quake_overrides, true)
 					if em != null:
-						em.position = Vector3(p.x + shift.x, ground_y + 0.2, p.z + shift.y)
+						em.position = Vector3(p.x + shift.x, ground_y + 0.8, p.z + shift.y)
 						placed_from_nodes = true
 
 	# Tile earthquakedust (dark dust clouds) and earthquakecenter (bouncing ground chunks) across the lot.
@@ -540,20 +589,34 @@ func _build_earthquake() -> void:
 	var tile_d := lot.size.y / float(_QUAKE_GRID_DIVS)
 	var dust_overrides := {
 		"range": 0.0,
-		"max_particles_high_detail": 70,
+		"default_particle_size": 6.0,
+		"max_particles_high_detail": 90,
 		"volume_generator": {
-			"particles_per_second": 14.0,
+			"particles_per_second": 24.0,
 			"emit_offset": Vector3(-tile_w * 0.5, -tile_d * 0.5, 0.0),
-			"emit_dimensions": Vector3(tile_w, tile_d, 1.0),
+			"emit_dimensions": Vector3(tile_w, tile_d, 1.5),
+		},
+		"initial_variance": {
+			"color1": Color(0.28, 0.23, 0.18, 1.0),
+			"color2": Color(0.42, 0.35, 0.27, 1.0),
 		},
 	}
 	var chunk_overrides := {
 		"range": 0.0,
-		"max_particles_high_detail": 80,
+		"default_particle_size": 1.8,
+		"default_lifespan": 2.2,
+		"max_particles_high_detail": 90,
 		"volume_generator": {
-			"particles_per_second": 24.0,
+			"particles_per_second": 32.0,
 			"emit_offset": Vector3(-tile_w * 0.5, -tile_d * 0.5, 0.0),
-			"emit_dimensions": Vector3(tile_w, tile_d, 0.2),
+			"emit_dimensions": Vector3(tile_w, tile_d, 0.4),
+		},
+		"initial_velocity": {
+			"boundary_offset": Vector3(0.0, 0.0, 3.5),
+			"boundary_dimensions": Vector3(0.0, 0.0, 5.0),
+		},
+		"planar_acceleration": {
+			"direction": Vector3(0.0, 0.0, -5.5),
 		},
 	}
 	for gx in _QUAKE_GRID_DIVS:
@@ -562,14 +625,14 @@ func _build_earthquake() -> void:
 			var cz := lot.position.y + (float(gz) + 0.5) * tile_d
 			var dust := _spawn_emitter("earthquakedust", _disaster_root, dust_overrides, true)
 			if dust != null:
-				dust.position = Vector3(cx, ground_y + 0.3, cz)
+				dust.position = Vector3(cx, ground_y + 1.2, cz)
 			var chunks := _spawn_emitter("earthquakecenter", _disaster_root, chunk_overrides, true)
 			if chunks != null:
-				chunks.position = Vector3(cx, ground_y + 0.2, cz)
+				chunks.position = Vector3(cx, ground_y + 0.6, cz)
 			if not placed_from_nodes:
-				var quake := _spawn_emitter("earthquake", _disaster_root, {"range": 0.0}, true)
+				var quake := _spawn_emitter("earthquake", _disaster_root, quake_overrides, true)
 				if quake != null:
-					quake.position = Vector3(cx, ground_y + 0.2, cz)
+					quake.position = Vector3(cx, ground_y + 0.8, cz)
 
 	_update_earthquake_shake()
 
@@ -599,9 +662,8 @@ func _build_hurricane() -> void:
 	var lot_center := lot.get_center()
 
 	# Load hurricane.glb: its Idle clip sweeps 6 dummy joints across the lot at y~26.
-	# Attach storm-cloud shadow discs and hurricane cloud emitters to those moving joints.
+	# Attach storm-cloud emitters to those moving joints plus an overhead storm-cloud deck.
 	var glb_path := _import_dir.path_join(_HURRICANE_GLB_REL)
-	var attached_clouds := false
 	if FileAccess.file_exists(glb_path):
 		var model := MeshBuilder.load_glb(glb_path)
 		if model != null:
@@ -610,42 +672,49 @@ func _build_hurricane() -> void:
 			model.position = Vector3(lot_center.x - 100.0, ground_y, lot_center.y + 100.0)
 			_disaster_root.add_child(model)
 			_register_idle_animation(model)
-			var cloud_tex := _load_texture(_import_dir.path_join(_HURRICANE_CLOUD_TEX_REL))
 			var dummies := model.find_children("JOINT_Dummy*", "Node3D", true, false)
 			for idx in dummies.size():
 				var dummy := dummies[idx] as Node3D
 				if dummy == null:
 					continue
-				if cloud_tex != null:
-					var cloud_disc := _make_hurricane_cloud_disc(cloud_tex)
-					cloud_disc.name = "CloudShadow_%d" % idx
-					dummy.add_child(cloud_disc)
-				var cloud_em := _spawn_emitter("hurricane", dummy, {
+				_spawn_emitter("hurricane", dummy, {
 					"range": 0.0,
-					"default_particle_size": 12.0,
-					"max_particles_high_detail": 40,
+					"default_particle_size": 22.0,
+					"max_particles_high_detail": 45,
 					"volume_generator": {
-						"particles_per_second": 8.0,
-						"emit_offset": Vector3(-30.0, -30.0, -2.0),
-						"emit_dimensions": Vector3(60.0, 60.0, 4.0),
+						"particles_per_second": 10.0,
+						"emit_offset": Vector3(-35.0, -35.0, -2.0),
+						"emit_dimensions": Vector3(70.0, 70.0, 4.0),
+					},
+					"initial_variance": {
+						"color1": Color(0.18, 0.21, 0.26, 1.0),
+						"color2": Color(0.32, 0.36, 0.42, 1.0),
 					},
 				}, true)
-				if cloud_em != null:
-					attached_clouds = true
 
-	if not attached_clouds:
-		var fallback_cloud := _spawn_emitter("hurricane", _disaster_root, {
-			"range": 0.0,
-			"default_particle_size": 12.0,
-			"max_particles_high_detail": 120,
-			"volume_generator": {
-				"particles_per_second": 24.0,
-				"emit_offset": Vector3(-lot.size.x * 0.5, -lot.size.y * 0.5, 0.0),
-				"emit_dimensions": Vector3(lot.size.x, lot.size.y, 4.0),
-			},
-		}, true)
-		if fallback_cloud != null:
-			fallback_cloud.position = Vector3(lot_center.x, ground_y + _HURRICANE_CLOUD_HEIGHT, lot_center.y)
+	# Overhead storm clouds sweeping across the lot so dark clouds are always visible above the school.
+	var cloud_deck := _spawn_emitter("cloud", _disaster_root, {
+		"range": 0.0,
+		"default_particle_size": 26.0,
+		"max_particles_high_detail": 120,
+		"position_updater": {
+			"global_velocity": Vector3(-6.0, -6.0, 0.0),
+		},
+		"volume_generator": {
+			"particles_per_second": 24.0,
+			"emit_offset": Vector3(-lot.size.x * 0.5, -lot.size.y * 0.5, 0.0),
+			"emit_dimensions": Vector3(lot.size.x, lot.size.y, 6.0),
+		},
+		"initial_variance": {
+			"color1": Color(0.24, 0.28, 0.34, 1.0),
+			"color2": Color(0.38, 0.42, 0.48, 1.0),
+		},
+		"color_blend": {
+			"enabled": false,
+		},
+	}, true)
+	if cloud_deck != null:
+		cloud_deck.position = Vector3(lot_center.x, ground_y + _HURRICANE_CLOUD_HEIGHT, lot_center.y)
 
 	# Driving diagonal hurricane rain over the whole lot (from hurricane.nodes.json -> Hurricane_Rain.PSYS).
 	var rain_psys_rel := "data/particles/Hurricane_Rain.PSYS"
@@ -686,95 +755,28 @@ func _build_hurricane() -> void:
 			if rain_em != null:
 				rain_em.position = Vector3(cx, ground_y + _HURRICANE_RAIN_HEIGHT, cz)
 
-	# Sweeping wind-gust ribbons (objects/wind/wind-a.glb and wind-b.glb).
-	_build_wind_gusts(lot, ground_y)
-
-
-func _build_wind_gusts(lot: Rect2, ground_y: float) -> void:
-	var templates: Array[Node3D] = []
-	for rel in [_WIND_A_GLB_REL, _WIND_B_GLB_REL]:
-		var p := _import_dir.path_join(rel)
-		if FileAccess.file_exists(p):
-			var t := MeshBuilder.load_glb(p)
-			if t != null:
-				templates.append(t)
-	if templates.is_empty():
-		return
-
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.albedo_color = Color(0.82, 0.90, 0.98, 0.32)
-
-	for i in _HURRICANE_WIND_COUNT:
-		var tmpl := templates[i % templates.size()]
-		var gust := tmpl.duplicate() as Node3D
-		if gust == null:
-			continue
-		gust.name = "WindGust_%d" % i
-		gust.scale = Vector3(4.5, 1.8, 1.8)
-		# Align wind streak with hurricane rain direction (-X, +Z in Godot space).
-		gust.rotation = Vector3(0.0, PI * 0.75, 0.0)
-		_apply_material_and_no_shadow(gust, mat)
-		var gx := _rng.randf_range(lot.position.x, lot.end.x)
-		var gz := _rng.randf_range(lot.position.y, lot.end.y)
-		var gy := ground_y + _rng.randf_range(3.0, 14.0)
-		gust.position = Vector3(gx, gy, gz)
-		_disaster_root.add_child(gust)
-		_register_idle_animation(gust)
-		_wind_gusts.append({
-			"node": gust,
-			"speed": _HURRICANE_WIND_SPEED * _rng.randf_range(0.75, 1.3),
-			"base_y": gy,
-			"phase": _rng.randf_range(0.0, TAU),
-		})
-
-	for t in templates:
-		t.free()
-
-
-func _advance_wind_gusts(dt: float) -> void:
-	if _wind_gusts.is_empty():
-		return
-	var lot := _lot_rect()
-	var dir := Vector2(-1.0, 1.0).normalized()
-	for entry in _wind_gusts:
-		var gust: Node3D = entry["node"]
-		if not is_instance_valid(gust):
-			continue
-		var spd := float(entry["speed"])
-		var pos := gust.position
-		pos.x += dir.x * spd * dt
-		pos.z += dir.y * spd * dt
-		pos.y = float(entry["base_y"]) + sin(_elapsed * 3.0 + float(entry["phase"])) * 0.8
-		if pos.x < lot.position.x:
-			pos.x += lot.size.x
-		elif pos.x > lot.end.x:
-			pos.x -= lot.size.x
-		if pos.z < lot.position.y:
-			pos.z += lot.size.y
-		elif pos.z > lot.end.y:
-			pos.z -= lot.size.y
-		gust.position = pos
-
-
-func _make_hurricane_cloud_disc(tex: Texture2D) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var quad := PlaneMesh.new()
-	quad.size = Vector2(90.0, 90.0)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_texture = tex
-	mat.albedo_color = Color(0.18, 0.21, 0.26, 0.42)
-	quad.material = mat
-	mi.mesh = quad
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
+	# Low-altitude wind-driven mist gusts sweeping across the lot.
+	var wind_em := _spawn_emitter("hurricane", _disaster_root, {
+		"range": 0.0,
+		"default_particle_size": 10.0,
+		"default_lifespan": 3.0,
+		"max_particles_high_detail": 100,
+		"position_updater": {
+			"global_velocity": Vector3(-22.0, -22.0, 0.5),
+		},
+		"volume_generator": {
+			"particles_per_second": 28.0,
+			"emit_offset": Vector3(-lot.size.x * 0.5, -lot.size.y * 0.5, 0.0),
+			"emit_dimensions": Vector3(lot.size.x, lot.size.y, 10.0),
+		},
+		"initial_variance": {
+			"color1": Color(0.60, 0.68, 0.78, 1.0),
+			"color2": Color(0.80, 0.86, 0.94, 1.0),
+		},
+	}, true)
+	if wind_em != null:
+		wind_em.name = "HurricaneWind"
+		wind_em.position = Vector3(lot_center.x, ground_y + 7.0, lot_center.y)
 
 
 func _spawn_emitter_from_game_path(game_path: String, parent: Node3D,
@@ -976,15 +978,6 @@ static func _disable_shadows(node: Node) -> void:
 		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for child in node.get_children():
 		_disable_shadows(child)
-
-
-static func _apply_material_and_no_shadow(node: Node, mat: Material) -> void:
-	if node is MeshInstance3D:
-		var mi := node as MeshInstance3D
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for child in node.get_children():
-		_apply_material_and_no_shadow(child, mat)
 
 
 static func _parse_matrix(raw: Variant) -> PackedFloat32Array:
