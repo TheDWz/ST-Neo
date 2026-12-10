@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://viewer/orbit_camera.gd" id="2_camera"]
 [ext_resource type="PackedScene" path="res://scenes/viewer/audio_browser.tscn" id="3_audio"]
 [ext_resource type="PackedScene" path="res://scenes/viewer/particles_browser.tscn" id="4_particles"]
+[ext_resource type="PackedScene" path="res://scenes/world/world_view.tscn" id="5_world"]
 
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 1
@@ -109,4 +110,7 @@ hide_root = true
 layout_mode = 2
 
 [node name="Particles" parent="Tabs" instance=ExtResource("4_particles")]
+layout_mode = 2
+
+[node name="World" parent="Tabs" instance=ExtResource("5_world")]
 layout_mode = 2

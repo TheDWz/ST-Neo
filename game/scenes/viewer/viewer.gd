@@ -79,6 +79,7 @@ func set_import_dir(dir: String) -> void:
 	_rebuild_catalog_tree(_filter_edit.text)
 	$Tabs/Audio.set_import_dir(_resolved_import_dir)
 	$Tabs/Particles.set_import_dir(_resolved_import_dir)
+	$Tabs/World.set_import_dir(_resolved_import_dir)
 
 
 ## Returns the currently loaded catalog entries.
