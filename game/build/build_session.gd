@@ -24,6 +24,11 @@ func setup(import_dir: String, the_world: World, the_catalog: BuildingCatalog = 
 	world = the_world
 	catalog = the_catalog if the_catalog != null else BuildingCatalog.load_from(import_dir)
 	grid = LotGrid.for_world(world)
+	var rules := SimRules.load_from(import_dir)
+	clock.class_length = rules.class_length
+	clock.break_length = rules.break_length
+	clock.day_length = rules.day_length
+	sales_scalar = rules.building_sales_scalar
 	_root = Node3D.new()
 	_root.name = "Placed"
 	world.add_child(_root)
