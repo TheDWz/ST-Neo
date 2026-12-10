@@ -10,7 +10,7 @@ func test_sale_value_matches_the_original() -> void:
 	for t in [60.0, 90.0]:
 		check_eq(Ledger.sale_value(800, 0.0005, t), 380, "value at %d s" % t)
 	check_eq(Ledger.sale_value(800, 0.0005, 120.0), 370, "value at 120 s")
-	check_eq(Ledger.sale_value(800, 0.0005, 1e9), 130, "worn out: a third of the full $400")
+	check_eq(Ledger.sale_value(800, 0.0005, 1e9), 130, "worn out: 33% of the full $400")
 
 
 func test_ledger() -> void:

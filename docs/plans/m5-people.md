@@ -157,7 +157,9 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
     restroom on the lot) drain ≈ 0.14 per second. Not separated further.
   - Per-student noise of up to ±20 a day (a student who skips class): tests need tolerances.
 - **Wear:** a building's resale value falls at its `DecayRate` (Portable Math: $740 on Day 1, $30–40 a
-  day) until it reaches a third of new ($240 of $750) on Day 14, then stays there; the condition bar
+  day) until it reaches a third of new ($240 of $750) on Day 14, then stays there. The save's
+  `[STRUCTURE_ENTRY]` stores the condition (f32 at +0x59): exactly 1 − 0.0005 × seconds since built,
+  stopping at 0.330; the condition bar
   bottoms out at the same time. From then on the classroom teaches nothing: students only decay, drop out
   within days and are replaced. Measured with no maintenance staff; repairs are untested.
 - **Churn from athletics:** with no gym, athletics runs out first, so students start dropping out from

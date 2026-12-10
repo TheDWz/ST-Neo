@@ -38,7 +38,7 @@ func earn(amount: int, kind: String, note: String = "") -> void:
 ## the condition left after decaying DecayRate per game second, rounded down to $10.
 ## Condition at which wear stops: the original's Portable Math settles at $240 of $750 from Day 14,
 ## the same day its class stops learning.
-const WORN_OUT := 1.0 / 3.0  # a third: the last of the Clean, Dirty and Filthy states
+const WORN_OUT := 0.33  # read from the saves: condition stops at 0.330
 
 
 static func sale_value(cost: int, decay_rate: float, age_seconds: float, sales_scalar: float = 0.5) -> int:
