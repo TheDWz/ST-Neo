@@ -17,6 +17,15 @@ static func _write_file(path: String, bytes: PackedByteArray) -> bool:
 	return true
 
 
+func test_terrain_texture_cap() -> void:
+	var img := Image.create(1024, 512, false, Image.FORMAT_RGBA8)
+	ImportJob._cap_size(img)
+	check(img.get_width() == 256 and img.get_height() == 128, "terrain texture capped to 256 keeping aspect (got %dx%d)" % [img.get_width(), img.get_height()])
+	var small := Image.create(128, 64, false, Image.FORMAT_RGBA8)
+	ImportJob._cap_size(small)
+	check(small.get_width() == 128 and small.get_height() == 64, "textures within the cap are untouched")
+
+
 func test_fake_install_import() -> void:
 	var src_dir := _tmp_dir("fake_install")
 	var out_dir := _tmp_dir("out")

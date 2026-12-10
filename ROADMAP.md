@@ -52,7 +52,8 @@ school gate (the map's `spawn` point) at the same diagonal yaw on every map; its
 each map's starting zoom are matched to a gameplay video of the original (`docs/reference-video.md`). `game/tools/compare_world.gd` sets each map beside the disc's
 in-game screenshots: the empty Farmland lot matches the Day 0 screenshot. Accepted gaps: the wave
 crests and other animated textures are static (scroll tracks decoded, fade not; playback with the M5
-animation work), the camera distance is an estimate, the original's
+animation work), the camera distance is an estimate, objects cast no shadows yet (the
+original's trees and buildings do), the original's
 fly-in to the lot on spawn and the school's "SCHOOL IS COOL!" sign (custom text, a gameplay object) are not
 done yet, City cars are static, and the
 scenario music (DirectMusic) is M8. Pathing data (`Path.dat`, footprints, spawn points) is M4/M5.

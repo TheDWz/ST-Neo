@@ -151,3 +151,10 @@ What the disc holds (surveyed):
 - **The FOV is horizontal** (videos B and C are stock 4:3): Farmland's spawn view at 4:3 needs vertical
   FOV 0.0235 against 0.018 at 16:9, which is the same horizontal width. `GameCamera` now uses
   `KEEP_WIDTH`, and the start zooms are horizontal: 0.032 by default, City 0.059.
+- **Terrain textures are capped at 256 px** (importer v5). Farmland's 1024 px field texture has 2 px crop
+  rows that the original never shows, in all three videos at any zoom. A 256 px downscale reproduces the
+  original's flat, mottled fields; 512 doesn't. The cap leaves Beach and City unchanged. The executable
+  compresses textures to DXT3 at load and has a low/high "detail level", but that setting only sets
+  particle counts and LOD, so the cause is unknown. Buildings and people are not capped: no evidence yet.
+- **Not done: shadows.** In the videos, trees, palms and buildings cast soft dark shadows on the ground;
+  ours cast none.

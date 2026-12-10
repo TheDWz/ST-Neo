@@ -3,7 +3,11 @@ extends RefCounted
 ## Imports School Tycoon assets from a disc image, disc folder, or installed copy into user://import/.
 ## Runs synchronously in run() using WorkerThreadPool for parallel conversion.
 
-const IMPORTER_VERSION := 4
+const IMPORTER_VERSION := 5
+## The original shows terrain textures at no more than 256 px: gameplay videos of Farmland show its
+## 1024 px field texture without the 2 px crop rows, matching a 256 px downscale and not a 512 one.
+# shortcut: capped for terrain only (the only evidence); extend to buildings/people if videos show it.
+const TERRAIN_TEXTURE_MAX := 256
 
 const _COPY_EXTS := {"wav": true, "tga": true, "jpg": true, "ogg": true}
 const _KV_EXTS := {"ini": true, "psys": true, "sndt": true}
@@ -443,6 +447,7 @@ func _import_mob(bytes: PackedByteArray, out_dir: String) -> String:
 	var pngs: Array[PackedByteArray] = []
 	pngs.resize(entries.size())
 	var blends: Array[String] = []
+	var is_terrain := out_dir.to_lower().contains("/terrain/")
 	for i in entries.size():
 		var blob: PackedByteArray = entries[i]["blob"]
 		blends.append(TexDecoder.blend_mode(blob))
@@ -452,6 +457,8 @@ func _import_mob(bytes: PackedByteArray, out_dir: String) -> String:
 		if img.is_compressed():
 			if img.decompress() != OK:
 				return "Image.decompress failed at entry %d" % i
+		if is_terrain:
+			_cap_size(img)
 		var png := img.save_png_to_buffer()
 		if png.is_empty():
 			return "PNG encode failed at entry %d" % i
@@ -464,6 +471,13 @@ func _import_mob(bytes: PackedByteArray, out_dir: String) -> String:
 		if not werr.is_empty():
 			return werr
 	return _write_bytes_raw(out_dir.path_join("blend.json"), JSON.stringify(blends).to_utf8_buffer())
+
+
+static func _cap_size(img: Image) -> void:
+	var longest := maxi(img.get_width(), img.get_height())
+	if longest > TERRAIN_TEXTURE_MAX:
+		var s := float(TERRAIN_TEXTURE_MAX) / longest
+		img.resize(maxi(1, roundi(img.get_width() * s)), maxi(1, roundi(img.get_height() * s)), Image.INTERPOLATE_LANCZOS)
 
 
 func _import_kv(bytes: PackedByteArray, out_path: String) -> String:
