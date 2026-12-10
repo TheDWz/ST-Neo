@@ -554,6 +554,7 @@ static func _configure_sky_materials(node: Node, sky_shader: Shader = null) -> v
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 16384.0  # the dome sits nearer than GameCamera's near plane; the shader pins it to the far plane
 		if mi.mesh != null:
 			for s in mi.mesh.get_surface_count():
 				var base_mat := mi.get_active_material(s)

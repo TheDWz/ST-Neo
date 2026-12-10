@@ -156,5 +156,18 @@ What the disc holds (surveyed):
   original's flat, mottled fields; 512 doesn't. The cap leaves Beach and City unchanged. The executable
   compresses textures to DXT3 at load and has a low/high "detail level", but that setting only sets
   particle counts and LOD, so the cause is unknown. Buildings and people are not capped: no evidence yet.
-- **Not done: shadows.** In the videos, trees, palms and buildings cast soft dark shadows on the ground;
-  ours cast none.
+- **Shadows (done).** The original, run locally under Wine as a reference only, settled it:
+  - Shadows turn with the world when the camera rotates, so the sun is fixed per map.
+  - Its compass direction is row 1 of scene node 107's matrix. An 18×5 sweep of sun directions,
+    scored against an oracle frame, peaked at 220°; row 1 gives 221.6°.
+  - The elevation (45°) was fitted on Farmland; node 107 gives none that matches.
+  - The original keeps its baked lighting and only darkens by shadow maps. Shaded materials scored
+    worse than no shadows, because they darken terrain facets. So materials stay unshaded, and a
+    shadow-only multiply pass (`game/world/shadow_pass.gdshader`) applies node 107's 0.528 (gamma
+    space, so 0.528^2.2 in linear).
+  - GameCamera keeps the near plane and the shadow range to the visible ground, which keeps the
+    shadow map sharp at every zoom. Without that, the 2,500 m camera distance put the shadows out of
+    range.
+  - Score against the oracle frame: 0.77 with shadows, 0.68 without.
+- **No fly-in, no sign on V1.** The original under Wine sits still at spawn for 35 s, and the V1 disc
+  has no "SCHOOL IS COOL!" sign; the videos likely show updated copies.
