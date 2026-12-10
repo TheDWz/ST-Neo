@@ -64,6 +64,63 @@ One texture blob format is used both for the 160 loose `.tex` files and inside `
 u32 size. The blobs follow the table back to back and end exactly at the end of the file. Each mesh has
 a `*_materials.mob` (its textures) and a `*_LtMap.mob` (its lightmap atlases).
 
+## Meshes `.mesh` — verified, `tools/mesh2obj.py`
+
+All 306 files parse exactly to the end with strict checks. Checked visually in Blender (buildings,
+interiors, a person, terrain). Little-endian; positions are **Z-up**. A file is **one or more meshes
+back to back** (1653 in all): the first is the scene root; the rest are LODs and parts (names such as
+`stuff_LOD1,pixels=300`), which use the first mesh's material library.
+
+**Header** (240 bytes; the data starts at `0xF0`). Offsets are relative to the start of the mesh.
+
+| Offset | Field |
+|---|---|
+| `0x00` | version: 52, 53 or 55 |
+| `0x04` / `0x08` | triangle count *T* / vertex count *V* |
+| `0x10` | non-zero: face normals present |
+| `0x20` / `0x2C` / `0x38` / `0x48` | center, bbox min, bbox max (3 f32 each), radius (f32) |
+| `0x4C` | flags (see below) |
+| `0x50` | node name, NUL-terminated (`Scene Root` for the first mesh) |
+| `0x74` | UV count *U* |
+| `0x7C` | smooth-normal count *S* |
+| `0x8C` / `0x90` | non-zero: lightmap patches present / per-triangle u32 present (values are stale pointers) |
+| `0x94` | scene node count *N* |
+| `0xB0` | count of a trailing u32 table |
+| `0xC4` | frame count *F* (1, or 101 for the one vertex-animated mesh) |
+| `0xE8` | count of the flag-`0x2000` u32 table |
+
+**Data, in order** (optional parts skipped when absent):
+
+1. Indices: *T* × 3 u16.
+2. Positions: *V* × *F* × 3 f32 (frame-major).
+3. Triangles: *T* × 40 bytes. Each is a u32 material followed by 3 corners of (u32 UV index, u32 smooth-normal
+   index, u32 ARGB colour). The material is an entry index into the mesh's `_materials.mob`, or
+   `0xFFFFFFFF` for none.
+4. UVs: *U* × 2 f32.
+5. Face normals (if `0x10`): *T* × *F* × 3 f32.
+6. Smooth normals (if *S*; layout needs flag `0x400`, which every file has): *S* × (u32 vertex, u32 first,
+   u32 end) ranges into the next list, then *T* × 3 u32 corner references (`triangle << 2 | corner`),
+   then *S* × *F* u16 packed normals (not decoded; normals can be rebuilt from the face normals).
+7. Lightmap patches (if `0x8C`): u32 *T*, u32 *P*, *T* × u32 triangle→patch, *P* × u32 triangle counts,
+   then the triangles of each patch (sum of the counts × u32).
+8. Per-triangle u32 (if `0x90`): *T* × u32 (probably smoothing groups).
+9. Scene nodes: *N* × (3×4 f32 matrix, u32 type id, u32 length, *length* bytes of type data); then
+   *N* × u32 "animated" flags; then, for each flagged node, *F* × 48-byte matrices.
+10. `0xB0` × u32.
+11. Flag `0x20000` (all first meshes): 64-byte NUL-terminated material library name, `<name>_materials.mob`.
+    The lightmap atlas is `<name>_LtMap.mob` next to it.
+12. Flag `0x1000`: *V* × *F* × u16. Flag `0x2000`: `0xE8` × u32.
+13. Flag `0x8000`: u32, u32 *n*, then *n* elements. Each element is a 76-byte header followed by four arrays, each a u32 count then that many records of 20, 24, 44 and 16 bytes respectively.
+14. Flag `0x10000`, the skeleton (people): u32 bone count *B*. If *B* is 100 it is a layout tag: read the real *B* next,
+    and keyframes are 32 bytes (otherwise 20). Then u32, u32 *k*, u32 *K*, *B* × 116-byte bones,
+    (*k* + 1) × u16, *K* keyframes.
+15. Flag `0x40000`: 4 × u32 counts, then that many u32, u32, u32 and u16.
+16. Flag `0x100000`: *N* × u32.
+17. Version ≥ 54: lightmap channels. u32 *c*, *c* × u32 "present" flags, then for each present channel a header of 7 u32s: (UV count *L*, *T*, 0, 8, 1.0f, 1.0f, ?). Then *L* × 2 f32 UVs (0–1), then *T* × 4 u16 (atlas page, UV a, UV b, UV c). The page indexes `_LtMap.mob`.
+18. Version ≥ 55: 8 × u32; if the last is non-zero, 88 bytes + *V* × u32.
+
+Flag `0x4000` (another sub-object) never occurs on the disc.
+
 ## Music `.sgt` / `.spt` / `.aud` — partly understood
 
 - `.sgt` are DirectMusic segments (`RIFF`/`DMSG`) whose wave tracks **embed whole RIFF WAVE files**
@@ -85,7 +142,6 @@ a `*_materials.mob` (its textures) and a `*_LtMap.mob` (its lightmap atlases).
 
 | Ext | Count | Notes |
 |---|---|---|
-| `.mesh` | 306 | Binary geometry. Starts with small u32 counts, then floats |
 | `.bin` | 60 | UI layouts (53 under `Data/UI/`), e.g. `main.bin` starts with u32 100 then the name `main` |
 | `.sts` | 27 | Saved simulation state (challenges in `Data/CHALLENGES/GAMES`): scenario path, then `[BEGIN_SIM_SAVE]` |
 | `.nvo` | 7 | Shader fragments for the NVIDIA `nvlinker.dll` (skinning) |

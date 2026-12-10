@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Reference parser for School Tycoon .mesh files (versions 52, 53, 55). Layout: docs/formats.md.
+usage: mesh2obj.py in.mesh outdir/      (OBJ + MTL + decoded textures from the mesh's _materials.mob)
+       mesh2obj.py --check <root>       (parse every .mesh under root strictly, report failures)"""
+import os, struct, sys
+
+NO_MATERIAL = 0xFFFFFFFF
+
+
+class Reader:
+    def __init__(self, d, pos=0):
+        self.d, self.pos = d, pos
+
+    def take(self, n):
+        assert n >= 0 and self.pos + n <= len(self.d), f"read past end at {self.pos:#x} (+{n})"
+        self.pos += n
+        return self.d[self.pos - n:self.pos]
+
+    def u32(self):
+        return struct.unpack("<I", self.take(4))[0]
+
+    def arr(self, fmt, n):
+        return list(struct.iter_unpack("<" + fmt, self.take(struct.calcsize(fmt) * n)))
+
+
+def parse_all(d):
+    """A .mesh file is one or more meshes back to back (the first is the scene root; later ones are
+    LODs and parts, which use the first mesh's material library)."""
+    meshes, pos = [], 0
+    while pos < len(d):
+        meshes.append(parse(d, pos))
+        pos = meshes[-1]["end"]
+    assert "library" in meshes[0], "first mesh has no material library"
+    return meshes
+
+
+def parse(d, base=0):
+    u32 = lambda o: struct.unpack_from("<I", d, base + o)[0]
+    m = {"version": u32(0), "ntri": u32(4), "nvert": u32(8)}
+    assert m["version"] in (52, 53, 55), f"version {m['version']}"
+    nt, nv = m["ntri"], m["nvert"]
+    m["center"] = struct.unpack_from("<3f", d, base + 0x20)
+    m["bbox"] = (struct.unpack_from("<3f", d, base + 0x2C), struct.unpack_from("<3f", d, base + 0x38))
+    m["flags"] = flags = u32(0x4C)
+    m["name"] = d[base + 0x50:d.index(b"\0", base + 0x50)].decode("cp1252")
+    nuv, nsmooth, nnodes, n_b0, n_e8 = u32(0x74), u32(0x7C), u32(0x94), u32(0xB0), u32(0xE8)
+    m["frames"] = frames = u32(0xC4)
+    assert frames >= 1, "frame count"
+    r = Reader(d, base + 0xF0)
+
+    m["indices"] = r.arr("3H", nt)
+    m["positions"] = r.arr("3f", nv * frames)  # Z-up; frame k = positions[k*nv:(k+1)*nv]
+    # per triangle: material (index into _materials.mob, or NO_MATERIAL), 3 corners of
+    # (uv index, smooth-normal index, ARGB color)
+    m["tris"] = [(t[0], (t[1:4], t[4:7], t[7:10])) for t in r.arr("10I", nt)]
+    m["uvs"] = r.arr("2f", nuv)
+    if u32(0x10):
+        m["face_normals"] = r.arr("3f", nt * frames)
+    if nsmooth:
+        assert flags & 0x400, "old smooth-normal layout"
+        m["smooth"] = r.arr("3I", nsmooth)  # (vertex, first, end) into corner_refs
+        m["corner_refs"] = r.arr("I", nt * 3)  # triangle << 2 | corner
+        r.take(2 * nsmooth * frames)  # packed normals; we recompute from face normals instead
+    if u32(0x8C):  # lightmap patches: triangle -> patch, then each patch's triangle list
+        ptri, npatch = r.u32(), r.u32()
+        assert ptri == nt, "patch triangle count"
+        m["tri_patch"] = r.arr("I", ptri)
+        counts = r.arr("I", npatch)
+        r.take(4 * sum(c for (c,) in counts))
+    if u32(0x90):
+        m["smoothing_groups"] = r.arr("I", nt)
+
+    nodes = []  # scene nodes: 3x4 matrix, type id, type-specific blob
+    for _ in range(nnodes):
+        matrix = struct.unpack("<12f", r.take(48))
+        ident, blob_len = r.u32(), r.u32()
+        nodes.append({"matrix": matrix, "id": ident, "blob": r.take(blob_len)})
+    animated = r.arr("I", nnodes)  # all flags first, then each animated node's per-frame matrices
+    for node, (anim,) in zip(nodes, animated):
+        node["frames"] = r.take(48 * frames) if anim else None
+    m["nodes"] = nodes
+    r.take(4 * n_b0)
+    if flags & 0x20000:
+        lib = r.take(64)
+        m["library"] = lib[:lib.index(b"\0")].decode("ascii")
+        assert m["library"].lower().endswith("_materials.mob"), f"library name {lib[:16]!r}"
+    if flags & 0x1000:
+        r.take(2 * nv * frames)
+    if flags & 0x2000:
+        r.take(4 * n_e8)
+    assert not flags & 0x4000, "flag 0x4000 sub-object not decoded"  # unused on the disc
+    if flags & 0x8000:
+        r.u32()
+        for _ in range(r.u32()):
+            r.take(76)
+            for stride in (20, 24, 44, 16):
+                r.take(stride * r.u32())
+    if flags & 0x10000:  # skeleton: bones (116 B each), u16 table, keyframes
+        nbones, key_size = r.u32(), 20
+        if nbones == 100:  # newer layout tag
+            nbones, key_size = r.u32(), 32
+        _, nshort, nkeys = r.arr("3I", 1)[0]
+        m["skeleton"] = (nbones, r.take(116 * nbones), r.take(2 * (nshort + 1)), r.take(key_size * nkeys))
+    if flags & 0x40000:
+        counts = r.arr("4I", 1)[0]
+        for size, n in zip((4, 4, 4, 2), counts):
+            r.take(size * n)
+    if flags & 0x100000:
+        r.take(4 * nnodes)
+    m["lightmaps"] = []
+    if m["version"] >= 54:
+        for (present,) in r.arr("I", r.u32()):
+            if present:  # header (nuv, ntri, 0, stride 8, 1.0f, 1.0f, ?), UVs, per triangle (page, uv a, b, c)
+                h = r.arr("7I", 1)[0]
+                assert h[3] == 8 and h[1] in (0, nt), "lightmap channel layout"
+                uvs, recs = r.arr("2f", h[0]), r.arr("4H", h[1])
+                assert all(max(x[1:]) < h[0] for x in recs), "lightmap uv index out of range"
+                m["lightmaps"].append((uvs, recs))
+    if m["version"] >= 55:
+        if r.arr("8I", 1)[0][7]:
+            r.take(0x58 + 4 * nv)
+    m["end"] = r.pos
+
+    for i, (a, b, c) in enumerate(m["indices"]):
+        assert max(a, b, c) < nv, f"triangle {i} vertex index out of range"
+    for _, corners in m["tris"]:
+        for uv, smooth, _ in corners:
+            assert uv < max(nuv, 1) and smooth < max(nsmooth, 1), "corner index out of range"
+    return m
+
+
+def find_file(dirpath, name):
+    """Case-insensitive lookup: names inside game files don't match the disc's letter case."""
+    for n in os.listdir(dirpath):
+        if n.lower() == name.lower():
+            return os.path.join(dirpath, n)
+
+
+def write_obj(meshes, src, outdir):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling module, also under python -I
+    import tex2png
+    os.makedirs(outdir, exist_ok=True)
+    base = os.path.splitext(os.path.basename(src))[0]
+    textures = []
+    mob = find_file(os.path.dirname(src), meshes[0]["library"])
+    if mob:
+        for i, (_, blob) in enumerate(tex2png.mob_entries(open(mob, "rb").read())):
+            name, w, h, rgba = tex2png.texture(blob)
+            textures.append(f"{i}.png")
+            tex2png.write_png(os.path.join(outdir, textures[-1]), w, h, rgba)
+    with open(os.path.join(outdir, base + ".mtl"), "w") as f:
+        for i, t in enumerate(textures):
+            f.write(f"newmtl mat{i}\nKd 1 1 1\nmap_Kd {t}\n\n")
+    with open(os.path.join(outdir, base + ".obj"), "w") as f:
+        f.write(f"mtllib {base}.mtl\n")
+        v0 = t0 = 0
+        for n, m in enumerate(meshes):
+            f.write(f"o {n}_{m['name'].split(',')[0]}\n")
+            for x, y, z in m["positions"][:m["nvert"]]:
+                f.write(f"v {x} {z} {-y}\n")  # file is Z-up; OBJ is Y-up
+            for u, v in m["uvs"]:
+                f.write(f"vt {u} {1 - v}\n")
+            last = None
+            for (a, b, c), (mat, corners) in zip(m["indices"], m["tris"]):
+                if mat != last:
+                    f.write(f"usemtl mat{mat}\n" if mat < len(textures) else "usemtl none\n")
+                    last = mat
+                f.write("f " + " ".join(f"{v0 + v + 1}/{t0 + cr[0] + 1}" for v, cr in zip((a, b, c), corners)) + "\n")
+            v0, t0 = v0 + m["nvert"], t0 + len(m["uvs"])
+    return len(textures)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--check":
+        ok = bad = 0
+        for dirpath, _, names in sorted(os.walk(sys.argv[2])):
+            for n in sorted(names):
+                if n.lower().endswith(".mesh"):
+                    p = os.path.join(dirpath, n)
+                    try:
+                        parse_all(open(p, "rb").read())
+                        ok += 1
+                    except (AssertionError, struct.error, ValueError) as e:
+                        bad += 1
+                        print("FAIL", os.path.relpath(p, sys.argv[2]), e)
+        print(f"{ok} ok, {bad} failed")
+        sys.exit(1 if bad else 0)
+    meshes = parse_all(open(sys.argv[1], "rb").read())
+    ntex = write_obj(meshes, sys.argv[1], sys.argv[2])
+    print(os.path.basename(sys.argv[1]), len(meshes), "meshes,", sum(m["ntri"] for m in meshes), "triangles,",
+          ntex, "textures")
