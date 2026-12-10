@@ -1,0 +1,363 @@
+extends TestCase
+## Unit tests and full-disc manifest/builder verification for MeshDecoder and MeshBuilder.
+
+
+func _md5(data: PackedByteArray) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_MD5)
+	if not data.is_empty():
+		ctx.update(data)
+	return ctx.finish().hex_encode()
+
+
+## Builds a minimal valid version-53 mesh: 1 triangle, 3 vertices, 1 UV, no optional sections,
+## flags 0x20000 with library "t_materials.mob".
+func _tiny_mesh_bytes() -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(0xF0)
+	b.encode_u32(0x00, 53)       # version
+	b.encode_u32(0x04, 1)        # ntri
+	b.encode_u32(0x08, 3)        # nvert
+	b.encode_u32(0x10, 0)        # no face normals
+	# center (0.5, 0.5, 0.0)
+	b.encode_float(0x20, 0.5)
+	b.encode_float(0x24, 0.5)
+	b.encode_float(0x28, 0.0)
+	# bbox min (0, 0, 0), max (1, 1, 0)
+	b.encode_float(0x2C, 0.0)
+	b.encode_float(0x30, 0.0)
+	b.encode_float(0x34, 0.0)
+	b.encode_float(0x38, 1.0)
+	b.encode_float(0x3C, 1.0)
+	b.encode_float(0x40, 0.0)
+	b.encode_u32(0x4C, 0x20000)  # flags: material library present
+	var name_bytes := "Scene Root".to_ascii_buffer()
+	for i in name_bytes.size():
+		b[0x50 + i] = name_bytes[i]
+	b.encode_u32(0x74, 1)        # nuv
+	b.encode_u32(0x7C, 0)        # nsmooth
+	b.encode_u32(0xC4, 1)        # frames
+
+	# Indices (6 bytes): (0, 1, 2)
+	var idx := PackedByteArray()
+	idx.resize(6)
+	idx.encode_u16(0, 0)
+	idx.encode_u16(2, 1)
+	idx.encode_u16(4, 2)
+	b.append_array(idx)
+
+	# Positions (36 bytes, Z-up): (0,0,0), (0,1,0), (1,0,0)
+	# (c - a) x (b - a) = (1,0,0) x (0,1,0) = (0,0,+1) -> Godot +Y (0,1,0).
+	var pos := PackedByteArray()
+	pos.resize(36)
+	pos.encode_float(0, 0.0);  pos.encode_float(4, 0.0);  pos.encode_float(8, 0.0)
+	pos.encode_float(12, 0.0); pos.encode_float(16, 1.0); pos.encode_float(20, 0.0)
+	pos.encode_float(24, 1.0); pos.encode_float(28, 0.0); pos.encode_float(32, 0.0)
+	b.append_array(pos)
+
+	# Triangles (40 bytes): material = NO_MATERIAL, 3 corners (uv, smooth, ARGB)
+	var tri := PackedByteArray()
+	tri.resize(40)
+	tri.encode_u32(0, 0xFFFFFFFF)
+	tri.encode_u32(4, 0);  tri.encode_u32(8, 0);  tri.encode_u32(12, 0xFF112233)
+	tri.encode_u32(16, 0); tri.encode_u32(20, 0); tri.encode_u32(24, 0x80445566)
+	tri.encode_u32(28, 0); tri.encode_u32(32, 0); tri.encode_u32(36, 0xFFFFFFFF)
+	b.append_array(tri)
+
+	# UVs (8 bytes): (0.25, 0.75)
+	var uv := PackedByteArray()
+	uv.resize(8)
+	uv.encode_float(0, 0.25)
+	uv.encode_float(4, 0.75)
+	b.append_array(uv)
+
+	# Material library name (64 bytes, NUL-terminated)
+	var lib := PackedByteArray()
+	lib.resize(64)
+	var lib_bytes := "t_materials.mob".to_ascii_buffer()
+	for i in lib_bytes.size():
+		lib[i] = lib_bytes[i]
+	b.append_array(lib)
+	return b
+
+
+func test_tiny_mesh_parse() -> void:
+	var bytes := _tiny_mesh_bytes()
+	var meshes := MeshDecoder.parse_all(bytes)
+	check_eq(meshes.size(), 1, "mesh count")
+	if meshes.size() != 1:
+		return
+	var m := meshes[0]
+	check_eq(m["version"], 53, "version")
+	check_eq(m["name"], "Scene Root", "name")
+	check_eq(m["ntri"], 1, "ntri")
+	check_eq(m["nvert"], 3, "nvert")
+	check_eq(m["frames"], 1, "frames")
+	check_eq(m["flags"], 0x20000, "flags")
+	check_eq(m["library"], "t_materials.mob", "library")
+	check_eq(m["end"], bytes.size(), "end")
+	check_eq(m["indices"], PackedInt32Array([0, 1, 2]), "indices")
+	check_eq(m["positions"], PackedVector3Array([
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(0.0, 1.0, 0.0),
+		Vector3(1.0, 0.0, 0.0),
+	]), "positions")
+	check_eq(m["materials"], PackedInt32Array([-1]), "materials")
+	check_eq(m["corner_uv"], PackedInt32Array([0, 0, 0]), "corner_uv")
+	check_eq(m["corner_smooth"], PackedInt32Array([0, 0, 0]), "corner_smooth")
+	check_eq(m["corner_color"], PackedColorArray([
+		Color8(0x11, 0x22, 0x33, 0xFF),
+		Color8(0x44, 0x55, 0x66, 0x80),
+		Color8(0xFF, 0xFF, 0xFF, 0xFF),
+	]), "corner_color")
+	check_eq(m["uvs"], PackedVector2Array([Vector2(0.25, 0.75)]), "uvs")
+	check((m["face_normals"] as PackedVector3Array).is_empty(), "face_normals empty")
+	check((m["smooth"] as PackedInt32Array).is_empty(), "smooth empty")
+	check((m["corner_refs"] as PackedInt32Array).is_empty(), "corner_refs empty")
+	check((m["lightmaps"] as Array).is_empty(), "lightmaps empty")
+	var secs: Dictionary = m["sections"]
+	check_eq(secs["indices"], [0xF0, 0xF6], "indices section")
+	check_eq(secs["positions"], [0xF6, 0x11A], "positions section")
+	check_eq(secs["tris"], [0x11A, 0x142], "tris section")
+	check_eq(secs["uvs"], [0x142, 0x14A], "uvs section")
+
+
+func test_truncated_mesh_is_rejected() -> void:
+	expected_errors = 1
+	var bytes := _tiny_mesh_bytes()
+	var truncated := bytes.slice(0, bytes.size() - 10)
+	check(MeshDecoder.parse_all(truncated).is_empty(), "truncated mesh must fail")
+
+
+func test_bad_version_is_rejected() -> void:
+	expected_errors = 1
+	var bytes := _tiny_mesh_bytes()
+	bytes.encode_u32(0, 99)
+	check(MeshDecoder.parse_all(bytes).is_empty(), "unsupported version must fail")
+
+
+func test_build_tiny_mesh() -> void:
+	var meshes := MeshDecoder.parse_all(_tiny_mesh_bytes())
+	var empty_tex: Array[Texture2D] = []
+	var root := MeshBuilder.build(meshes, empty_tex, empty_tex)
+	check_eq(root.get_child_count(), 1, "one MeshInstance3D child")
+	if root.get_child_count() == 1:
+		var mi := root.get_child(0) as MeshInstance3D
+		check(mi != null, "child is MeshInstance3D")
+		if mi != null and mi.mesh != null:
+			check_eq(mi.name, &"Scene Root", "child name")
+			check_eq(mi.mesh.get_surface_count(), 1, "surface count")
+			var arrays := mi.mesh.surface_get_arrays(0)
+			var surf_indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			check_eq(surf_indices.size(), 3, "1 triangle (3 indices)")
+			check_eq(normals.size(), 3, "3 normals")
+			for n in normals:
+				# ArrayMesh quantizes normals with 16-bit octahedral encoding (~1.5e-5 error).
+				check(n.distance_to(Vector3.UP) < 1e-3, "normal points to Godot +Y, got %s" % str(n))
+	root.free()
+
+
+func test_all_meshes_match_manifest() -> void:
+	var root := TestCase.st_data()
+	if root == "":
+		skip("ST_DATA is not set")
+		return
+	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	var script := repo.path_join("tools/mesh2obj.py")
+	var output: Array = []
+	var code := OS.execute("python3", ["-I", script, "--manifest", root], output)
+	check_eq(code, 0, "mesh2obj.py --manifest failed")
+	var raw := ""
+	for part in output:
+		raw += str(part)
+		if not raw.ends_with("\n"):
+			raw += "\n"
+	var rows: Array[Dictionary] = []
+	for text in raw.split("\n"):
+		if text.strip_edges() == "":
+			continue
+		var parsed: Variant = JSON.parse_string(text)
+		if typeof(parsed) != TYPE_DICTIONARY:
+			check(false, "cannot parse manifest line: %s" % text.left(120))
+			continue
+		rows.append(parsed)
+	check_eq(rows.size(), 1653, "number of manifest rows")
+
+	var raw_files := {}
+	var parsed_files := {}
+	var parse_usec := 0
+	for row in rows:
+		var rel: String = row["file"]
+		var idx := int(row["index"])
+		if not parsed_files.has(rel):
+			var file_bytes := FileAccess.get_file_as_bytes(root.path_join(rel))
+			raw_files[rel] = file_bytes
+			var before := Time.get_ticks_usec()
+			parsed_files[rel] = MeshDecoder.parse_all(file_bytes)
+			parse_usec += Time.get_ticks_usec() - before
+		var meshes: Array[Dictionary] = parsed_files[rel]
+		var label := "%s[%d]" % [rel, idx]
+		if idx >= meshes.size():
+			check(false, label + ": missing mesh index")
+			continue
+		var m := meshes[idx]
+		var file_bytes: PackedByteArray = raw_files[rel]
+		check_eq(m["version"], int(row["version"]), label + ": version")
+		check_eq(m["name"], String(row["name"]), label + ": name")
+		check_eq(m["ntri"], int(row["ntri"]), label + ": ntri")
+		check_eq(m["nvert"], int(row["nvert"]), label + ": nvert")
+		check_eq(m["frames"], int(row["frames"]), label + ": frames")
+		check_eq(m["flags"], int(row["flags"]), label + ": flags")
+		check_eq(m["library"], String(row["library"]), label + ": library")
+		check_eq(m["end"], int(row["end"]), label + ": end")
+		check_eq((m["uvs"] as PackedVector2Array).size(), int(row["nuv"]), label + ": nuv")
+		check_eq((m["lightmaps"] as Array).size(), int(row["lightmaps"]), label + ": lightmaps")
+		var secs: Dictionary = m["sections"]
+		for sec_name in ["indices", "positions", "tris", "uvs"]:
+			var bounds: Array = secs[sec_name]
+			var slice_md5 := _md5(file_bytes.slice(int(bounds[0]), int(bounds[1])))
+			check_eq(slice_md5, String(row[sec_name + "_md5"]), label + ": " + sec_name + " md5")
+		var pos_arr: PackedVector3Array = m["positions"]
+		check_eq(_md5(pos_arr.to_byte_array()), String(row["positions_md5"]), label + ": positions.to_byte_array() md5")
+
+	check_eq(parsed_files.size(), 306, "number of .mesh files parsed")
+	print("MeshDecoder parsed %d files (%d meshes) in %d ms" % [parsed_files.size(), rows.size(), parse_usec / 1000])
+
+
+func _find_file_ci(dir_path: String, target_name: String) -> String:
+	var lower := target_name.to_lower()
+	for fname in DirAccess.get_files_at(dir_path):
+		if fname.to_lower() == lower:
+			return dir_path.path_join(fname)
+	return ""
+
+
+func _load_mob_textures(mob_path: String) -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	if mob_path == "":
+		return out
+	var entries := MobReader.entries(FileAccess.get_file_as_bytes(mob_path))
+	for e in entries:
+		var img := TexDecoder.decode(e["blob"])
+		if img != null:
+			out.append(ImageTexture.create_from_image(img))
+		else:
+			out.append(null)
+	return out
+
+
+func _count_triangles_recursive(node: Node) -> int:
+	var total := 0
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for s in mi.mesh.get_surface_count():
+				var arrays := mi.mesh.surface_get_arrays(s)
+				var idx: Variant = arrays[Mesh.ARRAY_INDEX]
+				if idx != null and (idx as PackedInt32Array).size() > 0:
+					total += (idx as PackedInt32Array).size() / 3
+				else:
+					var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+					total += verts.size() / 3
+	for child in node.get_children():
+		total += _count_triangles_recursive(child)
+	return total
+
+
+func test_build_art_large_exterior() -> void:
+	var data_root := TestCase.st_data()
+	if data_root == "":
+		skip("ST_DATA is not set")
+		return
+	var mesh_rel := "Data/Buildings/Academic/Art/Large/Art_Large_Exterior.mesh"
+	var mesh_path := data_root.path_join(mesh_rel)
+	var mesh_dir := mesh_path.get_base_dir()
+	var meshes := MeshDecoder.parse_all(FileAccess.get_file_as_bytes(mesh_path))
+	check(not meshes.is_empty(), "Art_Large_Exterior.mesh parsed")
+	if meshes.is_empty():
+		return
+
+	var lib_name: String = meshes[0]["library"]
+	var lib_path := _find_file_ci(mesh_dir, lib_name)
+	check(lib_path != "", "found library %s" % lib_name)
+	var suffix_idx := lib_name.to_lower().rfind("_materials.mob")
+	var ltmap_name := lib_name.substr(0, suffix_idx) + "_LtMap.mob"
+	var ltmap_path := _find_file_ci(mesh_dir, ltmap_name)
+	check(ltmap_path != "", "found lightmap %s" % ltmap_name)
+
+	var textures := _load_mob_textures(lib_path)
+	var lightmaps := _load_mob_textures(ltmap_path)
+	check(not textures.is_empty(), "decoded textures")
+	check(not lightmaps.is_empty(), "decoded lightmaps")
+
+	var scene := MeshBuilder.build(meshes, textures, lightmaps)
+	var expected_ntri := 0
+	var has_expected_aabb := false
+	var expected_aabb := AABB()
+	for m in meshes:
+		var nt: int = m["ntri"]
+		expected_ntri += nt
+		if nt > 0:
+			var bbox: Array = m["bbox"]
+			var fmin: Vector3 = bbox[0]
+			var fmax: Vector3 = bbox[1]
+			var gmin := Vector3(fmin.x, fmin.z, -fmax.y)
+			var gmax := Vector3(fmax.x, fmax.z, -fmin.y)
+			var m_aabb := AABB(gmin, gmax - gmin)
+			if not has_expected_aabb:
+				expected_aabb = m_aabb
+				has_expected_aabb = true
+			else:
+				expected_aabb = expected_aabb.merge(m_aabb)
+
+	check_eq(expected_ntri, 1139, "expected file ntri")
+	var built_tris := 0
+	var has_built_aabb := false
+	var built_aabb := AABB()
+	for child in scene.get_children():
+		var mi := child as MeshInstance3D
+		check(mi != null and mi.mesh != null, "child is MeshInstance3D with mesh")
+		if mi == null or mi.mesh == null:
+			continue
+		var aabb := mi.mesh.get_aabb()
+		if not has_built_aabb:
+			built_aabb = aabb
+			has_built_aabb = true
+		else:
+			built_aabb = built_aabb.merge(aabb)
+		for s in mi.mesh.get_surface_count():
+			var arrays := mi.mesh.surface_get_arrays(s)
+			var surf_idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			built_tris += surf_idx.size() / 3
+			var uv2: Variant = arrays[Mesh.ARRAY_TEX_UV2]
+			check(uv2 != null and not (uv2 as PackedVector2Array).is_empty(),
+					"%s surface %d has TEX_UV2" % [mi.name, s])
+
+	check_eq(built_tris, 1139, "built triangle count")
+	check(has_built_aabb and has_expected_aabb, "both AABBs computed")
+	if has_built_aabb and has_expected_aabb:
+		check((built_aabb.position - expected_aabb.position).length() < 1e-3,
+				"AABB position mismatch: built=%s expected=%s" % [str(built_aabb.position), str(expected_aabb.position)])
+		check((built_aabb.end - expected_aabb.end).length() < 1e-3,
+				"AABB end mismatch: built=%s expected=%s" % [str(built_aabb.end), str(expected_aabb.end)])
+
+	var tmp_dir := OS.get_user_data_dir().path_join("test_tmp")
+	DirAccess.make_dir_recursive_absolute(tmp_dir)
+	var glb_path := tmp_dir.path_join("art_large_exterior.glb")
+	var save_err := MeshBuilder.save_glb(scene, glb_path)
+	check_eq(save_err, OK, "save_glb succeeded")
+	if save_err == OK:
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
+		var load_err := doc.append_from_file(glb_path, state)
+		check_eq(load_err, OK, "GLTFDocument.append_from_file succeeded")
+		if load_err == OK:
+			var loaded := doc.generate_scene(state)
+			check(loaded != null, "GLTFDocument.generate_scene succeeded")
+			if loaded != null:
+				check_eq(_count_triangles_recursive(loaded), 1139, "round-tripped glb triangle count")
+				loaded.free()
+	if FileAccess.file_exists(glb_path):
+		DirAccess.remove_absolute(glb_path)
+	scene.free()
