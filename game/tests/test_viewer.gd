@@ -6,7 +6,7 @@ const _VIEWER_SCRIPT := preload("res://scenes/viewer/viewer.gd")
 
 
 static func _tmp_dir(name: String) -> String:
-	return OS.get_user_data_dir().path_join("test_tmp").path_join(name)
+	return TestCase.tmp_dir().path_join(name)
 
 
 static func _write_text(path: String, text: String) -> bool:
@@ -68,6 +68,7 @@ func test_default_visible_rules() -> void:
 	check(not _VIEWER_SCRIPT.default_visible("JOINT_OakExtraLargeTrunkDead"), "Dead hidden")
 	check(_VIEWER_SCRIPT.default_visible("Scene Root"), "Scene Root visible")
 	check(_VIEWER_SCRIPT.default_visible("JOINT_WHEEL"), "JOINT_WHEEL visible")
+	check(not _VIEWER_SCRIPT.default_visible("JOINT_OakExtraLargeTrunkFilthty"), "misspelt Filthty hidden")
 	check(not _VIEWER_SCRIPT.default_visible("Wall_Dirty"), "Dirty hidden")
 	check(not _VIEWER_SCRIPT.default_visible("Floor_Filthy"), "Filthy hidden")
 	check(_VIEWER_SCRIPT.default_visible("Building_LOD0"), "LOD0 visible")

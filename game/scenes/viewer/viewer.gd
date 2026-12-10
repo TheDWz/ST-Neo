@@ -55,7 +55,8 @@ func _bind_ui() -> void:
 ## Default visibility rule for model nodes: hides LOD1-LOD9 and dead/dirty/filthy variants.
 static func default_visible(node_name: String) -> bool:
 	var lower := node_name.to_lower()
-	if lower.contains("dead") or lower.contains("dirty") or lower.contains("filthy"):
+	# "filth": the data also spells it "Filthty"
+	if lower.contains("dead") or lower.contains("dirty") or lower.contains("filth"):
 		return false
 	var idx := lower.find("lod")
 	while idx != -1:
