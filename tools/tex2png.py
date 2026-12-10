@@ -2,7 +2,8 @@
 """Reference decoder for School Tycoon textures: loose .tex files and the textures inside .mob containers.
 Decodes mip 0 to PNG. Layout and formats: docs/formats.md.
 usage: tex2png.py in.tex out.png
-       tex2png.py in.mob outdir/      (writes <index>_<source name>.png per entry)"""
+       tex2png.py in.mob outdir/      (writes <index>_<source name>.png per entry)
+       tex2png.py --manifest <root>   (one JSON line per texture under root: test oracle for the importer)"""
 import struct, sys, zlib
 
 def lzo1x(src, out_len):
@@ -64,6 +65,18 @@ u32 = lambda b, o: struct.unpack_from("<I", b, o)[0]
 
 def texture(b):
     """Decode one texture blob -> (source_name, width, height, rgba bytes)."""
+    name, w, h, fmt, payload, palette = texture_payload(b)
+    if fmt == "PAL8":
+        return name, w, h, bytes(c for i in payload for c in (palette[4*i+2], palette[4*i+1], palette[4*i], palette[4*i+3]))
+    if fmt == "DXT3":
+        return name, w, h, dxt3(payload, w, h)
+    return name, w, h, bytes(c for i in range(0, len(payload), 4) for c in (payload[i+2], payload[i+1], payload[i], payload[i+3]))
+
+
+def texture_payload(b):
+    """Decode one texture blob's mip 0 -> (source_name, width, height, format, payload, palette).
+    format is BGRA8 (payload = BGRA pixels), DXT3 (payload = BC2 blocks) or PAL8 (payload = indices
+    into palette, BGRA entries)."""
     assert b[:6] == SIG, "not a texture"
     # Animated textures (clouds, waves) insert extra data before the header tail, shifting it by t.
     # shortcut: the tail is found by its marker and validated by the layout check; decode the inserted
@@ -88,14 +101,14 @@ def texture(b):
     px = lzo1x(b[base:base + ends[0]], size0)
     if flags & F_PALETTE:
         assert bpp == 1 and size0 == w * h
-        rgba = bytes(c for i in px for c in (palette[4*i+2], palette[4*i+1], palette[4*i], palette[4*i+3]))
+        fmt = "PAL8"
     elif flags & F_DXT3:
         assert bpp == 1 and size0 == w * h and w % 4 == 0 and h % 4 == 0
-        rgba = dxt3(px, w, h)
+        fmt = "DXT3"
     else:
         assert bpp == 4 and size0 == w * h * 4
-        rgba = bytes(c for i in range(0, len(px), 4) for c in (px[i+2], px[i+1], px[i], px[i+3]))
-    return b[6:b.index(b"\0", 6)].decode("cp1252"), w, h, rgba
+        fmt = "BGRA8"
+    return b[6:b.index(b"\0", 6)].decode("cp1252"), w, h, fmt, px, palette
 
 
 def dxt3(data, w, h):
@@ -141,6 +154,24 @@ def write_png(path, w, h, rgba):
 
 if __name__ == "__main__":
     import os
+    if sys.argv[1] == "--manifest":
+        import hashlib, json
+        md5 = lambda x: hashlib.md5(x).hexdigest()
+        for dirpath, _, names in sorted(os.walk(sys.argv[2])):
+            for n in sorted(names):
+                path = os.path.join(dirpath, n)
+                if not n.lower().endswith((".tex", ".mob")):
+                    continue
+                d = open(path, "rb").read()
+                blobs = mob_entries(d) if n.lower().endswith(".mob") else [("", d)]
+                for i, (_, blob) in enumerate(blobs):
+                    name, w, h, fmt, payload, palette = texture_payload(blob)
+                    row = {"file": os.path.relpath(path, sys.argv[2]), "index": i, "name": name,
+                           "width": w, "height": h, "format": fmt, "payload_md5": md5(payload)}
+                    if fmt != "DXT3":  # RGBA conversion is exact for these; DXT3 stays compressed in Godot
+                        row["rgba_md5"] = md5(texture(blob)[3])
+                    print(json.dumps(row))
+        sys.exit(0)
     src, dst = sys.argv[1], sys.argv[2]
     d = open(src, "rb").read()
     if src.lower().endswith(".mob"):
