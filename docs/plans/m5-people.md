@@ -111,3 +111,24 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
 - **Oracle cost:** each measured day is 100 s of real time per run. Scripted setups keep it repeatable.
 - **ETA:** 10–16 hours.
 - The plan is also committed as `docs/plans/m5-people.md`.
+
+## Oracle findings (Instant Action, Farmland)
+
+- **Hiring:** eight staff types in the Hire Staff menu. Each candidate has rolled Fun, Strictness and Skill
+  (not the `staff.ini` values) and a salary that roughly follows their sum: five teachers gave
+  (2,9,9) $1,000, (2,4,4) $403, (6,10,5) $1,283, (8,7,3) $798, (8,7,7) $1,353. No exact formula fits, so
+  there is probably a random part; ≈ $76 × (fun + strictness + skill) − $419 is the least-squares fit.
+  Hiring costs nothing up front: the hire is dropped on the lot like a building.
+- **Salaries are daily:** each day end charges every staff member's salary with the operating costs
+  (Day 59: −$403 teacher − $30 portable classroom = −$433).
+- **Enrolment:** with a classroom and a teacher, students arrive at the start of the next day, within a
+  few seconds, up to the classrooms' total capacity. A classroom's capacity is its interior's student
+  seats (Portable Math: 10 `LearnSitting` points, capacity 10). Nothing enrols without a classroom and a
+  teacher, whatever the money or day.
+- **Income:** students × `DailyIncomePerStudent` ($250) × (star rating + 1), paid at day end. Days 60–62
+  with 10 students paid $2,992, $2,999, $3,018 (star rating 0.197, 0.1996, 0.207). `BaseDailyIncome`
+  ($2,000) was never paid in Instant Action: unexplained, perhaps a challenge setting.
+- **Star rating:** a fraction shown as partly filled stars. It starts at the sum of the buildings'
+  `StarRatingBonus` (Portable Math 0.20) and creeps up as student stats grow.
+- **Saves** (`Data/saved_games/*.sts`): tagged sections (`[BEGIN_SIM_SAVE]`, `[SIM_VARS]`…); money is
+  an i32 in `[SIM_VARS]` and the day follows it. Usable for setting up oracle runs; not decoded further.
