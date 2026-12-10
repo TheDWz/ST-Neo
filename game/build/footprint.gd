@@ -32,7 +32,13 @@ static func for_def(import_dir: String, def: BuildingDef) -> Footprint:
 	var glb := BuildingCatalog.glb_path(import_dir, def.mesh_exterior)
 	if glb.is_empty():
 		return Footprint.new()
-	return load_nodes(glb.get_basename() + ".nodes.json")
+	var fp := load_nodes(glb.get_basename() + ".nodes.json")
+	if fp.is_empty() and def.group == "decorative/fences":
+		# Fence meshes carry no footprint node: each is a 1 m panel centred on its origin, placed one
+		# at a time like a building in the original.
+		# shortcut: a fence takes a whole cell; the original may let fences share cell edges.
+		fp.rects.append(Rect2(-0.5, -0.5, 1.0, 1.0))
+	return fp
 
 
 ## An area node's box (node-space min/max, file axes) as a Godot XZ rect, through its full matrix.
