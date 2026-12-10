@@ -1,0 +1,113 @@
+# ST-Neo M5: People
+
+## Context
+M4 is done and pushed: you can lay out a school, and the money matches the original. Neon has just
+decoded character skeletons, skinning, animation tracks and clips (`tools/mesh2obj.py`,
+`tools/skel_preview.py`, `docs/formats.md`); a walk cycle renders correctly.
+
+The roadmap's M5: students and staff, spawning, the class/break day cycle, needs, stats and traits,
+pathfinding, thoughts and emotes. Behaviour the INIs don't cover is measured in the original, written up,
+then implemented.
+**Done when:** a school runs a full day and students' stats move the way they do in the original.
+
+What the data already gives us (surveyed):
+- **`simulation.ini`:** BASE_TICK_VARS (knowledge, fitness, obedience and happiness gain and decay per
+  tick; eat and wee needs), TEACHER_INFLUENCE (gain per teacher skill point), SPAWN_VARS MinPopulation 12,
+  COST_VARS (teacher salary 20 + 70 per skill point), STAR_RATING (score weights and limits, 5–25 points
+  per star), `SendToDetentionChance`.
+- **People INIs** (already imported to JSON): `students.ini` (9 types: mesh, gender, walk and run
+  speed), `studenttraits.ini` (per-type ranges for IQ, Athletic, Friendly, Cute, Clutz, Rowdy),
+  `staff.ini` (principal, teachers, maintenance, food, coaches: strictness, skill, fun, salary, range).
+- **Action points:** 60 INIs in `Buildings/ACTIONPOINTS` with 18 point types (learn, teach, eat, buy food,
+  socialize, wee, fix, have fun, clean…) and animation lists. Buildings place them as `point` nodes in
+  their `.nodes.json` (`actionpoint\ninifile=…\nuseposition=…`). Exteriors carry `gridentrance`;
+  classroom seats and teacher spots are in the interiors.
+- **Character models:** imported as static `.glb` today. The skeleton data is decoded in Python only.
+- **`Path.dat`:** 11.5 MB per map, not decoded. A grid search on our own lot grid covers the lot.
+
+## Phases
+
+**A. Oracle survey (me, starts now, runs alongside B–D)**
+Under Wine, in Instant Action on Farmland:
+- How students arrive: is enrolment driven by classrooms, teachers, stars or MinPopulation? Where do they
+  spawn and leave? The cost of hiring.
+- What a day looks like: the class/break order, where students go (inside buildings, food, restrooms),
+  and how staff behave.
+- Record the report card (academics, athletics, discipline, morale, facilities) and money each day for
+  a fixed, scripted setup: one classroom, one teacher, one food building, one restroom.
+Results go into `docs/plans/m5-people.md` as numbers a headless test can replay, the same as M4.
+
+**B. Animated characters in the importer (→ Neon)**
+- Port the skeleton, skin and clip decoding from `tools/mesh2obj.py` into `game/importer/mesh_decoder.gd`.
+- `mesh_builder.gd` emits a `Skeleton3D`, a skinned mesh and an `AnimationPlayer` with the named clips,
+  so the `.glb` carries them. Bump `IMPORTER_VERSION` to 7.
+- Trees and props get their clip poses too, closing an M3 gap (trees show their rest pose).
+- Viewer: a clip picker that plays a selected clip.
+- Tests: synthetic fixtures for the decoder, plus a data test that checks the walk clip's foot heights
+  alternate over the cycle.
+
+**C. People and rules data (→ DS)**
+- `game/people/people_catalog.gd`: student types with trait ranges, and staff types, following the
+  `BuildingCatalog` pattern.
+- `game/people/action_point_def.gd`: the action point INIs (type, animations, decay), and a lookup from a
+  building's `.nodes.json` points to their defs.
+- `SimRules`: add the BASE_TICK_VARS, TEACHER_INFLUENCE, SPAWN_VARS, COST_VARS and STAR_RATING fields.
+- Tests: fixtures plus data.
+
+**D. Navigation (→ DS, after C)**
+- `game/people/nav_grid.gd`: `AStarGrid2D` over `LotGrid`. Building cells are blocked except their
+  `gridentrance` cell. Path cells cost less, so people prefer paths. Paths run to the gate.
+- Rebuild when the lot changes (BuildSession's `placed`/`removed` signals and painting).
+- Tests: routes around a building, prefer a path, reach an entrance.
+- shortcut: off-lot walking uses a straight line from the gate; decode `Path.dat` only if the oracle shows
+  people using the area outside the lot.
+
+**E. Simulation core (me, the critical path; needs A's numbers)**
+- `game/people/person.gd` (data, no nodes): type, traits, stats (academics, athletics, obedience,
+  happiness), needs (hunger, bladder), current goal, path.
+- `game/people/school_sim.gd`: driven by `SchoolClock`.
+  - Enrolment and arrival per A.
+  - Schedule: class → go to a classroom's entrance and enter (people vanish inside, since interiors are
+    M5.5); break → choose an action point by need (food, restroom, fun, socialize), walk, use, return.
+  - Stat ticks from BASE_TICK_VARS, teacher influence while in class, decay otherwise.
+  - Star rating and report card from STAR_RATING.
+  - Ledger: daily income with students, teacher salaries.
+- Hiring: `hire(staff_type)`, `fire(id)`.
+- Headless test `test_school_day_oracle.gd`: replays A's scripted setup and matches the original's
+  report card and money within a stated tolerance.
+
+**F. People on screen and the panels (→ Neon, once B and E land)**
+- Agents rendered with their animated `.glb`s, walking along nav paths (Walk/Idle and action-point clips).
+- Panels: hire staff, report card, student count in the HUD. Functional layouts; the originals are M6.
+- Thoughts and emotes: a simple bubble icon from the decoded UI art when a need is high.
+- A screenshot of a running school, plus a data test that one sim day runs with people visible.
+
+**G. Close-out (me):** docs, ROADMAP tick, push, notification.
+
+## Out of scope
+- Interiors and what happens inside them (M5.5): people vanish into buildings.
+- Disasters and events (M5.5), challenges (M7), the original's panel layouts (M6), music (M8).
+- Sound triggers (`.sndt`) unless they come for free with the clips.
+
+## Delegation and order
+- A, B and C start together. D follows C.
+- E starts with C's data and A's first numbers. F follows B and E.
+- Neon gets whole sub-problems (as with the skeleton work). DS gets module-sized tickets with tests.
+- Every agy run uses `--remote-control`. I review each diff, run the tests myself, and merge.
+- Notifications: for decisions that are yours, and when M5 is done.
+
+## Verification
+- All tests pass with and without data.
+- `test_school_day_oracle.gd` reproduces the original's report card and money for the scripted setup.
+- In the world view: build a classroom, a food place and a restroom; hire a teacher. Students arrive,
+  walk animated along paths, go to class, use the food place and restroom at break, and the report
+  card moves.
+- `git ls-files`: no game data.
+
+## Risk and ETA
+- **The main unknowns:** enrolment rules and the exact stat formulas. Both come from the oracle, by
+  measuring rather than reading code, so expect tolerances rather than exact matches where the
+  original is random (trait rolls, choices).
+- **Oracle cost:** each measured day is 100 s of real time per run. Scripted setups keep it repeatable.
+- **ETA:** 10–16 hours.
+- The plan is also committed as `docs/plans/m5-people.md`.
