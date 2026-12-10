@@ -20,7 +20,7 @@ Turn the player's own disc into assets Godot can load.
 Met: all 2410 files import in about 40 s with 0 errors. The report lists 50 skipped files (saves, fonts, DirectMusic
 scripts, terrain paths and shaders, each tagged with the milestone that handles it) and 170 unsupported UI images. Left for
 later milestones: UI widget layout records (M6), the intro cartoon's playback speed (M6), the developer-logo animation and
-two hint-box images in an undecoded variant, and skeleton/animation data inside `.mesh` (M5).
+two hint-box images in an undecoded variant, and skeleton/animation data inside `.mesh` (decoded in `tools/mesh2obj.py` for M5).
 
 ## M2 — Asset viewer ✅
 A Godot scene to browse every building, prop and character with textures, play every sound and
@@ -61,6 +61,16 @@ Place, rotate and remove buildings, paths, decorations and fences, with costs an
 `Data/buildings/*.ini`. Money, calendar and the school day clock.
 
 **Done when** you can lay out a school and the money matches the original for the same actions.
+
+**Done.** Build mode in the world view: buildings, decorations and fences on a 1 m grid from each
+model's footprint, with rotation, selling and a bulldozer; paths (auto-joining pieces, 16 styles), grass
+and flowers painted by dragging. Money and calendar follow the original: build −cost, sale value
+floor10(cost × 0.5 × (1 − decay × age)), Day 0 holds until the first build, 100 s days that charge
+operating costs. `test_build_session.gd` replays an action sequence recorded in the original and gets
+its numbers. Accepted gaps: starting cash $8,000 is a constant (no INI holds it); buying is refused
+without enough money and removing paths refunds nothing (both unchecked in the original); the class and
+break order is a guess; the build panel is functional, not the original's layout (M6).
+Details: `docs/plans/m4-building.md`.
 
 ## M5 — People
 Students and staff (teachers, coaches, janitors, landscapers, …): spawning, the class/break day
