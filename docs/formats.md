@@ -141,14 +141,36 @@ renders (`_builddialog.bin`).
 - The slot's matrix is the child's transform relative to the parent: 3×4 f32, row vectors
   (*p*′ = *p* · R + t, with the rows of R first and t last). World = local · parent's world.
 - One file, `OBJECTS/WIND/Wind.mesh`, lists 2 children but holds none.
-- The rest pose is not always the displayed pose. Trees keep their canopy low and the `Clean`/`Dirty`/…
-  animation clips (node type 63) pose them by sampling the flag-`0x8000` keyframe tracks. Track deltas
-  compose **before** the rest transform: `M_local(t) = M_delta(t) · M_rest` (row-vector convention, with
-  `q(t)` converted to a row-vector rotation matrix; verified visually on `Normal_Male`, `Janitor` and
-  `Principal` walk cycles via `tools/skel_preview.py`, and on prop trajectories such as `JOINT_SOCCERBALL`
+- The rest pose is not always the displayed pose. Placeable decorative trees (`Buildings/Decorative/Trees/`)
+  keep their trunk at sapling scale `(1, 1, 1)` with hidden canopy in rest pose; the `Clean` clip (node type 63)
+  grows the trunk and fades the canopy in, reaching its full-grown clean pose at the **end** of `Clean` (while
+  `Dirty`/`Filthy` swap visibility to dirty/dead/filthy sub-meshes, and `*back` clips reverse with mode `4`).
+  Terrain xref trees (`Terrain/FARMLAND/Farmland_TREES_*.mesh`, `Terrain/BEACH/BeachTrees*.mesh`,
+  `Terrain/CITY/CityObjects_Tree*.mesh`) are static single-mesh files with no tracks or clips, already baked at
+  full height. Track deltas compose **before** the rest transform: `M_local(t) = M_delta(t) · M_rest` (row-vector
+  convention, with `q(t)` converted to a row-vector rotation matrix; verified visually on `Normal_Male`, `Janitor`
+  and `Principal` walk cycles via `tools/skel_preview.py`, and on prop trajectories such as `JOINT_SOCCERBALL`
   and `JOINT_FOOTBALL`). Track names match bone/joint names (`(name, occurrence)` pairs duplicate
-  `INTERNAL_BONE` chains in order). Scale-vs-rotation order inside `M_delta` when both are non-identity is
-  not yet verified visually on trees.
+  `INTERNAL_BONE` chains in order). On non-skinned sub-meshes, each mesh's single track drives that mesh directly
+  even where the 32-byte header name was truncated relative to the 64-byte track name.
+
+### Godot / glTF animation mapping (`game/importer/mesh_builder.gd`)
+
+- Skinned meshes (25 files, 90 skinned sub-meshes, max 6 influences per vertex) export as one `Skeleton3D`
+  (from mesh 0's bones; duplicate `INTERNAL_BONE` / `JOINT_Dummy01` names disambiguated with `_<n>`), skinned
+  `MeshInstance3D`s sharing a `Skin` with inverse bind poses (`ARRAY_FLAG_USE_8_BONE_WEIGHTS` when
+  `max_influences > 4`), and `BoneAttachment3D` nodes for props attached to non-root bones.
+- Clip segment types: type `1` (skeletal/joint keyframes) exports as Godot `Animation` tracks (`TYPE_POSITION_3D`,
+  `TYPE_ROTATION_3D`, `TYPE_SCALE_3D`, and `TYPE_VALUE` on `:visible` with `INTERPOLATION_NEAREST` via glTF
+  `KHR_animation_pointer`); type `2` (multitexture swaps) and type `3` (unverified tree tag) do not survive glTF
+  and are skipped during track generation.
+- Clip modes: `0` → `LOOP_NONE`, `1` → `LOOP_LINEAR`, `2`/`3` → `LOOP_PINGPONG`, `4` → `LOOP_NONE` with
+  keyframes reversed in time. Because glTF 2.0 does not store loop modes, `MeshBuilder.build()` records them in
+  root `extras.st_clip_loops` and `MeshBuilder.load_glb()` restores them (and fixes Godot 4.7's glTF importer
+  writing bone-attached `:visible` paths through bone names instead of `Skeleton3D/<bone>/...`).
+- Asymmetric 3×3 scale matrices in tree tracks (1835 of 3055 scale keys have shear) are composed with rotation and
+  rest matrices and decomposed to glTF TRS (`position`, orthonormal `rotation`, `scale`), since glTF animations
+  have no shear channel.
 
 Scene node types (the u32 id; the matrix is the node's placement in its mesh's space):
 

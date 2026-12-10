@@ -92,6 +92,19 @@ text = "Select a model"
 visible = false
 layout_mode = 2
 
+[node name="ClipRow" type="HBoxContainer" parent="Tabs/Models/InfoRow/MetaBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ClipLabel" type="Label" parent="Tabs/Models/InfoRow/MetaBox/ClipRow"]
+layout_mode = 2
+text = "Clip:"
+
+[node name="ClipPicker" type="OptionButton" parent="Tabs/Models/InfoRow/MetaBox/ClipRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
 [node name="SpriteRect" type="TextureRect" parent="Tabs/Models/InfoRow"]
 visible = false
 custom_minimum_size = Vector2(296, 153)

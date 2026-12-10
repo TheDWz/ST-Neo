@@ -273,6 +273,41 @@ func _add_xref(entry: Dictionary, folder: String, world_mat: PackedFloat32Array,
 	inst.name = xref_name if not xref_name.is_empty() else glb_name.get_basename()
 	inst.transform = MeshBuilder.local_to_transform(world_mat)
 	_attachments_root.add_child(inst)
+	pose_attachment(inst)
+
+
+## Poses an animated terrain attachment after loading. Decorative trees store their full-grown
+## clean canopy at the end of the "Clean" clip (frame 0 is a sapling with hidden leaves); terrain
+## props such as City cars and Beach waves loop their "Idle" clip.
+static func pose_attachment(node: Node) -> bool:
+	var ap := node.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap == null:
+		return false
+	var list := ap.get_animation_list()
+	if list.is_empty():
+		return false
+	var clean_name := ""
+	var idle_name := ""
+	for cname in list:
+		var lower := String(cname).to_lower()
+		if lower == "clean" and clean_name.is_empty():
+			clean_name = String(cname)
+		elif lower == "idle" and idle_name.is_empty():
+			idle_name = String(cname)
+	if not clean_name.is_empty():
+		var anim := ap.get_animation(clean_name)
+		ap.play(clean_name)
+		ap.seek(anim.length if anim != null else 0.0, true)
+		ap.pause()
+		return true
+	if not idle_name.is_empty():
+		ap.play(idle_name)
+		ap.seek(0.0, true)
+		return true
+	ap.play(list[0])
+	ap.seek(0.0, true)
+	ap.pause()
+	return true
 
 
 func _add_particles(entry: Dictionary, world_mat: PackedFloat32Array, tex_cache: Dictionary) -> void:

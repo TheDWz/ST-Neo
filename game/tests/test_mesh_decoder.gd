@@ -636,24 +636,38 @@ func test_hierarchy_global_transforms() -> void:
 			world[i] = local_mat if p < 0 else _compose_file_matrix(local_mat, world[p])
 
 		var scene := MeshBuilder.build(meshes, empty_tex, empty_tex)
-		var nodes: Array[Node3D] = []
-		check_eq(scene.get_child_count(), 1, "%s: scene has 1 root mesh node" % rel)
-		if scene.get_child_count() == 1 and scene.get_child(0) is Node3D:
-			_collect_preorder(scene.get_child(0) as Node3D, nodes)
-		check_eq(nodes.size(), meshes.size(), "%s: built node count" % rel)
-		if nodes.size() == meshes.size():
-			for i in meshes.size():
-				var p: int = meshes[i]["parent"]
-				var expected_parent: Node = scene if p < 0 else nodes[p]
-				check_eq(nodes[i].get_parent(), expected_parent, "%s[%d]: parent node" % [rel, i])
-				var expect_mi := (meshes[i]["ntri"] as int) > 0
-				check_eq(nodes[i] is MeshInstance3D, expect_mi, "%s[%d]: node class" % [rel, i])
-				var actual_xf := _node_global_transform(nodes[i], scene)
-				var expected_xf := _file_to_godot_transform(world[i])
-				var diff := _transform_max_diff(actual_xf, expected_xf)
-				check(diff <= 1e-4, "%s[%d]: global_transform diff %.6f (got %s, expected %s)" % [
-					rel, i, diff, str(actual_xf), str(expected_xf)
-				])
+		var root_3d: Array[Node3D] = []
+		for ch in scene.get_children():
+			if ch is Node3D:
+				root_3d.append(ch as Node3D)
+		var is_skinned := not (meshes[0].get("skeleton", {}) as Dictionary).is_empty()
+		if is_skinned:
+			var skel := scene.find_child("Skeleton3D", true, false) as Skeleton3D
+			check(skel != null, "%s: skinned mesh builds Skeleton3D" % rel)
+			if skel != null:
+				var bones: Array = (meshes[0]["skeleton"] as Dictionary)["bones"]
+				check_eq(skel.get_bone_count(), bones.size(), "%s: bone count" % rel)
+			var ap := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			check(ap != null and not ap.get_animation_list().is_empty(), "%s: skinned mesh has animations" % rel)
+		else:
+			var nodes: Array[Node3D] = []
+			check_eq(root_3d.size(), 1, "%s: scene has 1 root Node3D" % rel)
+			if root_3d.size() == 1:
+				_collect_preorder(root_3d[0], nodes)
+			check_eq(nodes.size(), meshes.size(), "%s: built node count" % rel)
+			if nodes.size() == meshes.size():
+				for i in meshes.size():
+					var p: int = meshes[i]["parent"]
+					var expected_parent: Node = scene if p < 0 else nodes[p]
+					check_eq(nodes[i].get_parent(), expected_parent, "%s[%d]: parent node" % [rel, i])
+					var expect_mi := (meshes[i]["ntri"] as int) > 0
+					check_eq(nodes[i] is MeshInstance3D, expect_mi, "%s[%d]: node class" % [rel, i])
+					var actual_xf := _node_global_transform(nodes[i], scene)
+					var expected_xf := _file_to_godot_transform(world[i])
+					var diff := _transform_max_diff(actual_xf, expected_xf)
+					check(diff <= 1e-4, "%s[%d]: global_transform diff %.6f (got %s, expected %s)" % [
+						rel, i, diff, str(actual_xf), str(expected_xf)
+					])
 		scene.free()
 
 

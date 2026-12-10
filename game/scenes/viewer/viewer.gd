@@ -14,6 +14,8 @@ var _camera: OrbitCamera
 var _model_root: Node3D
 var _title_label: Label
 var _cost_label: Label
+var _clip_row: HBoxContainer
+var _clip_picker: OptionButton
 var _sprite_rect: TextureRect
 var _parts_tree: Tree
 
@@ -22,6 +24,7 @@ var _resolved_import_dir := ""
 var _entries: Array[Dictionary] = []
 var _item_by_glb: Dictionary = {}
 var _current_model: Node = null
+var _anim_player: AnimationPlayer = null
 var _suppress_select_signal := false
 
 
@@ -44,12 +47,15 @@ func _bind_ui() -> void:
 	_model_root = $Tabs/Models/ViewportContainer/Viewport/ModelRoot
 	_title_label = $Tabs/Models/InfoRow/MetaBox/TitleLabel
 	_cost_label = $Tabs/Models/InfoRow/MetaBox/CostLabel
+	_clip_row = $Tabs/Models/InfoRow/MetaBox/ClipRow
+	_clip_picker = $Tabs/Models/InfoRow/MetaBox/ClipRow/ClipPicker
 	_sprite_rect = $Tabs/Models/InfoRow/SpriteRect
 	_parts_tree = $Tabs/Models/Parts
 	_parts_tree.set_column_title(0, "Parts")
 	_filter_edit.text_changed.connect(_on_filter_changed)
 	_catalog_tree.item_selected.connect(_on_catalog_item_selected)
 	_parts_tree.item_edited.connect(_on_part_edited)
+	_clip_picker.item_selected.connect(_on_clip_selected)
 
 
 ## Default visibility rule for model nodes: hides LOD1-LOD9 and dead/dirty/filthy variants.
@@ -95,6 +101,29 @@ func get_current_model() -> Node:
 ## Returns the SubViewport rendering the 3D model.
 func get_model_viewport() -> SubViewport:
 	return _viewport
+
+
+## Returns the AnimationPlayer of the currently loaded model, or null.
+func get_animation_player() -> AnimationPlayer:
+	return _anim_player
+
+
+## Returns the clip picker OptionButton.
+func get_clip_picker() -> OptionButton:
+	return _clip_picker
+
+
+## Selects and plays the named animation clip (case-insensitive), looping.
+func select_clip(clip_name: String) -> bool:
+	if _anim_player == null or _clip_picker == null:
+		return false
+	var target := clip_name.to_lower()
+	for i in _clip_picker.item_count:
+		if _clip_picker.get_item_text(i).to_lower() == target:
+			_clip_picker.select(i)
+			_play_clip(_clip_picker.get_item_text(i))
+			return true
+	return false
 
 
 ## Selects and loads the catalog entry matching glb_path (exact path or relative suffix).
@@ -148,6 +177,7 @@ func select_entry(entry: Dictionary) -> bool:
 	_current_model = scene
 	_model_root.add_child(scene)
 	_populate_parts_tree(scene)
+	_setup_clips(scene)
 	_frame_visible_model(scene)
 	return true
 
@@ -174,6 +204,44 @@ func _on_part_edited() -> void:
 	var node: Variant = item.get_metadata(0)
 	if node is Node3D and is_instance_valid(node):
 		(node as Node3D).visible = item.is_checked(0)
+
+
+func _on_clip_selected(index: int) -> void:
+	if _clip_picker == null or index < 0 or index >= _clip_picker.item_count:
+		return
+	_play_clip(_clip_picker.get_item_text(index))
+
+
+func _setup_clips(model_root: Node) -> void:
+	_anim_player = model_root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_clip_picker.clear()
+	if _anim_player == null:
+		_clip_row.visible = false
+		return
+	var clips := _anim_player.get_animation_list()
+	if clips.is_empty():
+		_anim_player = null
+		_clip_row.visible = false
+		return
+	var default_idx := 0
+	for i in clips.size():
+		var cname := String(clips[i])
+		_clip_picker.add_item(cname)
+		if cname.to_lower() == "idle":
+			default_idx = i
+	_clip_row.visible = true
+	_clip_picker.select(default_idx)
+	_play_clip(_clip_picker.get_item_text(default_idx))
+
+
+func _play_clip(clip_name: String) -> void:
+	if _anim_player == null or not _anim_player.has_animation(clip_name):
+		return
+	var anim := _anim_player.get_animation(clip_name)
+	if anim != null and anim.loop_mode == Animation.LOOP_NONE:
+		anim.loop_mode = Animation.LOOP_LINEAR
+	_anim_player.play(clip_name)
+	_anim_player.seek(0.0, true)
 
 
 func _rebuild_catalog_tree(filter_text: String) -> void:
@@ -268,6 +336,11 @@ func _collect_visible_aabb(node: Node, parent_xform: Transform3D) -> Dictionary:
 
 
 func _clear_current_model() -> void:
+	_anim_player = null
+	if _clip_picker != null:
+		_clip_picker.clear()
+	if _clip_row != null:
+		_clip_row.visible = false
 	if _current_model != null:
 		if _current_model.get_parent() != null:
 			_current_model.get_parent().remove_child(_current_model)

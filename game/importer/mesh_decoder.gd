@@ -293,6 +293,352 @@ static func decoded_nodes(meshes: Array[Dictionary]) -> Array[Dictionary]:
 	return out
 
 
+## Decodes a type-63 scene node (animation clip table) into a list of clip dicts.
+## Returns [] (after push_error) on malformed payloads.
+static func decode_clips(node: Dictionary) -> Array[Dictionary]:
+	var ident := int(node.get("id", -1))
+	if ident != 63:
+		return _fail_all("expected node id 63, got %d" % ident)
+	var blob: PackedByteArray = node["data"] if node.has("data") else node.get("blob", PackedByteArray())
+	if blob.size() < 4:
+		return _fail_all("63 blob too short (%d)" % blob.size())
+	var count := blob.decode_u16(0)
+	var flag := blob.decode_u16(2)
+	if flag != 0 and flag != 1:
+		return _fail_all("63 header flag %d" % flag)
+	if blob.size() != 4 + count * 100:
+		return _fail_all("63 blob size %d != 4 + %d*100" % [blob.size(), count])
+
+	var recs: Array[Dictionary] = []
+	recs.resize(count)
+	for k in count:
+		var ro := 4 + k * 100
+		var nul := -1
+		for j in 64:
+			if blob[ro + j] == 0:
+				nul = ro + j
+				break
+		var rec_name := _decode_cp1252(blob, ro, nul if nul >= 0 else ro + 64)
+		var u0 := blob.decode_u32(ro + 64)
+		var rtype := blob.decode_u32(ro + 68)
+		var mode := blob.decode_u32(ro + 72)
+		var start_frame := blob.decode_u32(ro + 76)
+		var nframes := blob.decode_u32(ro + 80)
+		var fps := blob.decode_float(ro + 84)
+		var dur := blob.decode_float(ro + 88)
+		var inv_dur := blob.decode_float(ro + 92)
+		var arg := blob.decode_u32(ro + 96)
+		if u0 != 0:
+			return _fail_all("63 record[%d] u0=%d" % [k, u0])
+		if rtype < 1 or rtype > 4:
+			return _fail_all("63 record[%d] type=%d" % [k, rtype])
+		if mode > 4:
+			return _fail_all("63 record[%d] mode=%d" % [k, mode])
+		recs[k] = {
+			"name": rec_name,
+			"type": rtype,
+			"mode": mode,
+			"start_frame": start_frame,
+			"frames": nframes,
+			"fps": fps,
+			"duration": dur,
+			"inv_duration": inv_dur,
+			"arg": arg,
+		}
+
+	var clips: Array[Dictionary] = []
+	var i := 0
+	while i < count:
+		var g: Dictionary = recs[i]
+		if int(g["type"]) != 4:
+			return _fail_all("63 top-level record[%d] type=%d (expected 4)" % [i, int(g["type"])])
+		var nch := int(g["arg"])
+		if i + 1 + nch > count:
+			return _fail_all("63 group[%d] child count %d exceeds %d" % [i, nch, count])
+		var segments: Array[Dictionary] = []
+		segments.resize(nch)
+		for c in nch:
+			var ch: Dictionary = recs[i + 1 + c]
+			var seg := {
+				"type": int(ch["type"]),
+				"mode": int(ch["mode"]),
+				"start_frame": int(ch["start_frame"]),
+				"frames": int(ch["frames"]),
+				"fps": float(ch["fps"]),
+				"duration": float(ch["duration"]),
+			}
+			var ch_name: String = ch["name"]
+			if not ch_name.is_empty():
+				seg["name"] = ch_name
+			var ch_arg := int(ch["arg"])
+			if ch_arg != 0:
+				seg["arg"] = ch_arg
+			segments[c] = seg
+		clips.append({
+			"name": String(g["name"]),
+			"mode": int(g["mode"]),
+			"duration": float(g["duration"]),
+			"segments": segments,
+		})
+		i += 1 + nch
+	return clips
+
+
+## Decodes all type-63 clip-table nodes across a parsed mesh hierarchy.
+## Returns an array of {"mesh": int, "clips": Array[Dictionary]}.
+static func decoded_clips(meshes: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in meshes.size():
+		var m := meshes[i]
+		for node_var in m["nodes"] as Array:
+			var node: Dictionary = node_var
+			if int(node.get("id", -1)) == 63:
+				out.append({
+					"mesh": i,
+					"clips": decode_clips(node),
+				})
+	return out
+
+
+static func _check_keyframe_times(floats: PackedFloat32Array, stride: int, label: String) -> bool:
+	var count := floats.size() / stride
+	for i in range(count - 1):
+		if floats[i * stride] > floats[(i + 1) * stride] + 1e-5:
+			push_error("MeshDecoder: %s timestamps out of order" % label)
+			return false
+	return true
+
+
+static func _parse_tracks(bytes: PackedByteArray, pos: int, total: int) -> Dictionary:
+	if not _has(bytes, pos, 8):
+		push_error("MeshDecoder: truncated flag 0x8000 header at 0x%x" % pos)
+		return {}
+	var u0 := bytes.decode_u32(pos)
+	var n := bytes.decode_u32(pos + 4)
+	if u0 != 1:
+		push_error("MeshDecoder: flag 0x8000 header u0=%d" % u0)
+		return {}
+	pos += 8
+
+	var tracks: Array[Dictionary] = []
+	tracks.resize(n)
+	for ti in n:
+		if not _has(bytes, pos, 76):
+			push_error("MeshDecoder: truncated flag 0x8000 element at 0x%x" % pos)
+			return {}
+		var nul := -1
+		for j in 64:
+			if bytes[pos + j] == 0:
+				nul = pos + j
+				break
+		var tr_name := _decode_cp1252(bytes, pos, nul if nul >= 0 else pos + 64)
+		var dur := bytes.decode_float(pos + 64)
+		var fps := bytes.decode_float(pos + 68)
+		var dt := bytes.decode_float(pos + 72)
+		if fps <= 0.0 or dur < 0.0:
+			push_error("MeshDecoder: track '%s' bad timing (%s, %s, %s)" % [tr_name, str(dur), str(fps), str(dt)])
+			return {}
+		pos += 76
+
+		var arrays: Array[PackedFloat32Array] = []
+		arrays.resize(4)
+		var strides := [5, 6, 11, 4]
+		var labels := ["pos", "rot", "scale", "vis"]
+		for ai in 4:
+			var fstride: int = strides[ai]
+			var bstride := fstride * 4
+			if not _has(bytes, pos, 4):
+				push_error("MeshDecoder: truncated flag 0x8000 count at 0x%x" % pos)
+				return {}
+			var arr_n := bytes.decode_u32(pos)
+			pos += 4
+			if not _mul_fits(arr_n, bstride, total - pos):
+				push_error("MeshDecoder: truncated flag 0x8000 array at 0x%x" % pos)
+				return {}
+			var floats := PackedFloat32Array()
+			if arr_n > 0:
+				floats = bytes.slice(pos, pos + arr_n * bstride).to_float32_array()
+				pos += arr_n * bstride
+				if not _check_keyframe_times(floats, fstride, "track '%s' %s" % [tr_name, labels[ai]]):
+					return {}
+			arrays[ai] = floats
+
+		var rot_floats := arrays[1]
+		var rot_count := rot_floats.size() / 6
+		for ri in rot_count:
+			var k := ri * 6
+			var qx := rot_floats[k + 2]
+			var qy := rot_floats[k + 3]
+			var qz := rot_floats[k + 4]
+			var qw := rot_floats[k + 5]
+			var ql := sqrt(qx * qx + qy * qy + qz * qz + qw * qw)
+			if absf(ql - 1.0) >= 1e-2:
+				push_error("MeshDecoder: track '%s' non-unit quaternion (len=%s)" % [tr_name, str(ql)])
+				return {}
+
+		tracks[ti] = {
+			"name": tr_name,
+			"duration": dur,
+			"fps": fps,
+			"dt": dt,
+			"pos": arrays[0],
+			"rot": rot_floats,
+			"scale": arrays[2],
+			"vis": arrays[3],
+		}
+	return {"tracks": tracks, "end": pos}
+
+
+static func _parse_skeleton(bytes: PackedByteArray, pos: int, total: int, nvert: int) -> Dictionary:
+	if not _has(bytes, pos, 4):
+		push_error("MeshDecoder: truncated skeleton header at 0x%x" % pos)
+		return {}
+	var nbones := bytes.decode_u32(pos)
+	pos += 4
+	var tagged := false
+	var rec_size := 20
+	if nbones == 100:
+		if not _has(bytes, pos, 4):
+			push_error("MeshDecoder: truncated skeleton v2 bone count at 0x%x" % pos)
+			return {}
+		nbones = bytes.decode_u32(pos)
+		pos += 4
+		tagged = true
+		rec_size = 32
+	if not _has(bytes, pos, 12):
+		push_error("MeshDecoder: truncated skeleton counts at 0x%x" % pos)
+		return {}
+	var max_inf := bytes.decode_u32(pos)
+	var nvert_skin := bytes.decode_u32(pos + 4)
+	var ninf := bytes.decode_u32(pos + 8)
+	pos += 12
+	if nvert_skin != nvert:
+		push_error("MeshDecoder: skeleton vertex count %d != %d" % [nvert_skin, nvert])
+		return {}
+
+	if not _mul_fits(nbones, 116, total - pos):
+		push_error("MeshDecoder: truncated skeleton bones at 0x%x" % pos)
+		return {}
+	var bones: Array[Dictionary] = []
+	bones.resize(nbones)
+	for bi in nbones:
+		var bo := pos + bi * 116
+		var mat := bytes.slice(bo, bo + 48).to_float32_array()
+		var parent := bytes.decode_s32(bo + 48)
+		if parent < -1 or parent >= nbones:
+			push_error("MeshDecoder: bone[%d] parent %d out of range (%d)" % [bi, parent, nbones])
+			return {}
+		var nul := -1
+		for j in 60:
+			if bytes[bo + 52 + j] == 0:
+				nul = bo + 52 + j
+				break
+		var bname := _decode_cp1252(bytes, bo + 52, nul if nul >= 0 else bo + 112)
+		bones[bi] = {
+			"name": bname,
+			"parent": parent,
+			"matrix": mat,
+		}
+	pos += nbones * 116
+
+	if not _mul_fits(nvert_skin + 1, 2, total - pos):
+		push_error("MeshDecoder: truncated skeleton u16 table at 0x%x" % pos)
+		return {}
+	var offsets := PackedInt32Array()
+	offsets.resize(nvert_skin + 1)
+	for i in nvert_skin + 1:
+		offsets[i] = bytes.decode_u16(pos + i * 2)
+	pos += (nvert_skin + 1) * 2
+	if offsets[0] != 0 or offsets[nvert_skin] != ninf:
+		push_error("MeshDecoder: skin offsets bounds (%d, %d vs %d)" % [offsets[0], offsets[nvert_skin], ninf])
+		return {}
+	var hi_inf := 0
+	for v in nvert_skin:
+		var cnt := offsets[v + 1] - offsets[v]
+		if cnt < 0:
+			push_error("MeshDecoder: skin offsets decrease at vertex %d" % v)
+			return {}
+		if cnt > hi_inf:
+			hi_inf = cnt
+	if hi_inf != max_inf:
+		push_error("MeshDecoder: skin max_influences %d != %d" % [max_inf, hi_inf])
+		return {}
+
+	if not _mul_fits(ninf, rec_size, total - pos):
+		push_error("MeshDecoder: truncated skeleton influences at 0x%x" % pos)
+		return {}
+	var inf_bones := PackedInt32Array()
+	inf_bones.resize(ninf)
+	var inf_weights := PackedFloat32Array()
+	inf_weights.resize(ninf)
+	var inf_positions := PackedVector3Array()
+	inf_positions.resize(ninf)
+	var inf_normals := PackedVector3Array()
+	if rec_size == 32:
+		inf_normals.resize(ninf)
+		for k in ninf:
+			var io := pos + k * 32
+			var bidx := bytes.decode_u16(io)
+			if bidx >= nbones:
+				push_error("MeshDecoder: skin bone index %d >= %d" % [bidx, nbones])
+				return {}
+			var nx := bytes.decode_float(io + 4)
+			var ny := bytes.decode_float(io + 8)
+			var nz := bytes.decode_float(io + 12)
+			var nl := sqrt(nx * nx + ny * ny + nz * nz)
+			if absf(nl - 1.0) >= 1e-2:
+				push_error("MeshDecoder: skin non-unit normal (len=%s)" % str(nl))
+				return {}
+			inf_bones[k] = bidx
+			inf_normals[k] = Vector3(nx, ny, nz)
+			inf_positions[k] = Vector3(
+				bytes.decode_float(io + 16),
+				bytes.decode_float(io + 20),
+				bytes.decode_float(io + 24),
+			)
+			inf_weights[k] = bytes.decode_float(io + 28)
+	else:
+		for k in ninf:
+			var io := pos + k * 20
+			var bidx := bytes.decode_u16(io)
+			if bidx >= nbones:
+				push_error("MeshDecoder: skin bone index %d >= %d" % [bidx, nbones])
+				return {}
+			inf_bones[k] = bidx
+			inf_positions[k] = Vector3(
+				bytes.decode_float(io + 4),
+				bytes.decode_float(io + 8),
+				bytes.decode_float(io + 12),
+			)
+			inf_weights[k] = bytes.decode_float(io + 16)
+	pos += ninf * rec_size
+
+	for v in nvert_skin:
+		var s := offsets[v]
+		var e := offsets[v + 1]
+		if e > s:
+			var wsum := 0.0
+			for k in range(s, e):
+				wsum += inf_weights[k]
+			if absf(wsum - 1.0) >= 1e-3:
+				push_error("MeshDecoder: vertex %d skin weight sum %s" % [v, str(wsum)])
+				return {}
+
+	return {
+		"skeleton": {
+			"tagged": tagged,
+			"max_influences": max_inf,
+			"bones": bones,
+			"offsets": offsets,
+			"inf_bones": inf_bones,
+			"inf_weights": inf_weights,
+			"inf_positions": inf_positions,
+			"inf_normals": inf_normals,
+		},
+		"end": pos,
+	}
+
+
 static func _walk_hierarchy(meshes: Array[Dictionary], k: int, nxt: int) -> int:
 	var child_refs: PackedInt32Array = meshes[k]["child_refs"]
 	var nodes: Array = meshes[k]["nodes"]
@@ -603,52 +949,23 @@ static func _parse_one(bytes: PackedByteArray, base: int) -> Dictionary:
 	if (flags & 0x4000) != 0:
 		return _fail("flag 0x4000 sub-object not decoded")
 
-	# 14. Flag 0x8000 (skipped)
+	# 14. Flag 0x8000: keyframe animation tracks
+	var tracks: Array[Dictionary] = []
 	if (flags & 0x8000) != 0:
-		if not _has(bytes, pos, 8):
-			return _fail("truncated flag 0x8000 header at 0x%x" % pos)
-		var sub_count := bytes.decode_u32(pos + 4)
-		pos += 8
-		for _i in sub_count:
-			if not _has(bytes, pos, 76):
-				return _fail("truncated flag 0x8000 element at 0x%x" % pos)
-			pos += 76
-			for stride in [20, 24, 44, 16]:
-				if not _has(bytes, pos, 4):
-					return _fail("truncated flag 0x8000 count at 0x%x" % pos)
-				var arr_n := bytes.decode_u32(pos)
-				pos += 4
-				if not _mul_fits(arr_n, stride, total - pos):
-					return _fail("truncated flag 0x8000 array at 0x%x" % pos)
-				pos += arr_n * stride
+		var parsed_tracks := _parse_tracks(bytes, pos, total)
+		if parsed_tracks.is_empty():
+			return {}
+		tracks = parsed_tracks["tracks"]
+		pos = int(parsed_tracks["end"])
 
-	# 15. Flag 0x10000: skeleton (skipped)
+	# 15. Flag 0x10000: skeleton and vertex skinning
+	var skeleton: Dictionary = {}
 	if (flags & 0x10000) != 0:
-		if not _has(bytes, pos, 4):
-			return _fail("truncated skeleton header at 0x%x" % pos)
-		var nbones := bytes.decode_u32(pos)
-		pos += 4
-		var key_size := 20
-		if nbones == 100:
-			if not _has(bytes, pos, 4):
-				return _fail("truncated skeleton v2 bone count at 0x%x" % pos)
-			nbones = bytes.decode_u32(pos)
-			pos += 4
-			key_size = 32
-		if not _has(bytes, pos, 12):
-			return _fail("truncated skeleton counts at 0x%x" % pos)
-		var nshort := bytes.decode_u32(pos + 4)
-		var nkeys := bytes.decode_u32(pos + 8)
-		pos += 12
-		if not _mul_fits(nbones, 116, total - pos):
-			return _fail("truncated skeleton bones at 0x%x" % pos)
-		pos += nbones * 116
-		if not _mul_fits(nshort + 1, 2, total - pos):
-			return _fail("truncated skeleton u16 table at 0x%x" % pos)
-		pos += (nshort + 1) * 2
-		if not _mul_fits(nkeys, key_size, total - pos):
-			return _fail("truncated skeleton keyframes at 0x%x" % pos)
-		pos += nkeys * key_size
+		var parsed_skel := _parse_skeleton(bytes, pos, total, nvert)
+		if parsed_skel.is_empty():
+			return {}
+		skeleton = parsed_skel["skeleton"]
+		pos = int(parsed_skel["end"])
 
 	# 16. Flag 0x40000 (skipped)
 	if (flags & 0x40000) != 0:
@@ -760,6 +1077,8 @@ static func _parse_one(bytes: PackedByteArray, base: int) -> Dictionary:
 		"corner_refs": corner_refs,
 		"nodes": nodes,
 		"child_refs": child_refs,
+		"tracks": tracks,
+		"skeleton": skeleton,
 		"lightmaps": lightmaps,
 		"sections": {
 			"indices": [indices_start, indices_end],
