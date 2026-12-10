@@ -174,3 +174,17 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
   hunger and bladder rising at the INI's 0.005/s; at break a student with a need of 0.5 or more visits a
   food or restroom building; each need met adds 2.5 happiness (one errand per daily break). Occasional
   12-point drops appear in every run: some other event, not yet identified.
+- **Gym and coach** (fourth run: Portable Math, Generic Gym, a teacher F0/St5/Sk9, a coach F0/St7/Sk4,
+  a Small Maintenance office and one maintenance worker). Students swap between classroom and gym:
+  full gym days give athletics +30.5, obedience +15.4, academics −2.0, happiness −0.2. With 70 s of
+  class that is athletics 0.536/s and obedience 0.291/s gross; less the INI's TEACHER_INFLUENCE parts
+  (0.02 × skill, 0.025 × strictness) leaves bases of 0.456 and 0.116. The roster held at 22: the
+  classroom's 10 seats plus the gym's 12 jumping-jack spots. Its 8 seated (Sit_Clap) FITNESS spots are
+  bleachers and take no student; every gym and field has such seated spots.
+  Open question: class-day obedience was +5.0 a day here against +9.8 predicted for strictness 5.
+- **Maintenance:** workers need office slots (MaxStaff: Small 2, Medium 5); the hire dialog refuses
+  without one ("You must build more Maintenance buildings…"), and maintenance candidates have no stats
+  (salary $295). One worker kept three buildings between 0.95 and 1.0 condition: about one repair per
+  33 s. Janitor and landscaper offices work the same way (the game spells them "Jantitor").
+- **Teacher influence:** the INI's AcademicTickPerSkillPoint 0.045 and ObedienceTickPerSkillPoint
+  0.025 are exactly the per-point gains measured for teachers.

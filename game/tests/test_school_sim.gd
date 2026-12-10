@@ -167,3 +167,69 @@ func test_break_errands_on_farmland() -> void:
 	check(sim.students[1].happiness > happy, "meeting a need cheers a student up")
 	session.free()
 	world.free()
+
+
+func test_gym_day_matches_the_original() -> void:
+	var r := SimRules.new()
+	var coach := Person.new()
+	coach.type = PersonType.new()
+	coach.type.type = "Coach"
+	coach.strictness = 7
+	coach.skill = 4
+	var s := Person.new()
+	s.athletics = 40.0
+	s.obedience = 40.0
+	s.academics = 40.0
+	s.happiness = 40.0
+	for t in 70:
+		SchoolSim.step_student(s, coach, false, r, 1.0)
+	for t in 30:
+		SchoolSim.step_student(s, null, false, r, 1.0)
+	# The original's full gym days: athletics +30.5, obedience +15.4, academics -2.0, happiness -0.2.
+	check(absf(s.athletics - 70.5) < 1.5, "athletics %.1f" % s.athletics)
+	check(absf(s.obedience - 55.4) < 1.5, "obedience %.1f" % s.obedience)
+	check(absf(s.academics - 38.0) < 1.0, "academics %.1f" % s.academics)
+	check(absf(s.happiness - 39.8) < 1.0, "happiness %.1f" % s.happiness)
+
+
+func test_gym_repairs_and_offices_on_farmland() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 5)
+	var mid := session.grid.size / 2
+	var room := session.place(session.catalog.by_unique_name("MathSmall"), mid, 0)
+	var gym := session.place(session.catalog.by_unique_name("GenericGym"), mid + Vector2i(25, 0), 0)
+	check(room > 0 and gym > 0, "classroom and gym placed")
+	check_eq(sim.seats(session.def_of(gym)), 12, "the gym's active spots, not its bleachers")
+	for staff_type in ["Teacher", "Coach"]:
+		var p := Person.new()
+		p.type = sim.people.staff_of_type(staff_type)[0]
+		check(sim.hire(p), "hire " + staff_type)
+	check_eq(sim.capacity(), 22, "classroom 10 + gym 12, as the original filled")
+	var worker := Person.new()
+	worker.type = sim.people.staff_of_type("Maintainance")[0]
+	check(not sim.hire(worker), "no maintenance office, no maintenance worker")
+	var office := session.place(session.catalog.by_unique_name("MaintenanceSmall"), mid + Vector2i(0, 25), 0)
+	check(office > 0, "office placed")
+	check_eq(sim.office_slots("Maintainance"), 2, "small office: 2 slots")
+	check(sim.hire(worker), "hired once there is an office")
+	for t in 1000:
+		session.clock.advance(1.0)
+		sim.advance(1.0)
+	check(sim.students.size() == 22, "students fill both rooms: %d" % sim.students.size())
+	for id in [room, gym, office]:
+		check(sim.condition(id) > 0.9, "repaired: %.2f" % sim.condition(id))
+	var in_gym := 0
+	for s in sim.students:
+		if sim.classroom_of(s) == gym:
+			in_gym += 1
+	check_eq(in_gym, 12, "twelve students in the gym")
+	session.free()
+	world.free()

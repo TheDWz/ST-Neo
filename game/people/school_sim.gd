@@ -15,6 +15,20 @@ const ATHLETICS_CLASS_GAIN := 0.023
 const HAPPINESS_PER_FUN := 0.043
 ## Extra happiness drain on days nothing is taught.
 const HAPPINESS_IDLE_DRAIN := 0.137
+## Gross gains per second in a gym with a coach, measured on full gym days (coach Fun 0, Strictness 7,
+## Skill 4: athletics +30.5, obedience +15.4, academics -2.0, happiness -0.2 a day over 70 s of class).
+## The skill and strictness parts come from TEACHER_INFLUENCE, as they do for teachers.
+const ATHLETICS_GYM_BASE := 0.456
+const OBEDIENCE_GYM_BASE := 0.116
+const ACADEMICS_GYM_GAIN := 0.079
+const HAPPINESS_GYM_GAIN := 0.069
+## FITNESS_POINT (ActionPointType 20): gym and field spots. Seated ones are spectators and take no student.
+const FITNESS_POINT := 20
+## Seconds a maintenance worker takes per repair: one worker kept three buildings between 0.95 and 1.0.
+const REPAIR_INTERVAL := 33.0
+## Staff types that need a free slot in an office building (MaxStaff), by the office's unique name prefix
+## (the game spells janitor offices "Jantitor").
+const OFFICE_OF := {"Maintainance": "Maintenance", "Janitor": "Jantitor", "Landscaper": "Landscaping"}
 ## A need this high sends a student on an errand at break.
 const NEED_THRESHOLD := 0.5
 ## Happiness for each need met: food and a restroom together raised the daily trend by about 2.5,
@@ -31,6 +45,8 @@ var _next_id := 1
 var _seats := {}  # def id -> student seats in its interior
 var _ap_cache: Dictionary = {}  # action point path -> ActionPointDef
 var _last_phase := ""
+var _repaired_at: Dictionary = {}  # building id -> its age when last repaired
+var _repair_clock := 0.0
 
 
 func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int = 0) -> void:
@@ -43,7 +59,10 @@ func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int
 
 ## Advances the school by `dt` game seconds (call it alongside SchoolClock.advance).
 func advance(dt: float) -> void:
-	if dt <= 0.0 or students.is_empty():
+	if dt <= 0.0:
+		return
+	_repair(dt)
+	if students.is_empty():
 		return
 	var phase := session.clock.phase()
 	if phase != _last_phase:
@@ -75,6 +94,11 @@ static func step_student(s: Person, teacher: Person, idle: bool, r: SimRules, dt
 	s.happiness -= r.base_happiness_degradation_factor * dt
 	if idle:
 		s.happiness -= HAPPINESS_IDLE_DRAIN * dt
+	elif teacher != null and teacher.type != null and teacher.type.type == "Coach":
+		s.athletics += (ATHLETICS_GYM_BASE + r.fitness_tick_per_skill_point * teacher.skill) * dt
+		s.obedience += (OBEDIENCE_GYM_BASE + r.obedience_tick_per_skill_point * teacher.strictness) * dt
+		s.academics += ACADEMICS_GYM_GAIN * dt
+		s.happiness += (HAPPINESS_GYM_GAIN + HAPPINESS_PER_FUN * teacher.fun) * dt
 	elif teacher != null:
 		s.academics += (ACADEMICS_CLASS_BASE + r.academic_tick_per_skill_point * teacher.skill) * dt
 		s.obedience += (OBEDIENCE_CLASS_BASE + r.obedience_tick_per_skill_point * teacher.strictness) * dt
@@ -97,11 +121,28 @@ func candidates(staff_type: String, count: int = 5) -> Array[Person]:
 	return out
 
 
-## Hires a candidate. Costs nothing now; the salary is charged at each day end.
-func hire(p: Person) -> void:
+## Hires a candidate. Costs nothing now; the salary is charged at each day end. Janitors, maintenance
+## workers and landscapers need a free slot in their office buildings; false when there is none.
+func hire(p: Person) -> bool:
+	if p.type != null and OFFICE_OF.has(p.type.type) and office_slots(p.type.type) <= 0:
+		return false
 	p.id = _take_id()
 	staff.append(p)
 	hired.emit(p)
+	return true
+
+
+## Free office slots for a staff type: the offices' MaxStaff minus those already hired.
+func office_slots(staff_type: String) -> int:
+	var prefix := String(OFFICE_OF.get(staff_type, ""))
+	if prefix.is_empty():
+		return 0
+	var n := 0
+	for id: int in session.placed_ids():
+		var def := session.def_of(id)
+		if def.unique_name.begins_with(prefix):
+			n += def.max_staff
+	return n - _staff_of(staff_type).size()
 
 
 func fire(p: Person) -> void:
@@ -122,53 +163,78 @@ func classrooms() -> Array[int]:
 
 ## A building's condition: 1 when new, wearing at its DecayRate down to Ledger.WORN_OUT, where it
 ## stops working.
-# shortcut: no repairs yet; the original's maintenance staff presumably restore it.
+# shortcut: repairs don't raise the sale price (Ledger still prices by age); check in the original.
 func condition(id: int) -> float:
-	return clampf(1.0 - session.def_of(id).decay * session.age_of(id), Ledger.WORN_OUT, 1.0)
+	var worn := session.age_of(id) - float(_repaired_at.get(id, 0.0))
+	return clampf(1.0 - session.def_of(id).decay * worn, Ledger.WORN_OUT, 1.0)
 
 
-## Student seats (LEARN action points) in a building's interior.
+## Gyms and fields that take students (FITNESS spots), working ones in placing order.
+func gyms() -> Array[int]:
+	var out: Array[int] = []
+	for id: int in session.placed_ids():
+		var def := session.def_of(id)
+		if def.group == "athletic" and seats(def) > 0 and condition(id) > Ledger.WORN_OUT:
+			out.append(id)
+	return out
+
+
+## Coaches, one per working gym in order.
+func coaches_of_gyms() -> Array[Person]:
+	return _staff_of("Coach").slice(0, gyms().size())
+
+
+## Student seats: LEARN points in a building's interior, or for gyms and fields, FITNESS points
+## inside and out that aren't seated (the original filled a gym's 12 jumping-jack spots, not its 8
+## bleacher seats: 22 students with a 10-seat classroom).
 func seats(def: BuildingDef) -> int:
 	if not _seats.has(def.id):
 		var n := 0
-		var glb := BuildingCatalog.glb_path(session.import_dir, def.mesh_interior) if not def.mesh_interior.is_empty() else ""
-		if not glb.is_empty():
+		var athletic := def.group == "athletic"
+		for mesh in ([def.mesh_interior, def.mesh_exterior] if athletic else [def.mesh_interior]):
+			if String(mesh).is_empty():
+				continue
+			var glb := BuildingCatalog.glb_path(session.import_dir, mesh)
 			for p: Dictionary in ActionPointDef.points_in(glb.get_basename() + ".nodes.json"):
 				var ap: ActionPointDef = _action_points().get(String(p["def_path"]))
-				if ap != null and ap.kind == ActionPointDef.Kind.LEARN:
+				if ap == null:
+					continue
+				if athletic and ap.kind == FITNESS_POINT and not ap.animations.is_empty() \
+						and not String(ap.animations[0]["name"]).to_lower().begins_with("sit"):
+					n += 1
+				elif not athletic and ap.kind == ActionPointDef.Kind.LEARN:
 					n += 1
 		_seats[def.id] = n
 	return _seats[def.id]
 
 
-## Seats across all working classrooms: the most students the school takes.
+## Seats across working classrooms and coached gyms: the most students the school takes.
+# shortcut: a gym without a coach adds no seats; not checked in the original.
 func capacity() -> int:
 	var n := 0
-	for id in classrooms():
+	for id in classrooms() + _coached_gyms():
 		n += seats(session.def_of(id))
 	return n
 
 
 ## Teachers, one per working classroom in order; classrooms past the last teacher go untaught.
 func teachers_of_classes() -> Array[Person]:
-	var out: Array[Person] = []
-	for p in staff:
-		if p.type != null and p.type.type == "Teacher":
-			out.append(p)
-	return out.slice(0, classrooms().size())
+	return _staff_of("Teacher").slice(0, classrooms().size())
 
 
 ## Building id of `p`'s assigned classroom, or 0 if none (same placing order as teaching/seats).
 func classroom_of(p: Person) -> int:
 	if p == null:
 		return 0
-	var rooms := classrooms()
+	var rooms := classrooms() + _coached_gyms()
 	if rooms.is_empty():
 		return 0
 	if p.is_staff:
-		var teachers := teachers_of_classes()
-		var idx := teachers.find(p)
-		return rooms[idx] if idx >= 0 and idx < rooms.size() else 0
+		var idx := teachers_of_classes().find(p)
+		if idx >= 0:
+			return rooms[idx]
+		idx = coaches_of_gyms().find(p)
+		return gyms()[idx] if idx >= 0 else 0
 	var s_idx := students.find(p)
 	if s_idx < 0:
 		return 0
@@ -254,6 +320,14 @@ func _on_day_ended(_day: int) -> void:
 	for p in staff:
 		if p.salary > 0:
 			session.ledger.charge(p.salary, "salary", p.name)
+	# Students swap between classroom and gym day by day.
+	# shortcut: a whole-day rotation; the original also switched some students mid-day.
+	var gym_seats := 0
+	for id in _coached_gyms():
+		gym_seats += seats(session.def_of(id))
+	if gym_seats > 0 and not students.is_empty():
+		var k := gym_seats % students.size()
+		students = students.slice(k) + students.slice(0, k)
 	if teachers_of_classes().is_empty():
 		return
 	var types := people.students()
@@ -265,6 +339,7 @@ func _on_day_ended(_day: int) -> void:
 
 
 # The teacher of each taught seat, in seat order: classrooms fill in placing order, one teacher each.
+# Coached gyms follow the classrooms, only when every classroom has its teacher (as in classroom_of).
 func _teacher_of_seats() -> Array[Person]:
 	var out: Array[Person] = []
 	var rooms := classrooms()
@@ -272,7 +347,42 @@ func _teacher_of_seats() -> Array[Person]:
 	for c in teachers.size():
 		for k in seats(session.def_of(rooms[c])):
 			out.append(teachers[c])
+	if teachers.size() == rooms.size():
+		var gyms_ := gyms()
+		var coaches := coaches_of_gyms()
+		for c in coaches.size():
+			for k in seats(session.def_of(gyms_[c])):
+				out.append(coaches[c])
 	return out
+
+
+func _coached_gyms() -> Array[int]:
+	return gyms().slice(0, coaches_of_gyms().size())
+
+
+func _staff_of(staff_type: String) -> Array[Person]:
+	var out: Array[Person] = []
+	for p in staff:
+		if p.type != null and p.type.type == staff_type:
+			out.append(p)
+	return out
+
+
+# Each maintenance worker repairs the worst-worn building every REPAIR_INTERVAL seconds.
+# shortcut: no walking to the building; the repair lands instantly.
+func _repair(dt: float) -> void:
+	var workers := _staff_of("Maintainance").size()
+	if workers == 0:
+		return
+	_repair_clock += dt * workers
+	while _repair_clock >= REPAIR_INTERVAL:
+		_repair_clock -= REPAIR_INTERVAL
+		var worst := 0
+		for id: int in session.placed_ids():
+			if worst == 0 or condition(id) < condition(worst):
+				worst = id
+		if worst != 0:
+			_repaired_at[worst] = session.age_of(worst)
 
 
 func _average(stat: String) -> float:

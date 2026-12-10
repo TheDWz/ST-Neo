@@ -287,7 +287,9 @@ func confirm_hire_at(p: Vector3) -> bool:
 	var centre := _session.grid.corner_of(cell) + Vector2(0.5, 0.5)
 	_crowd.set_next_hire_position(centre)
 	_clear_hire_ghost()
-	_sim.hire(candidate)
+	if not _sim.hire(candidate):
+		_status_label.text = "Build more offices to hire more staff"
+		return false
 	var label_name := candidate.name if not candidate.name.is_empty() else (candidate.type.type if candidate.type != null else "Staff")
 	_status_label.text = "Hired %s" % label_name
 	return true
