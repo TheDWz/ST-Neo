@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scenes/world/build_panel.gd" id="4_build_panel"]
 [ext_resource type="Script" path="res://scenes/world/report_card_panel.gd" id="5_report_card_panel"]
 [ext_resource type="Script" path="res://scenes/world/staff_panel.gd" id="6_staff_panel"]
+[ext_resource type="PackedScene" path="res://scenes/interior/interior_view.tscn" id="7_interior_view"]
 
 [node name="WorldView" type="Control"]
 layout_mode = 3
@@ -150,11 +151,43 @@ script = ExtResource("2_world")
 current = true
 script = ExtResource("3_camera")
 
+[node name="InteriorView" parent="MarginContainer/VBoxContainer/Content" instance=ExtResource("7_interior_view")]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
 [node name="RightPanel" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content"]
 visible = false
 custom_minimum_size = Vector2(250, 0)
 layout_mode = 2
 theme_override_constants/separation = 8
+
+[node name="BuildingInfoPanel" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel"]
+visible = false
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NameLabel" type="Label" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox"]
+layout_mode = 2
+text = ""
+clip_text = true
+
+[node name="Buttons" type="HBoxContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="InsideButton" type="Button" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Inside"
+
+[node name="CloseButton" type="Button" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons"]
+layout_mode = 2
+text = "Close"
 
 [node name="ReportCardPanel" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel"]
 visible = false

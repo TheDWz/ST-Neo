@@ -26,12 +26,17 @@ var _speed_buttons: Dictionary = {}  # speed (int) -> Button
 var _speed_group: ButtonGroup = null
 var _build_panel: BuildPanel = null
 var _right_panel: VBoxContainer = null
+var _building_info_panel: PanelContainer = null
+var _building_name_label: Label = null
+var _building_inside_button: Button = null
+var _building_close_button: Button = null
 var _report_card_panel: ReportCardPanel = null
 var _staff_panel: StaffPanel = null
 var _viewport_container: SubViewportContainer = null
 var _viewport: SubViewport = null
 var _world: World = null
 var _camera: GameCamera = null
+var _interior_view: InteriorView = null
 
 var _bound := false
 var _dir_set := false
@@ -65,6 +70,8 @@ var _stroke_refusal := ""
 var _last_day := -1
 var _last_students := -1
 var _last_stars_text := ""
+var _selected_building_id := 0
+var _interior_building_id := 0
 
 
 func _ready() -> void:
@@ -87,7 +94,7 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	if _camera != null:
-		_camera.pan_input_active = is_visible_in_tree() and _is_view_hovered() and not _is_text_focused()
+		_camera.pan_input_active = not is_interior_open() and is_visible_in_tree() and _is_view_hovered() and not _is_text_focused()
 	step(delta)
 
 
@@ -110,27 +117,48 @@ func step(real_delta: float) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or _is_text_focused():
 		return
-	if event is InputEventKey:
-		var ke := event as InputEventKey
-		if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
-			if _hiring_candidate != null:
-				cancel_hire()
-				get_viewport().set_input_as_handled()
-				return
-			if not _paint_kind.is_empty():
-				end_paint()
-				get_viewport().set_input_as_handled()
-				return
-			if _ghost != null or _bulldozing:
-				cancel_placement()
-				get_viewport().set_input_as_handled()
-				return
-		if _camera == null or not _is_view_hovered():
-			return
-		if ke.pressed and not ke.echo and (ke.keycode == KEY_Q or ke.keycode == KEY_E
-				or ke.physical_keycode == KEY_Q or ke.physical_keycode == KEY_E):
-			_camera.handle_input(event)
-			get_viewport().set_input_as_handled()
+	if handle_key_input(event):
+		get_viewport().set_input_as_handled()
+
+
+## Handles world/interior shortcut keys (Escape, Q/E). Returns true if the event was consumed.
+func handle_key_input(event: InputEvent) -> bool:
+	if not event is InputEventKey:
+		return false
+	var ke := event as InputEventKey
+	if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
+		if is_interior_open():
+			close_interior()
+			return true
+		if _hiring_candidate != null:
+			cancel_hire()
+			return true
+		if not _paint_kind.is_empty():
+			end_paint()
+			return true
+		if _ghost != null or _bulldozing:
+			cancel_placement()
+			return true
+		if _selected_building_id > 0:
+			clear_building_selection()
+			return true
+		return false
+	if is_interior_open():
+		if ke.pressed and not ke.echo:
+			if ke.keycode == KEY_Q or ke.physical_keycode == KEY_Q:
+				_interior_view.prev_camera()
+				return true
+			if ke.keycode == KEY_E or ke.physical_keycode == KEY_E:
+				_interior_view.next_camera()
+				return true
+		return false
+	if _camera == null or not _is_view_hovered():
+		return false
+	if ke.pressed and not ke.echo and (ke.keycode == KEY_Q or ke.keycode == KEY_E
+			or ke.physical_keycode == KEY_Q or ke.physical_keycode == KEY_E):
+		_camera.handle_input(event)
+		return true
+	return false
 
 
 ## Rescans <path>/terrain/levels.json and repopulates the level selector.
@@ -199,6 +227,106 @@ func get_crowd() -> Crowd:
 	return _crowd
 
 
+## Returns the InteriorView child used to display building interiors.
+func get_interior_view() -> InteriorView:
+	_bind()
+	return _interior_view
+
+
+## Returns true while a building's interior view is open.
+func is_interior_open() -> bool:
+	return _interior_building_id > 0 and _interior_view != null and _interior_view.visible
+
+
+## Returns the placed building id currently open in the interior view, or 0.
+func get_interior_building_id() -> int:
+	return _interior_building_id if is_interior_open() else 0
+
+
+## Returns the currently selected placed building id, or 0.
+func get_selected_building_id() -> int:
+	return _selected_building_id
+
+
+## Selects placed building `building_id`, showing its info panel and "Inside" button when it has
+## an interior. Passing 0 or an unknown id clears the selection and returns false.
+func select_building(building_id: int) -> bool:
+	_bind()
+	if _session == null or building_id <= 0:
+		clear_building_selection()
+		return false
+	var def := _session.def_of(building_id)
+	if def == null:
+		clear_building_selection()
+		return false
+	_selected_building_id = building_id
+	_building_name_label.text = _building_display_name(def)
+	var can_enter := InteriorView.has_interior(_resolved_import_dir, def)
+	_building_inside_button.visible = can_enter
+	_building_inside_button.disabled = not can_enter
+	_building_info_panel.visible = true
+	_sync_right_panel()
+	return true
+
+
+## Selects whatever placed building occupies the grid cell under ground point `p`.
+## Returns the selected building id, or 0 if empty.
+func select_building_at(p: Vector3) -> int:
+	_bind()
+	if _session == null:
+		clear_building_selection()
+		return 0
+	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
+	var id := _session.building_at(cell)
+	if id <= 0:
+		clear_building_selection()
+		return 0
+	return id if select_building(id) else 0
+
+
+## Clears the selected building and hides its selection info panel.
+func clear_building_selection() -> void:
+	_bind()
+	_selected_building_id = 0
+	_building_info_panel.visible = false
+	_sync_right_panel()
+
+
+## Switches from the map viewport to the 3D interior view of placed building `building_id`.
+## Returns false if the building does not exist or has no interior. The simulation keeps running.
+func open_interior(building_id: int) -> bool:
+	_bind()
+	if _session == null or building_id <= 0:
+		return false
+	var def := _session.def_of(building_id)
+	if def == null or not InteriorView.has_interior(_resolved_import_dir, def):
+		return false
+	cancel_placement()
+	clear_building_selection()
+	var title := _building_display_name(def)
+	if not _interior_view.open_building(_resolved_import_dir, def, title):
+		return false
+	_interior_building_id = building_id
+	_build_panel.visible = false
+	_viewport_container.visible = false
+	_interior_view.visible = true
+	if _camera != null:
+		_camera.pan_input_active = false
+	return true
+
+
+## Closes the interior view and returns to the map with the world camera unchanged.
+func close_interior() -> void:
+	_bind()
+	if _interior_building_id == 0 and not _interior_view.visible:
+		return
+	_interior_building_id = 0
+	_interior_view.clear()
+	_interior_view.visible = false
+	_viewport_container.visible = true
+	_build_panel.visible = true
+
+
 ## Shows or hides the Staff hiring/management panel and syncs its HUD toggle button.
 func set_staff_panel_visible(show_panel: bool) -> void:
 	_bind()
@@ -222,6 +350,8 @@ func begin_hire(candidate: Person) -> bool:
 	_bind()
 	if _session == null or _sim == null or _crowd == null or candidate == null or candidate.type == null:
 		return false
+	close_interior()
+	clear_building_selection()
 	_clear_ghost()
 	_clear_paint()
 	_clear_hire_ghost()
@@ -328,6 +458,8 @@ func begin_placement(def_id: String) -> bool:
 	if ghost == null:
 		return false
 
+	close_interior()
+	clear_building_selection()
 	_clear_ghost()
 	_clear_paint()
 	_clear_hire_ghost()
@@ -415,6 +547,8 @@ func cancel_placement() -> void:
 ## Activates bulldoze mode (cancelling any active placement ghost, hire, or ground painting).
 func begin_bulldoze() -> void:
 	_bind()
+	close_interior()
+	clear_building_selection()
 	_clear_ghost()
 	_clear_paint()
 	_clear_hire_ghost()
@@ -447,6 +581,8 @@ func bulldoze_at(p: Vector3) -> int:
 ## ending any active placement ghost or bulldoze mode.
 func begin_paint(kind: String, style: int = 0) -> void:
 	_bind()
+	close_interior()
+	clear_building_selection()
 	_clear_ghost()
 	_clear_hire_ghost()
 	_bulldozing = false
@@ -516,12 +652,17 @@ func _bind() -> void:
 
 	_build_panel = $MarginContainer/VBoxContainer/Content/BuildPanel
 	_right_panel = $MarginContainer/VBoxContainer/Content/RightPanel
+	_building_info_panel = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel
+	_building_name_label = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/NameLabel
+	_building_inside_button = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons/InsideButton
+	_building_close_button = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons/CloseButton
 	_report_card_panel = $MarginContainer/VBoxContainer/Content/RightPanel/ReportCardPanel
 	_staff_panel = $MarginContainer/VBoxContainer/Content/RightPanel/StaffPanel
 	_viewport_container = $MarginContainer/VBoxContainer/Content/ViewportContainer
 	_viewport = $MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport
 	_world = $MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport/World
 	_camera = $MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport/GameCamera
+	_interior_view = $MarginContainer/VBoxContainer/Content/InteriorView
 
 	_camera.accept_unhandled_keys = false
 	_camera.pan_input_active = false
@@ -541,6 +682,9 @@ func _bind() -> void:
 	_viewport_container.mouse_entered.connect(_on_viewport_mouse_entered)
 	_viewport_container.mouse_exited.connect(_on_viewport_mouse_exited)
 	_viewport_container.gui_input.connect(_on_viewport_gui_input)
+	_building_inside_button.pressed.connect(_on_building_inside_pressed)
+	_building_close_button.pressed.connect(clear_building_selection)
+	_interior_view.closed.connect(close_interior)
 
 
 func _rebuild_level_select() -> void:
@@ -616,6 +760,8 @@ func _load_level_at(index: int) -> bool:
 
 
 func _clear_session() -> void:
+	close_interior()
+	clear_building_selection()
 	_clear_ghost()
 	_clear_paint()
 	_clear_hire_ghost()
@@ -776,7 +922,21 @@ func _ground_point_at(vp_pos: Vector2) -> Variant:
 
 
 func _on_viewport_gui_input(event: InputEvent) -> void:
-	if _session == null or (_ghost == null and _hiring_candidate == null and not _bulldozing and _paint_kind.is_empty()):
+	if _session == null:
+		return
+	if _ghost == null and _hiring_candidate == null and not _bulldozing and _paint_kind.is_empty():
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+				var hit: Variant = _ground_point_at(_viewport_pos_from_event(mb.position))
+				if hit is Vector3:
+					var id := select_building_at(hit as Vector3)
+					if mb.double_click and id > 0 \
+							and InteriorView.has_interior(_resolved_import_dir, _session.def_of(id)):
+						open_interior(id)
+				else:
+					clear_building_selection()
+				_viewport_container.accept_event()
 		return
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
@@ -908,12 +1068,29 @@ func _on_buildings_changed(_id: int) -> void:
 	_refresh_hud(true)
 
 
-func _on_buildings_removed(_id: int, _refund: int) -> void:
+func _on_buildings_removed(id: int, _refund: int) -> void:
+	if id == _interior_building_id:
+		close_interior()
+	if id == _selected_building_id:
+		clear_building_selection()
 	_refresh_hud(true)
 
 
+func _on_building_inside_pressed() -> void:
+	if _selected_building_id > 0:
+		open_interior(_selected_building_id)
+
+
+func _building_display_name(def: BuildingDef) -> String:
+	if not def.friendly_name.is_empty():
+		return def.friendly_name
+	if not def.unique_name.is_empty():
+		return def.unique_name
+	return def.id
+
+
 func _sync_right_panel() -> void:
-	_right_panel.visible = _staff_panel.visible or _report_card_panel.visible
+	_right_panel.visible = _building_info_panel.visible or _staff_panel.visible or _report_card_panel.visible
 
 
 func _refresh_hud(force_card: bool = false) -> void:
@@ -960,18 +1137,30 @@ func _on_level_selected(index: int) -> void:
 
 
 func _on_zoom_in_pressed() -> void:
+	if is_interior_open():
+		_interior_view.zoom_in()
+		return
 	_camera.zoom_in()
 
 
 func _on_zoom_out_pressed() -> void:
+	if is_interior_open():
+		_interior_view.zoom_out()
+		return
 	_camera.zoom_out()
 
 
 func _on_rotate_left_pressed() -> void:
+	if is_interior_open():
+		_interior_view.prev_camera()
+		return
 	_camera.rotate_left()
 
 
 func _on_rotate_right_pressed() -> void:
+	if is_interior_open():
+		_interior_view.next_camera()
+		return
 	_camera.rotate_right()
 
 
