@@ -1,0 +1,133 @@
+class_name BuildSession
+extends Node
+## Building on a loaded World: placement on the lot grid, money, the calendar and daily running
+## costs. The build-mode UI drives this; it holds the game state, not the input handling.
+
+signal placed(id: int)
+signal removed(id: int, refund: int)
+
+var world: World
+var catalog: BuildingCatalog
+var grid: LotGrid
+var ledger := Ledger.new()
+var clock := SchoolClock.new()
+var sales_scalar := 0.5
+var _import_dir := ""
+var _root: Node3D
+var _footprints := {}  # def id -> Footprint
+var _placed := {}  # grid id -> {"def": BuildingDef, "node": Node3D, "built_at": float}
+
+
+## Sets up a session on a World that has a scenario loaded.
+func setup(import_dir: String, the_world: World, the_catalog: BuildingCatalog = null) -> void:
+	_import_dir = import_dir
+	world = the_world
+	catalog = the_catalog if the_catalog != null else BuildingCatalog.load_from(import_dir)
+	grid = LotGrid.for_world(world)
+	_root = Node3D.new()
+	_root.name = "Placed"
+	world.add_child(_root)
+	clock.day_ended.connect(_on_day_ended)
+
+
+func _process(delta: float) -> void:
+	clock.advance(delta)
+
+
+func footprint(def: BuildingDef) -> Footprint:
+	if not _footprints.has(def.id):
+		_footprints[def.id] = Footprint.for_def(_import_dir, def)
+	return _footprints[def.id]
+
+
+## Transform and cells for `def` with its footprint's min corner on `cell`, turned `rot` quarters.
+func plan(def: BuildingDef, cell: Vector2i, rot: int) -> Dictionary:
+	var fp := footprint(def)
+	var xf := fp.placement(grid.corner_of(cell), rot, world.start_point().y)
+	return {"transform": xf, "cells": grid.cells_under(fp.placed_rects(xf))}
+
+
+## Why `def` can't go there ("" if it can): "money", "blocked" or "no footprint".
+func check(def: BuildingDef, cell: Vector2i, rot: int) -> String:
+	if footprint(def).is_empty():
+		return "no footprint"
+	if not grid.can_take(plan(def, cell, rot)["cells"]):
+		return "blocked"
+	if not ledger.can_afford(def.cost):
+		return "money"
+	return ""
+
+
+## Builds `def` there and returns its id, or 0 if check() fails.
+func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
+	if not check(def, cell, rot).is_empty():
+		return 0
+	var p := plan(def, cell, rot)
+	var id := grid.take(p["cells"])
+	ledger.spend(def.cost, "build", def.id)
+	clock.start()
+	var node := _instance(def)
+	if node != null:
+		node.transform = p["transform"]
+		_root.add_child(node)
+		world.add_shadow_pass(node)
+	_placed[id] = {"def": def, "node": node, "built_at": clock.total_seconds}
+	placed.emit(id)
+	return id
+
+
+## What selling `id` would return now.
+func sale_value(id: int) -> int:
+	if not _placed.has(id):
+		return 0
+	var e: Dictionary = _placed[id]
+	var def: BuildingDef = e["def"]
+	return Ledger.sale_value(def.cost, def.decay, clock.total_seconds - float(e["built_at"]), sales_scalar)
+
+
+## Sells `id` for its sale_value(). Returns the refund, or -1 if there is no such building.
+func remove(id: int) -> int:
+	if not _placed.has(id):
+		return -1
+	var refund := sale_value(id)
+	var e: Dictionary = _placed[id]
+	ledger.earn(refund, "sell", (e["def"] as BuildingDef).id)
+	if e["node"] != null:
+		(e["node"] as Node).queue_free()
+	grid.release(id)
+	_placed.erase(id)
+	removed.emit(id, refund)
+	return refund
+
+
+## Id of the building on `cell`, or 0.
+func building_at(cell: Vector2i) -> int:
+	var s := grid.state(cell)
+	return s if _placed.has(s) else 0
+
+
+func def_of(id: int) -> BuildingDef:
+	return _placed[id]["def"] if _placed.has(id) else null
+
+
+func placed_ids() -> Array:
+	return _placed.keys()
+
+
+func _instance(def: BuildingDef) -> Node3D:
+	var glb := BuildingCatalog.glb_path(_import_dir, def.mesh_exterior)
+	if glb.is_empty() or not FileAccess.file_exists(glb):
+		push_warning("BuildSession: no mesh for %s" % def.id)
+		return null
+	return MeshBuilder.load_glb(glb)
+
+
+# Each building's OperatingCost is charged at the end of every day (measured: one $800 soda
+# machine, 0 students, costs $10 a day and nothing is earned).
+# shortcut: income at 0 students is 0 as measured; student income and salaries come with M5.
+func _on_day_ended(_day: int) -> void:
+	var total := 0
+	for e: Dictionary in _placed.values():
+		total += (e["def"] as BuildingDef).operating_cost
+	if total > 0:
+		ledger.charge(total, "operating")

@@ -118,3 +118,25 @@ What the data already gives us (surveyed):
   The oracle answers all three.
 - **ETA:** 6–10 hours.
 - The plan is also committed as `docs/plans/m4-building.md`.
+
+## Oracle findings (Farmland, Instant Action, 0 students; recorded 2026-12-10)
+The original, run locally under Wine as a reference only. Encoded in `game/tests/test_build_session.gd`.
+- **Build:** money drops by `Cost` at once ($8,000 → $7,200 for an $800 soda machine).
+- **Sell:** the info panel's "Value" is half the cost (BuildingSalesScalar 0.5) × (1 − DecayRate ×
+  game seconds since built), rounded down to $10, and selling pays exactly that.
+  - An $800 machine with DecayRate 0.0005 read $390 at 1–45 s, $380 at 60–90 s and $370 at 120 s.
+  - Sold after about a minute, it returned $380.
+- **Calendar:** Day 0 holds until the first building is placed (over an hour with nothing built).
+  After that a day lasts 100 s (LengthOfDay).
+- **Running costs:** each day end charges every building's OperatingCost: $10 a day for one soda
+  machine. With 0 students no income arrives, so BaseDailyIncome needs students (M5).
+- **Lot:** only `camerabounds` (the 200 m square from the gate corner) is buildable. The ghost is red
+  off it and green on it.
+- **Placement:** clicking the render in the item card starts it. Right-click rotates, shift-click
+  places another copy, and a trash can cancels.
+- **Paths:** the path tool paints a soft round dab about 1 m across, $5 each (PathCost). Textures are
+  in `Data/Textures/PATHTEXTURES` and `LAWNTEXTURES`.
+- **Not checked yet:**
+  - whether buildings need path access to their `gridentrance`
+  - whether you can buy without enough money (we refuse)
+  - the class and break order in a day

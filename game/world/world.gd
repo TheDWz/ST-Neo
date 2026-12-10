@@ -234,8 +234,8 @@ func add_attachments() -> void:
 	if _sun_dir == null and _sun != null:
 		_sun.basis = Basis.looking_at(sun_direction(), Vector3.UP)
 	if _terrain_root != null:
-		_add_shadow_pass(_terrain_root)
-	_add_shadow_pass(_attachments_root)
+		add_shadow_pass(_terrain_root)
+	add_shadow_pass(_attachments_root)
 
 
 func _add_xref(entry: Dictionary, folder: String, world_mat: PackedFloat32Array, glb_cache: Dictionary) -> void:
@@ -447,8 +447,9 @@ func _set_sun(entry: Dictionary, world_mat: PackedFloat32Array) -> void:
 		_sun.basis = Basis.looking_at(_sun_dir, Vector3.UP)
 
 
-## Gives every opaque or cut-out world material a shadow-only next pass (one per alpha texture).
-func _add_shadow_pass(root: Node) -> void:
+## Gives every opaque or cut-out material under root a shadow-only next pass (one per alpha
+## texture). Called for the map itself; call it for anything added later, such as placed buildings.
+func add_shadow_pass(root: Node) -> void:
 	var passes := {}
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (mi as MeshInstance3D).mesh
