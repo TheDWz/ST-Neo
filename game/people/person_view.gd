@@ -1,8 +1,8 @@
 class_name PersonView
 extends Node3D
 ## On-screen animated character for one student or staff member. Follows XZ waypoints at
-## PersonType.walk_speed, plays Walk/Idle clips, faces travel direction, and shows an unhappy
-## thought bubble above students whose happiness drops below UNHAPPY_THRESHOLD.
+## PersonType.walk_speed, plays Walk/Idle/action clips, faces travel or action-point direction,
+## and shows an unhappy thought bubble above students whose happiness drops below UNHAPPY_THRESHOLD.
 
 enum State {
 	IDLE,
@@ -10,6 +10,10 @@ enum State {
 	IN_CLASS,
 	WANDERING,
 	LEAVING,
+	WALKING_TO_ERRAND,
+	QUEUING_ERRAND,
+	USING_ERRAND,
+	IN_ERRAND,
 }
 
 const DEFAULT_WALK_SPEED := 1.8
@@ -23,6 +27,9 @@ const _WAYPOINT_EPS := 0.05
 var person: Person = null
 var state: State = State.IDLE
 var target_room_id := 0
+var errand_building_id := 0
+var errand_kind := ""
+var queue_facing := Vector2.ZERO
 var wait_time := 0.0
 
 var _ground_y := 0.0
@@ -30,6 +37,7 @@ var _model: Node3D = null
 var _anim: AnimationPlayer = null
 var _walk_clip := ""
 var _idle_clip := ""
+var _action_clip := ""
 var _active_clip := ""
 var _bubble: Node3D = null
 var _path := PackedVector2Array()
@@ -68,6 +76,7 @@ func current_xz() -> Vector2:
 
 ## Assigns a sequence of Godot XZ waypoints to walk along.
 func set_path(points: PackedVector2Array) -> void:
+	_action_clip = ""
 	_path = points
 	_path_idx = 0
 	var cur := current_xz()
@@ -83,16 +92,74 @@ func set_path(points: PackedVector2Array) -> void:
 
 ## Stops walking and clears any pending waypoints.
 func clear_path() -> void:
+	_action_clip = ""
 	_path = PackedVector2Array()
 	_path_idx = 0
 	_moving = false
 	_ensure_clip(_idle_clip)
 
 
+## Faces a horizontal XZ direction vector without starting movement.
+func face_direction(dir_xz: Vector2) -> void:
+	_face_towards(dir_xz)
+
+
+## Resolves `clip_name` against this character's AnimationPlayer (exact match, then case-insensitive).
+## Returns "" when the clip does not exist.
+func find_clip(clip_name: String) -> String:
+	if _anim == null or clip_name.is_empty():
+		return ""
+	if _anim.has_animation(clip_name):
+		return clip_name
+	var target := clip_name.to_lower()
+	for cname in _anim.get_animation_list():
+		var s := String(cname)
+		if s.to_lower() == target:
+			return s
+	return ""
+
+
+## Length in seconds of `clip_name` on this character's AnimationPlayer, or 0.0 if absent.
+func clip_duration(clip_name: String) -> float:
+	var resolved := find_clip(clip_name)
+	if resolved.is_empty() or _anim == null:
+		return 0.0
+	var anim := _anim.get_animation(resolved)
+	return anim.length if anim != null else 0.0
+
+
+## Plays an action-point clip for `duration` game seconds, facing `facing_xz` when non-zero.
+## Falls back to the idle clip if `clip_name` is missing. Returns the clip name being played.
+func start_action(clip_name: String, duration: float, facing_xz: Vector2 = Vector2.ZERO) -> String:
+	_path = PackedVector2Array()
+	_path_idx = 0
+	_moving = false
+	if facing_xz.length_squared() >= 1e-8:
+		_face_towards(facing_xz)
+	var resolved := find_clip(clip_name)
+	if resolved.is_empty():
+		resolved = _idle_clip
+	_action_clip = resolved
+	wait_time = maxf(0.1, duration)
+	_ensure_clip(_action_clip)
+	return _action_clip
+
+
+## Clears any active action-point clip override.
+func clear_action() -> void:
+	_action_clip = ""
+
+
+## Name of the clip currently active on this character, or "".
+func current_clip() -> String:
+	return _active_clip
+
+
 ## Hides or reveals the character (used when entering or leaving a building interior).
 func set_inside(inside: bool) -> void:
 	visible = not inside
 	if inside:
+		_action_clip = ""
 		_path = PackedVector2Array()
 		_path_idx = 0
 		_moving = false
@@ -123,12 +190,29 @@ func get_thought_bubble() -> Node3D:
 
 
 ## Advances movement, wait timers, animation, and thought bubble by `game_dt` game seconds.
-## Returns true when the current path or idle timer finishes and a new goal is needed.
+## Returns true when the current path, action, or idle timer finishes and a new goal is needed.
 func step(game_dt: float) -> bool:
 	_update_bubble()
 	if game_dt <= 0.0:
 		return false
 	if state == State.IN_CLASS:
+		return false
+	if state == State.IN_ERRAND:
+		wait_time -= game_dt
+		if wait_time <= 0.0:
+			wait_time = 0.0
+			return true
+		return false
+	if state == State.USING_ERRAND:
+		_moving = false
+		var clip := _action_clip if not _action_clip.is_empty() else _idle_clip
+		_ensure_clip(clip)
+		_advance_anim(game_dt, 1.0)
+		wait_time -= game_dt
+		if wait_time <= 0.0:
+			wait_time = 0.0
+			_action_clip = ""
+			return true
 		return false
 
 	if wait_time > 0.0:
@@ -143,7 +227,7 @@ func step(game_dt: float) -> bool:
 				_face_towards(_path[_path_idx] - current_xz())
 				_ensure_clip(_walk_clip)
 				return false
-			return true
+			return state != State.QUEUING_ERRAND
 		return false
 
 	if _path_idx < _path.size():
@@ -169,11 +253,22 @@ func step(game_dt: float) -> bool:
 		_advance_anim(game_dt, clampf(speed / BASE_WALK_CLIP_SPEED, 0.5, 2.0))
 		if _path_idx >= _path.size():
 			_moving = false
+			if state == State.QUEUING_ERRAND:
+				if queue_facing.length_squared() >= 1e-8:
+					_face_towards(queue_facing)
+				_ensure_clip(_idle_clip)
+				return false
 			_ensure_clip(_idle_clip)
 			return true
 		return false
 
 	_moving = false
+	if state == State.QUEUING_ERRAND:
+		if queue_facing.length_squared() >= 1e-8:
+			_face_towards(queue_facing)
+		_ensure_clip(_idle_clip)
+		_advance_anim(game_dt, 1.0)
+		return false
 	_ensure_clip(_idle_clip)
 	_advance_anim(game_dt, 1.0)
 	return true
