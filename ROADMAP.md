@@ -56,7 +56,7 @@ animation work), the camera distance is an estimate, the sun's elevation was fit
 Farmland only, City cars are static, and the
 scenario music (DirectMusic) is M8. Pathing data (`Path.dat`, footprints, spawn points) is M4/M5.
 
-## M4 — Building
+## M4 — Building ✅
 Place, rotate and remove buildings, paths, decorations and fences, with costs and rules from
 `Data/buildings/*.ini`. Money, calendar and the school day clock.
 
@@ -72,12 +72,29 @@ without enough money and removing paths refunds nothing (both unchecked in the o
 break order is a guess; the build panel is functional, not the original's layout (M6).
 Details: `docs/plans/m4-building.md`.
 
-## M5 — People
+## M5 — People ✅
 Students and staff (teachers, coaches, janitors, landscapers, …): spawning, the class/break day
 cycle (`simulation.ini` TIME_VARS), needs, stats and traits, pathfinding, thoughts and emotes.
 Behaviour not covered by the INIs gets reverse-engineered, written up in `docs/`, then implemented.
 
 **Done when** a school runs a full day and students' stats move the way they do in the original.
+
+**Done.** Students and staff in the world view, driven by `SchoolSim` (`game/people/`). Characters are
+skinned and animated (importer v7). Hiring rolls candidates like the original's dialog; janitors,
+maintenance workers and landscapers need office slots. Students arrive by bus the morning after there
+are seats and a teacher (classroom LEARN seats plus the active FITNESS spots of coached gyms), walk the
+lot on a nav grid, vanish into their classroom or gym in class, and at break walk to food stands and
+restrooms (queueing) or wander. Stats follow per-second rules measured in the original from its daily
+saves: INI decay, teacher and coach gains (TEACHER_INFLUENCE matched exactly), needs met at break, and
+students leave when a stat hits 0. Money: daily income $2,000 + students × $250 × stars, salaries and
+operating costs; the star rating comes from teacher, student and building points (`[STAR_RATING]`). Buildings wear at their DecayRate to 0.33 and stop working; maintenance repairs them.
+The report card shows 100 × √(average) per stat plus Facilities. `test_school_sim.gd` replays days
+recorded in the original. Accepted gaps: the star rating's four combining weights are fitted (all 90 recorded days within
+0.007 stars) and ratings above one star are untested; the original's 12-point happiness drops and the
+dampened obedience in a 22-student school aren't modelled; students swap classroom and gym by whole
+days; janitors, landscapers, nurses and food staff only wander (their jobs come with trash, plants,
+injuries and cafeterias in M5.5); repairs don't raise the sale price; support-staff salaries rest on one
+sample; panels are functional layouts (M6). Details: `docs/plans/m5-people.md`.
 
 ## M5.5 — Interiors and events
 The parts of the original beyond the overhead map, seen in gameplay videos (`docs/reference-video.md`):
