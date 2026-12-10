@@ -1,0 +1,59 @@
+class_name Person
+extends RefCounted
+## One student or staff member in a running school. Pure data: SchoolSim changes it, the world view
+## draws it.
+
+## Trait slots in the order the original's saves store them (studenttraits.ini's order).
+const TRAITS: PackedStringArray = ["iq", "athletic", "friendly", "cute", "clutz", "rowdy"]
+
+var id := 0
+var type: PersonType
+var name := ""
+var is_staff := false
+## Student traits, TRAITS order.
+var traits := PackedInt32Array([0, 0, 0, 0, 0, 0])
+## Student stats, 0-100.
+var obedience := 0.0
+var academics := 0.0
+var athletics := 0.0
+var happiness := 0.0
+## Staff attributes (0-10) and daily salary.
+var fun := 0
+var strictness := 0
+var skill := 0
+var salary := 0
+
+
+## A new student of `student_type`, with traits rolled in its ranges and stats as the original's
+## arrivals have them (fitted from 30 arrivals in saves: see docs/plans/m5-people.md).
+static func roll_student(student_type: PersonType, rng: RandomNumberGenerator) -> Person:
+	var p := Person.new()
+	p.type = student_type
+	for i in TRAITS.size():
+		var r: Vector2i = student_type.traits.get(TRAITS[i], Vector2i(1, 10))
+		p.traits[i] = rng.randi_range(r.x, r.y)
+	p.academics = clampf(7.8 * p.traits[0] - 6.7 + rng.randfn(0.0, 5.0), 1.0, 100.0)
+	p.athletics = clampf(11.1 * p.traits[1] - 2.5 + rng.randfn(0.0, 3.0), 1.0, 100.0)
+	# Obedience follows the fifth trait slot in the saves, not Rowdy as the name would suggest.
+	p.obedience = clampf(9.1 * p.traits[4] + 2.0 + rng.randfn(0.0, 4.0), 1.0, 100.0)
+	p.happiness = 55.0
+	return p
+
+
+## A hire candidate of `staff_type`: attributes rolled 0-10, salary from the least-squares fit of
+## five measured candidates.
+# shortcut: the original's salary has a random part no formula fitted; this is the trend line.
+static func roll_staff(staff_type: PersonType, rng: RandomNumberGenerator) -> Person:
+	var p := Person.new()
+	p.type = staff_type
+	p.is_staff = true
+	p.fun = rng.randi_range(0, 10)
+	p.strictness = rng.randi_range(0, 10)
+	p.skill = rng.randi_range(0, 10)
+	p.salary = maxi(100, roundi(76.0 * (p.fun + p.strictness + p.skill) - 419.0))
+	return p
+
+
+## True once any stat has fallen to 0: the student drops out.
+func wants_to_leave() -> bool:
+	return not is_staff and minf(minf(obedience, academics), minf(athletics, happiness)) <= 0.0

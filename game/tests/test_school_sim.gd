@@ -1,0 +1,104 @@
+extends TestCase
+## SchoolSim against numbers measured in the original (docs/plans/m5-people.md, "Oracle findings").
+
+
+func _student(obedience: float, academics: float, athletics: float, happiness: float) -> Person:
+	var s := Person.new()
+	s.obedience = obedience
+	s.academics = academics
+	s.athletics = athletics
+	s.happiness = happiness
+	return s
+
+
+# One school day: `class_s` seconds of class with `teacher`, then the rest of 100 s without.
+func _day(s: Person, teacher: Person, idle: bool, class_s := 70) -> void:
+	var r := SimRules.new()
+	for t in 100:
+		SchoolSim.step_student(s, teacher if t < class_s else null, idle, r, 1.0)
+
+
+func test_untaught_day_is_pure_decay() -> void:
+	# Chris Alexander, Day 20 -> 21 of the second run (classroom no longer teaching).
+	var s := _student(55.049, 27.571, 53.065, 53.249)
+	_day(s, null, true)
+	check(absf(s.obedience - 50.048) < 0.05, "obedience -5.00 a day (got %.3f)" % s.obedience)
+	check(absf(s.academics - 20.069) < 0.05, "academics -7.50 a day (got %.3f)" % s.academics)
+	check(absf(s.athletics - 46.061) < 0.05, "athletics -7.00 a day (got %.3f)" % s.athletics)
+	check(absf(s.happiness - 34.448) < 0.5, "happiness about -18.8 a day (got %.3f)" % s.happiness)
+
+
+func test_taught_day_matches_the_original() -> void:
+	# Erin Rogers, Day 2 -> 3 of the second run: teacher skill 3, strictness 8, fun 1.
+	var t := Person.new()
+	t.skill = 3
+	t.strictness = 8
+	t.fun = 1
+	var s := _student(59.969, 53.325, 42.249, 57.576)
+	_day(s, t, false)
+	check(absf(s.obedience - 74.008) < 2.0, "obedience %.2f, original 74.01" % s.obedience)
+	check(absf(s.academics - 83.777) < 2.0, "academics %.2f, original 83.78" % s.academics)
+	check(absf(s.athletics - 36.994) < 1.0, "athletics %.2f, original 36.99" % s.athletics)
+	check(absf(s.happiness - 56.266) < 1.5, "happiness %.2f, original 56.27" % s.happiness)
+
+
+func test_dropping_out_and_rolls() -> void:
+	var s := _student(50.0, 50.0, 0.0, 50.0)
+	check(s.wants_to_leave(), "a stat at 0 means leaving")
+	s.athletics = 1.0
+	check(not s.wants_to_leave(), "all stats above 0 means staying")
+	var type := PersonType.new()
+	type.traits = {"iq": Vector2i(2, 7), "athletic": Vector2i(2, 7), "friendly": Vector2i(2, 7),
+			"cute": Vector2i(3, 7), "clutz": Vector2i(3, 7), "rowdy": Vector2i(3, 7)}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 50:
+		var p := Person.roll_student(type, rng)
+		check(p.traits[0] >= 2 and p.traits[0] <= 7 and p.traits[3] >= 3, "traits within the ranges")
+		check(p.academics >= 0.0 and p.academics <= 100.0 and p.happiness == 55.0, "arrival stats in range")
+	var teacher := Person.roll_staff(PersonType.new(), rng)
+	check(teacher.is_staff and teacher.salary >= 100 and teacher.skill <= 10, "staff roll")
+
+
+func test_school_day_on_farmland() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	var math := session.catalog.by_unique_name("MathSmall")
+	check(session.place(math, session.grid.size / 2, 0) > 0, "portable classroom placed")
+	check_eq(sim.capacity(), 10, "Portable Math seats 10, as the original's info panel says")
+	var teacher := Person.new()
+	teacher.type = sim.people.staff_of_type("Teacher")[0]
+	teacher.skill = 3
+	teacher.strictness = 8
+	teacher.fun = 1
+	teacher.salary = 533
+	sim.hire(teacher)
+	for t in 100:  # Day 0
+		session.clock.advance(1.0)
+		sim.advance(1.0)
+	check_eq(sim.students.size(), 10, "students arrive the next morning, up to capacity")
+	check_eq(session.ledger.money, 8000 - 1500 - 30 - 533, "Day 0: classroom, running cost, salary")
+	var before := session.ledger.money
+	var acad := 0.0
+	for s in sim.students:
+		acad += s.academics
+	for t in 100:  # Day 1
+		session.clock.advance(1.0)
+		sim.advance(1.0)
+	var income := session.ledger.money - before + 30 + 533
+	# The original paid $3,038-3,054 for 10 students (star rating about 0.22).
+	check(income >= 2950 and income <= 3100, "a day's income for 10 students: %d" % income)
+	var gained := 0.0
+	for s in sim.students:
+		gained += s.academics
+	check(gained > acad, "the class learned")
+	session.free()
+	world.free()

@@ -1,0 +1,202 @@
+class_name SchoolSim
+extends RefCounted
+## The running school: enrolment, hiring, the per-second stat model and the daily money, as measured
+## in the original (docs/plans/m5-people.md, "Oracle findings"). Pure logic: step it with game time.
+
+signal enrolled(student: Person)
+signal left(student: Person)
+
+## Fitted per-second gains in class on top of the INI's per-point factors.
+const ACADEMICS_CLASS_BASE := 0.40
+const OBEDIENCE_CLASS_BASE := 0.086
+const ATHLETICS_CLASS_GAIN := 0.023
+const HAPPINESS_PER_FUN := 0.043
+## Extra happiness drain on days nothing is taught.
+const HAPPINESS_IDLE_DRAIN := 0.137
+
+var session: BuildSession
+var people: PeopleCatalog
+var rules: SimRules
+var rng := RandomNumberGenerator.new()
+var students: Array[Person] = []
+var staff: Array[Person] = []
+var _next_id := 1
+var _seats := {}  # def id -> student seats in its interior
+var _ap_cache: Dictionary = {}  # action point path -> ActionPointDef
+
+
+func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int = 0) -> void:
+	session = the_session
+	people = the_people
+	rules = session.rules
+	rng.seed = seed_value
+	session.clock.day_ended.connect(_on_day_ended)
+
+
+## Advances the school by `dt` game seconds (call it alongside SchoolClock.advance).
+func advance(dt: float) -> void:
+	if dt <= 0.0 or students.is_empty():
+		return
+	var teacher_of := _teacher_of_seats()
+	var in_class := session.clock.phase() == "class"
+	for i in students.size():
+		step_student(students[i], teacher_of[i] if in_class and i < teacher_of.size() else null,
+				teacher_of.is_empty(), rules, dt)
+	for s: Person in students.duplicate():
+		if s.wants_to_leave():
+			students.erase(s)
+			left.emit(s)
+
+
+## One student's stats over `dt` game seconds: the INI decay always; in class with `teacher`, the
+## fitted gains; on days nothing is taught (`idle`), an extra happiness drain.
+static func step_student(s: Person, teacher: Person, idle: bool, r: SimRules, dt: float) -> void:
+	s.obedience -= r.base_obedience_degradation_factor * dt
+	s.academics -= r.base_intelligence_degradation_factor * dt
+	s.athletics -= r.base_athletics_degradation_factor * dt
+	s.happiness -= r.base_happiness_degradation_factor * dt
+	if idle:
+		s.happiness -= HAPPINESS_IDLE_DRAIN * dt
+	elif teacher != null:
+		s.academics += (ACADEMICS_CLASS_BASE + r.academic_tick_per_skill_point * teacher.skill) * dt
+		s.obedience += (OBEDIENCE_CLASS_BASE + r.obedience_tick_per_skill_point * teacher.strictness) * dt
+		s.athletics += ATHLETICS_CLASS_GAIN * dt
+		s.happiness += HAPPINESS_PER_FUN * teacher.fun * dt
+	s.obedience = clampf(s.obedience, 0.0, 100.0)
+	s.academics = clampf(s.academics, 0.0, 100.0)
+	s.athletics = clampf(s.athletics, 0.0, 100.0)
+	s.happiness = clampf(s.happiness, 0.0, 100.0)
+
+
+## Hire candidates of a staff type ("Teacher", "Coach", ...), rolled like the original's dialog.
+func candidates(staff_type: String, count: int = 5) -> Array[Person]:
+	var out: Array[Person] = []
+	var types := people.staff_of_type(staff_type)
+	if types.is_empty():
+		return out
+	for i in count:
+		out.append(Person.roll_staff(types[rng.randi_range(0, types.size() - 1)], rng))
+	return out
+
+
+## Hires a candidate. Costs nothing now; the salary is charged at each day end.
+func hire(p: Person) -> void:
+	p.id = _take_id()
+	staff.append(p)
+
+
+func fire(p: Person) -> void:
+	staff.erase(p)
+
+
+## Working classrooms (placed academic buildings that haven't worn out), in placing order.
+func classrooms() -> Array[int]:
+	var out: Array[int] = []
+	for id: int in session.placed_ids():
+		var def := session.def_of(id)
+		if def.group == "academic" and seats(def) > 0 and condition(id) > 0.0:
+			out.append(id)
+	return out
+
+
+## A building's condition, 1 when new and 0 when worn out.
+# shortcut: linear wear at the INI DecayRate with no repairs; janitors and maintenance come later.
+func condition(id: int) -> float:
+	return clampf(1.0 - session.def_of(id).decay * session.age_of(id), 0.0, 1.0)
+
+
+## Student seats (LEARN action points) in a building's interior.
+func seats(def: BuildingDef) -> int:
+	if not _seats.has(def.id):
+		var n := 0
+		var glb := BuildingCatalog.glb_path(session.import_dir, def.mesh_interior) if not def.mesh_interior.is_empty() else ""
+		if not glb.is_empty():
+			for p: Dictionary in ActionPointDef.points_in(glb.get_basename() + ".nodes.json"):
+				var ap: ActionPointDef = _action_points().get(String(p["def_path"]))
+				if ap != null and ap.kind == ActionPointDef.Kind.LEARN:
+					n += 1
+		_seats[def.id] = n
+	return _seats[def.id]
+
+
+## Seats across all working classrooms: the most students the school takes.
+func capacity() -> int:
+	var n := 0
+	for id in classrooms():
+		n += seats(session.def_of(id))
+	return n
+
+
+## Teachers, one per working classroom in order; classrooms past the last teacher go untaught.
+func teachers_of_classes() -> Array[Person]:
+	var out: Array[Person] = []
+	for p in staff:
+		if p.type != null and p.type.type == "Teacher":
+			out.append(p)
+	return out.slice(0, classrooms().size())
+
+
+## The star rating: the buildings' StarRatingBonus plus a small student term.
+# shortcut: only the building part is measured (Portable Math 0.20 -> 0.197 on its first day); the
+# student term (STAR_RATING weights) is a placeholder slope fitted to the slow rise seen over days.
+func star_rating() -> float:
+	var stars := 0.0
+	for id: int in session.placed_ids():
+		stars += float(session.def_of(id).bonuses.get("star_rating", 0.0))
+	if not students.is_empty():
+		stars += 0.01 * _average("academics") / 100.0
+	return clampf(stars, 0.0, 5.0)
+
+
+## Report card percentages as the HUD shows them: 100 x sqrt(class average / 100).
+func report_card() -> Dictionary:
+	var card := {}
+	for stat: String in ["academics", "athletics", "obedience", "happiness"]:
+		card[stat] = 0 if students.is_empty() else roundi(100.0 * sqrt(_average(stat) / 100.0))
+	return card
+
+
+# Day end: income for the day's students, salaries, then the next morning's enrolment.
+func _on_day_ended(_day: int) -> void:
+	if not students.is_empty():
+		session.ledger.earn(roundi(students.size() * rules.daily_income_per_student * (star_rating() + 1.0)), "income")
+	for p in staff:
+		if p.salary > 0:
+			session.ledger.charge(p.salary, "salary", p.name)
+	if teachers_of_classes().is_empty():
+		return
+	var types := people.students()
+	while students.size() < capacity() and not types.is_empty():
+		var s := Person.roll_student(types[rng.randi_range(0, types.size() - 1)], rng)
+		s.id = _take_id()
+		students.append(s)
+		enrolled.emit(s)
+
+
+# The teacher of each taught seat, in seat order: classrooms fill in placing order, one teacher each.
+func _teacher_of_seats() -> Array[Person]:
+	var out: Array[Person] = []
+	var rooms := classrooms()
+	var teachers := teachers_of_classes()
+	for c in teachers.size():
+		for k in seats(session.def_of(rooms[c])):
+			out.append(teachers[c])
+	return out
+
+
+func _average(stat: String) -> float:
+	var total := 0.0
+	for s in students:
+		total += float(s.get(stat))
+	return total / students.size()
+
+
+func _action_points() -> Dictionary:
+	if _ap_cache.is_empty():
+		_ap_cache = ActionPointDef.load_all(session.import_dir)
+	return _ap_cache
+
+
+func _take_id() -> int:
+	_next_id += 1
+	return _next_id - 1

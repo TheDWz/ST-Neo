@@ -14,15 +14,15 @@ var rules: SimRules
 var ledger := Ledger.new()
 var clock := SchoolClock.new()
 var sales_scalar := 0.5
-var _import_dir := ""
+var import_dir := ""
 var _root: Node3D
 var _footprints := {}  # def id -> Footprint
 var _placed := {}  # grid id -> {"def": BuildingDef, "node": Node3D, "built_at": float}
 
 
 ## Sets up a session on a World that has a scenario loaded.
-func setup(import_dir: String, the_world: World, the_catalog: BuildingCatalog = null) -> void:
-	_import_dir = import_dir
+func setup(dir: String, the_world: World, the_catalog: BuildingCatalog = null) -> void:
+	import_dir = dir
 	world = the_world
 	catalog = the_catalog if the_catalog != null else BuildingCatalog.load_from(import_dir)
 	grid = LotGrid.for_world(world)
@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 
 func footprint(def: BuildingDef) -> Footprint:
 	if not _footprints.has(def.id):
-		_footprints[def.id] = Footprint.for_def(_import_dir, def)
+		_footprints[def.id] = Footprint.for_def(import_dir, def)
 	return _footprints[def.id]
 
 
@@ -158,6 +158,11 @@ func building_at(cell: Vector2i) -> int:
 	return s if _placed.has(s) else 0
 
 
+## Game seconds since building `id` was placed.
+func age_of(id: int) -> float:
+	return clock.total_seconds - float(_placed[id]["built_at"]) if _placed.has(id) else 0.0
+
+
 func def_of(id: int) -> BuildingDef:
 	return _placed[id]["def"] if _placed.has(id) else null
 
@@ -178,7 +183,7 @@ func _ground_cost(kind: String) -> int:
 
 
 func _instance(def: BuildingDef) -> Node3D:
-	var glb := BuildingCatalog.glb_path(_import_dir, def.mesh_exterior)
+	var glb := BuildingCatalog.glb_path(import_dir, def.mesh_exterior)
 	if glb.is_empty() or not FileAccess.file_exists(glb):
 		push_warning("BuildSession: no mesh for %s" % def.id)
 		return null
