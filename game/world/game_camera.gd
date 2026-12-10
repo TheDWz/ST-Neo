@@ -1,0 +1,259 @@
+class_name GameCamera
+extends Camera3D
+## Near-isometric narrow-FOV game camera with stepped 90-degree rotation,
+## FOV zoom, and yaw-relative panning clamped to world bounds.
+
+const _DEFAULT_YAW_DEG := 45.0
+const _MIN_GODOT_FOV_DEG := 1.0
+const _MAX_GODOT_FOV_DEG := 179.0
+
+@export var pitch_deg := 45.0
+@export var distance := 1500.0
+@export var fov_to_degrees_scale := 57.2958
+@export var min_fov := 0.009
+@export var max_fov := 0.09
+@export var zoom_step := 1.18
+@export var pan_speed := 0.9
+@export var drag_pan_sensitivity := 1.0
+@export var edge_pan_margin := 10.0
+@export var rotate_duration := 0.22
+
+## World-space pan limits for the look-at target (axes with size <= 0 are unclamped).
+var bounds := AABB()
+## Current look-at target on the map.
+var target := Vector3.ZERO
+## Current zoom FOV in scenario INI units (clamped to [min_fov, max_fov]).
+var zoom_fov := 0.09
+## Current yaw angle in degrees (starts at 45 degrees).
+var yaw_deg := _DEFAULT_YAW_DEG
+## Enables continuous keyboard and screen-edge panning in _process().
+var pan_input_active := true
+## Enables handling key events directly in _unhandled_input().
+var accept_unhandled_keys := true
+
+var _target_yaw_deg := _DEFAULT_YAW_DEG
+var _yaw_tween: Tween = null
+var _dragging := false
+
+
+func _ready() -> void:
+	near = 1.0
+	far = maxf(far, distance + 1000.0)
+	zoom_fov = clampf(zoom_fov, min_fov, max_fov)
+	_clamp_target()
+	_update_transform()
+
+
+func _process(delta: float) -> void:
+	if not pan_input_active or delta <= 0.0:
+		return
+	var dir := _read_pan_direction()
+	if dir != Vector2.ZERO:
+		pan_step(dir, delta)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and not accept_unhandled_keys:
+		return
+	handle_input(event)
+
+
+## Applies min_fov, max_fov, and far_clip from a parsed Scenario settings dictionary.
+func configure_scenario(settings: Dictionary) -> void:
+	if settings.has("min_fov"):
+		min_fov = float(settings["min_fov"])
+	if settings.has("max_fov"):
+		max_fov = float(settings["max_fov"])
+	if max_fov < min_fov:
+		max_fov = min_fov
+	zoom_fov = max_fov
+	if settings.has("far_clip"):
+		var far_clip := float(settings["far_clip"])
+		if far_clip > 0.0:
+			far = maxf(far_clip, distance + far_clip)
+	_update_transform()
+
+
+## Moves the camera's look-at target (clamped to bounds).
+func focus(new_target: Vector3) -> void:
+	target = new_target
+	_clamp_target()
+	_update_transform()
+
+
+## Zooms in by one multiplicative step, clamped to min_fov.
+func zoom_in() -> void:
+	zoom_fov = clampf(zoom_fov / maxf(zoom_step, 1.001), min_fov, max_fov)
+	_update_transform()
+
+
+## Zooms out by one multiplicative step, clamped to max_fov.
+func zoom_out() -> void:
+	zoom_fov = clampf(zoom_fov * maxf(zoom_step, 1.001), min_fov, max_fov)
+	_update_transform()
+
+
+## Rotates the camera left by 90 degrees with a short tween.
+func rotate_left() -> void:
+	_rotate_by(90.0)
+
+
+## Rotates the camera right by 90 degrees with a short tween.
+func rotate_right() -> void:
+	_rotate_by(-90.0)
+
+
+## Immediately completes any active rotation tween and normalizes yaw to [0, 360).
+func finish_rotation() -> void:
+	if _yaw_tween != null and _yaw_tween.is_valid():
+		_yaw_tween.kill()
+	_yaw_tween = null
+	_target_yaw_deg = fposmod(_target_yaw_deg, 360.0)
+	yaw_deg = _target_yaw_deg
+	_update_transform()
+
+
+## Pans the look-at target relative to the current yaw.
+## dir.x is right (+1) / left (-1), dir.y is forward/up (+1) / backward/down (-1).
+## Speed scales with the visible height from the current FOV so screen speed stays constant.
+func pan_step(dir: Vector2, delta: float) -> void:
+	if dir == Vector2.ZERO or delta <= 0.0:
+		return
+	var move := dir.normalized() if dir.length() > 1.0 else dir
+	var speed := pan_speed * visible_height() * delta
+	target += _horizontal_right() * (move.x * speed)
+	target += _horizontal_forward() * (move.y * speed)
+	_clamp_target()
+	_update_transform()
+
+
+## Processes mouse wheel zoom, middle-mouse drag pan, and Q/E rotation events.
+func handle_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			zoom_in()
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			zoom_out()
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_dragging = mb.pressed
+	elif event is InputEventMouseMotion and _dragging:
+		var mm := event as InputEventMouseMotion
+		var vp_height := 600.0
+		var vp := get_viewport()
+		if vp != null:
+			var rect := vp.get_visible_rect()
+			if rect.size.y > 0.0:
+				vp_height = rect.size.y
+		var units_per_px := (visible_height() / vp_height) * drag_pan_sensitivity
+		var pitch_sin := maxf(sin(deg_to_rad(clampf(pitch_deg, 5.0, 89.0))), 0.2)
+		target -= _horizontal_right() * (mm.relative.x * units_per_px)
+		target += _horizontal_forward() * (mm.relative.y * units_per_px / pitch_sin)
+		_clamp_target()
+		_update_transform()
+	elif event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo:
+			if ke.keycode == KEY_Q or ke.physical_keycode == KEY_Q:
+				rotate_left()
+			elif ke.keycode == KEY_E or ke.physical_keycode == KEY_E:
+				rotate_right()
+
+
+## Returns the vertical world span visible at the look-at target for the current zoom FOV.
+func visible_height() -> float:
+	var fov_deg := clampf(zoom_fov * fov_to_degrees_scale, 0.01, _MAX_GODOT_FOV_DEG)
+	return 2.0 * distance * tan(deg_to_rad(fov_deg) * 0.5)
+
+
+func _rotate_by(delta_deg: float) -> void:
+	_target_yaw_deg += delta_deg
+	if _yaw_tween != null and _yaw_tween.is_valid():
+		_yaw_tween.kill()
+		_yaw_tween = null
+	if rotate_duration <= 0.0 or not is_inside_tree():
+		finish_rotation()
+		return
+	_yaw_tween = create_tween()
+	_yaw_tween.set_trans(Tween.TRANS_SINE)
+	_yaw_tween.set_ease(Tween.EASE_OUT)
+	_yaw_tween.tween_method(_set_yaw_deg, yaw_deg, _target_yaw_deg, rotate_duration)
+	_yaw_tween.tween_callback(_on_rotation_finished)
+
+
+func _set_yaw_deg(value: float) -> void:
+	yaw_deg = value
+	_update_transform()
+
+
+func _on_rotation_finished() -> void:
+	_yaw_tween = null
+	_target_yaw_deg = fposmod(_target_yaw_deg, 360.0)
+	yaw_deg = _target_yaw_deg
+	_update_transform()
+
+
+func _read_pan_direction() -> Vector2:
+	var dir := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A):
+		dir.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D):
+		dir.x += 1.0
+	if Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_W):
+		dir.y += 1.0
+	if Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S):
+		dir.y -= 1.0
+
+	if not _dragging and edge_pan_margin > 0.0 and is_inside_tree():
+		var win := get_window()
+		var vp := get_viewport()
+		if win != null and win.has_focus() and vp != null:
+			var rect := vp.get_visible_rect()
+			if rect.size.x > edge_pan_margin * 2.0 and rect.size.y > edge_pan_margin * 2.0:
+				var mpos := vp.get_mouse_position()
+				if rect.has_point(mpos):
+					if mpos.x < edge_pan_margin:
+						dir.x -= 1.0
+					elif mpos.x > rect.size.x - edge_pan_margin:
+						dir.x += 1.0
+					if mpos.y < edge_pan_margin:
+						dir.y += 1.0
+					elif mpos.y > rect.size.y - edge_pan_margin:
+						dir.y -= 1.0
+	return dir
+
+
+func _horizontal_forward() -> Vector3:
+	var yaw_rad := deg_to_rad(yaw_deg)
+	return Vector3(-sin(yaw_rad), 0.0, -cos(yaw_rad))
+
+
+func _horizontal_right() -> Vector3:
+	var yaw_rad := deg_to_rad(yaw_deg)
+	return Vector3(cos(yaw_rad), 0.0, -sin(yaw_rad))
+
+
+func _clamp_target() -> void:
+	if bounds.size.x > 0.0:
+		target.x = clampf(target.x, bounds.position.x, bounds.end.x)
+	if bounds.size.y > 0.0:
+		target.y = clampf(target.y, bounds.position.y, bounds.end.y)
+	if bounds.size.z > 0.0:
+		target.z = clampf(target.z, bounds.position.z, bounds.end.z)
+
+
+func _update_transform() -> void:
+	var desired_fov_deg := zoom_fov * fov_to_degrees_scale
+	var clamped_fov_deg := clampf(desired_fov_deg, _MIN_GODOT_FOV_DEG, _MAX_GODOT_FOV_DEG)
+	var eff_distance := distance
+	# Godot clamps Camera3D.fov to [1, 179]; preserve exact zoom scale below 1 degree by
+	# moving the eye proportionally closer along the view ray.
+	if desired_fov_deg > 1e-5 and desired_fov_deg < _MIN_GODOT_FOV_DEG:
+		eff_distance = distance * tan(deg_to_rad(desired_fov_deg) * 0.5) / tan(deg_to_rad(_MIN_GODOT_FOV_DEG) * 0.5)
+
+	fov = clamped_fov_deg
+	var pitch_rad := deg_to_rad(clampf(pitch_deg, 5.0, 89.0))
+	var yaw_rad := deg_to_rad(yaw_deg)
+	var cos_p := cos(pitch_rad)
+	var offset := Vector3(sin(yaw_rad) * cos_p, sin(pitch_rad), cos(yaw_rad) * cos_p) * eff_distance
+	transform = Transform3D(Basis.looking_at(-offset, Vector3.UP), target + offset)
