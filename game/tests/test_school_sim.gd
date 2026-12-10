@@ -73,6 +73,7 @@ func test_facilities_wear_down_on_farmland() -> void:
 	session.setup(import_dir, world)
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	sim.events.fire_chance_per_day = 0.0
 	var math := session.catalog.by_unique_name("MathSmall")
 	check(session.place(math, session.grid.size / 2, 0) > 0, "portable classroom placed")
 	check_eq(sim.facilities(), 100, "a new building scores 100")
@@ -93,6 +94,7 @@ func test_school_day_on_farmland() -> void:
 	session.setup(import_dir, world)
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	sim.events.fire_chance_per_day = 0.0
 	var math := session.catalog.by_unique_name("MathSmall")
 	check(session.place(math, session.grid.size / 2, 0) > 0, "portable classroom placed")
 	check_eq(sim.capacity(), 10, "Portable Math seats 10, as the original's info panel says")
@@ -137,6 +139,7 @@ func test_break_errands_on_farmland() -> void:
 	session.setup(import_dir, world)
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 3)
+	sim.events.fire_chance_per_day = 0.0
 	var mid := session.grid.size / 2
 	check(session.place(session.catalog.by_unique_name("MathSmall"), mid, 0) > 0, "classroom")
 	var potty := session.place(session.catalog.by_unique_name("Port_o_potty"), mid + Vector2i(20, 0), 0)
@@ -205,6 +208,7 @@ func test_gym_repairs_and_offices_on_farmland() -> void:
 	session.setup(import_dir, world)
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 5)
+	sim.events.fire_chance_per_day = 0.0
 	var mid := session.grid.size / 2
 	var room := session.place(session.catalog.by_unique_name("MathSmall"), mid, 0)
 	var gym := session.place(session.catalog.by_unique_name("GenericGym"), mid + Vector2i(25, 0), 0)
@@ -297,6 +301,7 @@ func test_disasters_on_farmland() -> void:
 	session.setup(import_dir, world)
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 9)
+	sim.events.fire_chance_per_day = 0.0
 	var room := session.place(session.catalog.by_unique_name("MathSmall"), session.grid.size / 2, 0)
 	var teacher := Person.new()
 	teacher.type = sim.people.staff_of_type("Teacher")[0]
@@ -343,6 +348,7 @@ func test_tornado_wrecks_what_it_passes() -> void:
 	session.setup(import_dir, world)
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	sim.events.fire_chance_per_day = 0.0
 	var room := session.place(session.catalog.by_unique_name("MathSmall"), session.grid.size / 2, 0)
 	check(sim.events.start("tornado"), "tornado starts")
 	var node := session.node_of(room)
@@ -353,5 +359,62 @@ func test_tornado_wrecks_what_it_passes() -> void:
 		sim.advance(1.0)
 	check_eq(sim.condition(room), 0.0, "a direct hit wrecks it")
 	check(sim.events.kind.is_empty(), "the tornado is gone")
+	session.free()
+	world.free()
+
+
+func test_fire_on_farmland() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	var room := session.place(session.catalog.by_unique_name("MathSmall"), session.grid.size / 2, 0)
+	check(room > 0, "classroom placed")
+	var fired: Array[int] = []
+	sim.events.fire_started.connect(func(id: int) -> void: fired.append(id))
+	check(sim.events.start_fire(room), "fire starts")
+	check_eq(sim.condition(room), 0.0, "the fire takes the condition to 0")
+	check(fired.has(room) and fired.size() == 1, "fire_started names the building")
+	check(not sim.events.start_fire(room), "already burning: refused")
+	check(not sim.events.start_fire(12345), "unknown id: refused")
+	var money := session.ledger.money
+	session.clock.advance(100.0)
+	check(not room in session.placed_ids(), "gone at the next day end")
+	check(session.ledger.money <= money, "no sale refund: %d -> %d" % [money, session.ledger.money])
+	session.free()
+	world.free()
+
+
+func test_certain_fire_burns_every_building() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	var mid := session.grid.size / 2
+	var ids := [session.place(session.catalog.by_unique_name("MathSmall"), mid, 0),
+			session.place(session.catalog.by_unique_name("Port_o_potty"), mid + Vector2i(20, 0), 0),
+			session.place(session.catalog.by_unique_name("SodaMachineA"), mid + Vector2i(-20, 0), 0)]
+	check(not 0 in ids, "three buildings placed")
+	sim.events.fire_chance_per_day = 1.0
+	session.clock.advance(100.0)
+	check_eq(sim.events.burning.size(), ids.size(), "every building caught fire at the first day end")
+	for id: int in ids:
+		check(sim.events.burning.has(id), "building %d is burning" % id)
+		check_eq(sim.condition(id), 0.0, "building %d is at condition 0" % id)
+	session.clock.advance(100.0)
+	check_eq(session.placed_ids().size(), 0, "all burnt down at the next day end")
+	check(sim.events.burning.is_empty(), "nothing is left burning")
 	session.free()
 	world.free()

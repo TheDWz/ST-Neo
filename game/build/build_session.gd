@@ -150,12 +150,14 @@ func sale_value(id: int) -> int:
 
 
 ## Sells `id` for its sale_value(). Returns the refund, or -1 if there is no such building.
-func remove(id: int) -> int:
+## With `sell` false it is destroyed with no refund (a fire); the return is then 0.
+func remove(id: int, sell := true) -> int:
 	if not _placed.has(id):
 		return -1
-	var refund := sale_value(id)
+	var refund := sale_value(id) if sell else 0
 	var e: Dictionary = _placed[id]
-	ledger.earn(refund, "sell", (e["def"] as BuildingDef).id)
+	if sell:
+		ledger.earn(refund, "sell", (e["def"] as BuildingDef).id)
 	if e["node"] != null:
 		(e["node"] as Node).queue_free()
 	grid.release(id)

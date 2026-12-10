@@ -5,8 +5,12 @@ extends RefCounted
 
 signal started(kind: String)
 signal ended(kind: String)
+signal fire_started(id: int)
 
 const KINDS := ["tornado", "earthquake", "hurricane"]
+# shortcut: one fire seen in about 130 building-days of the original; what triggers its fires is
+# unknown, so every placed building rolls independently once a day. Refit when more runs are in.
+const FIRE_CHANCE_PER_DAY := 0.008
 ## Seconds an earthquake or hurricane lasts. Measured: one earthquake took 0.44 off a classroom, which
 ## is EarthquakeDamage 0.022 per second for 20 s. The hurricane is assumed to match.
 const DURATION := 20.0
@@ -24,12 +28,38 @@ var kind := ""  ## the disaster under way, "" when none
 var time_left := 0.0
 var tornado_xz := Vector2.ZERO
 var tornado_dir := Vector2.ZERO
+## Buildings on fire, id -> true, until the next day end removes them. For the view.
+var burning: Dictionary = {}
+## Fires per building per day. A test-only path sets it to 1.0 to make every building burn.
+var fire_chance_per_day := FIRE_CHANCE_PER_DAY
 
 var _sim: SchoolSim
 
 
 func setup(sim: SchoolSim) -> void:
 	_sim = sim
+	_sim.session.clock.day_ended.connect(_on_day_ended)
+
+
+## Starts a fire in building `id` now. False for an unknown id or one already burning.
+func start_fire(id: int) -> bool:
+	if _sim.session.def_of(id) == null or burning.has(id):
+		return false
+	burning[id] = true
+	_sim.damage(id, 1.0)
+	fire_started.emit(id)
+	return true
+
+
+# Day end: burnt-out buildings are gone (no sale), then each survivor may catch fire. Kept apart from
+# the Create Havoc disasters: a fire needs no kind.
+func _on_day_ended(_day: int) -> void:
+	for id: int in burning.keys():
+		_sim.session.remove(id, false)
+	burning.clear()
+	for id: int in _sim.session.placed_ids():
+		if _sim.rng.randf() < fire_chance_per_day:
+			start_fire(id)
 
 
 ## Starts a disaster now. False for an unknown kind or while another is under way.
