@@ -1,0 +1,38 @@
+# Godot
+.godot/
+*.translation
+export_presets.cfg
+/build/
+/export/
+
+# Python
+__pycache__/
+*.pyc
+
+# Game data guard: ST-Neo never ships files from the original game (see AGENTS.md)
+*.bin
+*.cue
+*.iso
+*.img
+*.cab
+*.hdr
+*.tex
+*.mesh
+*.mob
+*.sgt
+*.spt
+*.aud
+*.sts
+*.eng
+*.psys
+*.sndt
+*.nvo
+*.cdf
+*.wav
+*.ogg
+*.avi
+/Data/
+/data/
+/disc/
+/extracted/
+/st-data/

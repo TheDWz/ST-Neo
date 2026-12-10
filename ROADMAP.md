@@ -1,0 +1,75 @@
+# Roadmap
+
+Each milestone ends with something you can run or check. Order matters: later milestones build on
+earlier ones. Format details go in [docs/formats.md](docs/formats.md) as they are decoded.
+
+## M0 — Foundation ✅
+Repo, license, research tools (`tools/`), format notes, Windows kit for the original game.
+
+## M1 — Asset pipeline
+Turn the player's own disc into assets Godot can load.
+- Decode `.mesh` (geometry) and `.mob` (materials/objects) and export to glTF.
+- Port the `.tex` decoder (LZO1X + mip chain) to the importer.
+- Pull the embedded WAVs out of `.sgt` music segments.
+- Parse `.ini`, `.psys`, `.sndt` and `.eng` into Godot resources.
+- First-run importer in Godot: the player picks their disc, ISO or install folder, and converted
+  assets are written to `user://`.
+
+**Done when** every file on the disc imports with no errors and a report lists anything skipped.
+
+## M2 — Asset viewer
+A Godot scene to browse every building, prop and character with textures, play every sound and
+music segment, and preview particle systems.
+
+**Done when** a model from each building category renders correctly next to a screenshot of the
+original.
+
+## M3 — World
+Load the Beach, City and Farmland scenarios: terrain, sky, water, ambient sound. Camera controls
+(pan, rotate, zoom) matching the original.
+
+**Done when** each scenario's empty map looks like the original's.
+
+## M4 — Building
+Place, rotate and remove buildings, paths, decorations and fences, with costs and rules from
+`Data/buildings/*.ini`. Money, calendar and the school day clock.
+
+**Done when** you can lay out a school and the money matches the original for the same actions.
+
+## M5 — People
+Students and staff (teachers, coaches, janitors, landscapers, …): spawning, the class/break day
+cycle (`simulation.ini` TIME_VARS), needs, stats and traits, pathfinding, thoughts and emotes.
+Behaviour not covered by the INIs gets reverse-engineered, written up in `docs/`, then implemented.
+
+**Done when** a school runs a full day and students' stats move the way they do in the original.
+
+## M6 — UI and text
+Main menu, options and in-game panels rebuilt from the `.bin` layouts, strings from `.eng`.
+Tooltips, info panels, banners and hints.
+
+**Done when** every screen in the original has a working counterpart.
+
+## M7 — Content and saves
+Scenarios and challenges (`Data/CHALLENGES`), win/lose conditions, sandbox. Our own save format;
+optional import of original `.sts` saves.
+
+**Done when** every challenge in the original can be started and completed.
+
+## M8 — Audio
+Music transitions following the DirectMusic script (`SchoolTycoon.spt`), using Godot's
+`AudioStreamInteractive`. Positional sound triggers from `.sndt`, voices, UI sounds.
+
+**Done when** the music changes the way it does in the original, and buildings and people make the
+right sounds.
+
+## M9 — Release 1.0
+64-bit exports for Windows, Linux and macOS. Any resolution and widescreen, UI scaling, settings
+menu, controller-friendly camera. Player documentation.
+
+**Done when** a new player with their own disc goes from download to playing in a few minutes on
+all three platforms.
+
+## Later
+- LAN multiplayer (the original has it)
+- Mod support (new buildings and scenarios)
+- Quality-of-life features the original lacked
