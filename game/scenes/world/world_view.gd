@@ -22,6 +22,8 @@ var _students_label: Label = null
 var _stars_label: Label = null
 var _staff_button: Button = null
 var _report_card_button: Button = null
+var _havoc_button: Button = null
+var _havoc_menu: PopupMenu = null
 var _speed_buttons: Dictionary = {}  # speed (int) -> Button
 var _speed_group: ButtonGroup = null
 var _build_panel: BuildPanel = null
@@ -345,6 +347,17 @@ func set_report_card_visible(show_panel: bool) -> void:
 	_sync_right_panel()
 
 
+## Starts a Create Havoc disaster of `kind` ("tornado", "earthquake" or "hurricane"). False for an
+## unknown kind, while another disaster is under way, or when no level is loaded.
+func create_havoc(kind: String) -> bool:
+	_bind()
+	if _sim == null:
+		return false
+	var ok := _sim.events.start(kind.strip_edges().to_lower())
+	_refresh_havoc_menu()
+	return ok
+
+
 ## Enters drop-to-hire mode for `candidate`, adding a translucent ghost under the World.
 func begin_hire(candidate: Person) -> bool:
 	_bind()
@@ -637,6 +650,10 @@ func _bind() -> void:
 	_stars_label = $MarginContainer/VBoxContainer/HudBar/StarsLabel
 	_staff_button = $MarginContainer/VBoxContainer/HudBar/StaffButton
 	_report_card_button = $MarginContainer/VBoxContainer/HudBar/ReportCardButton
+	_havoc_button = $MarginContainer/VBoxContainer/HudBar/HavocButton
+	_havoc_menu = $MarginContainer/VBoxContainer/HudBar/HavocMenu
+	for kind: String in SchoolEvents.KINDS:
+		_havoc_menu.add_item("Create %s" % kind.capitalize())
 	_speed_group = ButtonGroup.new()
 	var speed_nodes: Dictionary = {
 		0: $MarginContainer/VBoxContainer/HudBar/SpeedPauseButton,
@@ -674,6 +691,8 @@ func _bind() -> void:
 	_rotate_right_button.pressed.connect(_on_rotate_right_pressed)
 	_staff_button.toggled.connect(set_staff_panel_visible)
 	_report_card_button.toggled.connect(set_report_card_visible)
+	_havoc_button.pressed.connect(_on_havoc_pressed)
+	_havoc_menu.id_pressed.connect(_on_havoc_menu_id_pressed)
 	_build_panel.building_selected.connect(_on_build_panel_selected)
 	_build_panel.paint_selected.connect(_on_build_panel_paint_selected)
 	_build_panel.bulldoze_toggled.connect(_on_build_panel_bulldoze_toggled)
@@ -735,6 +754,8 @@ func _load_level_at(index: int) -> bool:
 			else PeopleCatalog.new()
 	_sim = SchoolSim.new()
 	_sim.setup(_session, people_catalog)
+	_sim.events.started.connect(_on_disaster_started)
+	_sim.events.ended.connect(_on_disaster_ended)
 	_sim.enrolled.connect(_on_people_changed)
 	_sim.left.connect(_on_people_changed)
 	_sim.hired.connect(_on_staff_changed)
@@ -753,6 +774,7 @@ func _load_level_at(index: int) -> bool:
 	_build_panel.setup(_resolved_import_dir, _session.catalog, _session.rules)
 	_staff_panel.setup(_resolved_import_dir, _sim)
 	_refresh_hud(true)
+	_refresh_havoc_menu()
 
 	var desc := String(lvl["description"])
 	_status_label.text = desc if not desc.is_empty() else String(lvl["name"])
@@ -782,6 +804,10 @@ func _clear_session() -> void:
 			_sim.hired.disconnect(_on_staff_changed)
 		if _sim.fired.is_connected(_on_staff_changed):
 			_sim.fired.disconnect(_on_staff_changed)
+		if _sim.events.started.is_connected(_on_disaster_started):
+			_sim.events.started.disconnect(_on_disaster_started)
+		if _sim.events.ended.is_connected(_on_disaster_ended):
+			_sim.events.ended.disconnect(_on_disaster_ended)
 		_sim = null
 	_nav = null
 	if _session != null:
@@ -805,6 +831,7 @@ func _clear_session() -> void:
 	_build_panel.clear()
 	_staff_panel.clear()
 	_report_card_panel.clear()
+	_refresh_havoc_menu()
 
 
 func _clear_hire_ghost() -> void:
@@ -1064,6 +1091,30 @@ func _on_staff_changed(_member: Person) -> void:
 	_refresh_hud(true)
 
 
+func _on_havoc_pressed() -> void:
+	_refresh_havoc_menu()
+	var at := _havoc_button.get_screen_position() + Vector2(0.0, _havoc_button.size.y)
+	_havoc_menu.position = Vector2i(at)
+	_havoc_menu.popup()
+
+
+func _on_havoc_menu_id_pressed(item_id: int) -> void:
+	if item_id < 0 or item_id >= SchoolEvents.KINDS.size():
+		return
+	create_havoc(String(SchoolEvents.KINDS[item_id]))
+
+
+func _on_disaster_started(kind: String) -> void:
+	_status_label.text = "%s!!!" % kind.to_upper()
+	_refresh_havoc_menu()
+
+
+func _on_disaster_ended(_kind: String) -> void:
+	if _status_label.text.ends_with("!!!"):
+		_status_label.text = ""
+	_refresh_havoc_menu()
+
+
 func _on_buildings_changed(_id: int) -> void:
 	_refresh_hud(true)
 
@@ -1091,6 +1142,14 @@ func _building_display_name(def: BuildingDef) -> String:
 
 func _sync_right_panel() -> void:
 	_right_panel.visible = _building_info_panel.visible or _staff_panel.visible or _report_card_panel.visible
+
+
+func _refresh_havoc_menu() -> void:
+	if _havoc_menu == null:
+		return
+	var busy := _sim != null and not _sim.events.kind.is_empty()
+	for i in _havoc_menu.item_count:
+		_havoc_menu.set_item_disabled(i, _sim == null or busy)
 
 
 func _refresh_hud(force_card: bool = false) -> void:
