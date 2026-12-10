@@ -91,9 +91,8 @@ light_energy = 0.5
 light_specular = 0.0
 
 [node name="Camera3D" type="Camera3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport"]
-keep_aspect = 0
 current = true
-fov = 65.0
+fov = 50.0
 
 [node name="RoomRoot" type="Node3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport"]
 

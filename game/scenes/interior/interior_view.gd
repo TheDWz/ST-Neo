@@ -11,9 +11,10 @@ const _INDOOR_BG := Color(0.08, 0.09, 0.12, 1.0)
 const _OUTDOOR_BG := Color(0.45, 0.68, 0.92, 1.0)
 const _DEFAULT_AMBIENT_ENERGY := 0.9
 const _DEFAULT_LIGHT_ENERGY := 0.5
-const _DEFAULT_FOV_DEG := 65.0
+const _DEFAULT_VFOV_DEG := 50.0
 const _MIN_FOV_DEG := 15.0
-const _MAX_FOV_DEG := 140.0
+const _MAX_FOV_DEG := 120.0
+const _SOURCE_ASPECT := 4.0 / 3.0
 const _ZOOM_STEP := 1.15
 const _ZOOM_MIN_MULT := 0.45
 const _ZOOM_MAX_MULT := 1.45
@@ -44,7 +45,7 @@ var _room_aabb := AABB()
 var _cameras: Array[Dictionary] = []
 var _action_points: Array[Dictionary] = []
 var _camera_index := 0
-var _base_fov := _DEFAULT_FOV_DEG
+var _base_fov := _DEFAULT_VFOV_DEG
 var _zoom_mult := 1.0
 
 
@@ -58,15 +59,23 @@ func _notification(what: int) -> void:
 
 
 ## Returns the .glb path to display for `def` in the interior view, or "" if none is available.
-## Uses `mesh_interior` when set; falls back to `mesh_exterior` for outdoor rides/fields whose
-## sidecar carries camera nodes (e.g. RollerCoaster, HalfPipe, MiniGolf, athletic fields).
+## Uses `mesh_interior` when set, unless it is an outdoor ride whose interior is a camera-less
+## placeholder while its exterior carries ride cameras (GoCarts). Also supports outdoor rides and
+## athletic fields without a separate interior mesh (e.g. RollerCoaster, HalfPipe, MiniGolf).
 static func mesh_path_for(import_dir: String, def: BuildingDef) -> String:
 	if def == null or import_dir.is_empty():
 		return ""
+	var is_outdoor_group := not def.is_decoration and def.group.to_lower() in _OUTDOOR_CAMERA_GROUPS
 	if not def.mesh_interior.is_empty():
-		return BuildingCatalog.glb_path(import_dir, def.mesh_interior)
-	if not def.is_decoration and not def.mesh_exterior.is_empty() \
-			and def.group.to_lower() in _OUTDOOR_CAMERA_GROUPS:
+		var int_glb := BuildingCatalog.glb_path(import_dir, def.mesh_interior)
+		if is_outdoor_group and not def.mesh_exterior.is_empty() \
+				and read_cameras(int_glb.get_basename() + ".nodes.json").is_empty():
+			var ext_glb := BuildingCatalog.glb_path(import_dir, def.mesh_exterior)
+			if not ext_glb.is_empty() and FileAccess.file_exists(ext_glb) \
+					and not read_cameras(ext_glb.get_basename() + ".nodes.json").is_empty():
+				return ext_glb
+		return int_glb
+	if is_outdoor_group and not def.mesh_exterior.is_empty():
 		var ext := BuildingCatalog.glb_path(import_dir, def.mesh_exterior)
 		if not ext.is_empty() and FileAccess.file_exists(ext) \
 				and not read_cameras(ext.get_basename() + ".nodes.json").is_empty():
@@ -117,9 +126,14 @@ static func read_cameras(nodes_json_path: String) -> Array[Dictionary]:
 		var params_var: Variant = entry.get("params", [])
 		var params: Array = params_var if params_var is Array else []
 		var cam_id := int(params[0]) if params.size() > 0 else out.size() + 1
-		var fov_deg := _DEFAULT_FOV_DEG
+		# Source cameras store 4:3 horizontal FOV (3ds Max 36mm aperture). Convert to vertical FOV
+		# with KEEP_HEIGHT so 4:3 framing is exact and widescreen viewports expand horizontally
+		# instead of cropping the top and bottom of rooms.
+		var fov_deg := _DEFAULT_VFOV_DEG
 		if params.size() > 1 and float(params[1]) > 0.05:
-			fov_deg = clampf(rad_to_deg(float(params[1])), _MIN_FOV_DEG, _MAX_FOV_DEG)
+			var hfov_rad := clampf(float(params[1]), 0.1, 2.8)
+			var vfov_rad := 2.0 * atan(tan(hfov_rad * 0.5) / _SOURCE_ASPECT)
+			fov_deg = clampf(rad_to_deg(vfov_rad), _MIN_FOV_DEG, _MAX_FOV_DEG)
 		var near_clip := 0.2
 		if params.size() > 2 and float(params[2]) > 0.0:
 			near_clip = clampf(float(params[2]), 0.05, 0.5)
@@ -164,7 +178,8 @@ func open_building(import_dir: String, def: BuildingDef, display_name: String = 
 	if title.is_empty():
 		title = def.friendly_name if not def.friendly_name.is_empty() else (
 				def.unique_name if not def.unique_name.is_empty() else def.id)
-	var is_outdoor := def.mesh_interior.is_empty()
+	var is_outdoor := def.mesh_interior.is_empty() \
+			or (not def.mesh_exterior.is_empty() and glb == BuildingCatalog.glb_path(import_dir, def.mesh_exterior))
 	if not open_glb(glb, title, is_outdoor):
 		return false
 	_current_def = def
@@ -215,7 +230,7 @@ func clear() -> void:
 	_cameras.clear()
 	_action_points.clear()
 	_camera_index = 0
-	_base_fov = _DEFAULT_FOV_DEG
+	_base_fov = _DEFAULT_VFOV_DEG
 	_zoom_mult = 1.0
 	if _bound:
 		_title_label.text = ""
@@ -266,7 +281,7 @@ func select_camera(index: int) -> bool:
 	_zoom_mult = 1.0
 	var cam_info: Dictionary = _cameras[index]
 	_base_fov = float(cam_info["fov"])
-	_camera.keep_aspect = Camera3D.KEEP_WIDTH
+	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	_camera.transform = cam_info["transform"] as Transform3D
 	_camera.near = float(cam_info["near"])
 	_camera.far = float(cam_info["far"])
@@ -452,7 +467,7 @@ func _build_fallback_camera(aabb: AABB) -> Dictionary:
 		return {
 			"id": 1,
 			"transform": Transform3D(cam_basis, aabb.position + dir * 10.0),
-			"fov": _DEFAULT_FOV_DEG,
+			"fov": _DEFAULT_VFOV_DEG,
 			"near": 0.1,
 			"far": 1000.0,
 		}
@@ -467,15 +482,15 @@ func _build_fallback_camera(aabb: AABB) -> Dictionary:
 	var proj_z := absf(back.x) * half.x + absf(back.y) * half.y + absf(back.z) * half.z
 
 	var aspect := _viewport_aspect()
-	var tan_half_h := tan(deg_to_rad(_DEFAULT_FOV_DEG) * 0.5)
-	var tan_half_v := tan_half_h / maxf(aspect, 0.1)
+	var tan_half_v := tan(deg_to_rad(_DEFAULT_VFOV_DEG) * 0.5)
+	var tan_half_h := tan_half_v * maxf(aspect, 0.1)
 	var dist_h := (proj_x * _FALLBACK_MARGIN) / maxf(tan_half_h, 1e-4) + proj_z
 	var dist_v := (proj_y * _FALLBACK_MARGIN) / maxf(tan_half_v, 1e-4) + proj_z
 	var dist := maxf(maxf(dist_h, dist_v), 1.0)
 	return {
 		"id": 1,
 		"transform": Transform3D(cam_basis, center + dir * dist),
-		"fov": _DEFAULT_FOV_DEG,
+		"fov": _DEFAULT_VFOV_DEG,
 		"near": clampf(dist * 0.01, 0.05, 0.5),
 		"far": maxf(1000.0, dist * 10.0),
 	}
