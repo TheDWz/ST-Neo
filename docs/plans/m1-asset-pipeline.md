@@ -110,3 +110,14 @@ skipped.
   526.6 MB in 4.7 s (113 MB/s) in pure GDScript. No native code needed for cabs. Note for CabReader:
   skip `HashingContext.update()` on empty files (Godot errors on zero-length updates). The LZO speed
   gate is still open (measured once `.tex`/`.mob` are ported).
+- **2026-12-09, Phase B done (Gemini):** `DiscSource` (folder / `.iso` / raw `.bin` / `.cue`),
+  `CabReader`, `GameFiles`. A full disc read with MD5 checks takes 4.8 s from the ISO, 5.7 s from the BIN.
+- **2026-12-09, decoders C1–C3 done (DeepSeek):** `TexDecoder` + `MobReader` (all 5688 textures match the
+  `tex2png.py --manifest` oracle; about 20 s for two LZO passes over all of them, so the LZO gate PASSED without native
+  code). `TextDecode`/`KvText`/`EngText` (all 364 text files parse; the shipped `.psys` files need a
+  stray-`}` / implicit-close rule). `SgtExtract` + `MsAdpcm` (byte-identical to ffmpeg on all 53 waves; 4 M
+  samples/s, so music is decoded at play time).
+- **2026-12-09, `.mesh` and UI `.bin` reverse-engineered (me):** `tools/mesh2obj.py` parses all 306 meshes
+  (1653 sub-meshes) exactly to EOF, with lightmap UVs; checked in Blender. `tools/bin2png.py` decodes 3214 of
+  3384 UI images; the rest (the logo animation and two hint boxes) are reported as unsupported. Specs are in
+  `docs/formats.md`.
