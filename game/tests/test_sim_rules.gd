@@ -62,6 +62,10 @@ const _VARS_DEFAULTS := {
 	"points_for_three_stars": 15.0,
 	"points_for_four_stars": 20.0,
 	"points_for_five_stars": 25.0,
+	"tornado_damage": 3.7,
+	"hurricane_damage": 0.022,
+	"earthquake_damage": 0.022,
+	"character_path_damage": 0.002,
 	"send_to_detention_chance": 30,
 }
 
@@ -126,6 +130,10 @@ const _VARS_FIXTURE := {
 	"points_for_three_stars": 16.0,
 	"points_for_four_stars": 21.0,
 	"points_for_five_stars": 26.0,
+	"tornado_damage": 4.1,
+	"hurricane_damage": 0.123,
+	"earthquake_damage": 0.124,
+	"character_path_damage": 0.125,
 	"send_to_detention_chance": 31,
 }
 
@@ -291,6 +299,12 @@ func test_simulation_vars_fixture() -> void:
 		]],
 		["OTHER", [
 			["SendToDetentionChance", "31"],
+		]],
+		["DISASTERS", [
+			["TornadoDamage", "4.1"],
+			["hurricaneDamage", "0.123"],
+			["EarthquakeDamage", "0.124;"],
+			["CharacterPathDamage", "0.125f"],
 		]],
 	]
 	check(_write_json(dir.path_join("simulation.json"), simulation), "write simulation.json")

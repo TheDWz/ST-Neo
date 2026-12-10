@@ -142,6 +142,14 @@ var points_for_three_stars := 15.0
 var points_for_four_stars := 20.0
 ## Rating points for five stars (STAR_RATING/PointsForFiveStars).
 var points_for_five_stars := 25.0
+## Damage a tornado does (DISASTERS/TornadoDamage).
+var tornado_damage := 3.7
+## Damage a hurricane does (DISASTERS/HurricaneDamage).
+var hurricane_damage := 0.022
+## Damage an earthquake does (DISASTERS/EarthquakeDamage).
+var earthquake_damage := 0.022
+## Character path damage (DISASTERS/CharacterPathDamage).
+var character_path_damage := 0.002
 ## Percent chance a misbehaving student is sent to detention (OTHER/SendToDetentionChance).
 var send_to_detention_chance := 30
 
@@ -225,6 +233,10 @@ static func load_from(import_dir: String) -> SimRules:
 	rules.points_for_three_stars = rules.get_value("STAR_RATING", "PointsForThreeStars", rules.points_for_three_stars)
 	rules.points_for_four_stars = rules.get_value("STAR_RATING", "PointsForFourStars", rules.points_for_four_stars)
 	rules.points_for_five_stars = rules.get_value("STAR_RATING", "PointsForFiveStars", rules.points_for_five_stars)
+	rules.tornado_damage = rules.get_value("DISASTERS", "TornadoDamage", rules.tornado_damage)
+	rules.hurricane_damage = rules.get_value("DISASTERS", "HurricaneDamage", rules.hurricane_damage)
+	rules.earthquake_damage = rules.get_value("DISASTERS", "EarthquakeDamage", rules.earthquake_damage)
+	rules.character_path_damage = rules.get_value("DISASTERS", "CharacterPathDamage", rules.character_path_damage)
 	rules.send_to_detention_chance = int(rules.get_value("OTHER", "SendToDetentionChance", float(rules.send_to_detention_chance)))
 	return rules
 
