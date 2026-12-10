@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Reference parser for School Tycoon .mesh files (versions 52, 53, 55). Layout: docs/formats.md.
 usage: mesh2obj.py in.mesh outdir/      (OBJ + MTL + decoded textures from the mesh's _materials.mob)
-       mesh2obj.py --check <root>       (parse every .mesh under root strictly, report failures)"""
+       mesh2obj.py --check <root>       (parse every .mesh under root strictly, report failures)
+       mesh2obj.py --manifest <root>    (one JSON line per mesh: counts and section hashes, the importer's oracle)"""
 import os, struct, sys
 
 NO_MATERIAL = 0xFFFFFFFF
@@ -170,7 +171,29 @@ def write_obj(meshes, src, outdir):
     return len(textures)
 
 
+def manifest_row(m):
+    """Counts plus MD5s of the raw bytes of each geometry section (re-packing the parsed values is exact)."""
+    import hashlib
+    md5 = lambda fmt, rows: hashlib.md5(b"".join(struct.pack("<" + fmt, *r) for r in rows)).hexdigest()
+    return {"version": m["version"], "name": m["name"], "ntri": m["ntri"], "nvert": m["nvert"],
+            "nuv": len(m["uvs"]), "frames": m["frames"], "flags": m["flags"], "library": m.get("library", ""),
+            "indices_md5": md5("3H", m["indices"]), "positions_md5": md5("3f", m["positions"]),
+            "tris_md5": md5("10I", [(mat, *c[0], *c[1], *c[2]) for mat, c in m["tris"]]),
+            "uvs_md5": md5("2f", m["uvs"]), "lightmaps": len(m["lightmaps"]),
+            "lightmap_md5": [md5("2f", uvs) + "/" + md5("4H", recs) for uvs, recs in m["lightmaps"]],
+            "end": m["end"]}
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--manifest":
+        import json
+        for dirpath, _, names in sorted(os.walk(sys.argv[2])):
+            for n in sorted(names):
+                if n.lower().endswith(".mesh"):
+                    p = os.path.join(dirpath, n)
+                    for i, m in enumerate(parse_all(open(p, "rb").read())):
+                        print(json.dumps({"file": os.path.relpath(p, sys.argv[2]), "index": i, **manifest_row(m)}))
+        sys.exit(0)
     if sys.argv[1] == "--check":
         ok = bad = 0
         for dirpath, _, names in sorted(os.walk(sys.argv[2])):
