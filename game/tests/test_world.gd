@@ -231,6 +231,176 @@ func test_world_view_synthetic() -> void:
 	ImportJob.remove_dir_recursive(dir)
 
 
+static func _write_bytes(path: String, data: PackedByteArray) -> bool:
+	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
+		return false
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_buffer(data)
+	f.close()
+	return true
+
+
+static func _tiny_wav() -> PackedByteArray:
+	var frames := 2205
+	var out := PackedByteArray()
+	out.resize(44 + frames * 2)
+	out.encode_u32(0, 0x46464952)  # RIFF
+	out.encode_u32(4, 36 + frames * 2)
+	out.encode_u32(8, 0x45564157)  # WAVE
+	out.encode_u32(12, 0x20746d66)  # fmt
+	out.encode_u32(16, 16)
+	out.encode_u16(20, 1)
+	out.encode_u16(22, 1)
+	out.encode_u32(24, 22050)
+	out.encode_u32(28, 44100)
+	out.encode_u16(32, 2)
+	out.encode_u16(34, 16)
+	out.encode_u32(36, 0x61746164)  # data
+	out.encode_u32(40, frames * 2)
+	return out
+
+
+func test_world_attachments_synthetic() -> void:
+	var dir := TestCase.tmp_dir().path_join("world_attachments_synth")
+	ImportJob.remove_dir_recursive(dir)
+
+	var levels_rows := [
+		["General", [["NumLevels", "1"]]],
+		["Level01", [
+			["Name", "Props"],
+			["UniqueName", "Props"],
+			["ScenarioName", "data/Scenario/Props.ini"],
+			["Description", "Synthetic attachments."],
+		]],
+	]
+	var scenario_rows := [
+		["ScenarioName", "Props"],
+		["LightMultiplier", "1,1,1"],
+		["NumTerrainMeshes", "1"],
+		["TerrainMesh0", "data/terrain/Props/terrain.mesh"],
+		["SkyMesh", "data/terrain/sky.mesh"],
+		["MinZoomFOV", "0.01"],
+		["MaxZoomFOV", "0.1"],
+	]
+	var psys_rows := [
+		["DefaultParticleSize", "0.5"],
+		["DefaultLifespan", "1.0"],
+		["Range", "5.0"],
+		["VolumeGenerator", [["ParticlesPerSecond", "10"], ["EmitCount", "1"]]],
+	]
+	# File space Z-up: translation (10, 20, 3) -> Godot (10, 3, -20)
+	var nodes_json := [
+		{
+			"mesh": 0, "id": 1020,
+			"world": [1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 20, 3],
+			"kind": "xref", "file": "Tree_A.mesh", "name": "tree1",
+		},
+		{
+			"mesh": 0, "id": 1020,
+			"world": [1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 15, 0],
+			"kind": "xref", "file": "Tree_A.mesh", "name": "tree2",
+		},
+		{
+			"mesh": 0, "id": 62,
+			"world": [1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 8, 2],
+			"kind": "particles", "psys": "data/particles/Vent.PSYS",
+		},
+		{
+			"mesh": 0, "id": 62,
+			"world": [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, 3],
+			"kind": "sound", "mode": "loop", "max_distance": 0.0, "min_distance": 0.0,
+			"entries": [{"wav": "data\\sounds\\general\\amb.wav", "weight": 1.0, "delay": 0.0}],
+		},
+		{
+			"mesh": 0, "id": 50003,
+			"world": [1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 20, 5],
+			"kind": "area", "name": "camerabounds",
+			"min": [-30, -40, -2], "max": [30, 40, 2],
+		},
+	]
+	check(_write_text(dir.path_join("terrain/levels.json"), JSON.stringify(levels_rows)), "write levels.json")
+	check(_write_text(dir.path_join("scenario/props.json"), JSON.stringify(scenario_rows)), "write props.json")
+	check(_write_text(dir.path_join("terrain/props/terrain.nodes.json"), JSON.stringify(nodes_json)), "write nodes.json")
+	check(_write_text(dir.path_join("particles/vent.json"), JSON.stringify(psys_rows)), "write vent.json")
+	check(_write_bytes(dir.path_join("sounds/general/amb.wav"), _tiny_wav()), "write amb.wav")
+	check_eq(_save_box_glb(dir.path_join("terrain/props/terrain.glb"), Vector3(200, 4, 200), Vector3.ZERO), OK, "save terrain")
+	check_eq(_save_box_glb(dir.path_join("terrain/props/tree_a.glb"), Vector3(2, 6, 2), Vector3.ZERO), OK, "save tree_a")
+	check_eq(_save_box_glb(dir.path_join("terrain/sky.glb"), Vector3(400, 200, 400), Vector3.ZERO), OK, "save sky")
+
+	var packed: PackedScene = load(_WORLD_VIEW_SCENE_PATH)
+	check(packed != null, "world_view.tscn loads")
+	if packed != null:
+		var view: Control = packed.instantiate()
+		view.call("set_import_dir", dir)
+		check(bool(view.call("select_level", "Props")), "select Props level")
+		var world: World = view.call("get_world")
+		var cam: GameCamera = view.call("get_camera")
+		var att := world.get_node_or_null("Attachments")
+		check(att != null, "Attachments node created")
+		if att != null:
+			check_eq(att.get_child_count(), 4, "2 xrefs + 1 particle + 1 sound")
+			var tree1 := att.get_node_or_null("tree1") as Node3D
+			check(tree1 != null, "xref tree1 added")
+			if tree1 != null:
+				check(tree1.position.distance_to(Vector3(10.0, 3.0, -20.0)) < 1e-4,
+						"tree1 placed at converted position, got %s" % str(tree1.position))
+			var emitters := att.find_children("*", "PsysEmitter", false, false)
+			check_eq(emitters.size(), 1, "1 PsysEmitter added")
+			var sounds := att.find_children("*", "AmbientSound", false, false)
+			check_eq(sounds.size(), 1, "1 AmbientSound added")
+			if sounds.size() == 1:
+				var amb := sounds[0] as AmbientSound
+				var player := amb.get_player()
+				check(player != null, "ambient sound player exists")
+				if player != null:
+					check_eq(player.attenuation_model, AudioStreamPlayer3D.ATTENUATION_DISABLED,
+							"radius 0 sound uses ATTENUATION_DISABLED")
+
+		# File space min (-20, -20, 3), max (40, 60, 7) -> Godot min (-20, 3, -60), max (40, 7, 20)
+		var cb := world.camera_bounds()
+		check(cb.position.distance_to(Vector3(-20.0, 3.0, -60.0)) < 1e-4, "camera_bounds position: %s" % str(cb.position))
+		check(cb.size.distance_to(Vector3(60.0, 4.0, 80.0)) < 1e-4, "camera_bounds size: %s" % str(cb.size))
+		check_eq(cam.bounds, cb, "WorldView uses camera_bounds()")
+		check(cam.target.distance_to(cb.get_center()) < 1e-3, "WorldView centers camera on camera_bounds()")
+		view.free()
+
+	ImportJob.remove_dir_recursive(dir)
+
+
+func test_world_missing_attachments_warn() -> void:
+	expected_errors = 2  # 1 warning for missing xref glb, 1 warning for missing psys
+	var dir := TestCase.tmp_dir().path_join("world_missing_att")
+	ImportJob.remove_dir_recursive(dir)
+
+	var scenario_rows := [
+		["ScenarioName", "Missing"],
+		["NumTerrainMeshes", "1"],
+		["TerrainMesh0", "data/terrain/Missing/terrain.mesh"],
+	]
+	var nodes_json := [
+		{
+			"mesh": 0, "id": 1020,
+			"world": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+			"kind": "xref", "file": "DoesNotExist.mesh", "name": "ghost",
+		},
+		{
+			"mesh": 0, "id": 62,
+			"world": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+			"kind": "particles", "psys": "data/particles/NoSuch.PSYS",
+		},
+	]
+	check(_write_text(dir.path_join("scenario/missing.json"), JSON.stringify(scenario_rows)), "write missing.json")
+	check(_write_text(dir.path_join("terrain/missing/terrain.nodes.json"), JSON.stringify(nodes_json)), "write nodes.json")
+	check_eq(_save_box_glb(dir.path_join("terrain/missing/terrain.glb"), Vector3(20, 2, 20), Vector3.ZERO), OK, "save terrain")
+
+	var world := World.new()
+	check(world.load_scenario(dir, "missing"), "load_scenario succeeds despite missing xref and psys")
+	world.free()
+	ImportJob.remove_dir_recursive(dir)
+
+
 func test_imported_scenarios() -> void:
 	var imp_dir := OS.get_environment("ST_IMPORT")
 	if imp_dir.is_empty():
@@ -240,9 +410,15 @@ func test_imported_scenarios() -> void:
 	var lvls := Scenario.levels(imp_dir)
 	check_eq(lvls.size(), 3, "ST_IMPORT levels() returns 3 levels")
 
+	var expected_xrefs := {"beach": 144, "city": 18, "farmland": 47}
+	var expected_particles := {"beach": 0, "city": 2, "farmland": 0}
+	var expected_sounds := {"beach": 1, "city": 1, "farmland": 3}
+	var total_sounds := 0
+
 	var world := World.new()
 	for lvl in lvls:
 		var unique_name := String(lvl["unique_name"])
+		var key := unique_name.to_lower()
 		var started := Time.get_ticks_usec()
 		var ok := world.load_scenario(imp_dir, unique_name)
 		var elapsed_ms := float(Time.get_ticks_usec() - started) / 1000.0
@@ -250,12 +426,35 @@ func test_imported_scenarios() -> void:
 		check(ok, "load_scenario(%s) succeeds" % unique_name)
 		var aabb := world.terrain_aabb()
 		check(aabb.size.length() > 0.0, "%s has non-empty terrain_aabb" % unique_name)
+		var cb := world.camera_bounds()
+		check(cb != aabb, "%s uses camerabounds area rather than terrain_aabb" % unique_name)
+		check(cb.size.x >= 180.0 and cb.size.x <= 320.0,
+				"%s camera_bounds width ~200m (got %.1f)" % [unique_name, cb.size.x])
+		check(cb.size.z >= 180.0 and cb.size.z <= 320.0,
+				"%s camera_bounds depth ~200m (got %.1f)" % [unique_name, cb.size.z])
+		check(cb.position.x >= aabb.position.x and cb.end.x <= aabb.end.x
+				and cb.position.z >= aabb.position.z and cb.end.z <= aabb.end.z,
+				"%s camera_bounds lies inside terrain_aabb horizontally (cb=%s terrain=%s)" % [unique_name, str(cb), str(aabb)])
+
+		var att := world.get_node_or_null("Attachments")
+		check(att != null, "%s has Attachments node" % unique_name)
+		if att != null:
+			var emitters := att.find_children("*", "PsysEmitter", false, false)
+			var sounds := att.find_children("*", "AmbientSound", false, false)
+			var xrefs := att.get_child_count() - emitters.size() - sounds.size()
+			total_sounds += sounds.size()
+			if expected_xrefs.has(key):
+				check_eq(xrefs, int(expected_xrefs[key]), "%s xref count" % unique_name)
+				check_eq(emitters.size(), int(expected_particles[key]), "%s particle emitter count" % unique_name)
+				check_eq(sounds.size(), int(expected_sounds[key]), "%s sound count" % unique_name)
+
 		var settings := world.get_settings()
 		var min_fov := float(settings.get("min_fov", 0.0))
 		var max_fov := float(settings.get("max_fov", 0.0))
 		check(min_fov > 0.0 and min_fov < max_fov,
 				"%s FOV bounds valid (min=%.4f, max=%.4f)" % [unique_name, min_fov, max_fov])
-		print("World: loaded %s in %.1f ms (aabb size=%s, fov=[%.4f, %.4f])"
-				% [unique_name, elapsed_ms, str(aabb.size), min_fov, max_fov])
+		print("World: loaded %s in %.1f ms (cb size=%s, fov=[%.4f, %.4f])"
+				% [unique_name, elapsed_ms, str(cb.size), min_fov, max_fov])
 
+	check_eq(total_sounds, 5, "total sound nodes across the three maps")
 	world.free()

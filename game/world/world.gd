@@ -36,10 +36,14 @@ void fragment() {
 """
 
 var _settings: Dictionary = {}
+var _import_dir := ""
 var _terrain_root: Node3D = null
+var _attachments_root: Node3D = null
 var _sky_root: Node3D = null
 var _environment_node: WorldEnvironment = null
 var _sun: DirectionalLight3D = null
+var _has_camera_bounds := false
+var _camera_bounds := AABB()
 
 
 func _process(_delta: float) -> void:
@@ -54,6 +58,7 @@ func load_scenario(import_dir: String, unique_name: String) -> bool:
 	if settings.is_empty():
 		return false
 	_settings = settings
+	_import_dir = _resolve_path(import_dir)
 
 	_terrain_root = Node3D.new()
 	_terrain_root.name = "Terrain"
@@ -90,12 +95,16 @@ func load_scenario(import_dir: String, unique_name: String) -> bool:
 ## Frees all loaded scenario nodes and resets current settings.
 func clear_scenario() -> void:
 	_settings = {}
-	for node in [_terrain_root, _sky_root, _environment_node, _sun]:
+	_import_dir = ""
+	_has_camera_bounds = false
+	_camera_bounds = AABB()
+	for node in [_terrain_root, _attachments_root, _sky_root, _environment_node, _sun]:
 		if node != null:
 			if node.get_parent() != null:
 				node.get_parent().remove_child(node)
 			node.free()
 	_terrain_root = null
+	_attachments_root = null
 	_sky_root = null
 	_environment_node = null
 	_sun = null
@@ -117,10 +126,218 @@ func terrain_aabb() -> AABB:
 	return AABB()
 
 
-## Populates scenario attachments (xrefs, particles, ambient sounds).
-## Filled in by a later ticket once the nodes sidecar format is implemented.
+## Returns the scenario's camera pan bounds in Godot space from its "camerabounds" area node,
+## falling back to terrain_aabb() if the map has none.
+func camera_bounds() -> AABB:
+	if _has_camera_bounds:
+		return _camera_bounds
+	return terrain_aabb()
+
+
+## Populates scenario attachments (xrefs, particles, ambient sounds) and reads camera bounds
+## from each terrain .glb's .nodes.json sidecar.
 func add_attachments() -> void:
-	pass
+	if _attachments_root != null:
+		if _attachments_root.get_parent() != null:
+			_attachments_root.get_parent().remove_child(_attachments_root)
+		_attachments_root.free()
+		_attachments_root = null
+	_has_camera_bounds = false
+	_camera_bounds = AABB()
+	if _settings.is_empty():
+		return
+
+	_attachments_root = Node3D.new()
+	_attachments_root.name = "Attachments"
+	add_child(_attachments_root)
+
+	var glb_cache: Dictionary = {}
+	var tex_cache: Dictionary = {}
+	var terrain_paths: PackedStringArray = _settings["terrain_meshes"]
+	for glb_path in terrain_paths:
+		var nodes_path := glb_path.get_basename() + ".nodes.json"
+		if not FileAccess.file_exists(nodes_path):
+			continue
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(nodes_path))
+		if not parsed is Array:
+			push_warning("World: invalid nodes sidecar %s" % nodes_path)
+			continue
+		var folder := glb_path.get_base_dir()
+		for entry_var: Variant in parsed as Array:
+			if not entry_var is Dictionary:
+				continue
+			var entry: Dictionary = entry_var
+			var world_mat := _parse_matrix(entry.get("world", []))
+			if world_mat.size() != 12:
+				continue
+			match String(entry.get("kind", "")):
+				"xref":
+					_add_xref(entry, folder, world_mat, glb_cache)
+				"particles":
+					_add_particles(entry, world_mat, tex_cache)
+				"sound":
+					_add_sound(entry, world_mat)
+				"area":
+					if String(entry.get("name", "")).to_lower() == "camerabounds":
+						_set_camera_bounds(entry, world_mat)
+
+	for key in glb_cache:
+		var tmpl: Variant = glb_cache[key]
+		if tmpl is Node:
+			(tmpl as Node).free()
+	glb_cache.clear()
+
+
+func _add_xref(entry: Dictionary, folder: String, world_mat: PackedFloat32Array, glb_cache: Dictionary) -> void:
+	var raw_file := String(entry.get("file", "")).replace("\\", "/").get_file().to_lower()
+	if raw_file.is_empty():
+		return
+	var glb_name := raw_file
+	if glb_name.ends_with(".mesh"):
+		glb_name = glb_name.left(glb_name.length() - 5) + ".glb"
+	elif not glb_name.ends_with(".glb"):
+		glb_name = glb_name + ".glb"
+	var xref_path := folder.path_join(glb_name)
+
+	var template: Node3D = null
+	if glb_cache.has(xref_path):
+		template = glb_cache[xref_path] as Node3D
+	else:
+		if not FileAccess.file_exists(xref_path):
+			push_warning("World: missing xref glb %s" % xref_path)
+			return
+		if _is_empty_glb(xref_path):
+			template = Node3D.new()
+			template.name = glb_name.get_basename()
+		else:
+			template = MeshBuilder.load_glb(xref_path)
+		if template == null:
+			push_warning("World: failed to load xref glb %s" % xref_path)
+			return
+		glb_cache[xref_path] = template
+
+	var inst := template.duplicate() as Node3D
+	if inst == null:
+		return
+	var xref_name := String(entry.get("name", ""))
+	inst.name = xref_name if not xref_name.is_empty() else glb_name.get_basename()
+	inst.transform = MeshBuilder.local_to_transform(world_mat)
+	_attachments_root.add_child(inst)
+
+
+func _add_particles(entry: Dictionary, world_mat: PackedFloat32Array, tex_cache: Dictionary) -> void:
+	var game_path := String(entry.get("psys", ""))
+	var psys_path := Scenario.map_game_path(_import_dir, game_path, ".json")
+	if psys_path.is_empty() or not FileAccess.file_exists(psys_path):
+		push_warning("World: missing particle system %s" % psys_path)
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(psys_path))
+	if not parsed is Array:
+		push_warning("World: invalid particle JSON %s" % psys_path)
+		return
+	var psys_settings := Psys.parse(parsed as Array)
+	var tex_path := Psys.texture_path(_import_dir, String(psys_settings["source_art"]))
+	var texture: Texture2D = null
+	if not tex_path.is_empty() and FileAccess.file_exists(tex_path):
+		if tex_cache.has(tex_path):
+			texture = tex_cache[tex_path] as Texture2D
+		else:
+			var img := Image.load_from_file(tex_path)
+			if img != null:
+				texture = ImageTexture.create_from_image(img)
+				tex_cache[tex_path] = texture
+	var emitter := PsysEmitter.new()
+	emitter.name = psys_path.get_file().get_basename()
+	emitter.setup(psys_settings, texture)
+	emitter.transform = MeshBuilder.local_to_transform(world_mat)
+	_attachments_root.add_child(emitter)
+
+
+func _add_sound(entry: Dictionary, world_mat: PackedFloat32Array) -> void:
+	var raw_entries: Variant = entry.get("entries", [])
+	if not raw_entries is Array or (raw_entries as Array).is_empty():
+		return
+	var wavs: Array[Dictionary] = []
+	var has_delay := false
+	var min_delay := 0.0
+	var max_delay := 0.0
+	for item_var: Variant in raw_entries as Array:
+		if not item_var is Dictionary:
+			continue
+		var item: Dictionary = item_var
+		var delay := float(item.get("delay", 0.0))
+		if not has_delay:
+			min_delay = delay
+			max_delay = delay
+			has_delay = true
+		else:
+			min_delay = minf(min_delay, delay)
+			max_delay = maxf(max_delay, delay)
+		wavs.append({
+			"path": String(item.get("wav", "")),
+			"weight": float(item.get("weight", 1.0)),
+			"volume": 1.0,
+		})
+	var xform := MeshBuilder.local_to_transform(world_mat)
+	var desc := {
+		"position": xform.origin,
+		"mode": String(entry.get("mode", "loop")),
+		"radius": float(entry.get("max_distance", 0.0)),
+		"min_delay": min_delay,
+		"max_delay": max_delay,
+		"wavs": wavs,
+	}
+	var ambient := AmbientSound.new()
+	ambient.name = "AmbientSound"
+	if ambient.setup(desc, _import_dir):
+		_attachments_root.add_child(ambient)
+	else:
+		ambient.free()
+
+
+func _set_camera_bounds(entry: Dictionary, world_mat: PackedFloat32Array) -> void:
+	var bmin_var: Variant = entry.get("min", [])
+	var bmax_var: Variant = entry.get("max", [])
+	if not (bmin_var is Array and bmax_var is Array):
+		return
+	var bmin := bmin_var as Array
+	var bmax := bmax_var as Array
+	if bmin.size() != 3 or bmax.size() != 3:
+		return
+	var fmin := Vector3(
+		float(bmin[0]) + world_mat[9],
+		float(bmin[1]) + world_mat[10],
+		float(bmin[2]) + world_mat[11],
+	)
+	var fmax := Vector3(
+		float(bmax[0]) + world_mat[9],
+		float(bmax[1]) + world_mat[10],
+		float(bmax[2]) + world_mat[11],
+	)
+	var gmin := Vector3(minf(fmin.x, fmax.x), minf(fmin.z, fmax.z), -maxf(fmin.y, fmax.y))
+	var gmax := Vector3(maxf(fmin.x, fmax.x), maxf(fmin.z, fmax.z), -minf(fmin.y, fmax.y))
+	_camera_bounds = AABB(gmin, gmax - gmin)
+	_has_camera_bounds = true
+
+
+static func _parse_matrix(raw: Variant) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	if not raw is Array or (raw as Array).size() != 12:
+		return out
+	var arr := raw as Array
+	out.resize(12)
+	for i in 12:
+		out[i] = float(arr[i])
+	return out
+
+
+static func _resolve_path(path: String) -> String:
+	var p := path
+	if p.begins_with("user://") or p.begins_with("res://"):
+		p = ProjectSettings.globalize_path(p)
+	if p.length() > 1 and p.ends_with("/"):
+		p = p.trim_suffix("/")
+	return p
 
 
 func _setup_environment(settings: Dictionary) -> void:

@@ -2,7 +2,8 @@
 """Reference parser for School Tycoon .mesh files (versions 52, 53, 55). Layout: docs/formats.md.
 usage: mesh2obj.py in.mesh outdir/      (OBJ + MTL + decoded textures from the mesh's _materials.mob)
        mesh2obj.py --check <root>       (parse every .mesh under root strictly, report failures)
-       mesh2obj.py --manifest <root>    (one JSON line per mesh: counts and section hashes, the importer's oracle)"""
+       mesh2obj.py --manifest <root>    (one JSON line per mesh: counts and section hashes, the importer's oracle)
+       mesh2obj.py --nodes <file|root>  (one JSON line per decoded scene node)"""
 import os, struct, sys
 
 NO_MATERIAL = 0xFFFFFFFF
@@ -70,6 +71,80 @@ def world_matrices(meshes):
     for m in meshes:  # parents always come before their children
         world.append(m["local"] if m["parent"] < 0 else compose(m["local"], world[m["parent"]]))
     return world
+
+
+def node_payload(node) -> dict | None:
+    """Decodes known scene-node payloads (1020 xref, 50003 area, 50000 point, 62 particles/sound)."""
+    nid, b = node["id"], node["blob"]
+    if nid == 1020:
+        assert len(b) >= 16, f"1020 blob too short ({len(b)})"
+        u0, u1, u2, off = struct.unpack_from("<4I", b, 0)
+        assert (u0, u1, u2) == (0x10, 0, 0x10) and off <= len(b), f"1020 header {(u0, u1, u2, off)}"
+        nul = b.index(b"\0", 16)
+        fname = b[16:nul].decode("cp1252")
+        tail_raw = b[nul + 1:]
+        tail_nul = tail_raw.find(b"\0")
+        tail = (tail_raw[:tail_nul] if tail_nul >= 0 else tail_raw).decode("cp1252").strip()
+        assert tail.lower().startswith("attach=xrefnode"), f"1020 attach {tail!r}"
+        name = tail.split(",", 1)[1].strip() if "," in tail else ""
+        return {"kind": "xref", "file": fname, "name": name}
+    if nid == 50003:
+        assert len(b) >= 24, f"50003 blob too short ({len(b)})"
+        vals = struct.unpack_from("<6f", b, 0)
+        raw = b[24:]
+        nul = raw.find(b"\0")
+        if nul >= 0:
+            raw = raw[:nul]
+        nl = raw.find(b"\n")
+        if nl >= 0:
+            raw = raw[:nl]
+        return {"kind": "area", "name": raw.decode("cp1252").strip(), "min": list(vals[:3]), "max": list(vals[3:])}
+    if nid == 50000:
+        nul = b.find(b"\0")
+        raw = b[:nul] if nul >= 0 else b
+        return {"kind": "point", "text": raw.decode("cp1252").strip()}
+    if nid == 62:
+        assert len(b) >= 12, f"62 blob too short ({len(b)})"
+        u0 = struct.unpack_from("<I", b, 0)[0]
+        assert u0 == 1000, f"62 header {u0}"
+        nul = b.find(b"\0", 12)
+        if nul < 0:
+            return None
+        sub = b[12:nul].decode("ascii", errors="ignore")
+        if sub == "particlesystem":
+            lo = b.lower()
+            cands = [x for x in (lo.find(b"data/", nul + 1), lo.find(b"data\\", nul + 1)) if x >= 0]
+            assert cands, "62 particlesystem missing data path"
+            start = min(cands)
+            end = b.index(b"\0", start)
+            return {"kind": "particles", "psys": b[start:end].decode("cp1252")}
+        if sub == "sound":
+            assert len(b) >= 89, f"62 sound blob too short ({len(b)})"
+            max_dist, min_dist = struct.unpack_from("<2f", b, 54)
+            count = struct.unpack_from("<I", b, 80)[0]
+            mode = "loop" if b[84] == 0 else "random"
+            assert len(b) >= 89 + 12 * count, f"62 sound truncated ({len(b)} < {89 + 12 * count})"
+            entries = []
+            for k in range(count):
+                str_off, weight, delay = struct.unpack_from("<Iff", b, 89 + 12 * k)
+                s0 = 18 + str_off
+                assert s0 < len(b), f"62 sound string offset {s0} out of range"
+                s1 = b.index(b"\0", s0)
+                entries.append({"wav": b[s0:s1].decode("cp1252"), "weight": weight, "delay": delay})
+            return {"kind": "sound", "mode": mode, "max_distance": max_dist, "min_distance": min_dist,
+                    "entries": entries}
+        return None
+    return None
+
+
+def decoded_nodes(meshes):
+    out = []
+    for i, (m, w) in enumerate(zip(meshes, world_matrices(meshes))):
+        for node in m["nodes"]:
+            payload = node_payload(node)
+            if payload is not None:
+                out.append({"mesh": i, "id": node["id"], "world": list(compose(node["matrix"], w)), **payload})
+    return out
 
 
 def parse(d, base=0):
@@ -234,6 +309,21 @@ if __name__ == "__main__":
                     for i, m in enumerate(parse_all(open(p, "rb").read())):
                         print(json.dumps({"file": os.path.relpath(p, sys.argv[2]), "index": i, **manifest_row(m)}))
         sys.exit(0)
+    if sys.argv[1] == "--nodes":
+        import json
+        target = sys.argv[2]
+        if os.path.isdir(target):
+            for dirpath, _, names in sorted(os.walk(target)):
+                for n in sorted(names):
+                    if n.lower().endswith(".mesh"):
+                        p = os.path.join(dirpath, n)
+                        rel = os.path.relpath(p, target)
+                        for row in decoded_nodes(parse_all(open(p, "rb").read())):
+                            print(json.dumps({"source": rel, **row}))
+        else:
+            for row in decoded_nodes(parse_all(open(target, "rb").read())):
+                print(json.dumps(row))
+        sys.exit(0)
     if sys.argv[1] == "--check":
         ok = bad = 0
         for dirpath, _, names in sorted(os.walk(sys.argv[2])):
@@ -241,7 +331,7 @@ if __name__ == "__main__":
                 if n.lower().endswith(".mesh"):
                     p = os.path.join(dirpath, n)
                     try:
-                        parse_all(open(p, "rb").read())
+                        decoded_nodes(parse_all(open(p, "rb").read()))
                         ok += 1
                     except (AssertionError, struct.error, ValueError) as e:
                         bad += 1

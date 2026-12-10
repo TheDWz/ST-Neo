@@ -21,7 +21,8 @@ static func _to_godot(v: Vector3) -> Vector3:
 	return Vector3(v.x, v.z, -v.y)
 
 
-static func _local_to_transform(local: PackedFloat32Array) -> Transform3D:
+## Converts a file-space 3x4 row-vector affine matrix (Z-up) to a Godot Transform3D (Y-up).
+static func local_to_transform(local: PackedFloat32Array) -> Transform3D:
 	var r_t := Basis(
 		Vector3(local[0], local[1], local[2]),
 		Vector3(local[3], local[4], local[5]),
@@ -233,7 +234,7 @@ static func build(meshes: Array[Dictionary], textures: Array[Texture2D],
 		else:
 			node = Node3D.new()
 		node.name = node_name
-		node.transform = _local_to_transform(m["local"])
+		node.transform = local_to_transform(m["local"])
 		built[i] = node
 
 		var parent_idx: int = m["parent"]

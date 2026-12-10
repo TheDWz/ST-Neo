@@ -3,7 +3,7 @@ extends RefCounted
 ## Imports School Tycoon assets from a disc image, disc folder, or installed copy into user://import/.
 ## Runs synchronously in run() using WorkerThreadPool for parallel conversion.
 
-const IMPORTER_VERSION := 3
+const IMPORTER_VERSION := 4
 
 const _COPY_EXTS := {"wav": true, "tga": true, "jpg": true, "ogg": true}
 const _KV_EXTS := {"ini": true, "psys": true, "sndt": true}
@@ -13,7 +13,7 @@ const _SKIP_REASONS := {
 	"aud": "DirectMusic audiopath (M8)",
 	"nvo": "NVIDIA shader fragments",
 	"cdf": "fonts (M6)",
-	"dat": "terrain paths (M3)",
+	"dat": "terrain paths (M5)",
 	"dll": "Windows DLL",
 }
 
@@ -306,6 +306,7 @@ func _mesh_prep_worker(worker_idx: int) -> void:
 							lm_imgs = _load_mob_images(out_dir.path_join("datafiles").path_join(ltmap_name))
 				_mesh_prep[i] = {
 					"meshes": meshes,
+					"nodes": MeshDecoder.decoded_nodes(meshes),
 					"tex_imgs": tex_imgs,
 					"blends": blends,
 					"lm_imgs": lm_imgs,
@@ -346,6 +347,11 @@ func _finish_mesh(prep: Dictionary, out_path: String) -> String:
 	scene.free()
 	if save_err != OK:
 		return "MeshBuilder.save_glb failed"
+	var nodes: Array = prep.get("nodes", [])
+	if not nodes.is_empty():
+		var nodes_err := _write_text_raw(_replace_ext(out_path, "nodes.json"), JSON.stringify(nodes, "\t"))
+		if not nodes_err.is_empty():
+			return nodes_err
 	return ""
 
 

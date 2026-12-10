@@ -84,6 +84,202 @@ static func _identity_matrix() -> PackedFloat32Array:
 	])
 
 
+## Composes two row-vector 3x4 affine matrices in file space: applies a, then b.
+static func compose(a: PackedFloat32Array, b: PackedFloat32Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(12)
+	for i in 3:
+		for j in 3:
+			out[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]
+	for j in 3:
+		out[9 + j] = a[9] * b[j] + a[10] * b[3 + j] + a[11] * b[6 + j] + b[9 + j]
+	return out
+
+
+## Computes each mesh's world-space 3x4 row-vector matrix from the linked hierarchy.
+static func world_matrices(meshes: Array[Dictionary]) -> Array[PackedFloat32Array]:
+	var world: Array[PackedFloat32Array] = []
+	world.resize(meshes.size())
+	for i in meshes.size():
+		var m := meshes[i]
+		var local_mat: PackedFloat32Array = m["local"]
+		var p: int = m["parent"]
+		world[i] = local_mat if p < 0 else compose(local_mat, world[p])
+	return world
+
+
+static func _find_byte(bytes: PackedByteArray, value: int, from: int = 0) -> int:
+	for i in range(from, bytes.size()):
+		if bytes[i] == value:
+			return i
+	return -1
+
+
+static func _find_data_prefix(bytes: PackedByteArray, from: int) -> int:
+	var limit := bytes.size() - 5
+	for i in range(from, limit + 1):
+		var b0 := bytes[i] | 0x20
+		if b0 != 0x64:  # 'd'
+			continue
+		if (bytes[i + 1] | 0x20) == 0x61 and (bytes[i + 2] | 0x20) == 0x74 and (bytes[i + 3] | 0x20) == 0x61:
+			var sep := bytes[i + 4]
+			if sep == 0x2F or sep == 0x5C:  # '/' or '\\'
+				return i
+	return -1
+
+
+## Decodes a scene node's payload by id (1020 xref, 50003 area, 50000 point, 62 particles/sound).
+## Returns {} for undecoded node types or (after push_error) for malformed payloads.
+static func decode_node(node: Dictionary) -> Dictionary:
+	var ident := int(node.get("id", -1))
+	var blob: PackedByteArray = node["data"] if node.has("data") else node.get("blob", PackedByteArray())
+	match ident:
+		1020:
+			if blob.size() < 16:
+				return _fail("1020 blob too short (%d)" % blob.size())
+			var u0 := blob.decode_u32(0)
+			var u1 := blob.decode_u32(4)
+			var u2 := blob.decode_u32(8)
+			var off := blob.decode_u32(12)
+			if u0 != 0x10 or u1 != 0 or u2 != 0x10 or off > blob.size():
+				return _fail("unexpected 1020 header (%d, %d, %d, %d)" % [u0, u1, u2, off])
+			var nul := _find_byte(blob, 0, 16)
+			if nul < 0:
+				return _fail("unterminated 1020 filename")
+			var fname := _decode_cp1252(blob, 16, nul)
+			var tail_end := _find_byte(blob, 0, nul + 1)
+			if tail_end < 0:
+				tail_end = blob.size()
+			var tail := _decode_cp1252(blob, nul + 1, tail_end).strip_edges()
+			if not tail.to_lower().begins_with("attach=xrefnode"):
+				return _fail("unexpected 1020 attach string '%s'" % tail)
+			var comma := tail.find(",")
+			var xref_name := tail.substr(comma + 1).strip_edges() if comma >= 0 else ""
+			return {
+				"kind": "xref",
+				"file": fname,
+				"name": xref_name,
+			}
+		50003:
+			if blob.size() < 24:
+				return _fail("50003 blob too short (%d)" % blob.size())
+			var min_arr := [
+				blob.decode_float(0),
+				blob.decode_float(4),
+				blob.decode_float(8),
+			]
+			var max_arr := [
+				blob.decode_float(12),
+				blob.decode_float(16),
+				blob.decode_float(20),
+			]
+			var end := _find_byte(blob, 0, 24)
+			if end < 0:
+				end = blob.size()
+			var nl := _find_byte(blob, 10, 24)
+			if nl >= 0 and nl < end:
+				end = nl
+			var area_name := _decode_cp1252(blob, 24, end).strip_edges()
+			return {
+				"kind": "area",
+				"name": area_name,
+				"min": min_arr,
+				"max": max_arr,
+			}
+		50000:
+			var end := _find_byte(blob, 0, 0)
+			if end < 0:
+				end = blob.size()
+			return {
+				"kind": "point",
+				"text": _decode_cp1252(blob, 0, end).strip_edges(),
+			}
+		62:
+			if blob.size() < 12:
+				return _fail("62 blob too short (%d)" % blob.size())
+			if blob.decode_u32(0) != 1000:
+				return _fail("unexpected 62 header %d" % blob.decode_u32(0))
+			var nul := _find_byte(blob, 0, 12)
+			if nul < 0:
+				return {}
+			var sub := _decode_cp1252(blob, 12, nul)
+			if sub == "particlesystem":
+				var start := _find_data_prefix(blob, nul + 1)
+				if start < 0:
+					return _fail("62 particlesystem missing data path")
+				var end := _find_byte(blob, 0, start)
+				if end < 0:
+					return _fail("62 particlesystem unterminated path")
+				return {
+					"kind": "particles",
+					"psys": _decode_cp1252(blob, start, end),
+				}
+			if sub == "sound":
+				if blob.size() < 89:
+					return _fail("62 sound blob too short (%d)" % blob.size())
+				var max_dist := blob.decode_float(54)
+				var min_dist := blob.decode_float(58)
+				var count := blob.decode_u32(80)
+				var mode := "loop" if blob[84] == 0 else "random"
+				if not _mul_fits(count, 12, blob.size() - 89):
+					return _fail("62 sound entries truncated (%d entries in %d bytes)" % [count, blob.size()])
+				var entries: Array[Dictionary] = []
+				for k in count:
+					var eo := 89 + k * 12
+					var str_off := blob.decode_u32(eo)
+					var weight := blob.decode_float(eo + 4)
+					var delay := blob.decode_float(eo + 8)
+					var s0 := 18 + str_off
+					if s0 >= blob.size():
+						return _fail("62 sound string offset %d out of range" % s0)
+					var s1 := _find_byte(blob, 0, s0)
+					if s1 < 0:
+						return _fail("62 sound unterminated wav path")
+					entries.append({
+						"wav": _decode_cp1252(blob, s0, s1),
+						"weight": weight,
+						"delay": delay,
+					})
+				return {
+					"kind": "sound",
+					"mode": mode,
+					"max_distance": max_dist,
+					"min_distance": min_dist,
+					"entries": entries,
+				}
+			return {}
+		_:
+			return {}
+
+
+## Decodes all supported scene nodes across a parsed mesh hierarchy with file-space world matrices.
+static func decoded_nodes(meshes: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var wmats := world_matrices(meshes)
+	for i in meshes.size():
+		var m := meshes[i]
+		var w := wmats[i]
+		for node_var in m["nodes"] as Array:
+			var node: Dictionary = node_var
+			var payload := decode_node(node)
+			if payload.is_empty():
+				continue
+			var node_world := compose(node["matrix"] as PackedFloat32Array, w)
+			var world_arr: Array[float] = []
+			world_arr.resize(12)
+			for j in 12:
+				world_arr[j] = node_world[j]
+			var row := {
+				"mesh": i,
+				"id": int(node["id"]),
+				"world": world_arr,
+			}
+			for key: String in payload:
+				row[key] = payload[key]
+			out.append(row)
+	return out
+
+
 static func _walk_hierarchy(meshes: Array[Dictionary], k: int, nxt: int) -> int:
 	var child_refs: PackedInt32Array = meshes[k]["child_refs"]
 	var nodes: Array = meshes[k]["nodes"]
