@@ -9,6 +9,8 @@ signal removed(id: int, refund: int)
 var world: World
 var catalog: BuildingCatalog
 var grid: LotGrid
+var ground: GroundTiles
+var rules: SimRules
 var ledger := Ledger.new()
 var clock := SchoolClock.new()
 var sales_scalar := 0.5
@@ -24,11 +26,15 @@ func setup(import_dir: String, the_world: World, the_catalog: BuildingCatalog = 
 	world = the_world
 	catalog = the_catalog if the_catalog != null else BuildingCatalog.load_from(import_dir)
 	grid = LotGrid.for_world(world)
-	var rules := SimRules.load_from(import_dir)
+	rules = SimRules.load_from(import_dir)
 	clock.class_length = rules.class_length
 	clock.break_length = rules.break_length
 	clock.day_length = rules.day_length
 	sales_scalar = rules.building_sales_scalar
+	ground = GroundTiles.new()
+	ground.name = "Ground"
+	world.add_child(ground)
+	ground.setup(import_dir, grid, world.start_point().y)
 	_root = Node3D.new()
 	_root.name = "Placed"
 	world.add_child(_root)
@@ -52,11 +58,16 @@ func plan(def: BuildingDef, cell: Vector2i, rot: int) -> Dictionary:
 	return {"transform": xf, "cells": grid.cells_under(fp.placed_rects(xf))}
 
 
-## Why `def` can't go there ("" if it can): "money", "blocked" or "no footprint".
+## Why `def` can't go there ("" if it can): "money", "blocked", "path" or "no footprint".
 func check(def: BuildingDef, cell: Vector2i, rot: int) -> String:
 	if footprint(def).is_empty():
 		return "no footprint"
-	if not grid.can_take(plan(def, cell, rot)["cells"]):
+	var cells: Array[Vector2i] = plan(def, cell, rot)["cells"]
+	if ground != null:
+		for c in cells:
+			if String(ground.tile_at(c).get("kind", "")) == GroundTiles.PATH:
+				return "path"
+	if not grid.can_take(cells):
 		return "blocked"
 	if not ledger.can_afford(def.cost):
 		return "money"
@@ -79,6 +90,32 @@ func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
 	_placed[id] = {"def": def, "node": node, "built_at": clock.total_seconds}
 	placed.emit(id)
 	return id
+
+
+## Paints a ground tile on a free cell: charges its cost and starts the clock like place().
+## Repainting the same kind (and path style) costs nothing; a different kind replaces the tile.
+func paint(cell: Vector2i, kind: String, style: int = 0) -> bool:
+	if not grid.in_bounds(cell) or grid.state(cell) != LotGrid.FREE:
+		return false
+	var current := ground.tile_at(cell)
+	if not current.is_empty() and String(current["kind"]) == kind \
+			and (kind != GroundTiles.PATH or int(current["style"]) == style):
+		return true
+	var cost := _ground_cost(kind)
+	if cost < 0 or not ledger.can_afford(cost):
+		return false
+	# Paint first so a refused tile can't take the money.
+	if not ground.set_tile(cell, kind, style):
+		return false
+	ledger.spend(cost, "grounds", kind)
+	clock.start()
+	return true
+
+
+## Removes a ground tile. Returns false if there was none.
+# shortcut: no refund, like the original's bulldozer; the exact refund is unmeasured.
+func unpaint(cell: Vector2i) -> bool:
+	return ground.clear_tile(cell)
 
 
 ## What selling `id` would return now.
@@ -117,6 +154,17 @@ func def_of(id: int) -> BuildingDef:
 
 func placed_ids() -> Array:
 	return _placed.keys()
+
+
+func _ground_cost(kind: String) -> int:
+	match kind:
+		GroundTiles.PATH:
+			return rules.path_cost
+		GroundTiles.GRASS:
+			return rules.grass_cost
+		GroundTiles.FLOWERS:
+			return rules.flower_cost
+	return -1
 
 
 func _instance(def: BuildingDef) -> Node3D:
