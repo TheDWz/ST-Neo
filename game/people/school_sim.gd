@@ -29,6 +29,11 @@ const REPAIR_INTERVAL := 33.0
 ## Staff types that need a free slot in an office building (MaxStaff), by the office's unique name prefix
 ## (the game spells janitor offices "Jantitor").
 const OFFICE_OF := {"Maintainance": "Maintenance", "Janitor": "Jantitor", "Landscaper": "Landscaping"}
+## Weights combining the star rating's four parts (fitted; see star_rating()).
+const STAR_WEIGHT_TEACHERS := 0.24
+const STAR_WEIGHT_COUNT := 0.50
+const STAR_WEIGHT_STUDENTS := 0.047
+const STAR_WEIGHT_BUILDINGS := 0.25
 ## A need this high sends a student on an errand at break.
 const NEED_THRESHOLD := 0.5
 ## Happiness for each need met: food and a restroom together raised the daily trend by about 2.5,
@@ -246,16 +251,43 @@ func classroom_of(p: Person) -> int:
 	return 0
 
 
-## The star rating: the buildings' StarRatingBonus plus a small student term.
-# shortcut: only the building part is measured (Portable Math 0.20 -> 0.197 on its first day); the
-# student term (STAR_RATING weights) is a placeholder slope fitted to the slow rise seen over days.
+## The star rating: points from teachers, student count, student stats and buildings, each scaled and
+## capped by the INI's STAR_RATING values, over PointsForOneStar per star.
+# shortcut: the four STAR_WEIGHT_* are fitted, not read: they reproduce 90 paying days from four runs
+# of the original within 0.007 stars. Replace them if the original's own combination turns up.
 func star_rating() -> float:
-	var stars := 0.0
+	var bonus := 0.0
 	for id: int in session.placed_ids():
-		stars += float(session.def_of(id).bonuses.get("star_rating", 0.0))
-	if not students.is_empty():
-		stars += 0.01 * _average("academics") / 100.0
-	return clampf(stars, 0.0, 5.0)
+		bonus += float(session.def_of(id).bonuses.get("star_rating", 0.0))
+	return stars_for(staff, students, bonus, rules)
+
+
+## The star rating for a staff list, a student list and the buildings' summed StarRatingBonus.
+static func stars_for(staff_list: Array[Person], student_list: Array[Person], bonus: float, r: SimRules) -> float:
+	var teaching := 0.0
+	var leads := 0
+	for p in staff_list:
+		if p.type != null and p.type.type in ["Teacher", "Coach", "Principal"]:
+			teaching += p.strictness * r.teacher_strictness + p.fun * r.teacher_fun + p.skill * r.teacher_ability
+			leads += 1
+	var p_teachers := 0.0 if leads == 0 else _cap(r.teacher_stats_scaler * teaching / leads, r.teacher_stats_limit)
+	var p_count := _cap(r.num_student_scaler * student_list.size(), r.num_student_limit)
+	var p_students := 0.0
+	if not student_list.is_empty():
+		var w := 0.0
+		for s in student_list:
+			w += r.student_academics * s.academics + r.student_athletics * s.athletics \
+					+ r.student_obedience * s.obedience + r.student_happiness * s.happiness
+		p_students = _cap(r.student_stats_scaler * w / student_list.size() / 100.0, r.student_stats_limit)
+	var p_buildings := _cap(r.building_stats_scaler * bonus, r.building_stats_limit)
+	var points := STAR_WEIGHT_TEACHERS * p_teachers + STAR_WEIGHT_COUNT * p_count \
+			+ STAR_WEIGHT_STUDENTS * p_students + STAR_WEIGHT_BUILDINGS * p_buildings
+	return clampf(points / r.points_for_one_star, 0.0, 5.0)
+
+
+# A limit of 0 means none.
+static func _cap(v: float, limit: float) -> float:
+	return v if limit <= 0.0 else minf(v, limit)
 
 
 ## Report card percentages as the HUD shows them: 100 x sqrt(class average / 100).
@@ -313,10 +345,12 @@ func facilities() -> int:
 	return roundi(100.0 * sqrt(total / ids.size()))
 
 
-# Day end: income for the day's students, salaries, then the next morning's enrolment.
+# Day end: income for the day's students (BaseDailyIncome plus DailyIncomePerStudent x students x stars,
+# nothing with no students), salaries, the class/gym swap, then the next morning's enrolment.
 func _on_day_ended(_day: int) -> void:
 	if not students.is_empty():
-		session.ledger.earn(roundi(students.size() * rules.daily_income_per_student * (star_rating() + 1.0)), "income")
+		session.ledger.earn(roundi(rules.base_daily_income
+				+ rules.daily_income_per_student * students.size() * star_rating()), "income")
 	for p in staff:
 		if p.salary > 0:
 			session.ledger.charge(p.salary, "salary", p.name)

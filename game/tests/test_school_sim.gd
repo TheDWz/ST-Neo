@@ -116,7 +116,7 @@ func test_school_day_on_farmland() -> void:
 		session.clock.advance(1.0)
 		sim.advance(1.0)
 	var income := session.ledger.money - before + 30 + 533
-	# The original paid $3,038-3,054 for 10 students (star rating about 0.22).
+	# The original paid $3,038-3,054 for 10 students: $2,000 + 10 x $250 x about 0.42 stars.
 	check(income >= 2950 and income <= 3100, "a day's income for 10 students: %d" % income)
 	var gained := 0.0
 	for s in sim.students:
@@ -247,3 +247,40 @@ func test_support_staff_keep_ini_stats() -> void:
 	for i in 20:
 		var p := Person.roll_staff(t, rng)
 		check(p.skill == 8 and p.fun == 0 and p.salary >= 200 and p.salary <= 300, "INI stats, salary %d" % p.salary)
+
+
+func _staffer(kind: String, fun: int, strictness: int, skill: int) -> Person:
+	var p := Person.new()
+	p.type = PersonType.new()
+	p.type.type = kind
+	p.fun = fun
+	p.strictness = strictness
+	p.skill = skill
+	return p
+
+
+func _class_of(n: int, obedience: float, academics: float, athletics: float, happiness: float) -> Array[Person]:
+	var out: Array[Person] = []
+	for i in n:
+		var s := Person.new()
+		s.obedience = obedience
+		s.academics = academics
+		s.athletics = athletics
+		s.happiness = happiness
+		out.append(s)
+	return out
+
+
+func test_star_rating_matches_the_original() -> void:
+	var r := SimRules.new()
+	var teacher: Array[Person] = [_staffer("Teacher", 1, 8, 3)]
+	# Days from the original's saves: stars = (income - $2,000) / ($250 x students).
+	var stars := SchoolSim.stars_for(teacher, _class_of(10, 81.8, 76.2, 39.4, 55.7), 0.2, r)
+	check(absf(stars - 0.4184) < 0.01, "a class of 10: %.4f" % stars)
+	stars = SchoolSim.stars_for(teacher, _class_of(2, 56.9, 38.6, 2.9, 0.2), 0.2, r)
+	check(absf(stars - 0.3220) < 0.01, "down to 2: %.4f" % stars)
+	var gym_school: Array[Person] = [_staffer("Teacher", 0, 5, 9), _staffer("Coach", 0, 7, 4),
+			_staffer("Maintainance", 0, 0, 8)]
+	stars = SchoolSim.stars_for(gym_school, _class_of(21, 97.1, 87.5, 97.8, 31.8), 0.6, r)
+	check(absf(stars - 0.5027) < 0.01, "21 students with a gym: %.4f" % stars)
+	check_eq(SchoolSim.stars_for([] as Array[Person], [] as Array[Person], 0.0, r), 0.0, "empty school")

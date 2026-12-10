@@ -125,11 +125,20 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
   few seconds, up to the classrooms' total capacity. A classroom's capacity is its interior's student
   seats (Portable Math: 10 `LearnSitting` points, capacity 10). Nothing enrols without a classroom and a
   teacher, whatever the money or day.
-- **Income:** students × `DailyIncomePerStudent` ($250) × (star rating + 1), paid at day end. Days 60–62
-  with 10 students paid $2,992, $2,999, $3,018 (star rating 0.197, 0.1996, 0.207). `BaseDailyIncome`
-  ($2,000) was never paid in Instant Action: unexplained, perhaps a challenge setting.
-- **Star rating:** a fraction shown as partly filled stars. It starts at the sum of the buildings'
-  `StarRatingBonus` (Portable Math 0.20) and creeps up as student stats grow.
+- **Income:** `BaseDailyIncome` ($2,000) + students × `DailyIncomePerStudent` ($250) × star rating, paid at
+  day end; nothing at all on days with no students. (An earlier reading, students × $250 × (stars + 1),
+  agreed only at 10 students: with 2 students the original paid $2,161, with 22 $4,639–4,792.)
+- **Star rating** (Neon, from 90 paying days in four runs; each day's rating is
+  (income − $2,000) / ($250 × students)): four parts, each from `[STAR_RATING]` as scaler × value capped
+  at its limit (limit 0: none):
+  teachers = TeacherStatsScaler × the mean of strictness + fun + skill over teachers, coaches and the
+  principal (cap 6); count = NumStudentScaler × students; students = StudentStatsScaler × the
+  StudentAcademics/Athletics/Obedience/Happiness-weighted average stats as fractions (cap 12);
+  buildings = BuildingStatsScaler × the summed StarRatingBonus (cap 12). Stars =
+  (0.24 teachers + 0.50 count + 0.047 students + 0.25 buildings) / PointsForOneStar. The four weights are
+  fitted (no INI holds them); every day is within 0.007 stars. A lone Portable Math with 10 students
+  sits near 0.42. Open: whether the weights hide a cleaner rule, and how ratings above one star behave
+  (no run got there).
 - **Saves** (`Data/saved_games/*.sts`): tagged sections (`[BEGIN_SIM_SAVE]`, `[SIM_VARS]`…); money is
   an i32 in `[SIM_VARS]` and the day follows it. Usable for setting up oracle runs; not decoded further.
 - **Students' stats** (from the save's `[STUDENT_ENTRY]` records): each student has six trait bytes
