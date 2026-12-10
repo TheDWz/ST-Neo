@@ -181,7 +181,9 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
   (0.02 × skill, 0.025 × strictness) leaves bases of 0.456 and 0.116. The roster held at 22: the
   classroom's 10 seats plus the gym's 12 jumping-jack spots. Its 8 seated (Sit_Clap) FITNESS spots are
   bleachers and take no student; every gym and field has such seated spots.
-  Open question: class-day obedience was +5.0 a day here against +9.8 predicted for strictness 5.
+  Open question: class-day obedience in this run was 0.135/s gross against 0.211 modelled for
+  strictness 5, while runs 2 (strictness 8: 0.267 vs 0.286) and 3 (strictness 4: 0.186 vs 0.186) fit.
+  Something in the bigger school (22 students, the gym) dampens obedience; not modelled yet.
 - **Maintenance:** workers need office slots (MaxStaff: Small 2, Medium 5); the hire dialog refuses
   without one ("You must build more Maintenance buildings…"), and maintenance candidates have no stats
   (salary $295). One worker kept three buildings between 0.95 and 1.0 condition: about one repair per
