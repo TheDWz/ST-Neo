@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scenes/world/world_view.gd" id="1_script"]
 [ext_resource type="Script" path="res://world/world.gd" id="2_world"]
 [ext_resource type="Script" path="res://world/game_camera.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scenes/world/build_panel.gd" id="4_build_panel"]
 
 [node name="WorldView" type="Control"]
 layout_mode = 3
@@ -59,20 +60,66 @@ size_flags_horizontal = 3
 text = ""
 clip_text = true
 
-[node name="ViewportContainer" type="SubViewportContainer" parent="MarginContainer/VBoxContainer"]
+[node name="HudBar" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MoneyLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+text = "$0"
+
+[node name="DayLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar"]
+custom_minimum_size = Vector2(70, 0)
+layout_mode = 2
+text = "Day 0"
+
+[node name="SpeedPauseButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+layout_mode = 2
+toggle_mode = true
+text = "Pause"
+
+[node name="Speed1xButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+text = "1x"
+
+[node name="Speed2xButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+layout_mode = 2
+toggle_mode = true
+text = "2x"
+
+[node name="Speed4xButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+layout_mode = 2
+toggle_mode = true
+text = "4x"
+
+[node name="Content" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="BuildPanel" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+script = ExtResource("4_build_panel")
+
+[node name="ViewportContainer" type="SubViewportContainer" parent="MarginContainer/VBoxContainer/Content"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 stretch = true
 
-[node name="Viewport" type="SubViewport" parent="MarginContainer/VBoxContainer/ViewportContainer"]
+[node name="Viewport" type="SubViewport" parent="MarginContainer/VBoxContainer/Content/ViewportContainer"]
 own_world_3d = true
 size = Vector2i(800, 600)
 render_target_update_mode = 4
 
-[node name="World" type="Node3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport"]
+[node name="World" type="Node3D" parent="MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport"]
 script = ExtResource("2_world")
 
-[node name="GameCamera" type="Camera3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport"]
+[node name="GameCamera" type="Camera3D" parent="MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport"]
 current = true
 script = ExtResource("3_camera")
