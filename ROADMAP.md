@@ -38,11 +38,21 @@ on people need the skeleton (M5), decorative items have no `_builddialog.bin` sp
 emitters are not yet attached to building node-62 points (stretch goal), and particle motion is based
 on the `.psys` comments rather than captured footage of the original.
 
-## M3 — World
+## M3 — World ✅
 Load the Beach, City and Farmland scenarios: terrain, sky, water, ambient sound. Camera controls
 (pan, rotate, zoom) matching the original.
 
 **Done when** each scenario's empty map looks like the original's.
+Met: the viewer's **World** tab (`game/world/`, `game/scenes/world/`) loads all three maps from
+`Levels.ini` and the scenario files: terrain with its lightmaps and multiply detail layers, the sky
+dome, fog, the xref'd palms, trees, props and signs, the particle systems, and the ambient sound
+emitters (loops and random one-shots). `GameCamera` zooms between the scenario's FOV limits, rotates in
+90° steps and pans by keys, screen edge or drag inside the map's `camerabounds`; its 30° pitch is
+measured from the tutorial screenshots. `game/tools/compare_world.gd` sets each map beside the disc's
+in-game screenshots: the empty Farmland lot matches the Day 0 screenshot. Accepted gaps: the wave
+crests and other animated textures are static (scroll tracks decoded, fade not; playback with the M5
+animation work), the default camera yaw and distance are estimates, City cars are static, and the
+scenario music (DirectMusic) is M8. Pathing data (`Path.dat`, footprints, spawn points) is M4/M5.
 
 ## M4 — Building
 Place, rotate and remove buildings, paths, decorations and fences, with costs and rules from

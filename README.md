@@ -12,7 +12,7 @@ developer or publisher. "School Tycoon" is used only to say which game's files S
 
 ## Status
 
-The asset pipeline (M1) and asset viewer (M2) work. Nothing is playable yet. See [ROADMAP.md](ROADMAP.md).
+The asset pipeline (M1), asset viewer (M2) and the three maps (M3) work. Nothing is playable yet. See [ROADMAP.md](ROADMAP.md).
 
 - **In Godot:** open `game/` and run it. The first screen imports your disc (drive, `.iso`, `.bin`/`.cue`
   or an installed copy) into `user://import/`: models as `.glb`, textures and UI images as PNG, sounds and music as

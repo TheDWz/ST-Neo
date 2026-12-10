@@ -130,6 +130,8 @@ What the disc holds (surveyed):
     (docs/formats.md). Track 0 (v scroll) is decoded; the fade track is not. Playback is deferred to M5.
 - **C done** (Gemini, `6a92bcd`): `Scenario`, `World`, `GameCamera` and the World viewer tab.
 - **D done** (DeepSeek, `2dc24ed`): `AmbientSound`.
-- **B running** (Gemini): scene-node sidecars and world attachments (importer v4).
+- **B done** (Gemini, `90bb1cb`): `.nodes.json` sidecars (importer v4; 4103 nodes match the Python
+  oracle), xrefs, particle emitters, ambient sounds and `camerabounds` in the World.
 - **E**: `game/tools/compare_world.gd` makes the sheet. Farmland zoomed in matches the Day 0
   tutorial screenshot.
+- **M3 done**: 70 passed without data, 91 with; the comparison sheet matches. See ROADMAP.md.
