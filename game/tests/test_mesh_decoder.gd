@@ -114,6 +114,11 @@ func test_tiny_mesh_parse() -> void:
 	check((m["face_normals"] as PackedVector3Array).is_empty(), "face_normals empty")
 	check((m["smooth"] as PackedInt32Array).is_empty(), "smooth empty")
 	check((m["corner_refs"] as PackedInt32Array).is_empty(), "corner_refs empty")
+	check((m["nodes"] as Array).is_empty(), "nodes empty")
+	check((m["child_refs"] as PackedInt32Array).is_empty(), "child_refs empty")
+	check_eq(m["parent"], -1, "root parent")
+	check_eq(m["slot"], -1, "root slot")
+	check_eq(m["local"], PackedFloat32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), "root local")
 	check((m["lightmaps"] as Array).is_empty(), "lightmaps empty")
 	var secs: Dictionary = m["sections"]
 	check_eq(secs["indices"], [0xF0, 0xF6], "indices section")
@@ -156,6 +161,208 @@ func test_build_tiny_mesh() -> void:
 				# ArrayMesh quantizes normals with 16-bit octahedral encoding (~1.5e-5 error).
 				check(n.distance_to(Vector3.UP) < 1e-3, "normal points to Godot +Y, got %s" % str(n))
 	root.free()
+
+
+func _synthetic_mesh_bytes(mesh_name: String, with_tri: bool, nodes: Array[Dictionary],
+		child_refs: PackedInt32Array, library: String) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(0xF0)
+	b.encode_u32(0x00, 53)
+	b.encode_u32(0x04, 1 if with_tri else 0)
+	b.encode_u32(0x08, 3 if with_tri else 0)
+	b.encode_u32(0x4C, 0x20000 if not library.is_empty() else 0)
+	var name_bytes := mesh_name.to_ascii_buffer()
+	for i in name_bytes.size():
+		b[0x50 + i] = name_bytes[i]
+	b.encode_u32(0x74, 1 if with_tri else 0)
+	b.encode_u32(0x94, nodes.size())
+	b.encode_u32(0xB0, child_refs.size())
+	b.encode_u32(0xC4, 1)
+
+	if with_tri:
+		var idx := PackedByteArray()
+		idx.resize(6)
+		idx.encode_u16(0, 0)
+		idx.encode_u16(2, 1)
+		idx.encode_u16(4, 2)
+		b.append_array(idx)
+
+		var pos := PackedByteArray()
+		pos.resize(36)
+		pos.encode_float(16, 1.0)
+		pos.encode_float(24, 1.0)
+		b.append_array(pos)
+
+		var tri := PackedByteArray()
+		tri.resize(40)
+		tri.encode_u32(0, 0xFFFFFFFF)
+		tri.encode_u32(12, 0xFFFFFFFF)
+		tri.encode_u32(24, 0xFFFFFFFF)
+		tri.encode_u32(36, 0xFFFFFFFF)
+		b.append_array(tri)
+
+		var uv := PackedByteArray()
+		uv.resize(8)
+		b.append_array(uv)
+
+	for node in nodes:
+		var mat: PackedFloat32Array = node["matrix"]
+		b.append_array(mat.to_byte_array())
+		var hdr := PackedByteArray()
+		hdr.resize(8)
+		hdr.encode_u32(0, int(node["id"]))
+		var data: PackedByteArray = node["data"]
+		hdr.encode_u32(4, data.size())
+		b.append_array(hdr)
+		b.append_array(data)
+
+	if not nodes.is_empty():
+		var anim := PackedByteArray()
+		anim.resize(nodes.size() * 4)
+		b.append_array(anim)
+
+	if not child_refs.is_empty():
+		var refs := PackedByteArray()
+		refs.resize(child_refs.size() * 4)
+		for i in child_refs.size():
+			refs.encode_u32(i * 4, child_refs[i])
+		b.append_array(refs)
+
+	if not library.is_empty():
+		var lib := PackedByteArray()
+		lib.resize(64)
+		var lib_bytes := library.to_ascii_buffer()
+		for i in lib_bytes.size():
+			lib[i] = lib_bytes[i]
+		b.append_array(lib)
+	return b
+
+
+func _compose_file_matrix(a: PackedFloat32Array, b: PackedFloat32Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(12)
+	for i in 3:
+		for j in 3:
+			out[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]
+	for j in 3:
+		out[9 + j] = a[9] * b[j] + a[10] * b[3 + j] + a[11] * b[6 + j] + b[9 + j]
+	return out
+
+
+func _file_to_godot_transform(m: PackedFloat32Array) -> Transform3D:
+	var c := Basis(
+		Vector3(1.0, 0.0, 0.0),
+		Vector3(0.0, 0.0, -1.0),
+		Vector3(0.0, 1.0, 0.0),
+	)
+	var r_t := Basis(
+		Vector3(m[0], m[1], m[2]),
+		Vector3(m[3], m[4], m[5]),
+		Vector3(m[6], m[7], m[8]),
+	)
+	var t := Vector3(m[9], m[10], m[11])
+	return Transform3D(c * r_t * c.inverse(), c * t)
+
+
+func _transform_max_diff(a: Transform3D, b: Transform3D) -> float:
+	var d := 0.0
+	for pair in [
+		[a.basis.x, b.basis.x],
+		[a.basis.y, b.basis.y],
+		[a.basis.z, b.basis.z],
+		[a.origin, b.origin],
+	]:
+		var va: Vector3 = pair[0]
+		var vb: Vector3 = pair[1]
+		d = maxf(d, absf(va.x - vb.x))
+		d = maxf(d, absf(va.y - vb.y))
+		d = maxf(d, absf(va.z - vb.z))
+	return d
+
+
+func _collect_preorder(node: Node3D, out: Array[Node3D]) -> void:
+	out.append(node)
+	for child in node.get_children():
+		if child is Node3D:
+			_collect_preorder(child as Node3D, out)
+
+
+func test_hierarchy_synthetic() -> void:
+	var ident := PackedFloat32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])
+	# 90 deg around Z in file space + translate (1, 2, 3)
+	var mat_a := PackedFloat32Array([0, 1, 0, -1, 0, 0, 0, 0, 1, 1, 2, 3])
+	# 90 deg around X in file space + translate (4, 5, 6)
+	var mat_b := PackedFloat32Array([1, 0, 0, 0, 0, 1, 0, -1, 0, 4, 5, 6])
+	var root_nodes: Array[Dictionary] = [
+		{"id": 50002, "matrix": ident, "data": PackedByteArray([1, 2, 3, 4])},
+		{"id": 0, "matrix": mat_a, "data": PackedByteArray()},
+		{"id": 0, "matrix": mat_b, "data": PackedByteArray()},
+	]
+	var empty_nodes: Array[Dictionary] = []
+	var bytes := _synthetic_mesh_bytes("Scene Root", false, root_nodes, PackedInt32Array([1, 2]), "t_materials.mob")
+	bytes.append_array(_synthetic_mesh_bytes("ChildFirst,pixels=100", true, empty_nodes, PackedInt32Array(), ""))
+	bytes.append_array(_synthetic_mesh_bytes("ChildSecond", false, empty_nodes, PackedInt32Array(), ""))
+
+	var meshes := MeshDecoder.parse_all(bytes)
+	check_eq(meshes.size(), 3, "3 meshes parsed")
+	if meshes.size() != 3:
+		return
+
+	check_eq(meshes[0]["parent"], -1, "root parent")
+	check_eq(meshes[0]["slot"], -1, "root slot")
+	check_eq(meshes[0]["local"], ident, "root local")
+	check_eq(meshes[0]["child_refs"], PackedInt32Array([1, 2]), "root child_refs")
+	var parsed_nodes: Array[Dictionary] = meshes[0]["nodes"]
+	check_eq(parsed_nodes.size(), 3, "root node count")
+	check_eq(parsed_nodes[0]["id"], 50002, "node 0 id")
+	check_eq(parsed_nodes[0]["data"], PackedByteArray([1, 2, 3, 4]), "node 0 data")
+
+	# Child slots pair with children in REVERSE order: mesh 1 gets slot 2 (mat_b), mesh 2 gets slot 1 (mat_a).
+	check_eq(meshes[1]["parent"], 0, "child 1 parent")
+	check_eq(meshes[1]["slot"], 2, "child 1 slot (reverse pairing)")
+	check_eq(meshes[1]["local"], mat_b, "child 1 local")
+	check_eq(meshes[2]["parent"], 0, "child 2 parent")
+	check_eq(meshes[2]["slot"], 1, "child 2 slot (reverse pairing)")
+	check_eq(meshes[2]["local"], mat_a, "child 2 local")
+
+	var empty_tex: Array[Texture2D] = []
+	var scene := MeshBuilder.build(meshes, empty_tex, empty_tex)
+	check_eq(scene.get_child_count(), 1, "one root mesh node under scene")
+	if scene.get_child_count() == 1:
+		var root_node := scene.get_child(0) as Node3D
+		check(root_node != null and not (root_node is MeshInstance3D), "0-tri root is plain Node3D")
+		if root_node != null:
+			check_eq(root_node.name, &"Scene Root", "root node name")
+			check(_transform_max_diff(root_node.transform, Transform3D.IDENTITY) <= 1e-6, "root transform is identity")
+			check_eq(root_node.get_child_count(), 2, "root node has 2 children")
+			if root_node.get_child_count() == 2:
+				var c1 := root_node.get_child(0) as Node3D
+				var c2 := root_node.get_child(1) as Node3D
+				check(c1 is MeshInstance3D, "child 1 with triangle is MeshInstance3D")
+				check(c2 != null and not (c2 is MeshInstance3D), "child 2 with 0 tris is plain Node3D")
+				check_eq(c1.name, &"ChildFirst", "child 1 name stripped at comma")
+				check_eq(c2.name, &"ChildSecond", "child 2 name")
+				check(_transform_max_diff(c1.transform, _file_to_godot_transform(mat_b)) <= 1e-5,
+						"child 1 transform mismatch: got %s expected %s" % [str(c1.transform), str(_file_to_godot_transform(mat_b))])
+				check(_transform_max_diff(c2.transform, _file_to_godot_transform(mat_a)) <= 1e-5,
+						"child 2 transform mismatch: got %s expected %s" % [str(c2.transform), str(_file_to_godot_transform(mat_a))])
+	scene.free()
+
+
+func test_child_ref_out_of_range_is_rejected() -> void:
+	expected_errors = 1
+	var ident := PackedFloat32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])
+	var nodes: Array[Dictionary] = [{"id": 0, "matrix": ident, "data": PackedByteArray()}]
+	var bytes := _synthetic_mesh_bytes("Scene Root", false, nodes, PackedInt32Array([1]), "t_materials.mob")
+	check(MeshDecoder.parse_all(bytes).is_empty(), "out-of-range child_ref must fail")
+
+
+func test_orphan_mesh_outside_hierarchy_is_rejected() -> void:
+	expected_errors = 1
+	var empty_nodes: Array[Dictionary] = []
+	var bytes := _synthetic_mesh_bytes("Scene Root", false, empty_nodes, PackedInt32Array(), "t_materials.mob")
+	bytes.append_array(_synthetic_mesh_bytes("Orphan", false, empty_nodes, PackedInt32Array(), ""))
+	check(MeshDecoder.parse_all(bytes).is_empty(), "mesh outside hierarchy must fail")
 
 
 func test_all_meshes_match_manifest() -> void:
@@ -211,6 +418,19 @@ func test_all_meshes_match_manifest() -> void:
 		check_eq(m["flags"], int(row["flags"]), label + ": flags")
 		check_eq(m["library"], String(row["library"]), label + ": library")
 		check_eq(m["end"], int(row["end"]), label + ": end")
+		check_eq(m["parent"], int(row["parent"]), label + ": parent")
+		check_eq(m["slot"], int(row["slot"]), label + ": slot")
+		var local_mat: PackedFloat32Array = m["local"]
+		var row_local: Array = row["local"]
+		check_eq(local_mat.size(), 12, label + ": local size")
+		check_eq(row_local.size(), 12, label + ": manifest local size")
+		if local_mat.size() == 12 and row_local.size() == 12:
+			for k in 12:
+				check(absf(local_mat[k] - float(row_local[k])) <= 1e-6,
+						"%s: local[%d] diff %s vs %s" % [label, k, str(local_mat[k]), str(row_local[k])])
+		var mesh_base := 0 if idx == 0 else int(meshes[idx - 1]["end"])
+		check_eq((m["child_refs"] as PackedInt32Array).size(), file_bytes.decode_u32(mesh_base + 0xB0),
+				label + ": child_refs.size")
 		check_eq((m["uvs"] as PackedVector2Array).size(), int(row["nuv"]), label + ": nuv")
 		check_eq((m["lightmaps"] as Array).size(), int(row["lightmaps"]), label + ": lightmaps")
 		var secs: Dictionary = m["sections"]
@@ -222,6 +442,20 @@ func test_all_meshes_match_manifest() -> void:
 		check_eq(_md5(pos_arr.to_byte_array()), String(row["positions_md5"]), label + ": positions.to_byte_array() md5")
 
 	check_eq(parsed_files.size(), 306, "number of .mesh files parsed")
+	for rel: String in parsed_files:
+		var meshes: Array[Dictionary] = parsed_files[rel]
+		var counts := PackedInt32Array()
+		counts.resize(meshes.size())
+		for m in meshes:
+			var p: int = m["parent"]
+			if p >= 0:
+				counts[p] += 1
+		for i in meshes.size():
+			var ref_count := (meshes[i]["child_refs"] as PackedInt32Array).size()
+			if rel.to_lower() == "data/objects/wind/wind.mesh" and i == 0:
+				check_eq(ref_count, 2, "Wind.mesh[0] lists 2 child_refs")
+			else:
+				check_eq(ref_count, counts[i], "%s[%d]: child_refs.size matches child count" % [rel, i])
 	print("MeshDecoder parsed %d files (%d meshes) in %d ms" % [parsed_files.size(), rows.size(), parse_usec / 1000])
 
 
@@ -344,7 +578,7 @@ func test_build_art_large_exterior() -> void:
 
 	var tmp_dir := TestCase.tmp_dir()
 	DirAccess.make_dir_recursive_absolute(tmp_dir)
-	var glb_path := tmp_dir.path_join("art_large_exterior.glb")
+	var glb_path := tmp_dir.path_join("art_large_exterior_%d.glb" % OS.get_process_id())
 	var save_err := MeshBuilder.save_glb(scene, glb_path)
 	check_eq(save_err, OK, "save_glb succeeded")
 	if save_err == OK:
@@ -361,3 +595,63 @@ func test_build_art_large_exterior() -> void:
 	if FileAccess.file_exists(glb_path):
 		DirAccess.remove_absolute(glb_path)
 	scene.free()
+
+
+## Computes a Node3D's world transform relative to scene_root by walking its parent chain.
+## (run.gd runs inside SceneTree._initialize() before root enters the tree, so Node3D.global_transform
+## cannot be called directly without triggering !is_inside_tree().)
+func _node_global_transform(node: Node3D, scene_root: Node) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != scene_root:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
+
+
+func test_hierarchy_global_transforms() -> void:
+	var data_root := TestCase.st_data()
+	if data_root == "":
+		skip("ST_DATA is not set")
+		return
+	var test_files := [
+		"Data/Buildings/Entertainment/GoCart/Gocart_Exterior.MESH",
+		"Data/Buildings/Decorative/Trees/Oak_Green/Green_Large.MESH",
+		"Data/People/EMPLOYEES/Janitor/Janitor.MESH",
+	]
+	var empty_tex: Array[Texture2D] = []
+	for rel: String in test_files:
+		var mesh_path := data_root.path_join(rel)
+		var meshes := MeshDecoder.parse_all(FileAccess.get_file_as_bytes(mesh_path))
+		check(not meshes.is_empty(), "%s parsed" % rel)
+		if meshes.is_empty():
+			continue
+
+		var world: Array[PackedFloat32Array] = []
+		world.resize(meshes.size())
+		for i in meshes.size():
+			var local_mat: PackedFloat32Array = meshes[i]["local"]
+			var p: int = meshes[i]["parent"]
+			world[i] = local_mat if p < 0 else _compose_file_matrix(local_mat, world[p])
+
+		var scene := MeshBuilder.build(meshes, empty_tex, empty_tex)
+		var nodes: Array[Node3D] = []
+		check_eq(scene.get_child_count(), 1, "%s: scene has 1 root mesh node" % rel)
+		if scene.get_child_count() == 1 and scene.get_child(0) is Node3D:
+			_collect_preorder(scene.get_child(0) as Node3D, nodes)
+		check_eq(nodes.size(), meshes.size(), "%s: built node count" % rel)
+		if nodes.size() == meshes.size():
+			for i in meshes.size():
+				var p: int = meshes[i]["parent"]
+				var expected_parent: Node = scene if p < 0 else nodes[p]
+				check_eq(nodes[i].get_parent(), expected_parent, "%s[%d]: parent node" % [rel, i])
+				var expect_mi := (meshes[i]["ntri"] as int) > 0
+				check_eq(nodes[i] is MeshInstance3D, expect_mi, "%s[%d]: node class" % [rel, i])
+				var actual_xf := _node_global_transform(nodes[i], scene)
+				var expected_xf := _file_to_godot_transform(world[i])
+				var diff := _transform_max_diff(actual_xf, expected_xf)
+				check(diff <= 1e-4, "%s[%d]: global_transform diff %.6f (got %s, expected %s)" % [
+					rel, i, diff, str(actual_xf), str(expected_xf)
+				])
+		scene.free()

@@ -3,8 +3,30 @@ class_name MeshBuilder
 ## and exports scenes to .glb via GLTFDocument.
 
 
+const _TO_GODOT_BASIS := Basis(
+	Vector3(1.0, 0.0, 0.0),
+	Vector3(0.0, 0.0, -1.0),
+	Vector3(0.0, 1.0, 0.0),
+)
+const _FROM_GODOT_BASIS := Basis(
+	Vector3(1.0, 0.0, 0.0),
+	Vector3(0.0, 0.0, 1.0),
+	Vector3(0.0, -1.0, 0.0),
+)
+
+
 static func _to_godot(v: Vector3) -> Vector3:
 	return Vector3(v.x, v.z, -v.y)
+
+
+static func _local_to_transform(local: PackedFloat32Array) -> Transform3D:
+	var r_t := Basis(
+		Vector3(local[0], local[1], local[2]),
+		Vector3(local[3], local[4], local[5]),
+		Vector3(local[6], local[7], local[8]),
+	)
+	var t := Vector3(local[9], local[10], local[11])
+	return Transform3D(_TO_GODOT_BASIS * r_t * _FROM_GODOT_BASIS, _TO_GODOT_BASIS * t)
 
 
 static func _texture_has_alpha(tex: Texture2D, cache: Dictionary) -> bool:
@@ -170,17 +192,18 @@ static func _build_array_mesh(m: Dictionary, textures: Array[Texture2D],
 	return array_mesh
 
 
-## Builds a Node3D with one MeshInstance3D child per mesh that has ntri > 0 (frame 0 only).
+## Builds a nested Node3D hierarchy from decoded meshes (frame 0 only).
+## Every mesh gets one node: MeshInstance3D when ntri > 0, Node3D otherwise.
 static func build(meshes: Array[Dictionary], textures: Array[Texture2D],
 		lightmaps: Array[Texture2D]) -> Node3D:
 	var root := Node3D.new()
+	var built: Array[Node3D] = []
+	built.resize(meshes.size())
 	var used_names := {}
 	var mat_cache := {}
 	var alpha_cache := {}
 	for i in meshes.size():
 		var m := meshes[i]
-		if (m["ntri"] as int) <= 0:
-			continue
 		var raw_name: String = m["name"]
 		var comma := raw_name.find(",")
 		var base_name := raw_name.substr(0, comma) if comma >= 0 else raw_name
@@ -189,10 +212,20 @@ static func build(meshes: Array[Dictionary], textures: Array[Texture2D],
 			node_name = "%s_%d" % [base_name, i]
 		used_names[node_name] = true
 
-		var mi := MeshInstance3D.new()
-		mi.name = node_name
-		mi.mesh = _build_array_mesh(m, textures, lightmaps, mat_cache, alpha_cache)
-		root.add_child(mi)
+		var node: Node3D
+		if (m["ntri"] as int) > 0:
+			var mi := MeshInstance3D.new()
+			mi.mesh = _build_array_mesh(m, textures, lightmaps, mat_cache, alpha_cache)
+			node = mi
+		else:
+			node = Node3D.new()
+		node.name = node_name
+		node.transform = _local_to_transform(m["local"])
+		built[i] = node
+
+		var parent_idx: int = m["parent"]
+		var parent_node: Node3D = root if parent_idx < 0 else built[parent_idx]
+		parent_node.add_child(node)
 	return root
 
 
