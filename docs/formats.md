@@ -123,8 +123,6 @@ parts (names such as `stuff_LOD1,pixels=300`, `JOINT_WHEEL`), which use the firs
 
 Flag `0x4000` (another sub-object) never occurs on the disc.
 
-`MULTITEXTURE_FLAG` (scene node 50001) is not terrain blending: it lists the frames of the animated flag texture (`AFlag01`…, materials 32 and 39–47 on Farmland).
-
 ### Hierarchy and scene nodes
 
 Verified on all 306 files, and visually: buildings rebuilt this way match the original's build-menu
@@ -149,11 +147,31 @@ Scene node types (the u32 id; the matrix is the node's placement in its mesh's s
 | 0, 0 B | — | sound attach point (matches the `.sndt` `m_AttachPosition`) |
 | 50002 | 16 B | the mesh's unique id (GUID) |
 | 50000 | `key=value` text | gameplay point, e.g. `actionpoint.inifile=…`, `gridentrance` |
-| 50003 | text with a name | footprint and `unwalkable` areas |
-| 62 | 119 B, `particlesystem` + `.psys` path | particle emitter |
+| 50003 | 6 × f32 (min xyz, max xyz) + name | box area in the node's space, add the matrix translation: `footprint`, `unwalkable`, `camerabounds` (the ~200 m school lot of each map) |
+| 62 | u32 1000, u32 1, u32, subtype text at byte 12 | attachment; subtype `particlesystem` (+ `.psys` path) or `sound` (below) |
 | 63 | name + clip table | animation clips: name, frame range, 30 fps |
-| 1020 | `….mesh.attach=xrefnode,…` | reference to another mesh (terrain) |
-| 10000, 107, 1013, 1014, 1019, 50001 | — | not decoded (50001 contains `MULTITEXTURE_…`) |
+| 1020 | u32 0x10, 0, 0x10, *len*; `<file>.mesh\0attach=xrefnode,<name>\n\n\0` | instance of another mesh in the same folder, placed by the node matrix (palms, wave crests, the Hollywood sign) |
+| 107 | u32 1, f32 0.53, f32 1, f32 1000 | sun (direction in the matrix); used for baking, the lightmaps hold its light |
+| 10000 | 120 B | light: colour (f32 ×3), matrix copy, range, bounds; the one with ±100000 bounds is an ambient term. Baking only |
+| 1013, 1014, 1019 | — | not decoded |
+| 50001 | `MULTITEXTURE_FLAG` + u32 *n* + material list | not terrain blending: the frames of the animated flag texture (`AFlag01`…; Farmland materials 32, 39–47) |
+
+Sound payload (type 62, subtype `sound`), offsets from the payload start; string offsets count from byte 18:
+
+| Offset | Meaning |
+|---|---|
+| 18 | u32 1001, then constants |
+| 54, 58 | f32 max and min distance; 0, 0 = not positional (heard everywhere) |
+| 62, 66 | f32 360, 360: cone angles |
+| 80 | u32 *n* entries |
+| 84 | u8 mode: 0 loop the first entry, 1 play entries at random |
+| 85 | f32 sum of the weights |
+| 89 + 12k | entry: u32 string offset, f32 weight, f32 mean delay in seconds (birds 25–45, chickens 30/45, city 25) |
+| after the entries | NUL-terminated WAV paths (`data\sounds\general\…`) |
+
+Interpreted from the 5 terrain sound nodes; the delay meaning is inferred from the values.
+
+The 3 wave-crest meshes are static and carry an `Idle` clip of 11.1 s; how the original moves them is not known.
 
 ## UI containers `Data/UI/**/*.bin` — images and widget placements verified, `tools/bin2png.py`
 
