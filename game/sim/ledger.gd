@@ -36,8 +36,13 @@ func earn(amount: int, kind: String, note: String = "") -> void:
 
 ## What selling returns, as measured in the original: half the cost (BuildingSalesScalar), times
 ## the condition left after decaying DecayRate per game second, rounded down to $10.
+## Condition at which wear stops: the original's Portable Math settles at $240 of $750 from Day 14,
+## the same day its class stops learning.
+const WORN_OUT := 1.0 / 3.0  # a third: the last of the Clean, Dirty and Filthy states
+
+
 static func sale_value(cost: int, decay_rate: float, age_seconds: float, sales_scalar: float = 0.5) -> int:
-	var condition := clampf(1.0 - decay_rate * age_seconds, 0.0, 1.0)
+	var condition := clampf(1.0 - decay_rate * age_seconds, WORN_OUT, 1.0)
 	var raw := float(cost) * sales_scalar * condition
 	# A hair below a round number must still drop a step: the original shows $390 right after building an $800 item.
 	return int(floor((raw - 1e-6) / 10.0)) * 10 if raw > 0.0 else 0

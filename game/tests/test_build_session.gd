@@ -10,7 +10,7 @@ func test_sale_value_matches_the_original() -> void:
 	for t in [60.0, 90.0]:
 		check_eq(Ledger.sale_value(800, 0.0005, t), 380, "value at %d s" % t)
 	check_eq(Ledger.sale_value(800, 0.0005, 120.0), 370, "value at 120 s")
-	check_eq(Ledger.sale_value(800, 0.0005, 1e9), 0, "fully decayed")
+	check_eq(Ledger.sale_value(800, 0.0005, 1e9), 130, "worn out: a third of the full $400")
 
 
 func test_ledger() -> void:
@@ -69,3 +69,10 @@ func test_oracle_sequence() -> void:
 	check(s.check(s.catalog.get_def("Art_Large"), Vector2i(10, 120), 0) == "money", "Art_Large ($16,000) is unaffordable")
 	s.free()
 	world.free()
+
+
+func test_wear_stops_at_worn_out() -> void:
+	# The original's Portable Math ($1,500): $740 on Day 1, $30-40 less a day, then $240 from Day 14 on.
+	check_eq(Ledger.sale_value(1500, 0.0005, 20.0), 740, "a fresh classroom")
+	check_eq(Ledger.sale_value(1500, 0.0005, 1320.0), 250, "Day 13")
+	check_eq(Ledger.sale_value(1500, 0.0005, 4500.0), 240, "worn out: the value stops falling")

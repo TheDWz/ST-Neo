@@ -94,15 +94,16 @@ func classrooms() -> Array[int]:
 	var out: Array[int] = []
 	for id: int in session.placed_ids():
 		var def := session.def_of(id)
-		if def.group == "academic" and seats(def) > 0 and condition(id) > 0.0:
+		if def.group == "academic" and seats(def) > 0 and condition(id) > Ledger.WORN_OUT:
 			out.append(id)
 	return out
 
 
-## A building's condition, 1 when new and 0 when worn out.
-# shortcut: linear wear at the INI DecayRate with no repairs; janitors and maintenance come later.
+## A building's condition: 1 when new, wearing at its DecayRate down to Ledger.WORN_OUT, where it
+## stops working.
+# shortcut: no repairs yet; the original's maintenance staff presumably restore it.
 func condition(id: int) -> float:
-	return clampf(1.0 - session.def_of(id).decay * session.age_of(id), 0.0, 1.0)
+	return clampf(1.0 - session.def_of(id).decay * session.age_of(id), Ledger.WORN_OUT, 1.0)
 
 
 ## Student seats (LEARN action points) in a building's interior.

@@ -156,7 +156,10 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
   - Happiness falls ≈ 2 a day with the teacher and ≈ 18.7 a day without, so unmet needs (no food or
     restroom on the lot) drain ≈ 0.14 per second. Not separated further.
   - Per-student noise of up to ±20 a day (a student who skips class): tests need tolerances.
-- **Teaching stops around Day 19** with no maintenance staff: from then on, students only decay, drop out
-  within 3 days, and new ones arrive to replace them. The likely cause is the classroom wearing out
-  (`DecayRate` 0.0005/s = 20 days), not yet confirmed on its condition bar.
+- **Wear:** a building's resale value falls at its `DecayRate` (Portable Math: $740 on Day 1, $30–40 a
+  day) until it reaches a third of new ($240 of $750) on Day 14, then stays there; the condition bar
+  bottoms out at the same time. From then on the classroom teaches nothing: students only decay, drop out
+  within days and are replaced. Measured with no maintenance staff; repairs are untested.
+- **Churn from athletics:** with no gym, athletics runs out first, so students start dropping out from
+  about Day 6 and new ones arrive the next morning to refill the seats.
 - **Days with no students** pay no income but still charge salaries and running costs.
