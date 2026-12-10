@@ -407,6 +407,10 @@ func test_certain_fire_burns_every_building() -> void:
 			session.place(session.catalog.by_unique_name("Port_o_potty"), mid + Vector2i(20, 0), 0),
 			session.place(session.catalog.by_unique_name("SodaMachineA"), mid + Vector2i(-20, 0), 0)]
 	check(not 0 in ids, "three buildings placed")
+	sim.events.fire_chance_per_day = 0.1
+	check_eq(sim.events.fire_chance(ids[0]), 0.1, "a sound building has the base chance")
+	sim.damage(ids[0], 1.0 - Ledger.WORN_OUT)
+	check(absf(sim.events.fire_chance(ids[0]) - 0.6) < 1e-6, "a worn-out building is six times as likely")
 	sim.events.fire_chance_per_day = 1.0
 	session.clock.advance(100.0)
 	check_eq(sim.events.burning.size(), ids.size(), "every building caught fire at the first day end")

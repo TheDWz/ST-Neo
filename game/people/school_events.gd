@@ -8,9 +8,10 @@ signal ended(kind: String)
 signal fire_started(id: int)
 
 const KINDS := ["tornado", "earthquake", "hurricane"]
-# shortcut: one fire seen in about 130 building-days of the original; what triggers its fires is
-# unknown, so every placed building rolls independently once a day. Refit when more runs are in.
-const FIRE_CHANCE_PER_DAY := 0.008
+## Fires per building per day. Measured over a 100-day run: worn-out buildings (at the 0.33 floor)
+## burned about 4% a day (16 in ~380 building-days); above the floor, 2 fires in ~300 building-days.
+const FIRE_CHANCE_PER_DAY := 0.007
+const WORN_FIRE_FACTOR := 6.0
 ## Seconds an earthquake or hurricane lasts. Measured: one earthquake took 0.44 off a classroom, which
 ## is EarthquakeDamage 0.022 per second for 20 s. The hurricane is assumed to match.
 const DURATION := 20.0
@@ -58,8 +59,14 @@ func _on_day_ended(_day: int) -> void:
 		_sim.session.remove(id, false)
 	burning.clear()
 	for id: int in _sim.session.placed_ids():
-		if _sim.rng.randf() < fire_chance_per_day:
+		if _sim.rng.randf() < fire_chance(id):
 			start_fire(id)
+
+
+## Today's chance that building `id` catches fire: much higher once it is worn out.
+func fire_chance(id: int) -> float:
+	var worn := _sim.condition(id) <= Ledger.WORN_OUT + 0.001
+	return minf(1.0, fire_chance_per_day * (WORN_FIRE_FACTOR if worn else 1.0))
 
 
 ## Starts a disaster now. False for an unknown kind or while another is under way.

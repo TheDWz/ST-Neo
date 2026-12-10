@@ -142,3 +142,21 @@ ticker messages ("TORNADO!!!").
   edge (beside the road by the school, by the barn, over the fields), was gone within about 16 s and hit
   nothing; morale dipped 1–5 points. A direct hit was never seen, so its damage (TornadoDamage 3.7) is
   unmeasured.
+- **Long run** (subagent, Days 14–117: two Portable Maths, Classic Cafe, Generic Gym, Small Nurses
+  Office, Small Janitors Office, candy and soda machines, Portable Detention; two teachers, a cook, a
+  coach, a janitor; no maintenance):
+  - **Fires come mostly from worn-out buildings.** Every one of the 16 buildings lost had sat at the
+    0.33 floor, then read 0.0 after a "Fire!!" and was gone 1–3 days later. About 4% of floor
+    building-days caught fire; none in 146 building-days above it (two fires above the floor in earlier
+    runs, ~300 building-days). Modelled as 0.007 a day, six times that at the floor.
+  - **Unlocks:** the Classic Cafe is locked until candy machines A and B, soda machines A and B and a
+    Portable Detention are built; the ticker announces each unlock ("Unlocked New Building: …"). (M7.)
+  - **The Nurses Office needs no staff** ("No Staff Required"); capacity 7.
+  - **Detention:** after one was built, many students' obedience jumped to about 100 in a single day.
+  - **Food poisoning:** "Food poisoning in the cafeteria!" on Days 28–30; no visible change in the
+    four stats, so the illness lives elsewhere in the save.
+  - **Leaving reasons** on the ticker: Unhappy, Low academics, Low athletics, No bathroom, Expelled.
+  - **Advice messages:** good/boring/stupid/too-strict teachers, a new teacher is required, not enough
+    entertainment or bathrooms, needs a landscaper, needs maintenance; "A new newspaper has been
+    released" every 3 days; "Science Fair Available", "School Dance Available".
+  - Salaries are charged daily (−$3.9k a day with five staff and no students).
