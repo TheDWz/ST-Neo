@@ -148,6 +148,7 @@ func _load_level_at(index: int) -> bool:
 	var aabb := _world.camera_bounds()
 	_camera.bounds = aabb
 	_camera.focus(_world.start_point())
+	_camera.face(_world.start_direction())
 	_world.sync_sky()
 
 	var desc := String(lvl["description"])

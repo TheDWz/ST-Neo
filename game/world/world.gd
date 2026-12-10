@@ -144,6 +144,13 @@ func start_point() -> Vector3:
 	return camera_bounds().get_center()
 
 
+## The way the school faces on spawn: from the gate (start_point) toward the middle of the lot
+## (camera_bounds), i.e. north on screen with the entrance south.
+func start_direction() -> Vector3:
+	var d := camera_bounds().get_center() - start_point()
+	return Vector3(d.x, 0.0, d.z)
+
+
 ## Populates scenario attachments (xrefs, particles, ambient sounds) and reads camera bounds
 ## from each terrain .glb's .nodes.json sidecar.
 func add_attachments() -> void:

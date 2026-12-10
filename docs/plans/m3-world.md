@@ -138,3 +138,9 @@ What the disc holds (surveyed):
 - **E**: `game/tools/compare_world.gd` makes the sheet. Farmland zoomed in matches the Day 0
   tutorial screenshot.
 - **M3 done**: 70 passed without data, 91 with; the comparison sheet matches. See ROADMAP.md.
+- **Spawn view** (user feedback plus a gameplay video of the original, Farmland Instant Action at about 1:44):
+  the camera looks straight at the school entrance (from the `spawn` point toward the middle of the
+  lot, snapped to 45°: yaw 315 on Farmland and City, 0 on Beach). The tilt is 35° (the lot fences
+  slope 0.573 on screen) and the starting FOV is 0.018 (the gate courtyard spans ~30% of the
+  screen). Our render matches the video frame's framing. Not done: the original flies the camera in
+  from that view to the lot, and it places a sign reading "SCHOOL IS COOL! HOMWORK IS FUN!" by the road.

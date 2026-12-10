@@ -3,19 +3,18 @@ extends Camera3D
 ## Near-isometric narrow-FOV game camera with stepped 90-degree rotation,
 ## FOV zoom, and yaw-relative panning clamped to world bounds.
 
-# Spawn view: isometric with the school gate at the bottom of the screen and the lot behind it
-# (Farmland's and City's gates sit at the lot corner nearest the camera at this yaw).
+# Used until face() turns the camera toward a map's school entrance.
 const _DEFAULT_YAW_DEG := 315.0
 const _MIN_GODOT_FOV_DEG := 1.0
 const _MAX_GODOT_FOV_DEG := 179.0
 
-@export var pitch_deg := 30.0  # tutorial screenshots: ground axes slope ~0.52 at a diagonal yaw, sin(30°) = 0.5
+@export var pitch_deg := 35.0  # gameplay video of Farmland's spawn view: the lot fences slope 0.573 = sin(35°)
 @export var distance := 2500.0  # estimate: at max zoom (0.09) about the 200 m school lot fills the view
 @export var fov_to_degrees_scale := 57.2958
 @export var min_fov := 0.009
-## Zoom on spawn, in scenario FOV units: "zoomed in a bit on the front of the school". Estimated from
-## the dirt grain of the tutorial's Day 0 screenshot (about 5 steps in from Farmland's 0.09).
-@export var start_fov := 0.04
+## Zoom on spawn, in scenario FOV units. Matched to a gameplay video of Farmland's spawn view:
+## the gate house courtyard spans about 30% of a 1280x720 screen.
+@export var start_fov := 0.018
 @export var max_fov := 0.09
 @export var zoom_step := 1.18
 @export var pan_speed := 0.9
@@ -187,6 +186,18 @@ func _rotate_by(delta_deg: float) -> void:
 	_yaw_tween.set_ease(Tween.EASE_OUT)
 	_yaw_tween.tween_method(_set_yaw_deg, yaw_deg, _target_yaw_deg, rotate_duration)
 	_yaw_tween.tween_callback(_on_rotation_finished)
+
+
+## Turns the camera at once to look horizontally along [param direction], snapped to 45 degrees.
+## Further rotations keep their 90-degree steps from there.
+func face(direction: Vector3) -> void:
+	if Vector2(direction.x, direction.z).length() < 1e-4:
+		return
+	finish_rotation()
+	var deg := rad_to_deg(atan2(-direction.x, -direction.z))  # forward is (-sin yaw, -cos yaw)
+	yaw_deg = fposmod(snappedf(deg, 45.0), 360.0)
+	_target_yaw_deg = yaw_deg
+	_update_transform()
 
 
 func _set_yaw_deg(value: float) -> void:
