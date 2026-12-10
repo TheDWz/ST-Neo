@@ -1,0 +1,208 @@
+class_name UiBin
+## Decodes a School Tycoon UI image container (Data/UI/**/*.bin and Data/main.bin).
+## Layout: docs/formats.md, "UI containers"; reference: tools/bin2png.py entries() and image().
+
+
+static var _unsupported: String = ""
+
+
+static func _fail(reason: String) -> Dictionary:
+	push_error("UiBin: " + reason)
+	return {}
+
+
+static func _fail_image(reason: String) -> Image:
+	push_error("UiBin: " + reason)
+	return null
+
+
+static func _u16(bytes: PackedByteArray, offset: int) -> int:
+	return bytes[offset] | (bytes[offset + 1] << 8)
+
+
+static func _u32(bytes: PackedByteArray, offset: int) -> int:
+	return bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24)
+
+
+## The reason the last decode() returned an unsupported variant, or "" otherwise.
+static func last_unsupported() -> String:
+	return _unsupported
+
+
+## Returns {"name": String, "images": [{"name": String, "blob": PackedByteArray}, ...]},
+## or {} after push_error(). The widget records after the images are skipped.
+static func entries(bytes: PackedByteArray) -> Dictionary:
+	if bytes.size() < 0x58:
+		return _fail("file too short for the header")
+	var version := _u32(bytes, 0)
+	if version != 0 and version != 100:
+		return _fail("unknown .bin version %d" % version)
+	var nimg := _u32(bytes, 0x50)
+	var nrec := _u32(bytes, 0x54)
+	var table := 0x58 + 4 * nrec
+	if table + 4 * nimg > bytes.size():
+		return _fail("image table")
+	var name_end := -1
+	for i in range(0xC, bytes.size()):
+		if bytes[i] == 0:
+			name_end = i
+			break
+	if name_end < 0:
+		return _fail("unterminated container name")
+	var images: Array[Dictionary] = []
+	for i in nimg:
+		var o := _u32(bytes, table + 4 * i)
+		if o < table + 4 * nimg or o + 70 > bytes.size():
+			return _fail("image table")
+		var size := _u32(bytes, o + 66)
+		if o + 64 + size > bytes.size():
+			return _fail("image past end of file")
+		var image_end := -1
+		for j in range(o, bytes.size()):
+			if bytes[j] == 0:
+				image_end = j
+				break
+		if image_end < 0:
+			return _fail("unterminated image name")
+		images.append({
+			"name": bytes.slice(o, image_end).get_string_from_ascii(),
+			"blob": bytes.slice(o + 64, o + 64 + size),
+		})
+	return {
+		"name": bytes.slice(0xC, name_end).get_string_from_ascii(),
+		"images": images,
+	}
+
+
+## Decodes one image blob to RGBA8, or null. Unsupported variants set last_unsupported()
+## and do not report an error; broken images report one.
+static func decode(blob: PackedByteArray) -> Image:
+	_unsupported = ""
+	if blob.size() < 2 or blob[0] != 0x43 or blob[1] != 0x44:
+		return _fail_image("image magic")
+	if blob.size() < 12:
+		return _fail_image("image header")
+	var size := _u32(blob, 2)
+	var w := _u16(blob, 6)
+	var h := _u16(blob, 8)
+	var rle := blob[10]
+	var npal := blob[11]
+	if size != blob.size() or (rle != 0 and rle != 1):
+		return _fail_image("image header")
+	var data := 33 + 2 * npal
+	if data > size:
+		return _fail_image("image header")
+	# Expand the RGB555 palette once to RGBA quadruples (opaque alpha; opcode 02 overrides it).
+	var palette := PackedByteArray()
+	palette.resize(npal * 4)
+	var p := 33
+	for i in npal:
+		var c := _u16(blob, p)
+		p += 2
+		@warning_ignore("integer_division")
+		var r := ((c >> 10) & 31) * 255 / 31
+		@warning_ignore("integer_division")
+		var g := ((c >> 5) & 31) * 255 / 31
+		@warning_ignore("integer_division")
+		var b := (c & 31) * 255 / 31
+		var e := i * 4
+		palette[e] = r
+		palette[e + 1] = g
+		palette[e + 2] = b
+		palette[e + 3] = 0xFF
+	var out := PackedByteArray()
+	out.resize(4 * w * h)
+	if rle == 0:
+		if size != data + w * h:
+			return _fail_image("unpacked image size")
+		var pos := data
+		var o := 0
+		for i in w * h:
+			var e := blob[pos] * 4
+			out[o] = palette[e]
+			out[o + 1] = palette[e + 1]
+			out[o + 2] = palette[e + 2]
+			out[o + 3] = palette[e + 3]
+			pos += 1
+			o += 4
+		return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, out)
+	if h == 0 or data + 4 * h > size:
+		return _fail_image("image row table")
+	if _u32(blob, data) != data + 4 * h:
+		_unsupported = "compressed animation frame"
+		return null
+	for y in h:
+		var q := _u32(blob, data + 4 * y)
+		var end := size
+		if y + 1 < h:
+			end = _u32(blob, data + 4 * (y + 1))
+		var x := y * w
+		var check_x := (y + 1) * w
+		while true:
+			if q >= end:
+				return _fail_image("row %d has no terminator" % y)
+			var op := blob[q]
+			q += 1
+			if op == 0:
+				break
+			elif op == 1:
+				if q + 2 > size:
+					return _fail_image("row %d is truncated" % y)
+				x += _u16(blob, q)
+				q += 2
+			elif op == 2:
+				if q + 2 > size:
+					return _fail_image("row %d is truncated" % y)
+				var n := _u16(blob, q)
+				if q + 2 + 2 * n > size:
+					return _fail_image("row %d is truncated" % y)
+				var o := 4 * x
+				var rp := q + 2
+				for i in n:
+					var e := blob[rp] * 4
+					@warning_ignore("integer_division")
+					var a := blob[rp + 1] * 255 / 31
+					out[o] = palette[e]
+					out[o + 1] = palette[e + 1]
+					out[o + 2] = palette[e + 2]
+					out[o + 3] = a
+					o += 4
+					rp += 2
+				x += n
+				q += 2 + 2 * n
+			elif op >= 0xC0:
+				var n := op - 0xC0
+				if q + n > size:
+					return _fail_image("row %d is truncated" % y)
+				var o := 4 * x
+				for i in n:
+					var e := blob[q + i] * 4
+					out[o] = palette[e]
+					out[o + 1] = palette[e + 1]
+					out[o + 2] = palette[e + 2]
+					out[o + 3] = palette[e + 3]
+					o += 4
+				x += n
+				q += n
+			elif op >= 0x80:
+				var n := op - 0x80
+				if q >= size:
+					return _fail_image("row %d is truncated" % y)
+				var e := blob[q] * 4
+				var o := 4 * x
+				for i in n:
+					out[o] = palette[e]
+					out[o + 1] = palette[e + 1]
+					out[o + 2] = palette[e + 2]
+					out[o + 3] = palette[e + 3]
+					o += 4
+				x += n
+				q += 1
+			else:
+				_unsupported = "row opcode 0x%x" % op
+				return null
+			if x > check_x:
+				return _fail_image("row %d overflows" % y)
+		if q != end:
+			return _fail_image("row %d length" % y)
+	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, out)
