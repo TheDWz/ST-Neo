@@ -43,6 +43,7 @@ var _sky_root: Node3D = null
 var _environment_node: WorldEnvironment = null
 var _sun: DirectionalLight3D = null
 var _has_camera_bounds := false
+var _start_point = null  # Vector3 of the map's "spawn" point (the school gate), or null
 var _camera_bounds := AABB()
 
 
@@ -98,6 +99,7 @@ func clear_scenario() -> void:
 	_import_dir = ""
 	_has_camera_bounds = false
 	_camera_bounds = AABB()
+	_start_point = null
 	for node in [_terrain_root, _attachments_root, _sky_root, _environment_node, _sun]:
 		if node != null:
 			if node.get_parent() != null:
@@ -134,6 +136,14 @@ func camera_bounds() -> AABB:
 	return terrain_aabb()
 
 
+## Where the camera starts: the map's "spawn" point, where students arrive at the school gate.
+## Falls back to the centre of camera_bounds().
+func start_point() -> Vector3:
+	if _start_point != null:
+		return _start_point
+	return camera_bounds().get_center()
+
+
 ## Populates scenario attachments (xrefs, particles, ambient sounds) and reads camera bounds
 ## from each terrain .glb's .nodes.json sidecar.
 func add_attachments() -> void:
@@ -144,6 +154,7 @@ func add_attachments() -> void:
 		_attachments_root = null
 	_has_camera_bounds = false
 	_camera_bounds = AABB()
+	_start_point = null
 	if _settings.is_empty():
 		return
 
@@ -180,6 +191,9 @@ func add_attachments() -> void:
 				"area":
 					if String(entry.get("name", "")).to_lower() == "camerabounds":
 						_set_camera_bounds(entry, world_mat)
+				"point":
+					if String(entry.get("text", "")).to_lower() == "spawn":
+						_start_point = MeshBuilder.local_to_transform(world_mat).origin
 
 	for key in glb_cache:
 		var tmpl: Variant = glb_cache[key]

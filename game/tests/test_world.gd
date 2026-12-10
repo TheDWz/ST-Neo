@@ -363,7 +363,7 @@ func test_world_attachments_synthetic() -> void:
 		check(cb.position.distance_to(Vector3(-20.0, 3.0, -60.0)) < 1e-4, "camera_bounds position: %s" % str(cb.position))
 		check(cb.size.distance_to(Vector3(60.0, 4.0, 80.0)) < 1e-4, "camera_bounds size: %s" % str(cb.size))
 		check_eq(cam.bounds, cb, "WorldView uses camera_bounds()")
-		check(cam.target.distance_to(cb.get_center()) < 1e-3, "WorldView centers camera on camera_bounds()")
+		check(cam.target.distance_to(cb.get_center()) < 1e-3, "without a spawn point the camera starts at the camera_bounds() centre")
 		view.free()
 
 	ImportJob.remove_dir_recursive(dir)
@@ -435,6 +435,10 @@ func test_imported_scenarios() -> void:
 		check(cb.position.x >= aabb.position.x and cb.end.x <= aabb.end.x
 				and cb.position.z >= aabb.position.z and cb.end.z <= aabb.end.z,
 				"%s camera_bounds lies inside terrain_aabb horizontally (cb=%s terrain=%s)" % [unique_name, str(cb), str(aabb)])
+		var start := world.start_point()
+		check(start.distance_to(cb.get_center()) > 1.0, "%s starts at its spawn point, not the bounds centre" % unique_name)
+		check(start.x >= cb.position.x - 1.0 and start.x <= cb.end.x + 1.0 and start.z >= cb.position.z - 1.0
+				and start.z <= cb.end.z + 1.0, "%s spawn point %s lies inside camera_bounds" % [unique_name, str(start)])
 
 		var att := world.get_node_or_null("Attachments")
 		check(att != null, "%s has Attachments node" % unique_name)

@@ -47,7 +47,8 @@ Met: the viewer's **World** tab (`game/world/`, `game/scenes/world/`) loads all 
 `Levels.ini` and the scenario files: terrain with its lightmaps and multiply detail layers, the sky
 dome, fog, the xref'd palms, trees, props and signs, the particle systems, and the ambient sound
 emitters (loops and random one-shots). `GameCamera` zooms between the scenario's FOV limits, rotates in
-90° steps and pans by keys, screen edge or drag inside the map's `camerabounds`; its 30° pitch is
+90° steps and pans by keys, screen edge or drag inside the map's `camerabounds`, starting at the
+school gate (the map's `spawn` point); its 30° pitch is
 measured from the tutorial screenshots. `game/tools/compare_world.gd` sets each map beside the disc's
 in-game screenshots: the empty Farmland lot matches the Day 0 screenshot. Accepted gaps: the wave
 crests and other animated textures are static (scroll tracks decoded, fade not; playback with the M5

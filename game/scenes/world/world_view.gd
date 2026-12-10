@@ -147,10 +147,7 @@ func _load_level_at(index: int) -> bool:
 	_camera.configure_scenario(settings)
 	var aabb := _world.camera_bounds()
 	_camera.bounds = aabb
-	if aabb.size.length_squared() > 1e-6:
-		_camera.focus(aabb.get_center())
-	else:
-		_camera.focus(Vector3.ZERO)
+	_camera.focus(_world.start_point())
 	_world.sync_sky()
 
 	var desc := String(lvl["description"])
