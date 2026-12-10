@@ -1,7 +1,9 @@
 class_name EventView
 extends Node3D
-## Renders active SchoolEvents disasters (tornado, earthquake, hurricane) and building fires
-## under a World, driven by SchoolSim.events and WorldView.step().
+## Renders active SchoolEvents disasters (tornado, earthquake, hurricane), building fires,
+## and repair wrench markers under a World, driven by SchoolSim and WorldView.step().
+
+const WRENCH_CONDITION_THRESHOLD := 0.5
 
 const _TORNADO_GLB_REL := "objects/tornado/tornado.glb"
 const _TORNADO_NODES_REL := "objects/tornado/tornado.nodes.json"
@@ -11,6 +13,7 @@ const _HURRICANE_NODES_REL := "objects/hurricane/hurricane.nodes.json"
 const _HURRICANE_CLOUD_TEX_REL := "objects/hurricane/hurricane_materials.mob/0.png"
 const _WIND_A_GLB_REL := "objects/wind/wind-a.glb"
 const _WIND_B_GLB_REL := "objects/wind/wind-b.glb"
+const _WRENCH_GLB_REL := "objects/wrench/wrench_small.glb"
 
 const _TORNADO_SPIN_RAD_PER_SEC := 3.2
 const _QUAKE_SHAKE_WIDTH_FRAC := 0.0085
@@ -19,6 +22,9 @@ const _HURRICANE_RAIN_HEIGHT := 34.0
 const _HURRICANE_CLOUD_HEIGHT := 26.0
 const _HURRICANE_WIND_COUNT := 10
 const _HURRICANE_WIND_SPEED := 26.0
+const _WRENCH_FLOAT_CLEARANCE := 1.0
+const _WRENCH_BOB_AMP := 0.3
+const _WRENCH_BOB_SPEED := 2.4
 const _PREWARM_STEPS := 20
 const _PREWARM_DT := 0.05
 const _FIRE_STEMS: Array[String] = ["buildingfire1", "buildingfire2", "buildingfire3"]
@@ -39,6 +45,9 @@ var _wind_gusts: Array[Dictionary] = []  # {"node": Node3D, "speed": float, "bas
 var _anim_players: Array[AnimationPlayer] = []
 var _disaster_emitters: Array[PsysEmitter] = []
 var _fires: Dictionary = {}  # building id (int) -> {"root": Node3D, "emitters": Array[PsysEmitter]}
+var _wrenches: Dictionary = {}  # building id (int) -> {"root": Node3D, "ap": AnimationPlayer, "base_y": float, "phase": float}
+var _wrench_template: Node3D = null
+var _wrench_template_loaded := false
 var _tex_cache: Dictionary = {}  # path -> Texture2D
 var _psys_cache: Dictionary = {}  # json path -> Dictionary (raw parsed settings)
 var _elapsed := 0.0
@@ -76,6 +85,7 @@ func setup(import_dir: String, world: World, camera: GameCamera, session: BuildS
 			_add_fire(int(id_var))
 	if _session != null:
 		_session.removed.connect(_on_building_removed)
+	sync_wrenches()
 
 
 ## Disconnects signals, clears camera shake, and frees all active event visuals and caches.
@@ -92,6 +102,8 @@ func clear() -> void:
 			_session.removed.disconnect(_on_building_removed)
 	_clear_disaster()
 	_clear_fires()
+	_clear_wrenches()
+	_free_wrench_template()
 	_reset_camera_shake()
 	_tex_cache.clear()
 	_psys_cache.clear()
@@ -115,6 +127,7 @@ func advance(dt: float) -> void:
 	if _disaster_root != null and _disaster_kind == "tornado":
 		_sync_tornado_position()
 	_sync_fires()
+	sync_wrenches()
 
 	if dt <= 0.0:
 		return
@@ -137,6 +150,13 @@ func advance(dt: float) -> void:
 		for em: PsysEmitter in entry["emitters"] as Array:
 			if is_instance_valid(em):
 				em.step(dt)
+	for entry: Dictionary in _wrenches.values():
+		var wroot: Node3D = entry["root"]
+		if is_instance_valid(wroot):
+			wroot.position.y = float(entry["base_y"]) + sin(_elapsed * _WRENCH_BOB_SPEED + float(entry["phase"])) * _WRENCH_BOB_AMP
+		var wap: AnimationPlayer = entry["ap"]
+		if wap != null and is_instance_valid(wap):
+			wap.advance(dt)
 
 
 ## Returns the active disaster root Node3D, or null when no disaster is under way.
@@ -163,6 +183,42 @@ func get_fire_ids() -> Array[int]:
 	for id_var: Variant in _fires.keys():
 		out.append(int(id_var))
 	return out
+
+
+## Returns the repair wrench marker Node3D over placed building `id`, or null if none.
+func get_wrench_node(id: int) -> Node3D:
+	if not _wrenches.has(id):
+		return null
+	var root: Node3D = (_wrenches[id] as Dictionary)["root"]
+	return root if is_instance_valid(root) else null
+
+
+## Returns all placed building ids that currently show a repair wrench marker.
+func get_wrench_ids() -> Array[int]:
+	var out: Array[int] = []
+	for id_var: Variant in _wrenches.keys():
+		out.append(int(id_var))
+	return out
+
+
+## Reconciles repair wrench markers against every placed building's current SchoolSim.condition().
+func sync_wrenches() -> void:
+	if _sim == null or _session == null:
+		return
+	var active: Dictionary = {}
+	for id_var: Variant in _session.placed_ids():
+		var id := int(id_var)
+		var needs_wrench := _sim.condition(id) < WRENCH_CONDITION_THRESHOLD and not _sim.events.burning.has(id)
+		if needs_wrench:
+			active[id] = true
+			if not _wrenches.has(id):
+				_add_wrench(id)
+		elif _wrenches.has(id):
+			_remove_wrench(id)
+	for id_var: Variant in _wrenches.keys():
+		var id := int(id_var)
+		if not active.has(id):
+			_remove_wrench(id)
 
 
 func _on_disaster_started(kind: String) -> void:
@@ -203,11 +259,13 @@ func _clear_disaster() -> void:
 
 
 func _on_fire_started(id: int) -> void:
+	_remove_wrench(id)
 	_add_fire(id)
 
 
 func _on_building_removed(id: int, _refund: int) -> void:
 	_remove_fire(id)
+	_remove_wrench(id)
 
 
 func _sync_fires() -> void:
@@ -309,6 +367,78 @@ func _clear_fires() -> void:
 	for id_var: Variant in _fires.keys():
 		_remove_fire(int(id_var))
 	_fires.clear()
+
+
+func _add_wrench(id: int) -> void:
+	if _wrenches.has(id) or _session == null:
+		return
+	var def := _session.def_of(id)
+	var bnode := _session.node_of(id)
+	if def == null or bnode == null:
+		return
+	var tmpl := _get_wrench_template()
+	var root := Node3D.new()
+	root.name = "Wrench_%d" % id
+
+	var ap: AnimationPlayer = null
+	if tmpl != null:
+		var inst := tmpl.duplicate() as Node3D
+		if inst != null:
+			inst.name = "WrenchModel"
+			_hide_lower_lods(inst)
+			_disable_shadows(inst)
+			root.add_child(inst)
+			ap = _setup_idle_player(inst)
+
+	var fp_rect := _building_footprint_rect(id, def, bnode)
+	var center_xz := fp_rect.get_center()
+	var bounds := _collect_world_aabb(bnode)
+	var top_y := bounds.end.y if bounds.size.y > 0.0 else (bnode.position.y + 3.0)
+	var base_y := top_y + _WRENCH_FLOAT_CLEARANCE
+	root.position = Vector3(center_xz.x, base_y, center_xz.y)
+	add_child(root)
+
+	_wrenches[id] = {
+		"root": root,
+		"ap": ap,
+		"base_y": base_y,
+		"phase": _rng.randf_range(0.0, TAU),
+	}
+
+
+func _remove_wrench(id: int) -> void:
+	if not _wrenches.has(id):
+		return
+	var root: Node3D = (_wrenches[id] as Dictionary)["root"]
+	_wrenches.erase(id)
+	if root != null and is_instance_valid(root):
+		if root.get_parent() != null:
+			root.get_parent().remove_child(root)
+		root.free()
+
+
+func _clear_wrenches() -> void:
+	for id_var: Variant in _wrenches.keys():
+		_remove_wrench(int(id_var))
+	_wrenches.clear()
+
+
+func _get_wrench_template() -> Node3D:
+	if _wrench_template_loaded:
+		return _wrench_template
+	_wrench_template_loaded = true
+	var glb_path := _import_dir.path_join(_WRENCH_GLB_REL)
+	if FileAccess.file_exists(glb_path):
+		_wrench_template = MeshBuilder.load_glb(glb_path)
+	return _wrench_template
+
+
+func _free_wrench_template() -> void:
+	if _wrench_template != null:
+		if is_instance_valid(_wrench_template):
+			_wrench_template.free()
+		_wrench_template = null
+	_wrench_template_loaded = false
 
 
 func _build_tornado() -> void:
@@ -748,12 +878,18 @@ func _load_texture(tex_path: String) -> Texture2D:
 
 
 func _register_idle_animation(root: Node) -> void:
+	var ap := _setup_idle_player(root)
+	if ap != null:
+		_anim_players.append(ap)
+
+
+static func _setup_idle_player(root: Node) -> AnimationPlayer:
 	var ap := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if ap == null:
-		return
+		return null
 	var list := ap.get_animation_list()
 	if list.is_empty():
-		return
+		return null
 	var clip := String(list[0])
 	for cname in list:
 		if String(cname).to_lower() == "idle":
@@ -765,7 +901,7 @@ func _register_idle_animation(root: Node) -> void:
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	ap.play(clip)
 	ap.seek(0.0, true)
-	_anim_players.append(ap)
+	return ap
 
 
 func _lot_rect() -> Rect2:
