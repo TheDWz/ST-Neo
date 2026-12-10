@@ -683,6 +683,30 @@ static func _cstr(text: String) -> PackedByteArray:
 	return out
 
 
+func test_decode_sun_node() -> void:
+	var blob := PackedByteArray()
+	blob.resize(16)
+	blob.encode_u32(0, 1)
+	blob.encode_float(4, 0.53)
+	blob.encode_float(8, 1.0)
+	blob.encode_float(12, 1000.0)
+	var sun := MeshDecoder.decode_node({"id": 107, "blob": blob})
+	check_eq(sun.get("kind"), "sun", "107 sun kind")
+	var params: Array = sun.get("params", [])
+	check_eq(params.size(), 4, "107 sun param count")
+	if params.size() == 4:
+		check_eq(int(params[0]), 1, "107 sun param 0")
+		check(absf(float(params[1]) - 0.53) < 1e-5, "107 sun param 1")
+		check(absf(float(params[2]) - 1.0) < 1e-5, "107 sun param 2")
+		check(absf(float(params[3]) - 1000.0) < 1e-5, "107 sun param 3")
+
+
+func test_decode_sun_node_too_short() -> void:
+	expected_errors = 1
+	check_eq(MeshDecoder.decode_node({"id": 107, "blob": PackedByteArray([1, 2, 3])}), {},
+			"too-short 107 blob must fail")
+
+
 func test_decode_node_synthetic() -> void:
 	# 1020 xref with name
 	var xref_blob := PackedByteArray()

@@ -74,7 +74,8 @@ def world_matrices(meshes):
 
 
 def node_payload(node) -> dict | None:
-    """Decodes known scene-node payloads (1020 xref, 50003 area, 50000 point, 62 particles/sound)."""
+    """Decodes known scene-node payloads (1020 xref, 50003 area, 50000 point, 62 particles/sound,
+    107 sun)."""
     nid, b = node["id"], node["blob"]
     if nid == 1020:
         assert len(b) >= 16, f"1020 blob too short ({len(b)})"
@@ -134,6 +135,10 @@ def node_payload(node) -> dict | None:
             return {"kind": "sound", "mode": mode, "max_distance": max_dist, "min_distance": min_dist,
                     "entries": entries}
         return None
+    if nid == 107:
+        assert len(b) >= 16, f"107 blob too short ({len(b)})"
+        u0, f1, f2, f3 = struct.unpack_from("<I3f", b, 0)
+        return {"kind": "sun", "params": [u0, f1, f2, f3]}
     return None
 
 

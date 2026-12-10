@@ -189,6 +189,43 @@ func test_game_camera_zoom_rotate_pan() -> void:
 	cam.free()
 
 
+func test_game_camera_depth_slice() -> void:
+	var cam := GameCamera.new()
+	cam.min_fov = 0.009
+	cam.max_fov = 0.09
+
+	# Below 1 deg Godot FOV, the camera pulls its eye closer than cam.distance; the slice
+	# brackets the actual eye-to-target distance.
+	for _i in 40:
+		cam.zoom_in()
+	var near_min := cam.near
+	var far_min := cam.shadow_max_distance()
+	var eye_min := cam.position.distance_to(cam.target)
+	check(1.0 < near_min and near_min < eye_min and eye_min < far_min,
+			"min zoom depth slice brackets eye distance (near=%.1f, eye=%.1f, far=%.1f)" % [near_min, eye_min, far_min])
+
+	# Above 1 deg FOV the eye stays at cam.distance; zooming out widens the slice on both sides.
+	cam.configure_scenario({"min_fov": 0.009, "max_fov": 0.09})
+	var near_mid := cam.near
+	var far_mid := cam.shadow_max_distance()
+	check(1.0 < near_mid and near_mid < cam.distance and cam.distance < far_mid,
+			"start zoom depth slice brackets distance (near=%.1f, dist=%.1f, far=%.1f)" % [near_mid, cam.distance, far_mid])
+
+	for _i in 40:
+		cam.zoom_out()
+	var near_max := cam.near
+	var far_max := cam.shadow_max_distance()
+	check(1.0 < near_max and near_max < cam.distance and cam.distance < far_max,
+			"max zoom depth slice brackets distance (near=%.1f, dist=%.1f, far=%.1f)" % [near_max, cam.distance, far_max])
+	check(near_max < near_mid, "zooming out reduces near (%.1f < %.1f)" % [near_max, near_mid])
+	check(far_max > far_mid and far_max > far_min,
+			"zooming out increases shadow_max_distance (%.1f > %.1f, %.1f)" % [far_max, far_mid, far_min])
+	check((far_max - near_max) > (far_min - near_min),
+			"zooming out widens depth slice (%.1f > %.1f)" % [far_max - near_max, far_min - near_min])
+
+	cam.free()
+
+
 func test_world_view_synthetic() -> void:
 	var dir := TestCase.tmp_dir().path_join("world_view_synth")
 	ImportJob.remove_dir_recursive(dir)
@@ -234,7 +271,7 @@ func test_world_view_synthetic() -> void:
 		var cam: GameCamera = view.call("get_camera")
 		var aabb := world.terrain_aabb()
 		check(aabb.size.length() > 0.0, "synthetic terrain_aabb non-empty")
-		check(not world.use_scene_light, "use_scene_light defaults to false")
+		check(world.shadows, "shadows defaults to true")
 		check_eq(cam.bounds, aabb, "camera bounds set from terrain_aabb")
 		check(cam.target.distance_to(aabb.get_center()) < 1e-3, "camera centred on terrain_aabb")
 		view.free()
@@ -450,6 +487,38 @@ func test_imported_scenarios() -> void:
 		check(start.distance_to(cb.get_center()) > 1.0, "%s starts at its spawn point, not the bounds centre" % unique_name)
 		check(start.x >= cb.position.x - 1.0 and start.x <= cb.end.x + 1.0 and start.z >= cb.position.z - 1.0
 				and start.z <= cb.end.z + 1.0, "%s spawn point %s lies inside camera_bounds" % [unique_name, str(start)])
+
+		var sun := world.sun_direction()
+		check(absf(sun.length() - 1.0) <= 1e-3, "%s sun_direction is normalized (len=%.4f)" % [unique_name, sun.length()])
+		check(sun.y < -0.5, "%s sunlight points downward (y=%.3f)" % [unique_name, sun.y])
+		if key == "farmland":
+			var expected_sun := Vector3(-0.529, -0.707, -0.469).normalized()
+			check(sun.distance_to(expected_sun) <= 0.02,
+					"%s sun_direction matches the file (%s vs %s)" % [unique_name, str(sun), str(expected_sun)])
+		var slevel := world.shadow_level()
+		check(slevel > 0.0 and slevel < 1.0,
+				"%s shadow_level in (0, 1) (got %.4f)" % [unique_name, slevel])
+		if key == "farmland":
+			check(absf(slevel - 0.2455) < 0.01,
+					"%s shadow_level matches node 107 (got %.4f)" % [unique_name, slevel])
+
+		var terrain := world.get_node_or_null("Terrain")
+		var has_shadow_pass := false
+		if terrain != null:
+			for mi in terrain.find_children("*", "MeshInstance3D", true, false):
+				var mesh_inst := mi as MeshInstance3D
+				if mesh_inst.mesh == null:
+					continue
+				for s in mesh_inst.mesh.get_surface_count():
+					var mat := mesh_inst.get_active_material(s)
+					if mat != null and mat.next_pass is ShaderMaterial:
+						var sm := mat.next_pass as ShaderMaterial
+						if sm.shader != null and sm.shader.resource_path == "res://world/shadow_pass.gdshader":
+							has_shadow_pass = true
+							break
+				if has_shadow_pass:
+					break
+		check(has_shadow_pass, "%s terrain has shadow_pass next_pass" % unique_name)
 
 		var att := world.get_node_or_null("Attachments")
 		check(att != null, "%s has Attachments node" % unique_name)

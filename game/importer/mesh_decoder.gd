@@ -128,7 +128,8 @@ static func _find_data_prefix(bytes: PackedByteArray, from: int) -> int:
 	return -1
 
 
-## Decodes a scene node's payload by id (1020 xref, 50003 area, 50000 point, 62 particles/sound).
+## Decodes a scene node's payload by id (1020 xref, 50003 area, 50000 point, 62 particles/sound,
+## 107 sun).
 ## Returns {} for undecoded node types or (after push_error) for malformed payloads.
 static func decode_node(node: Dictionary) -> Dictionary:
 	var ident := int(node.get("id", -1))
@@ -248,6 +249,18 @@ static func decode_node(node: Dictionary) -> Dictionary:
 					"entries": entries,
 				}
 			return {}
+		107:
+			if blob.size() < 16:
+				return _fail("107 blob too short (%d)" % blob.size())
+			return {
+				"kind": "sun",
+				"params": [
+					blob.decode_u32(0),
+					blob.decode_float(4),
+					blob.decode_float(8),
+					blob.decode_float(12),
+				],
+			}
 		_:
 			return {}
 

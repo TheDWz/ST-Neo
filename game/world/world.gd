@@ -1,14 +1,22 @@
 class_name World
 extends Node3D
-## Loads a scenario's terrain meshes, sky dome, fog environment, and optional scene light.
+## Loads a scenario's terrain meshes, sky dome, fog environment, and sun shadows.
 
-## The terrain carries baked lighting in its vertex colours and lightmaps; keep the scene
-## DirectionalLight3D off by default to avoid double-lighting it.
-@export var use_scene_light := false:
+## The original's "Shadow Maps" setting (its default). The world's lighting is baked into vertex
+## colours and lightmaps, so the sun only drives a shadow-only pass (shadow_pass.gdshader).
+@export var shadows := true:
 	set(value):
-		use_scene_light = value
+		shadows = value
 		if _sun != null:
-			_sun.visible = use_scene_light
+			_sun.shadow_enabled = shadows
+
+const _SHADOW_PASS := preload("res://world/shadow_pass.gdshader")
+## Sun elevation in degrees: node 107 gives the compass direction (its matrix's row 1), but no
+## elevation that matches the original, so this was fitted to an oracle frame of Farmland.
+# shortcut: one elevation fitted on Farmland only; refit per map if Beach/City shadows look off.
+const SUN_ELEVATION_DEG := 45.0
+## Shadow darkness when the map has no sun node: node 107's 0.528 in gamma space.
+const DEFAULT_SHADOW_LEVEL := 0.2455
 
 const _SKY_SHADER_CODE := """
 shader_type spatial;
@@ -44,11 +52,16 @@ var _environment_node: WorldEnvironment = null
 var _sun: DirectionalLight3D = null
 var _has_camera_bounds := false
 var _start_point = null  # Vector3 of the map's "spawn" point (the school gate), or null
+var _sun_dir = null  # Vector3 the map's sunlight travels along in Godot space, or null
+var _shadow_level := DEFAULT_SHADOW_LEVEL
 var _camera_bounds := AABB()
 
 
 func _process(_delta: float) -> void:
 	sync_sky()
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if _sun != null and cam is GameCamera:
+		_sun.directional_shadow_max_distance = (cam as GameCamera).shadow_max_distance()
 
 
 ## Loads terrain .glbs, sky .glb, fog environment, and directional light for unique_name.
@@ -100,6 +113,7 @@ func clear_scenario() -> void:
 	_has_camera_bounds = false
 	_camera_bounds = AABB()
 	_start_point = null
+	_sun_dir = null
 	for node in [_terrain_root, _attachments_root, _sky_root, _environment_node, _sun]:
 		if node != null:
 			if node.get_parent() != null:
@@ -144,6 +158,19 @@ func start_point() -> Vector3:
 	return camera_bounds().get_center()
 
 
+## Direction the map's sunlight travels in Godot space (it only casts shadows), or a generic
+## downward default if the map has no sun node.
+func sun_direction() -> Vector3:
+	if _sun_dir != null:
+		return _sun_dir
+	return Vector3(0.5, -0.707, -0.5).normalized()
+
+
+## How much a shadow darkens what is under it, in linear light (1 = no darkening).
+func shadow_level() -> float:
+	return _shadow_level
+
+
 ## Populates scenario attachments (xrefs, particles, ambient sounds) and reads camera bounds
 ## from each terrain .glb's .nodes.json sidecar.
 func add_attachments() -> void:
@@ -155,6 +182,8 @@ func add_attachments() -> void:
 	_has_camera_bounds = false
 	_camera_bounds = AABB()
 	_start_point = null
+	_sun_dir = null
+	_shadow_level = DEFAULT_SHADOW_LEVEL
 	if _settings.is_empty():
 		return
 
@@ -188,6 +217,8 @@ func add_attachments() -> void:
 					_add_particles(entry, world_mat, tex_cache)
 				"sound":
 					_add_sound(entry, world_mat)
+				"sun":
+					_set_sun(entry, world_mat)
 				"area":
 					if String(entry.get("name", "")).to_lower() == "camerabounds":
 						_set_camera_bounds(entry, world_mat)
@@ -200,6 +231,11 @@ func add_attachments() -> void:
 		if tmpl is Node:
 			(tmpl as Node).free()
 	glb_cache.clear()
+	if _sun_dir == null and _sun != null:
+		_sun.basis = Basis.looking_at(sun_direction(), Vector3.UP)
+	if _terrain_root != null:
+		_add_shadow_pass(_terrain_root)
+	_add_shadow_pass(_attachments_root)
 
 
 func _add_xref(entry: Dictionary, folder: String, world_mat: PackedFloat32Array, glb_cache: Dictionary) -> void:
@@ -389,10 +425,51 @@ func _setup_light(settings: Dictionary) -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.name = "DirectionalLight3D"
 	_sun.light_color = settings["light_multiplier"]
-	_sun.light_energy = 0.85
-	_sun.rotation_degrees = Vector3(-45.0, 30.0, 0.0)
-	_sun.visible = use_scene_light
+	_sun.light_specular = 0.0
+	_sun.shadow_enabled = shadows
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL  # GameCamera keeps the range to a thin slice
+	_sun.directional_shadow_fade_start = 1.0  # the default fades shadows out before mid-screen
+	_sun.basis = Basis.looking_at(sun_direction(), Vector3.UP)
 	add_child(_sun)
+
+
+func _set_sun(entry: Dictionary, world_mat: PackedFloat32Array) -> void:
+	var flat := -MeshBuilder.local_to_transform(world_mat).basis.z  # file-space +Y (matrix row 1)
+	flat.y = 0.0
+	if flat.length() < 0.001:
+		return
+	var e := deg_to_rad(SUN_ELEVATION_DEG)
+	_sun_dir = (flat.normalized() * cos(e) + Vector3.DOWN * sin(e)).normalized()
+	var params: Array = entry.get("params", [])
+	if params.size() > 1 and float(params[1]) > 0.0:
+		_shadow_level = pow(clampf(float(params[1]), 0.0, 1.0), 2.2)  # the original darkens in gamma space
+	if _sun != null:
+		_sun.basis = Basis.looking_at(_sun_dir, Vector3.UP)
+
+
+## Gives every opaque or cut-out world material a shadow-only next pass (one per alpha texture).
+func _add_shadow_pass(root: Node) -> void:
+	var passes := {}
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for s in mesh.get_surface_count():
+			var mat := (mi as MeshInstance3D).get_active_material(s) as BaseMaterial3D
+			if mat == null or mat.blend_mode != BaseMaterial3D.BLEND_MODE_MIX \
+					or mat.transparency not in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]:
+				continue
+			var cut := mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			var key: Variant = mat.albedo_texture if cut else null
+			if not passes.has(key):
+				var p := ShaderMaterial.new()
+				p.shader = _SHADOW_PASS
+				p.set_shader_parameter("shadow_level", _shadow_level)
+				p.set_shader_parameter("use_alpha", cut)
+				if cut:
+					p.set_shader_parameter("alpha_tex", mat.albedo_texture)
+				passes[key] = p
+			mat.next_pass = passes[key]
 
 
 ## Snaps the sky dome root to the active viewport camera's global position.

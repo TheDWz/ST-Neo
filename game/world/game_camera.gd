@@ -9,6 +9,7 @@ const _DEFAULT_YAW_DEG := 315.0
 # shortcut: City's start zoom is measured from the video, not derived; replace if the game's rule is found.
 const _START_FOV_BY_MAP := {"city": 0.059}
 const _MIN_GODOT_FOV_DEG := 1.0
+const _SLICE_MARGIN := 150.0  # metres of depth around the visible ground kept in the view and shadows
 const _MAX_GODOT_FOV_DEG := 179.0
 
 @export var pitch_deg := 35.0  # gameplay video of Farmland's spawn view: the lot fences slope 0.573 = sin(35°)
@@ -41,6 +42,7 @@ var accept_unhandled_keys := true
 var _target_yaw_deg := _DEFAULT_YAW_DEG
 var _yaw_tween: Tween = null
 var _dragging := false
+var _shadow_far := 0.0
 
 
 func _ready() -> void:
@@ -270,3 +272,17 @@ func _update_transform() -> void:
 	var cos_p := cos(pitch_rad)
 	var offset := Vector3(sin(yaw_rad) * cos_p, sin(pitch_rad), cos(yaw_rad) * cos_p) * eff_distance
 	transform = Transform3D(Basis.looking_at(-offset, Vector3.UP), target + offset)
+
+	# Keep the depth range to the visible ground (plus a margin for hills and tall things): shadow
+	# maps cover near..shadow_max_distance(), so a thin slice keeps them sharp at every zoom.
+	var vp_size := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(800, 600)
+	var half_h := tan(deg_to_rad(clamped_fov_deg) * 0.5) * vp_size.y / maxf(vp_size.x, 1.0)
+	var a := minf(atan(half_h), pitch_rad - 0.01)  # half the vertical view angle
+	var ground := eff_distance * sin(pitch_rad) * cos(a)
+	near = maxf(1.0, ground / sin(pitch_rad + a) - _SLICE_MARGIN)
+	_shadow_far = ground / sin(pitch_rad - a) + _SLICE_MARGIN
+
+
+## How far from the camera the sun's shadows must reach to cover the visible ground.
+func shadow_max_distance() -> float:
+	return _shadow_far

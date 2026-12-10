@@ -151,7 +151,7 @@ Scene node types (the u32 id; the matrix is the node's placement in its mesh's s
 | 62 | u32 1000, u32 1, u32, subtype text at byte 12 | attachment; subtype `particlesystem` (+ `.psys` path) or `sound` (below) |
 | 63 | name + clip table | animation clips: name, frame range, 30 fps |
 | 1020 | u32 0x10, 0, 0x10, *len*; `<file>.mesh\0attach=xrefnode,<name>\n\n\0` | instance of another mesh in the same folder, placed by the node matrix (palms, wave crests, the Hollywood sign) |
-| 107 | u32 1, f32 0.53, f32 1, f32 1000 | sun (direction in the matrix); used for baking, the lightmaps hold its light |
+| 107 | u32 1, f32 0.53, f32 1, f32 1000 | sun (direction in the matrix); used for baking, the lightmaps hold its light. The importer writes it to the sidecar as kind `sun` |
 | 10000 | 120 B | light: colour (f32 ×3), matrix copy, range, bounds; the one with ±100000 bounds is an ambient term. Baking only |
 | 1013, 1014, 1019 | — | not decoded |
 | 50001 | `MULTITEXTURE_FLAG` + u32 *n* + material list | not terrain blending: the frames of the animated flag texture (`AFlag01`…; Farmland materials 32, 39–47) |
