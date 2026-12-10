@@ -197,6 +197,7 @@ func report_card() -> Dictionary:
 	var card := {}
 	for stat: String in ["academics", "athletics", "obedience", "happiness"]:
 		card[stat] = 0 if students.is_empty() else roundi(100.0 * sqrt(_average(stat) / 100.0))
+	card["facilities"] = facilities()
 	return card
 
 
@@ -231,6 +232,19 @@ func _finish_errands() -> void:
 			s.happiness = minf(100.0, s.happiness + NEED_MET_HAPPINESS)
 		s.goal_building = 0
 		s.goal_kind = ""
+
+
+## The buildings' condition as a percentage: 100 x sqrt(mean condition over placed buildings), 0 with
+## none. Measured in the original: a lone Portable Math read 99 -> 88 over 4 days as its condition
+## fell 5% a day, so the square root, not the condition itself, is what the report card shows.
+func facilities() -> int:
+	var ids := session.placed_ids()
+	if ids.is_empty():
+		return 0
+	var total := 0.0
+	for id: int in ids:
+		total += condition(id)
+	return roundi(100.0 * sqrt(total / ids.size()))
 
 
 # Day end: income for the day's students, salaries, then the next morning's enrolment.

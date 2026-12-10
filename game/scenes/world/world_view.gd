@@ -720,15 +720,11 @@ func _apply_paint_cell(cell: Vector2i) -> bool:
 			_stroke_tiles += 1
 			return true
 		return false
-	if not _session.grid.in_bounds(cell) or _session.grid.state(cell) != LotGrid.FREE:
-		_stroke_refusal = "blocked"
-		return false
-	var before := _session.ground.tile_at(cell)
-	var already_same := not before.is_empty() and String(before["kind"]) == _paint_kind \
-			and (_paint_kind != GroundTiles.PATH or int(before["style"]) == _paint_style)
-	var cost := _ground_cost(_paint_kind)
-	if not already_same and (cost < 0 or not _session.ledger.can_afford(cost)):
-		_stroke_refusal = "money" if cost >= 0 else "invalid"
+	var reason := _session.check_paint(cell, _paint_kind, _paint_style)
+	if reason == "same":
+		return true
+	if not reason.is_empty():
+		_stroke_refusal = reason
 		return false
 	var money_before := _session.ledger.money
 	if not _session.paint(cell, _paint_kind, _paint_style):
@@ -736,9 +732,8 @@ func _apply_paint_cell(cell: Vector2i) -> bool:
 		return false
 	if _nav != null:
 		_nav.refresh_cell(cell)
-	if not already_same:
-		_stroke_tiles += 1
-		_stroke_cost += money_before - _session.ledger.money
+	_stroke_tiles += 1
+	_stroke_cost += money_before - _session.ledger.money
 	return true
 
 
@@ -751,19 +746,6 @@ func _update_paint_status() -> void:
 			_status_label.text = "%s: %d %s, $%d" % [_paint_label(_paint_kind), _stroke_tiles, unit, _stroke_cost]
 	elif not _stroke_refusal.is_empty():
 		_status_label.text = _stroke_refusal
-
-
-func _ground_cost(kind: String) -> int:
-	if _session == null or _session.rules == null:
-		return -1
-	match kind:
-		GroundTiles.PATH:
-			return _session.rules.path_cost
-		GroundTiles.GRASS:
-			return _session.rules.grass_cost
-		GroundTiles.FLOWERS:
-			return _session.rules.flower_cost
-	return -1
 
 
 func _viewport_pos_from_event(local_pos: Vector2) -> Vector2:

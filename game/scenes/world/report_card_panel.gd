@@ -1,15 +1,16 @@
 class_name ReportCardPanel
 extends PanelContainer
-## Displays the school's four report-card stats (Academics, Athletics, Obedience, Happiness)
-## as percentages, bars, and letter grades.
+## Displays the school's five report-card stats (Academics, Athletics, Obedience, Happiness,
+## Facilities) as percentages, bars, and letter grades.
 
-const STATS: PackedStringArray = ["academics", "athletics", "obedience", "happiness"]
+const STATS: PackedStringArray = ["academics", "athletics", "obedience", "happiness", "facilities"]
 
 const _STAT_LABELS := {
 	"academics": "Academics",
 	"athletics": "Athletics",
 	"obedience": "Obedience",
 	"happiness": "Happiness",
+	"facilities": "Facilities",
 }
 
 var _ui_built := false
@@ -45,7 +46,8 @@ func update_from_sim(sim: SchoolSim) -> void:
 	update_card(sim.report_card())
 
 
-## Updates every row from a report-card dictionary (`{academics, athletics, obedience, happiness}`).
+## Updates every row from a report-card dictionary
+## (`{academics, athletics, obedience, happiness, facilities}`).
 func update_card(card: Dictionary) -> void:
 	_ensure_ui()
 	for stat: String in STATS:

@@ -102,18 +102,30 @@ func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
 	return id
 
 
-## Paints a ground tile on a free cell: charges its cost and starts the clock like place().
-## Repainting the same kind (and path style) costs nothing; a different kind replaces the tile.
-func paint(cell: Vector2i, kind: String, style: int = 0) -> bool:
+## Why painting `cell` as `kind` would be refused ("" if it would be painted): "blocked", "money",
+## or "same" when the tile already is this kind (and path style), which paint() treats as free.
+func check_paint(cell: Vector2i, kind: String, style: int = 0) -> String:
 	if not grid.in_bounds(cell) or grid.state(cell) != LotGrid.FREE:
-		return false
+		return "blocked"
 	var current := ground.tile_at(cell)
 	if not current.is_empty() and String(current["kind"]) == kind \
 			and (kind != GroundTiles.PATH or int(current["style"]) == style):
-		return true
-	var cost := _ground_cost(kind)
+		return "same"
+	var cost := ground_cost(kind)
 	if cost < 0 or not ledger.can_afford(cost):
+		return "money"
+	return ""
+
+
+## Paints a ground tile on a free cell: charges its cost and starts the clock like place().
+## Repainting the same kind (and path style) costs nothing; a different kind replaces the tile.
+func paint(cell: Vector2i, kind: String, style: int = 0) -> bool:
+	var reason := check_paint(cell, kind, style)
+	if reason == "same":
+		return true
+	if not reason.is_empty():
 		return false
+	var cost := ground_cost(kind)
 	# Paint first so a refused tile can't take the money.
 	if not ground.set_tile(cell, kind, style):
 		return false
@@ -176,7 +188,8 @@ func placed_ids() -> Array:
 	return _placed.keys()
 
 
-func _ground_cost(kind: String) -> int:
+## Cost of painting one tile of `kind`, or -1 for a kind that can't be painted.
+func ground_cost(kind: String) -> int:
 	match kind:
 		GroundTiles.PATH:
 			return rules.path_cost

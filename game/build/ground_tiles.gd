@@ -24,6 +24,7 @@ var _height := 0.0
 var _tiles := {}  # Vector2i -> {"kind": String, "style": int}
 var _textures := {}  # file path -> Texture2D, or null when the file is missing
 var _materials := {}  # file path -> StandardMaterial3D, or null when the texture is missing
+var _dirty := false
 
 
 ## Sets the import directory to read tile textures from, the grid to test cells against, and the
@@ -45,8 +46,14 @@ func set_tile(cell: Vector2i, kind: String, style: int = 0) -> bool:
 	if kind == PATH and (style < 0 or style >= _PATH_STYLES):
 		return false
 	_tiles[cell] = {"kind": kind, "style": style if kind == PATH else 0}
-	_rebuild()
+	_mark_dirty()
 	return true
+
+
+## Rebuilds the rendering now if a tile change is still pending (a drag stroke batches its tiles).
+func flush() -> void:
+	if _dirty:
+		_rebuild()
 
 
 ## Removes the tile on `cell`. Returns false if there was none.
@@ -54,7 +61,7 @@ func clear_tile(cell: Vector2i) -> bool:
 	if not _tiles.has(cell):
 		return false
 	_tiles.erase(cell)
-	_rebuild()
+	_mark_dirty()
 	return true
 
 
@@ -92,10 +99,19 @@ static func path_piece(n: bool, e: bool, s: bool, w: bool) -> Dictionary:
 	return {"piece": "full", "rot": 0}
 
 
+## Schedules one rebuild for the end of the frame, however many tiles change before then.
+func _mark_dirty() -> void:
+	if _dirty:
+		return
+	_dirty = true
+	flush.call_deferred()
+
+
 ## Rebuilds all rendering: groups tiles by texture and makes one MultiMeshInstance3D per texture,
 ## each instance carrying its own turn.
-# shortcut: every change rebuilds everything; fine for a lot's tile count, batch if it grows.
+# shortcut: every rebuild redraws everything; fine for a lot's tile count, batch if it grows.
 func _rebuild() -> void:
+	_dirty = false
 	for child in get_children():
 		remove_child(child)
 		child.free()

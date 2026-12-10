@@ -90,6 +90,7 @@ func test_painting_on_farmland() -> void:
 	check(session.paint(c + Vector2i(0, 1), GroundTiles.FLOWERS), "paint flowers")
 	check_eq(session.ledger.money, 7975, "flowers cost $10")
 	check_eq(session.ground.count(), 4, "three paths and one flower tile")
+	session.ground.flush()
 	check(session.ground.get_child_count() > 0, "the tiles are rendered from the imported textures")
 
 	var soda := session.catalog.get_def("SodaMachineA")

@@ -60,6 +60,26 @@ func test_dropping_out_and_rolls() -> void:
 	check(teacher.is_staff and teacher.salary >= 100 and teacher.skill <= 10, "staff roll")
 
 
+func test_facilities_wear_down_on_farmland() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	var math := session.catalog.by_unique_name("MathSmall")
+	check(session.place(math, session.grid.size / 2, 0) > 0, "portable classroom placed")
+	check_eq(sim.facilities(), 100, "a new building scores 100")
+	session.clock.advance(400.0)
+	check(absf(sim.facilities() - 89) <= 1, "four days of wear read %d" % sim.facilities())
+	session.free()
+	world.free()
+
+
 func test_school_day_on_farmland() -> void:
 	var import_dir := OS.get_environment("ST_IMPORT")
 	if import_dir.is_empty():
