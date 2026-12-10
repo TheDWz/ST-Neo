@@ -817,6 +817,7 @@ func _load_level_at(index: int) -> bool:
 	_sim.setup(_session, people_catalog)
 	_sim.events.started.connect(_on_disaster_started)
 	_sim.events.ended.connect(_on_disaster_ended)
+	_sim.events.fire_started.connect(_on_fire_started)
 	_sim.enrolled.connect(_on_people_changed)
 	_sim.left.connect(_on_people_changed)
 	_sim.hired.connect(_on_staff_changed)
@@ -881,6 +882,8 @@ func _clear_session() -> void:
 			_sim.events.started.disconnect(_on_disaster_started)
 		if _sim.events.ended.is_connected(_on_disaster_ended):
 			_sim.events.ended.disconnect(_on_disaster_ended)
+		if _sim.events.fire_started.is_connected(_on_fire_started):
+			_sim.events.fire_started.disconnect(_on_fire_started)
 		_sim = null
 	_nav = null
 	if _session != null:
@@ -1194,6 +1197,10 @@ func _on_disaster_ended(_kind: String) -> void:
 	if _status_label.text.ends_with("!!!"):
 		_status_label.text = ""
 	_refresh_havoc_menu()
+
+
+func _on_fire_started(_id: int) -> void:
+	_status_label.text = "Fire!!"
 
 
 func _on_buildings_changed(_id: int) -> void:

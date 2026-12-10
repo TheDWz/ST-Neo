@@ -1,7 +1,7 @@
 class_name EventView
 extends Node3D
-## Renders active SchoolEvents disasters (tornado, earthquake, hurricane) under a World,
-## driven by SchoolSim.events and WorldView.step().
+## Renders active SchoolEvents disasters (tornado, earthquake, hurricane) and building fires
+## under a World, driven by SchoolSim.events and WorldView.step().
 
 const _TORNADO_GLB_REL := "objects/tornado/tornado.glb"
 const _TORNADO_NODES_REL := "objects/tornado/tornado.nodes.json"
@@ -21,6 +21,8 @@ const _HURRICANE_WIND_COUNT := 10
 const _HURRICANE_WIND_SPEED := 26.0
 const _PREWARM_STEPS := 20
 const _PREWARM_DT := 0.05
+const _FIRE_STEMS: Array[String] = ["buildingfire1", "buildingfire2", "buildingfire3"]
+const _SMOKE_STEMS: Array[String] = ["buildingsmoke1", "buildingsmoke2", "buildingsmoke3"]
 
 var _import_dir := ""
 var _world: World = null
@@ -35,7 +37,8 @@ var _tornado_model: Node3D = null
 var _wind_gusts: Array[Dictionary] = []  # {"node": Node3D, "speed": float, "base_y": float, "phase": float}
 
 var _anim_players: Array[AnimationPlayer] = []
-var _emitters: Array[PsysEmitter] = []
+var _disaster_emitters: Array[PsysEmitter] = []
+var _fires: Dictionary = {}  # building id (int) -> {"root": Node3D, "emitters": Array[PsysEmitter]}
 var _tex_cache: Dictionary = {}  # path -> Texture2D
 var _psys_cache: Dictionary = {}  # json path -> Dictionary (raw parsed settings)
 var _elapsed := 0.0
@@ -66,8 +69,13 @@ func setup(import_dir: String, world: World, camera: GameCamera, session: BuildS
 	if _sim != null:
 		_sim.events.started.connect(_on_disaster_started)
 		_sim.events.ended.connect(_on_disaster_ended)
+		_sim.events.fire_started.connect(_on_fire_started)
 		if not _sim.events.kind.is_empty():
 			_on_disaster_started(_sim.events.kind)
+		for id_var: Variant in _sim.events.burning.keys():
+			_add_fire(int(id_var))
+	if _session != null:
+		_session.removed.connect(_on_building_removed)
 
 
 ## Disconnects signals, clears camera shake, and frees all active event visuals and caches.
@@ -77,7 +85,13 @@ func clear() -> void:
 			_sim.events.started.disconnect(_on_disaster_started)
 		if _sim.events.ended.is_connected(_on_disaster_ended):
 			_sim.events.ended.disconnect(_on_disaster_ended)
+		if _sim.events.fire_started.is_connected(_on_fire_started):
+			_sim.events.fire_started.disconnect(_on_fire_started)
+	if _session != null:
+		if _session.removed.is_connected(_on_building_removed):
+			_session.removed.disconnect(_on_building_removed)
 	_clear_disaster()
+	_clear_fires()
 	_reset_camera_shake()
 	_tex_cache.clear()
 	_psys_cache.clear()
@@ -100,6 +114,7 @@ func advance(dt: float) -> void:
 
 	if _disaster_root != null and _disaster_kind == "tornado":
 		_sync_tornado_position()
+	_sync_fires()
 
 	if dt <= 0.0:
 		return
@@ -115,9 +130,13 @@ func advance(dt: float) -> void:
 	for ap in _anim_players:
 		if is_instance_valid(ap):
 			ap.advance(dt)
-	for em in _emitters:
+	for em in _disaster_emitters:
 		if is_instance_valid(em):
 			em.step(dt)
+	for entry: Dictionary in _fires.values():
+		for em: PsysEmitter in entry["emitters"] as Array:
+			if is_instance_valid(em):
+				em.step(dt)
 
 
 ## Returns the active disaster root Node3D, or null when no disaster is under way.
@@ -128,6 +147,22 @@ func get_disaster_node() -> Node3D:
 ## Returns the current camera shake offset (h_offset, v_offset); Vector2.ZERO when not shaking.
 func get_camera_shake() -> Vector2:
 	return _shake_offset
+
+
+## Returns the fire visuals root Node3D for placed building `id`, or null if not burning.
+func get_fire_node(id: int) -> Node3D:
+	if not _fires.has(id):
+		return null
+	var root: Node3D = (_fires[id] as Dictionary)["root"]
+	return root if is_instance_valid(root) else null
+
+
+## Returns all placed building ids that currently have active fire visuals.
+func get_fire_ids() -> Array[int]:
+	var out: Array[int] = []
+	for id_var: Variant in _fires.keys():
+		out.append(int(id_var))
+	return out
 
 
 func _on_disaster_started(kind: String) -> void:
@@ -158,13 +193,122 @@ func _clear_disaster() -> void:
 	_tornado_model = null
 	_wind_gusts.clear()
 	_anim_players.clear()
-	_emitters.clear()
+	_disaster_emitters.clear()
 	if _disaster_root != null:
 		if is_instance_valid(_disaster_root):
 			if _disaster_root.get_parent() != null:
 				_disaster_root.get_parent().remove_child(_disaster_root)
 			_disaster_root.free()
 		_disaster_root = null
+
+
+func _on_fire_started(id: int) -> void:
+	_add_fire(id)
+
+
+func _on_building_removed(id: int, _refund: int) -> void:
+	_remove_fire(id)
+
+
+func _sync_fires() -> void:
+	if _sim == null or _session == null:
+		return
+	for id_var: Variant in _sim.events.burning.keys():
+		var id := int(id_var)
+		if not _fires.has(id) and _session.def_of(id) != null:
+			_add_fire(id)
+	for id_var: Variant in _fires.keys():
+		var id := int(id_var)
+		if not _sim.events.burning.has(id) or _session.def_of(id) == null:
+			_remove_fire(id)
+
+
+func _add_fire(id: int) -> void:
+	if _fires.has(id) or _session == null or _world == null:
+		return
+	var def := _session.def_of(id)
+	var bnode := _session.node_of(id)
+	if def == null or bnode == null:
+		return
+
+	var fp_rect := _building_footprint_rect(id, def, bnode)
+	var center_xz := fp_rect.get_center()
+	var bounds := _collect_world_aabb(bnode)
+	var base_y := bnode.position.y
+	var height := maxf(1.5, bounds.size.y) if bounds.size.y > 0.0 else 3.0
+
+	var root := Node3D.new()
+	root.name = "Fire_%d" % id
+	root.position = Vector3(center_xz.x, base_y, center_xz.y)
+	add_child(root)
+
+	var span_x := maxf(0.8, fp_rect.size.x * 0.75)
+	var span_z := maxf(0.8, fp_rect.size.y * 0.75)
+	var count := 1 if maxf(fp_rect.size.x, fp_rect.size.y) < 4.5 else 3
+	var offsets: Array[Vector2] = [Vector2.ZERO]
+	if count == 3:
+		offsets = [
+			Vector2.ZERO,
+			Vector2(-span_x * 0.3, -span_z * 0.25),
+			Vector2(span_x * 0.3, span_z * 0.25),
+		]
+
+	var sub_x := span_x / (1.0 if count == 1 else 2.0)
+	var sub_z := span_z / (1.0 if count == 1 else 2.0)
+	var fire_y := minf(1.2, height * 0.35)
+	var smoke_y := maxf(1.2, height * 0.75)
+	var emitters: Array[PsysEmitter] = []
+
+	for i in count:
+		var off := offsets[i]
+		var fire_overrides := {
+			"range": 0.0,
+			"default_particle_size": 1.8 if count == 3 else 1.4,
+			"volume_generator": {
+				"particles_per_second": 9.0,
+				"geometry_type": "box",
+				"emit_offset": Vector3(-sub_x * 0.5, -sub_z * 0.5, 0.0),
+				"emit_dimensions": Vector3(sub_x, sub_z, minf(1.0, height * 0.3)),
+			},
+		}
+		var fire_em := _create_emitter(_FIRE_STEMS[i % _FIRE_STEMS.size()], root, fire_overrides, true)
+		if fire_em != null:
+			fire_em.position = Vector3(off.x, fire_y, off.y)
+			emitters.append(fire_em)
+
+		var smoke_overrides := {
+			"range": 0.0,
+			"default_particle_size": 1.0 if count == 3 else 0.7,
+			"volume_generator": {
+				"particles_per_second": 3.0,
+				"geometry_type": "box",
+				"emit_offset": Vector3(-sub_x * 0.5, -sub_z * 0.5, 0.0),
+				"emit_dimensions": Vector3(sub_x, sub_z, 0.5),
+			},
+		}
+		var smoke_em := _create_emitter(_SMOKE_STEMS[i % _SMOKE_STEMS.size()], root, smoke_overrides, true)
+		if smoke_em != null:
+			smoke_em.position = Vector3(off.x, smoke_y, off.y)
+			emitters.append(smoke_em)
+
+	_fires[id] = {"root": root, "emitters": emitters}
+
+
+func _remove_fire(id: int) -> void:
+	if not _fires.has(id):
+		return
+	var root: Node3D = (_fires[id] as Dictionary)["root"]
+	_fires.erase(id)
+	if root != null and is_instance_valid(root):
+		if root.get_parent() != null:
+			root.get_parent().remove_child(root)
+		root.free()
+
+
+func _clear_fires() -> void:
+	for id_var: Variant in _fires.keys():
+		_remove_fire(int(id_var))
+	_fires.clear()
 
 
 func _build_tornado() -> void:
@@ -517,6 +661,20 @@ func _spawn_emitter(stem: String, parent: Node3D, overrides: Dictionary = {},
 
 func _spawn_emitter_at_path(json_path: String, parent: Node3D,
 		overrides: Dictionary = {}, prewarm: bool = false) -> PsysEmitter:
+	var em := _create_emitter_at_path(json_path, parent, overrides, prewarm)
+	if em != null:
+		_disaster_emitters.append(em)
+	return em
+
+
+func _create_emitter(stem: String, parent: Node3D, overrides: Dictionary = {},
+		prewarm: bool = false) -> PsysEmitter:
+	var json_path := _import_dir.path_join("particles").path_join(stem.to_lower() + ".json")
+	return _create_emitter_at_path(json_path, parent, overrides, prewarm)
+
+
+func _create_emitter_at_path(json_path: String, parent: Node3D,
+		overrides: Dictionary = {}, prewarm: bool = false) -> PsysEmitter:
 	if json_path.is_empty() or not FileAccess.file_exists(json_path):
 		return null
 	var base := _load_psys_settings(json_path)
@@ -531,7 +689,6 @@ func _spawn_emitter_at_path(json_path: String, parent: Node3D,
 	em.set_process(false)
 	em.setup(settings, texture)
 	parent.add_child(em)
-	_emitters.append(em)
 	if prewarm:
 		for _i in _PREWARM_STEPS:
 			em.step(_PREWARM_DT)
@@ -616,6 +773,46 @@ func _lot_rect() -> Rect2:
 	var lo := grid.corner_of(Vector2i.ZERO)
 	var hi := grid.corner_of(grid.size)
 	return Rect2(lo, hi - lo)
+
+
+func _building_footprint_rect(_id: int, def: BuildingDef, bnode: Node3D) -> Rect2:
+	var fp := _session.footprint(def)
+	if fp != null and not fp.is_empty():
+		var rects := fp.placed_rects(bnode.transform)
+		if not rects.is_empty():
+			var merged := rects[0]
+			for i in range(1, rects.size()):
+				merged = merged.merge(rects[i])
+			return merged
+	return Rect2(Vector2(bnode.position.x - 1.0, bnode.position.z - 1.0), Vector2(2.0, 2.0))
+
+
+static func _collect_world_aabb(node: Node) -> AABB:
+	var res := _collect_aabb_rec(node, Transform3D.IDENTITY)
+	return res["aabb"] as AABB if bool(res["has_aabb"]) else AABB()
+
+
+static func _collect_aabb_rec(node: Node, parent_xform: Transform3D) -> Dictionary:
+	var has_aabb := false
+	var total := AABB()
+	var xform := parent_xform
+	if node is Node3D:
+		var n3 := node as Node3D
+		if not n3.visible:
+			return {"has_aabb": false, "aabb": AABB()}
+		xform = parent_xform * n3.transform
+		if node is MeshInstance3D:
+			var mi := node as MeshInstance3D
+			if mi.mesh != null:
+				total = xform * mi.mesh.get_aabb()
+				has_aabb = true
+	for child in node.get_children():
+		var child_res := _collect_aabb_rec(child, xform)
+		if bool(child_res["has_aabb"]):
+			var box: AABB = child_res["aabb"]
+			total = total.merge(box) if has_aabb else box
+			has_aabb = true
+	return {"has_aabb": has_aabb, "aabb": total}
 
 
 static func _hide_lower_lods(node: Node) -> void:
