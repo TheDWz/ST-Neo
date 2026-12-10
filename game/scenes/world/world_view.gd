@@ -145,7 +145,7 @@ func _load_level_at(index: int) -> bool:
 
 	var settings := _world.get_settings()
 	_camera.configure_scenario(settings)
-	var aabb := _world.terrain_aabb()
+	var aabb := _world.camera_bounds()
 	_camera.bounds = aabb
 	if aabb.size.length_squared() > 1e-6:
 		_camera.focus(aabb.get_center())

@@ -675,3 +675,251 @@ func test_terrain_detail_layer_multiplies() -> void:
 				mul += 1
 	check(mul > 0, "the detail map is restored as a multiply layer")
 	scene.free()
+
+
+static func _cstr(text: String) -> PackedByteArray:
+	var out := text.to_ascii_buffer()
+	out.append(0)
+	return out
+
+
+func test_decode_node_synthetic() -> void:
+	# 1020 xref with name
+	var xref_blob := PackedByteArray()
+	xref_blob.resize(16)
+	xref_blob.encode_u32(0, 0x10)
+	xref_blob.encode_u32(4, 0)
+	xref_blob.encode_u32(8, 0x10)
+	xref_blob.encode_u32(12, 16 + "CrestWave_crest.mesh".length() + 1)
+	xref_blob.append_array(_cstr("CrestWave_crest.mesh"))
+	xref_blob.append_array(_cstr("attach=xrefnode,crest\n\n"))
+	var xref := MeshDecoder.decode_node({"id": 1020, "data": xref_blob})
+	check_eq(xref, {"kind": "xref", "file": "CrestWave_crest.mesh", "name": "crest"}, "1020 xref")
+
+	# 1020 xref without name
+	var xref2_blob := PackedByteArray()
+	xref2_blob.resize(16)
+	xref2_blob.encode_u32(0, 0x10)
+	xref2_blob.encode_u32(4, 0)
+	xref2_blob.encode_u32(8, 0x10)
+	xref2_blob.encode_u32(12, 16 + "cars_Car01.mesh".length() + 1)
+	xref2_blob.append_array(_cstr("cars_Car01.mesh"))
+	xref2_blob.append_array(_cstr("attach=xrefnode\n\n"))
+	var xref2 := MeshDecoder.decode_node({"id": 1020, "data": xref2_blob})
+	check_eq(xref2, {"kind": "xref", "file": "cars_Car01.mesh", "name": ""}, "1020 xref without name")
+
+	# 50003 area
+	var area_blob := PackedByteArray()
+	area_blob.resize(24)
+	area_blob.encode_float(0, -10.5)
+	area_blob.encode_float(4, -20.25)
+	area_blob.encode_float(8, -1.0)
+	area_blob.encode_float(12, 30.5)
+	area_blob.encode_float(16, 40.75)
+	area_blob.encode_float(20, 2.0)
+	area_blob.append_array(_cstr("camerabounds\n"))
+	var area := MeshDecoder.decode_node({"id": 50003, "data": area_blob})
+	check_eq(area.get("kind"), "area", "50003 kind")
+	check_eq(area.get("name"), "camerabounds", "50003 name")
+	check_eq(area.get("min"), [-10.5, -20.25, -1.0], "50003 min")
+	check_eq(area.get("max"), [30.5, 40.75, 2.0], "50003 max")
+
+	# 50000 point
+	var pt := MeshDecoder.decode_node({"id": 50000, "data": _cstr("  gridentrance\r\n")})
+	check_eq(pt, {"kind": "point", "text": "gridentrance"}, "50000 point")
+
+	# 62 particlesystem (forward slash and backslash)
+	var psys_blob := PackedByteArray()
+	psys_blob.resize(12)
+	psys_blob.encode_u32(0, 1000)
+	psys_blob.encode_u32(4, 1)
+	psys_blob.encode_u32(8, 12)
+	psys_blob.append_array(_cstr("particlesystem"))
+	var pad := PackedByteArray()
+	pad.resize(8)
+	psys_blob.append_array(pad)
+	psys_blob.append_array(_cstr("data/particles/SteamVent.PSYS"))
+	var psys := MeshDecoder.decode_node({"id": 62, "data": psys_blob})
+	check_eq(psys, {"kind": "particles", "psys": "data/particles/SteamVent.PSYS"}, "62 particles")
+
+	var psys2_blob := PackedByteArray()
+	psys2_blob.resize(12)
+	psys2_blob.encode_u32(0, 1000)
+	psys2_blob.encode_u32(4, 1)
+	psys2_blob.encode_u32(8, 12)
+	psys2_blob.append_array(_cstr("particlesystem"))
+	psys2_blob.append_array(_cstr("data\\particles\\Bubbles.psys"))
+	check_eq(MeshDecoder.decode_node({"id": 62, "data": psys2_blob}),
+			{"kind": "particles", "psys": "data\\particles\\Bubbles.psys"}, "62 particles backslash")
+
+	# 62 sound with 2 entries
+	var wav0 := _cstr("data\\sounds\\general\\chickens_0.wav")
+	var wav1 := _cstr("data\\sounds\\general\\chickens_1.wav")
+	var snd_blob := PackedByteArray()
+	snd_blob.resize(89 + 24)
+	snd_blob.encode_u32(0, 1000)
+	snd_blob.encode_u32(4, 1)
+	snd_blob.encode_u32(8, 12)
+	var sub_bytes := _cstr("sound")
+	for i in sub_bytes.size():
+		snd_blob[12 + i] = sub_bytes[i]
+	snd_blob.encode_u32(18, 1001)
+	snd_blob.encode_float(54, 85.0)  # max_distance
+	snd_blob.encode_float(58, 25.0)  # min_distance
+	snd_blob.encode_u32(80, 2)       # count
+	snd_blob[84] = 1                 # random
+	snd_blob.encode_float(85, 3.0)   # sum of weights
+	var off0 := (89 + 24) - 18
+	var off1 := off0 + wav0.size()
+	snd_blob.encode_u32(89, off0)
+	snd_blob.encode_float(93, 1.0)
+	snd_blob.encode_float(97, 30.0)
+	snd_blob.encode_u32(101, off1)
+	snd_blob.encode_float(105, 2.0)
+	snd_blob.encode_float(109, 45.0)
+	snd_blob.append_array(wav0)
+	snd_blob.append_array(wav1)
+	var snd := MeshDecoder.decode_node({"id": 62, "data": snd_blob})
+	check_eq(snd.get("kind"), "sound", "62 sound kind")
+	check_eq(snd.get("mode"), "random", "62 sound mode random")
+	check(absf(float(snd.get("max_distance", -1.0)) - 85.0) < 1e-5, "62 sound max_distance")
+	check(absf(float(snd.get("min_distance", -1.0)) - 25.0) < 1e-5, "62 sound min_distance")
+	var entries: Array = snd.get("entries", [])
+	check_eq(entries.size(), 2, "62 sound entry count")
+	if entries.size() == 2:
+		check_eq(entries[0]["wav"], "data\\sounds\\general\\chickens_0.wav", "sound entry 0 wav")
+		check(absf(float(entries[0]["weight"]) - 1.0) < 1e-5, "sound entry 0 weight")
+		check(absf(float(entries[0]["delay"]) - 30.0) < 1e-5, "sound entry 0 delay")
+		check_eq(entries[1]["wav"], "data\\sounds\\general\\chickens_1.wav", "sound entry 1 wav")
+		check(absf(float(entries[1]["weight"]) - 2.0) < 1e-5, "sound entry 1 weight")
+		check(absf(float(entries[1]["delay"]) - 45.0) < 1e-5, "sound entry 1 delay")
+
+	# Mode 0 -> loop
+	snd_blob[84] = 0
+	var snd_loop := MeshDecoder.decode_node({"id": 62, "data": snd_blob})
+	check_eq(snd_loop.get("mode"), "loop", "62 sound mode loop")
+
+	# Undecoded types return {} without errors
+	check_eq(MeshDecoder.decode_node({"id": 0, "data": PackedByteArray()}), {}, "id 0 undecoded")
+	check_eq(MeshDecoder.decode_node({"id": 50002, "data": PackedByteArray([1, 2, 3, 4])}), {}, "id 50002 undecoded")
+	check_eq(MeshDecoder.decode_node({"id": 63, "data": PackedByteArray()}), {}, "id 63 undecoded")
+	var other62 := PackedByteArray()
+	other62.resize(16)
+	other62.encode_u32(0, 1000)
+	other62.encode_u32(4, 2)
+	other62.encode_u32(8, 16)
+	other62.encode_u32(12, 123)
+	check_eq(MeshDecoder.decode_node({"id": 62, "data": other62}), {}, "id 62 count=2 undecoded")
+
+
+func _check_float_array(actual: Array, expected: Array, label: String, eps: float = 1e-5) -> void:
+	check_eq(actual.size(), expected.size(), label + " size")
+	if actual.size() != expected.size():
+		return
+	for i in actual.size():
+		var a := float(actual[i])
+		var b := float(expected[i])
+		check(absf(a - b) <= eps, "%s[%d]: %s vs %s" % [label, i, str(a), str(b)])
+
+
+func _collect_mesh_relpaths(root: String, sub: String, out: PackedStringArray) -> void:
+	var dir_path := root if sub.is_empty() else root.path_join(sub)
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return
+	var subs := dir.get_directories()
+	subs.sort()
+	var files := dir.get_files()
+	files.sort()
+	for fname in files:
+		if fname.to_lower().ends_with(".mesh"):
+			out.append(fname if sub.is_empty() else sub.path_join(fname))
+	for s in subs:
+		_collect_mesh_relpaths(root, s if sub.is_empty() else sub.path_join(s), out)
+
+
+func test_all_nodes_match_python() -> void:
+	var root := TestCase.st_data()
+	if root == "":
+		skip("ST_DATA is not set")
+		return
+	var t0 := Time.get_ticks_usec()
+	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	var script := repo.path_join("tools/mesh2obj.py")
+	var output: Array = []
+	var code := OS.execute("python3", ["-I", script, "--nodes", root], output)
+	check_eq(code, 0, "mesh2obj.py --nodes failed")
+	if code != 0:
+		return
+
+	var py_by_file: Dictionary = {}
+	var raw := ""
+	for part in output:
+		raw += str(part)
+		if not raw.ends_with("\n"):
+			raw += "\n"
+	for line in raw.split("\n"):
+		if line.strip_edges().is_empty():
+			continue
+		var parsed: Variant = JSON.parse_string(line)
+		if not parsed is Dictionary:
+			check(false, "invalid JSON line from --nodes: %s" % line.left(120))
+			continue
+		var row := parsed as Dictionary
+		var rel := String(row["source"])
+		if not py_by_file.has(rel):
+			py_by_file[rel] = []
+		(py_by_file[rel] as Array).append(row)
+
+	var mesh_files := PackedStringArray()
+	_collect_mesh_relpaths(root, "", mesh_files)
+	check_eq(mesh_files.size(), 306, "found all 306 .mesh files")
+
+	var total_nodes := 0
+	for rel in mesh_files:
+		var meshes := MeshDecoder.parse_all(FileAccess.get_file_as_bytes(root.path_join(rel)))
+		var gd_nodes := MeshDecoder.decoded_nodes(meshes)
+		var py_nodes: Array = py_by_file.get(rel, [])
+		check_eq(gd_nodes.size(), py_nodes.size(), "%s decoded node count" % rel)
+		if gd_nodes.size() != py_nodes.size():
+			continue
+		for i in gd_nodes.size():
+			total_nodes += 1
+			var g := gd_nodes[i]
+			var p: Dictionary = py_nodes[i]
+			var label := "%s node[%d]" % [rel, i]
+			check_eq(int(g["mesh"]), int(p["mesh"]), label + " mesh")
+			check_eq(int(g["id"]), int(p["id"]), label + " id")
+			check_eq(String(g["kind"]), String(p["kind"]), label + " kind")
+			_check_float_array(g["world"] as Array, p["world"] as Array, label + " world")
+			match String(p["kind"]):
+				"xref":
+					check_eq(String(g["file"]), String(p["file"]), label + " file")
+					check_eq(String(g["name"]), String(p["name"]), label + " name")
+				"area":
+					check_eq(String(g["name"]), String(p["name"]), label + " name")
+					_check_float_array(g["min"] as Array, p["min"] as Array, label + " min")
+					_check_float_array(g["max"] as Array, p["max"] as Array, label + " max")
+				"point":
+					check_eq(String(g["text"]), String(p["text"]), label + " text")
+				"particles":
+					check_eq(String(g["psys"]), String(p["psys"]), label + " psys")
+				"sound":
+					check_eq(String(g["mode"]), String(p["mode"]), label + " mode")
+					check(absf(float(g["max_distance"]) - float(p["max_distance"])) <= 1e-4, label + " max_distance")
+					check(absf(float(g["min_distance"]) - float(p["min_distance"])) <= 1e-4, label + " min_distance")
+					var ge: Array = g["entries"]
+					var pe: Array = p["entries"]
+					check_eq(ge.size(), pe.size(), label + " entries size")
+					if ge.size() == pe.size():
+						for k in ge.size():
+							var gitem: Dictionary = ge[k]
+							var pitem: Dictionary = pe[k]
+							check_eq(String(gitem["wav"]), String(pitem["wav"]), "%s entry[%d] wav" % [label, k])
+							check(absf(float(gitem["weight"]) - float(pitem["weight"])) <= 1e-5,
+									"%s entry[%d] weight" % [label, k])
+							check(absf(float(gitem["delay"]) - float(pitem["delay"])) <= 1e-5,
+									"%s entry[%d] delay" % [label, k])
+
+	var elapsed_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	print("MeshDecoder matched %d decoded nodes across %d files in %.1f ms" % [total_nodes, mesh_files.size(), elapsed_ms])

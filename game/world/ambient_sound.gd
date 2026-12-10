@@ -75,7 +75,10 @@ func setup(desc: Dictionary, import_dir: String) -> bool:
 		_player.name = "Player"
 		add_child(_player)
 	_player.max_distance = radius
-	_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	if radius <= 0.0:
+		_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+	else:
+		_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 
 	if _mode == "random":
 		_player.volume_db = linear_to_db(_volumes[0])
