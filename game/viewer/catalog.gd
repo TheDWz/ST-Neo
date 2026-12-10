@@ -97,7 +97,7 @@ static func _load_ini_links(root: String) -> Dictionary:
 						kv[k] = v
 
 			var friendly_raw := String(kv.get("friendlyname", ""))
-			var base_title := String(strings.get(friendly_raw, friendly_raw))
+			var base_title := strings.lookup(friendly_raw, friendly_raw)
 			var cost := -1
 			var cost_raw := String(kv.get("cost", "")).strip_edges()
 			if cost_raw.is_valid_int():
@@ -124,21 +124,8 @@ static func _load_ini_links(root: String) -> Dictionary:
 	return links
 
 
-static func _load_friendly_names(root: String) -> Dictionary:
-	var out: Dictionary = {}
-	for rel in _FRIENDLY_NAME_FILES:
-		var full := root.path_join(rel)
-		if not FileAccess.file_exists(full):
-			continue
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(full))
-		if not parsed is Dictionary:
-			continue
-		var table: Variant = (parsed as Dictionary).get("strings")
-		if not table is Dictionary:
-			continue
-		for key: Variant in table as Dictionary:
-			out[String(key)] = String((table as Dictionary)[key])
-	return out
+static func _load_friendly_names(root: String) -> StringTable:
+	return StringTable.load_from(root, _FRIENDLY_NAME_FILES)
 
 
 static func _list_ini_jsons(root: String) -> PackedStringArray:

@@ -77,30 +77,30 @@ static func from_pairs(section_id: String, def_group: String, decoration: bool, 
 	def.type = String(kv.get("type", ""))
 	def.friendly_name = String(kv.get("friendlyname", ""))
 	def.description = String(kv.get("description", ""))
-	def.cost = _parse_int(String(kv.get("cost", "")))
-	def.operating_cost = _parse_int(String(kv.get("operatingcost", "")))
+	def.cost = parse_int(String(kv.get("cost", "")))
+	def.operating_cost = parse_int(String(kv.get("operatingcost", "")))
 	def.bonuses = {
-		"academic": _parse_float(String(kv.get("academicbonus", ""))),
-		"athletic": _parse_float(String(kv.get("athleticbonus", ""))),
-		"discipline": _parse_float(String(kv.get("disciplinebonus", ""))),
-		"entertainment": _parse_float(String(kv.get("entertainmentbonus", ""))),
-		"star_rating": _parse_float(String(kv.get("starratingbonus", ""))),
+		"academic": parse_float(String(kv.get("academicbonus", ""))),
+		"athletic": parse_float(String(kv.get("athleticbonus", ""))),
+		"discipline": parse_float(String(kv.get("disciplinebonus", ""))),
+		"entertainment": parse_float(String(kv.get("entertainmentbonus", ""))),
+		"star_rating": parse_float(String(kv.get("starratingbonus", ""))),
 	}
 	if kv.has("decayrate"):
-		def.decay = _parse_float(String(kv["decayrate"]))
+		def.decay = parse_float(String(kv["decayrate"]))
 	elif kv.has("decay"):
-		def.decay = _parse_float(String(kv["decay"]))
-	def.range_of_influence = _parse_float(String(kv.get("rangeofinfluence", "")))
+		def.decay = parse_float(String(kv["decay"]))
+	def.range_of_influence = parse_float(String(kv.get("rangeofinfluence", "")))
 	def.locked = _parse_bool(String(kv.get("locked", "")))
 	def.lock_type = String(kv.get("locktype", ""))
 	def.lock_values = _parse_lock_values(String(kv.get("lockvalue", "")))
-	def.max_staff = _parse_int(String(kv.get("maxstaff", "")))
+	def.max_staff = parse_int(String(kv.get("maxstaff", "")))
 	if kv.has("iconname"):
 		def.icon = String(kv["iconname"])
 	elif kv.has("categoryiconname"):
 		def.icon = String(kv["categoryiconname"])
 	def.classification_icon = String(kv.get("classificationiconname", ""))
-	def.icon_order = _parse_int(String(kv.get("iconorder", "")))
+	def.icon_order = parse_int(String(kv.get("iconorder", "")))
 	if decoration:
 		def.mesh_exterior = String(kv.get("mesh", ""))
 	else:
@@ -110,22 +110,24 @@ static func from_pairs(section_id: String, def_group: String, decoration: bool, 
 	return def
 
 
-static func _parse_float(value: String) -> float:
+## Parses an INI number such as ".0024", "5.0f" or "5.0f;" into a float.
+static func parse_float(value: String) -> float:
 	var s := value.strip_edges()
-	if s.is_empty():
-		return 0.0
+	while s.ends_with(";"):
+		s = s.left(s.length() - 1).strip_edges()
 	if s.ends_with("f") or s.ends_with("F"):
 		s = s.left(s.length() - 1).strip_edges()
 	return s.to_float()
 
 
-static func _parse_int(value: String) -> int:
+## Parses an INI number into an int, truncating a fractional value.
+static func parse_int(value: String) -> int:
 	var s := value.strip_edges()
 	if s.is_empty():
 		return 0
 	if s.is_valid_int():
 		return s.to_int()
-	return int(_parse_float(s))
+	return int(parse_float(s))
 
 
 static func _parse_bool(value: String) -> bool:
