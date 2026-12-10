@@ -3,8 +3,9 @@
 usage: mesh2obj.py in.mesh outdir/      (OBJ + MTL + decoded textures from the mesh's _materials.mob)
        mesh2obj.py --check <root>       (parse every .mesh under root strictly, report failures)
        mesh2obj.py --manifest <root>    (one JSON line per mesh: counts and section hashes, the importer's oracle)
-       mesh2obj.py --nodes <file|root>  (one JSON line per decoded scene node)"""
-import os, struct, sys
+       mesh2obj.py --nodes <file|root>  (one JSON line per decoded scene node)
+       mesh2obj.py --skeleton <file|root> (one JSON line per mesh with bones, tracks or clips)"""
+import math, os, struct, sys
 
 NO_MATERIAL = 0xFFFFFFFF
 
@@ -152,6 +153,132 @@ def decoded_nodes(meshes):
     return out
 
 
+def decode_clips(node):
+    """Decodes a type-63 scene node (animation clip table) into a list of clip dicts."""
+    assert node["id"] == 63, f"expected node id 63, got {node['id']}"
+    b = node["blob"]
+    assert len(b) >= 4, f"63 blob too short ({len(b)})"
+    count, flag = struct.unpack_from("<HH", b, 0)
+    assert flag in (0, 1), f"63 header flag {flag}"
+    assert len(b) == 4 + count * 100, f"63 blob size {len(b)} != 4 + {count}*100"
+    recs = []
+    for k in range(count):
+        rec = b[4 + k * 100:4 + (k + 1) * 100]
+        nul = rec[:64].find(b"\0")
+        name = rec[:nul].decode("cp1252") if nul >= 0 else rec[:64].decode("cp1252")
+        u0, rtype, mode, start, nframes, fps, dur, inv_dur, u8 = struct.unpack_from("<5I3fI", rec, 64)
+        assert u0 == 0, f"63 record[{k}] u0={u0}"
+        assert rtype in (1, 2, 3, 4), f"63 record[{k}] type={rtype}"
+        assert mode in (0, 1, 2, 3, 4), f"63 record[{k}] mode={mode}"
+        recs.append({"name": name, "type": rtype, "mode": mode, "start_frame": start, "frames": nframes,
+                     "fps": fps, "duration": dur, "inv_duration": inv_dur, "arg": u8})
+    clips, i = [], 0
+    while i < count:
+        g = recs[i]
+        assert g["type"] == 4, f"63 top-level record[{i}] type={g['type']} (expected 4)"
+        nch = g["arg"]
+        assert i + 1 + nch <= count, f"63 group[{i}] child count {nch} exceeds {count}"
+        children = recs[i + 1:i + 1 + nch]
+        clip = {"name": g["name"], "mode": g["mode"], "duration": g["duration"], "segments": []}
+        for ch in children:
+            seg = {"type": ch["type"], "mode": ch["mode"], "start_frame": ch["start_frame"],
+                   "frames": ch["frames"], "fps": ch["fps"], "duration": ch["duration"]}
+            if ch["name"]:
+                seg["name"] = ch["name"]
+            if ch["arg"]:
+                seg["arg"] = ch["arg"]
+            clip["segments"].append(seg)
+        clips.append(clip)
+        i += 1 + nch
+    return clips
+
+
+def decoded_clips(meshes):
+    """Returns (mesh_index, clips) for every mesh holding a type-63 clip-table node."""
+    out = []
+    for i, m in enumerate(meshes):
+        for node in m["nodes"]:
+            if node["id"] == 63:
+                out.append((i, decode_clips(node)))
+    return out
+
+
+def _check_keyframes(keys, label):
+    for i in range(len(keys) - 1):
+        assert keys[i][0] <= keys[i + 1][0] + 1e-5, f"{label} timestamps out of order"
+
+
+def _parse_tracks(r):
+    """Flag 0x8000: keyframe animation tracks (pos, rot, 3x3 scale, visibility)."""
+    u0, n = r.u32(), r.u32()
+    assert u0 == 1, f"0x8000 header u0={u0}"
+    tracks = []
+    for _ in range(n):
+        hdr = r.take(76)
+        nul = hdr[:64].find(b"\0")
+        name = hdr[:nul].decode("cp1252") if nul >= 0 else hdr[:64].decode("cp1252")
+        dur, fps, dt = struct.unpack_from("<3f", hdr, 64)
+        assert fps > 0.0 and dur >= 0.0, f"track {name!r} bad timing ({dur}, {fps}, {dt})"
+        pos = r.arr("5f", r.u32())
+        rot = r.arr("6f", r.u32())
+        scale = r.arr("11f", r.u32())
+        vis = r.arr("4f", r.u32())
+        _check_keyframes(pos, f"track {name!r} pos")
+        _check_keyframes(rot, f"track {name!r} rot")
+        _check_keyframes(scale, f"track {name!r} scale")
+        _check_keyframes(vis, f"track {name!r} vis")
+        for k in rot:
+            ql = math.sqrt(k[2] * k[2] + k[3] * k[3] + k[4] * k[4] + k[5] * k[5])
+            assert abs(ql - 1.0) < 1e-2, f"track {name!r} non-unit quaternion (len={ql})"
+        tracks.append({"name": name, "duration": dur, "fps": fps, "dt": dt,
+                       "pos": pos, "rot": rot, "scale": scale, "vis": vis})
+    return tracks
+
+
+def _parse_skeleton(r, nv):
+    """Flag 0x10000: bone hierarchy (116 B each) + per-vertex CSR skinning influences (32 or 20 B)."""
+    nbones, tagged, rec_size = r.u32(), False, 20
+    if nbones == 100:  # tagged layout with bone-local normals (all 90 skinned meshes on the disc)
+        nbones, tagged, rec_size = r.u32(), True, 32
+    max_inf, nvert_skin, ninf = r.arr("3I", 1)[0]
+    assert nvert_skin == nv, f"skeleton vertex count {nvert_skin} != {nv}"
+    bones = []
+    for bi in range(nbones):
+        br = r.take(116)
+        mat = struct.unpack_from("<12f", br, 0)
+        parent = struct.unpack_from("<i", br, 48)[0]
+        assert -1 <= parent < nbones, f"bone[{bi}] parent {parent} out of range ({nbones})"
+        nul = br[52:112].find(b"\0")
+        name = br[52:52 + nul].decode("cp1252") if nul >= 0 else br[52:112].decode("cp1252")
+        bones.append({"name": name, "parent": parent, "matrix": mat})
+    offsets = [x for (x,) in r.arr("H", nvert_skin + 1)]
+    assert offsets[0] == 0 and offsets[-1] == ninf, f"skin offsets bounds ({offsets[0]}, {offsets[-1]} vs {ninf})"
+    hi_inf = 0
+    for v in range(nvert_skin):
+        cnt = offsets[v + 1] - offsets[v]
+        assert cnt >= 0, f"skin offsets decrease at vertex {v}"
+        if cnt > hi_inf:
+            hi_inf = cnt
+    assert hi_inf == max_inf, f"skin max_influences {max_inf} != {hi_inf}"
+    influences = []
+    if rec_size == 32:
+        for bidx, _pad, nx, ny, nz, lx, ly, lz, w in r.arr("HH7f", ninf):
+            assert bidx < nbones, f"skin bone index {bidx} >= {nbones}"
+            nl = math.sqrt(nx * nx + ny * ny + nz * nz)
+            assert abs(nl - 1.0) < 1e-2, f"skin non-unit normal (len={nl})"
+            influences.append({"bone": bidx, "normal": (nx, ny, nz), "pos": (lx, ly, lz), "weight": w})
+    else:
+        for bidx, _pad, lx, ly, lz, w in r.arr("HH4f", ninf):
+            assert bidx < nbones, f"skin bone index {bidx} >= {nbones}"
+            influences.append({"bone": bidx, "pos": (lx, ly, lz), "weight": w})
+    for v in range(nvert_skin):
+        if offsets[v + 1] > offsets[v]:
+            wsum = sum(influences[k]["weight"] for k in range(offsets[v], offsets[v + 1]))
+            assert abs(wsum - 1.0) < 1e-3, f"vertex {v} skin weight sum {wsum}"
+    return {"tagged": tagged, "max_influences": max_inf, "bones": bones,
+            "offsets": offsets, "influences": influences}
+
+
 def parse(d, base=0):
     u32 = lambda o: struct.unpack_from("<I", d, base + o)[0]
     m = {"version": u32(0), "ntri": u32(4), "nvert": u32(8)}
@@ -209,17 +336,9 @@ def parse(d, base=0):
         r.take(4 * n_e8)
     assert not flags & 0x4000, "flag 0x4000 sub-object not decoded"  # unused on the disc
     if flags & 0x8000:
-        r.u32()
-        for _ in range(r.u32()):
-            r.take(76)
-            for stride in (20, 24, 44, 16):
-                r.take(stride * r.u32())
-    if flags & 0x10000:  # skeleton: bones (116 B each), u16 table, keyframes
-        nbones, key_size = r.u32(), 20
-        if nbones == 100:  # newer layout tag
-            nbones, key_size = r.u32(), 32
-        _, nshort, nkeys = r.arr("3I", 1)[0]
-        m["skeleton"] = (nbones, r.take(116 * nbones), r.take(2 * (nshort + 1)), r.take(key_size * nkeys))
+        m["tracks"] = _parse_tracks(r)
+    if flags & 0x10000:  # skeleton + vertex skinning: bones (116 B), (V+1) u16 offsets, influences (32/20 B)
+        m["skeleton"] = _parse_skeleton(r, nv)
     if flags & 0x40000:
         counts = r.arr("4I", 1)[0]
         for size, n in zip((4, 4, 4, 2), counts):
@@ -304,6 +423,34 @@ def manifest_row(m):
             "parent": m["parent"], "slot": m["slot"], "local": list(m["local"]), "end": m["end"]}
 
 
+def skeleton_rows(meshes):
+    """Summaries of bones, skinning, animation tracks and clips for every animated/skinned mesh."""
+    clips_by_mesh = {}
+    for mi, clips in decoded_clips(meshes):
+        clips_by_mesh.setdefault(mi, []).extend(clips)
+    out = []
+    for i, m in enumerate(meshes):
+        skel = m.get("skeleton")
+        tracks = m.get("tracks")
+        clips = clips_by_mesh.get(i)
+        if skel is None and tracks is None and clips is None:
+            continue
+        row = {"mesh": i, "name": m["name"]}
+        if skel is not None:
+            row["bones"] = [{"index": bi, "name": b["name"], "parent": b["parent"], "matrix": list(b["matrix"])}
+                            for bi, b in enumerate(skel["bones"])]
+            row["skin"] = {"vertices": len(skel["offsets"]) - 1, "influences": len(skel["influences"]),
+                           "max_influences": skel["max_influences"], "tagged": skel["tagged"]}
+        if tracks is not None:
+            row["tracks"] = [{"name": t["name"], "duration": t["duration"], "fps": t["fps"],
+                              "pos_keys": len(t["pos"]), "rot_keys": len(t["rot"]),
+                              "scale_keys": len(t["scale"]), "vis_keys": len(t["vis"])} for t in tracks]
+        if clips is not None:
+            row["clips"] = clips
+        out.append(row)
+    return out
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "--manifest":
         import json
@@ -329,6 +476,21 @@ if __name__ == "__main__":
             for row in decoded_nodes(parse_all(open(target, "rb").read())):
                 print(json.dumps(row))
         sys.exit(0)
+    if sys.argv[1] == "--skeleton":
+        import json
+        target = sys.argv[2]
+        if os.path.isdir(target):
+            for dirpath, _, names in sorted(os.walk(target)):
+                for n in sorted(names):
+                    if n.lower().endswith(".mesh"):
+                        p = os.path.join(dirpath, n)
+                        rel = os.path.relpath(p, target)
+                        for row in skeleton_rows(parse_all(open(p, "rb").read())):
+                            print(json.dumps({"source": rel, **row}))
+        else:
+            for row in skeleton_rows(parse_all(open(target, "rb").read())):
+                print(json.dumps(row))
+        sys.exit(0)
     if sys.argv[1] == "--check":
         ok = bad = 0
         for dirpath, _, names in sorted(os.walk(sys.argv[2])):
@@ -336,7 +498,9 @@ if __name__ == "__main__":
                 if n.lower().endswith(".mesh"):
                     p = os.path.join(dirpath, n)
                     try:
-                        decoded_nodes(parse_all(open(p, "rb").read()))
+                        ms = parse_all(open(p, "rb").read())
+                        decoded_nodes(ms)
+                        decoded_clips(ms)
                         ok += 1
                     except (AssertionError, struct.error, ValueError) as e:
                         bad += 1

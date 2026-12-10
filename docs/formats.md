@@ -111,12 +111,18 @@ parts (names such as `stuff_LOD1,pixels=300`, `JOINT_WHEEL`), which use the firs
 10. Child slots: *C* × u32 node indices (see the hierarchy below).
 11. Flag `0x20000` (all first meshes): 64-byte NUL-terminated material library name, `<name>_materials.mob`.
     The lightmap atlas is `<name>_LtMap.mob` next to it.
-12. Flag `0x1000`: *V* × *F* × u16. Flag `0x2000`: `0xE8` × u32.
-13. Flag `0x8000`: u32, u32 *n*, then *n* elements. Each element is a 76-byte header followed by four arrays, each a u32 count then that many records of 20, 24, 44 and 16 bytes respectively.
-14. Flag `0x10000`, the skeleton (people): u32 bone count *B*. If *B* is 100 it is a layout tag: read the real *B* next,
-    and keyframes are 32 bytes (otherwise 20). Then u32, u32 *k*, u32 *K*, *B* × 116-byte bones,
-    (*k* + 1) × u16, *K* keyframes.
-15. Flag `0x40000`: 4 × u32 counts, then that many u32, u32, u32 and u16.
+12. Flag `0x1000`: *V* × *F* × u16 (present on 1591 static and skinned meshes alike; not skinning, likely packed per-vertex normals). Flag `0x2000`: `0xE8` × u32.
+13. Flag `0x8000`, keyframe animation tracks (verified on 1040 meshes, 1701 tracks: both people and animated building/tree/prop joints): u32 `1`, u32 track count *n*, then *n* tracks. Each track has a 76-byte header (64-byte NUL-terminated bone/joint name, f32 duration in s, f32 track fps — 10–30, f32 `1/fps`) followed by four keyframe arrays, each a u32 count then records:
+    - Position delta (20 B): `f32 t, f32 inv_dt, 3 × f32 pos`
+    - Rotation delta (24 B): `f32 t, f32 inv_dt, 4 × f32 quat (x, y, z, w)` (unit quaternions; 211,082 checked)
+    - Scale/stretch delta (44 B): `f32 t, f32 inv_dt, 3×3 f32 matrix` (trees/props; unused on character rigs)
+    - Visibility/opacity (16 B): `f32 t, f32 inv_dt, f32 v0, f32 v1` (piecewise-linear segment `v0 → v1`, toggling props/foliage between 0 and 1)
+    Every keyframe interval stores `inv_dt = 1 / (t_next − t)` for linear/slerp interpolation `u = (t − t_i) · inv_dt`.
+14. Flag `0x10000`, skeleton and vertex skinning (verified on all 90 skinned meshes — 25 root people/tornado meshes, their LODs, and 2 skinned parts; 46,464 influences): u32 *B*. If *B* is `100` it is a layout tag (all 90 meshes on the disc use it): read the real bone count *B* next, and influences are 32 bytes (an untagged 20-byte layout without bone-local normals never occurs on the disc and is unverified). Then u32 `max_influences` (exact max influences per vertex across the mesh), u32 `V` (equals the mesh vertex count), u32 `K` (total influences), then:
+    - *B* × 116-byte bones: `3×4 f32` row-vector local bind transform (same convention as scene nodes), `i32` parent bone index (`−1` for `Scene Root`), 60-byte NUL-terminated bone name, `u32` stale pointer.
+    - (*V* + 1) × u16 CSR offset table: vertex *v* is skinned by influences `offsets[v] .. offsets[v + 1]` (`offsets[0] == 0`, `offsets[V] == K`).
+    - *K* × 32-byte skinning influences: `u16 bone_index`, `u16 pad` (uninitialized), `3 × f32` unit normal in bone-local space, `3 × f32` position in bone-local space, `f32 weight` (weights per vertex sum to 1.0 across all 90 meshes). Because positions and normals are pre-stored in each bone's local space, skinning needs no inverse bind matrix: `P(v) = Σ w_i · (pos_i · M_world[bone_i])` (reconstructs rest-pose `positions` to `< 1e−6` on root meshes, except a few unskinned/zeroed authoring vertices in `Normal_Male` etc.; LOD meshes store a shifted `Scene Root` bone translation and inherit mesh 0's animated skeleton).
+15. Flag `0x40000`: 4 × u32 counts, then that many u32, u32, u32 and u16 (present on 1634 static and skinned meshes alike; count 3 equals `3 × T`, likely draw-batch tables — not skinning).
 16. Flag `0x100000`: *N* × u32.
 17. Version ≥ 54: lightmap channels. u32 *c*, *c* × u32 "present" flags, then for each present channel a header of 7 u32s: (UV count *L*, *T*, 0, 8, 1.0f, 1.0f, ?). Then *L* × 2 f32 UVs (0–1), then *T* × 4 u16 (atlas page, UV a, UV b, UV c). The page indexes `_LtMap.mob`; terrains keep theirs in the scenario's `DataFiles/` folder. Lightmapped faces ignore the corner colour (`Art_Small_Exterior` and the Beach terrain store near-black colours there).
 18. Version ≥ 55: 8 × u32; if the last is non-zero, 88 bytes + *V* × u32.
@@ -136,7 +142,13 @@ renders (`_builddialog.bin`).
   (*p*′ = *p* · R + t, with the rows of R first and t last). World = local · parent's world.
 - One file, `OBJECTS/WIND/Wind.mesh`, lists 2 children but holds none.
 - The rest pose is not always the displayed pose. Trees keep their canopy low and the `Clean`/`Dirty`/…
-  animation clips (node type 63) pose them. The keyframe data is not located yet.
+  animation clips (node type 63) pose them by sampling the flag-`0x8000` keyframe tracks. Track deltas
+  compose **before** the rest transform: `M_local(t) = M_delta(t) · M_rest` (row-vector convention, with
+  `q(t)` converted to a row-vector rotation matrix; verified visually on `Normal_Male`, `Janitor` and
+  `Principal` walk cycles via `tools/skel_preview.py`, and on prop trajectories such as `JOINT_SOCCERBALL`
+  and `JOINT_FOOTBALL`). Track names match bone/joint names (`(name, occurrence)` pairs duplicate
+  `INTERNAL_BONE` chains in order). Scale-vs-rotation order inside `M_delta` when both are non-identity is
+  not yet verified visually on trees.
 
 Scene node types (the u32 id; the matrix is the node's placement in its mesh's space):
 
@@ -149,7 +161,7 @@ Scene node types (the u32 id; the matrix is the node's placement in its mesh's s
 | 50000 | `key=value` text | gameplay point, e.g. `actionpoint.inifile=…`, `gridentrance` |
 | 50003 | 6 × f32 (min xyz, max xyz) + name | box area in the node's space, add the matrix translation: `footprint`, `unwalkable`, `camerabounds` (the ~200 m school lot of each map) |
 | 62 | u32 1000, u32 1, u32, subtype text at byte 12 | attachment; subtype `particlesystem` (+ `.psys` path) or `sound` (below) |
-| 63 | name + clip table | animation clips: name, frame range, 30 fps |
+| 63 | u16 *n*, u16 flag (0/1), *n* × 100 B records | animation clip table (verified on all 156 blobs; `tools/mesh2obj.py --skeleton`): each 100 B record is 64 B name, u32 0, u32 type, u32 mode, u32 start_frame, u32 frame_count, f32 playback_fps, f32 duration, f32 `1/duration`, u32 arg. Type `4` is a named clip group followed by `arg` child segments: type `1` skeletal/joint range `[start_frame, start_frame + frame_count)` at `playback_fps` (maps to flag-`0x8000` time `t = frame / track_fps`), type `2` multitexture sequence (`arg` = material/table index), type `3` (unverified; appears on trees with `arg` 101–179). Mode: `0` once, `1` loop, `4` reverse (`Cleanback`, `Computer_Goof1Out`); `2`/`3` inferred (unverified, likely ping-pong / variant) |
 | 1020 | u32 0x10, 0, 0x10, *len*; `<file>.mesh\0attach=xrefnode,<name>\n\n\0` | instance of another mesh in the same folder, placed by the node matrix (palms, wave crests, the Hollywood sign) |
 | 107 | u32 1, f32 0.53, f32 1, f32 1000 | sun (direction in the matrix); used for baking, the lightmaps hold its light. The importer writes it to the sidecar as kind `sun` |
 | 10000 | 120 B | light: colour (f32 ×3), matrix copy, range, bounds; the one with ±100000 bounds is an ambient term. Baking only |
