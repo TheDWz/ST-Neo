@@ -136,7 +136,14 @@ The original, run locally under Wine as a reference only. Encoded in `game/tests
   places another copy, and a trash can cancels.
 - **Paths:** the path tool paints a soft round dab about 1 m across, $5 each (PathCost). Textures are
   in `Data/Textures/PATHTEXTURES` and `LAWNTEXTURES`.
+- **Paths and buildings:**
+  - Paths are tiles that adapt to their edge neighbours: 16 styles, each with a full, end, corner and
+    solo piece. Dragging a diagonal row gives a chain of solo dabs.
+  - A building can't be placed on a path cell (its ghost turns red).
+  - Placement doesn't need path access: a soda machine went down mid-lot with no path near it.
+- **Fences:** the Objects menu holds 8 fence and wall types at $20 each. Each is a single 1 m panel
+  placed like a building (right-click rotates, shift-click repeats), with no drag tool.
 - **Not checked yet:**
-  - whether buildings need path access to their `gridentrance`
   - whether you can buy without enough money (we refuse)
   - the class and break order in a day
+  - whether the path bulldozer refunds anything
