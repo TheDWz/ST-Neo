@@ -29,7 +29,8 @@ Format knowledge: [docs/formats.md](docs/formats.md).
 | `tools/` | Dependency-free Python 3 research tools (disc → ISO, installer extraction, texture decoding) |
 | `docs/` | Format specs and reverse-engineering notes |
 | `windows-kit/` | Notes and scripts for running the *original* game on Windows 10/11 |
-| `game/` | The Godot project (created in M1) |
+| `game/` | The Godot 4.7 project: `importer/` (disc → assets), `tests/` |
+| `docs/plans/` | Detailed plans for the current milestone |
 
 ## Getting dev data
 
@@ -63,6 +64,12 @@ Keep `ST_DATA` outside the repo.
 
 - Tools: run them against `$ST_DATA` and confirm their checks pass (e.g. `isextract.py` → `0 bad`;
   `tex2png.py` over every `.tex` with no failures).
-- Godot (from M1): run the project's tests headless. The exact command is added here when the project
-  exists.
+- Godot tests (headless; set `GODOT` to your Godot 4.7 binary):
+  ```
+  "$GODOT" --headless --path game --import          # once, or after adding class_name scripts
+  "$GODOT" --headless --path game -s res://tests/run.gd
+  ```
+  Tests live in `game/tests/test_*.gd`, extend `TestCase`, and use `check()`/`check_eq()`/`skip()`.
+  Any engine or script error during a test fails it. A test that deliberately triggers one sets
+  `expected_errors`. Tests that need game files call `TestCase.st_data()` and `skip()` when it's empty.
 - Before committing: `git status` shows no game-derived files.
