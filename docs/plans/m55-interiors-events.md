@@ -98,3 +98,18 @@ ticker messages ("TORNADO!!!").
 - **ETA:** 10–14 hours of work, with Neon and DS running alongside me. Interiors (B) should be visible
   within 2–3 hours; the oracle measurements set the pace for D.
 - The plan will be committed as `docs/plans/m55-interiors-events.md`.
+
+## Oracle findings
+
+- **Interiors in the original:** selecting a building opens its info panel, and the report card's
+  corner (bottom right, about 180×145) becomes a live 3D view of its interior. A button in that view's
+  corner opens it full screen (the whole 800×600), Escape returns. The camera is fixed (no orbit or
+  zoom); a camera button at the bottom left cycles fixed viewpoints: for Portable Math a raised corner
+  facing the blackboard, one behind the teacher's desk facing the class, one from the far side, and back.
+  The teacher walks about; students come in at class time and sit at the tables. Buildings without an
+  interior (Port-O-Potty) show a "NO PEEKING" card instead. No interior `.nodes.json` holds a camera:
+  the viewpoints are either camera nodes the importer skips in the `.mesh`, or placed by code.
+- **Create Havoc** (staff menu, last entry): Create Tornado, Create Earthquake, Create Hurricane. The
+  camera jumps to the disaster and stays there; the ticker reads "TORNADO!!!". A tornado spawned
+  beyond the fields and was gone within 30 s without touching the lot. An earthquake on a worn
+  classroom (condition 0.44) was followed by "Fire!!", and by the next day's save the classroom was gone.
