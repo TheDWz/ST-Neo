@@ -5,6 +5,7 @@ extends Control
 const _IMPORT_DIR_ARG := "--import-dir="
 const _GHOST_OK_COLOR := Color(0.2, 1.0, 0.2, 0.45)
 const _GHOST_BAD_COLOR := Color(1.0, 0.2, 0.2, 0.45)
+const _ERASE_KIND := "erase"
 
 ## Import directory holding terrain/ and scenario/; overridden by --import-dir=PATH when standalone.
 var import_dir: String = "user://import"
@@ -40,6 +41,14 @@ var _ghost_cell := Vector2i.ZERO
 var _has_ghost_point := false
 var _last_ground_point := Vector3.ZERO
 var _bulldozing := false
+var _paint_kind := ""
+var _paint_style := 0
+var _painting_stroke := false
+var _has_last_paint_cell := false
+var _last_paint_cell := Vector2i.ZERO
+var _stroke_tiles := 0
+var _stroke_cost := 0
+var _stroke_refusal := ""
 var _last_day := -1
 
 
@@ -68,6 +77,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
+			if not _paint_kind.is_empty():
+				end_paint()
+				get_viewport().set_input_as_handled()
+				return
 			if _ghost != null or _bulldozing:
 				cancel_placement()
 				get_viewport().set_input_as_handled()
@@ -144,8 +157,10 @@ func begin_placement(def_id: String) -> bool:
 		return false
 
 	_clear_ghost()
+	_clear_paint()
 	_bulldozing = false
 	_build_panel.set_bulldoze_pressed(false)
+	_build_panel.hide_path_styles()
 
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -212,20 +227,22 @@ func confirm_placement(keep_tool: bool) -> int:
 	return id
 
 
-## Ends any active placement or bulldoze mode and frees the ghost.
+## Ends any active placement, bulldoze, or ground-painting mode and frees the ghost.
 func cancel_placement() -> void:
 	_bind()
 	_clear_ghost()
+	_clear_paint()
 	_bulldozing = false
 	_build_panel.set_bulldoze_pressed(false)
 	_build_panel.clear_selection()
 	_status_label.text = ""
 
 
-## Activates bulldoze mode (cancelling any active placement ghost).
+## Activates bulldoze mode (cancelling any active placement ghost or ground painting).
 func begin_bulldoze() -> void:
 	_bind()
 	_clear_ghost()
+	_clear_paint()
 	if _session == null:
 		_bulldozing = false
 		_build_panel.set_bulldoze_pressed(false)
@@ -249,6 +266,46 @@ func bulldoze_at(p: Vector3) -> int:
 	if refund >= 0:
 		_status_label.text = "Sold for $%d" % refund
 	return refund
+
+
+## Starts ground painting (`GroundTiles.PATH`, `GRASS`, `FLOWERS`) or erasing (`"erase"`),
+## ending any active placement ghost or bulldoze mode.
+func begin_paint(kind: String, style: int = 0) -> void:
+	_bind()
+	_clear_ghost()
+	_bulldozing = false
+	_build_panel.set_bulldoze_pressed(false)
+	var normalized := kind.strip_edges().to_lower()
+	if _session == null or (normalized != GroundTiles.PATH and normalized != GroundTiles.GRASS
+			and normalized != GroundTiles.FLOWERS and normalized != _ERASE_KIND):
+		_clear_paint()
+		return
+	_paint_kind = normalized
+	_paint_style = style if normalized == GroundTiles.PATH else 0
+	_reset_paint_stroke()
+	_status_label.text = _paint_label(_paint_kind)
+
+
+## Ends ground-painting mode and clears panel selection and status text.
+func end_paint() -> void:
+	_bind()
+	_clear_paint()
+	_build_panel.clear_selection()
+	_status_label.text = ""
+
+
+## Paints or erases the ground cell under ground point `p`. Returns true on success.
+func paint_at(p: Vector3) -> bool:
+	_bind()
+	if _session == null or _paint_kind.is_empty():
+		return false
+	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
+	_stroke_tiles = 0
+	_stroke_cost = 0
+	_stroke_refusal = ""
+	var ok := _apply_paint_cell(cell)
+	_update_paint_status()
+	return ok
 
 
 func _bind() -> void:
@@ -292,6 +349,7 @@ func _bind() -> void:
 	_rotate_left_button.pressed.connect(_on_rotate_left_pressed)
 	_rotate_right_button.pressed.connect(_on_rotate_right_pressed)
 	_build_panel.building_selected.connect(_on_build_panel_selected)
+	_build_panel.paint_selected.connect(_on_build_panel_paint_selected)
 	_build_panel.bulldoze_toggled.connect(_on_build_panel_bulldoze_toggled)
 	_viewport_container.mouse_entered.connect(_on_viewport_mouse_entered)
 	_viewport_container.mouse_exited.connect(_on_viewport_mouse_exited)
@@ -340,7 +398,7 @@ func _load_level_at(index: int) -> bool:
 	_last_day = _session.clock.day
 	_day_label.text = "Day %d" % _last_day
 	_select_speed(1)
-	_build_panel.setup(_resolved_import_dir, _session.catalog)
+	_build_panel.setup(_resolved_import_dir, _session.catalog, _session.rules)
 
 	var desc := String(lvl["description"])
 	_status_label.text = desc if not desc.is_empty() else String(lvl["name"])
@@ -349,6 +407,7 @@ func _load_level_at(index: int) -> bool:
 
 func _clear_session() -> void:
 	_clear_ghost()
+	_clear_paint()
 	_bulldozing = false
 	if _session != null:
 		if _session.ledger.changed.is_connected(_on_money_changed):
@@ -374,6 +433,92 @@ func _clear_ghost() -> void:
 	_has_ghost_point = false
 
 
+func _clear_paint() -> void:
+	_paint_kind = ""
+	_paint_style = 0
+	_reset_paint_stroke()
+
+
+func _reset_paint_stroke() -> void:
+	_painting_stroke = false
+	_has_last_paint_cell = false
+	_last_paint_cell = Vector2i.ZERO
+	_stroke_tiles = 0
+	_stroke_cost = 0
+	_stroke_refusal = ""
+
+
+func _paint_stroke_to(cell: Vector2i) -> void:
+	if not _has_last_paint_cell:
+		_has_last_paint_cell = true
+		_last_paint_cell = cell
+		_apply_paint_cell(cell)
+		_update_paint_status()
+		return
+	if cell == _last_paint_cell:
+		return
+	var cells := _line_cells(_last_paint_cell, cell)
+	for i in range(1, cells.size()):
+		_apply_paint_cell(cells[i])
+	_last_paint_cell = cell
+	_update_paint_status()
+
+
+func _apply_paint_cell(cell: Vector2i) -> bool:
+	if _paint_kind == _ERASE_KIND:
+		if _session.unpaint(cell):
+			_stroke_tiles += 1
+			return true
+		return false
+	if not _session.grid.in_bounds(cell) or _session.grid.state(cell) != LotGrid.FREE:
+		_stroke_refusal = "blocked"
+		return false
+	var before := _session.ground.tile_at(cell)
+	var already_same := not before.is_empty() and String(before["kind"]) == _paint_kind \
+			and (_paint_kind != GroundTiles.PATH or int(before["style"]) == _paint_style)
+	var cost := _ground_cost(_paint_kind)
+	if not already_same and (cost < 0 or not _session.ledger.can_afford(cost)):
+		_stroke_refusal = "money" if cost >= 0 else "invalid"
+		return false
+	var money_before := _session.ledger.money
+	if not _session.paint(cell, _paint_kind, _paint_style):
+		_stroke_refusal = "blocked"
+		return false
+	if not already_same:
+		_stroke_tiles += 1
+		_stroke_cost += money_before - _session.ledger.money
+	return true
+
+
+func _update_paint_status() -> void:
+	if _stroke_tiles > 0:
+		var unit := "tile" if _stroke_tiles == 1 else "tiles"
+		if _paint_kind == _ERASE_KIND:
+			_status_label.text = "Erase: %d %s" % [_stroke_tiles, unit]
+		else:
+			_status_label.text = "%s: %d %s, $%d" % [_paint_label(_paint_kind), _stroke_tiles, unit, _stroke_cost]
+	elif not _stroke_refusal.is_empty():
+		_status_label.text = _stroke_refusal
+
+
+func _ground_cost(kind: String) -> int:
+	if _session == null or _session.rules == null:
+		return -1
+	match kind:
+		GroundTiles.PATH:
+			return _session.rules.path_cost
+		GroundTiles.GRASS:
+			return _session.rules.grass_cost
+		GroundTiles.FLOWERS:
+			return _session.rules.flower_cost
+	return -1
+
+
+func _viewport_pos_from_event(local_pos: Vector2) -> Vector2:
+	var shrink := maxi(1, _viewport_container.stretch_shrink)
+	return local_pos / float(shrink)
+
+
 func _select_speed(speed: int) -> void:
 	if _speed_buttons.has(speed):
 		(_speed_buttons[speed] as Button).set_pressed_no_signal(true)
@@ -395,17 +540,43 @@ func _ground_point_at(vp_pos: Vector2) -> Variant:
 
 
 func _on_viewport_gui_input(event: InputEvent) -> void:
-	if _session == null or (_ghost == null and not _bulldozing):
+	if _session == null or (_ghost == null and not _bulldozing and _paint_kind.is_empty()):
 		return
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		if _ghost != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0:
+		if not _paint_kind.is_empty():
+			if (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0:
+				if not _painting_stroke:
+					_reset_paint_stroke()
+					_painting_stroke = true
+				var hit: Variant = _ground_point_at(_viewport_pos_from_event(mm.position))
+				if hit is Vector3:
+					var p := hit as Vector3
+					_paint_stroke_to(_session.grid.cell_at(Vector2(p.x, p.z)))
+				_viewport_container.accept_event()
+			elif _painting_stroke:
+				_painting_stroke = false
+				_has_last_paint_cell = false
+		elif _ghost != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0:
 			var hit: Variant = _ground_point_at(_viewport.get_mouse_position())
 			if hit is Vector3:
 				set_ghost_ground_point(hit as Vector3)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if not _paint_kind.is_empty():
+				if mb.pressed:
+					_reset_paint_stroke()
+					_painting_stroke = true
+					var hit: Variant = _ground_point_at(_viewport_pos_from_event(mb.position))
+					if hit is Vector3:
+						var p := hit as Vector3
+						_paint_stroke_to(_session.grid.cell_at(Vector2(p.x, p.z)))
+				else:
+					_painting_stroke = false
+					_has_last_paint_cell = false
+				_viewport_container.accept_event()
+				return
 			if mb.pressed:
 				var hit: Variant = _ground_point_at(_viewport.get_mouse_position())
 				if _ghost != null:
@@ -415,10 +586,15 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 				elif _bulldozing and hit is Vector3:
 					bulldoze_at(hit as Vector3)
 			_viewport_container.accept_event()
-		elif mb.button_index == MOUSE_BUTTON_RIGHT and _ghost != null:
-			if mb.pressed:
-				rotate_ghost()
-			_viewport_container.accept_event()
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			if not _paint_kind.is_empty():
+				if mb.pressed:
+					end_paint()
+				_viewport_container.accept_event()
+			elif _ghost != null:
+				if mb.pressed:
+					rotate_ghost()
+				_viewport_container.accept_event()
 
 
 func _is_view_hovered() -> bool:
@@ -449,6 +625,10 @@ func _on_speed_pressed(speed: int) -> void:
 
 func _on_build_panel_selected(def_id: String) -> void:
 	begin_placement(def_id)
+
+
+func _on_build_panel_paint_selected(kind: String, style: int) -> void:
+	begin_paint(kind, style)
 
 
 func _on_build_panel_bulldoze_toggled(active: bool) -> void:
@@ -484,6 +664,40 @@ func _on_viewport_mouse_entered() -> void:
 
 func _on_viewport_mouse_exited() -> void:
 	_hovered = false
+
+
+static func _paint_label(kind: String) -> String:
+	match kind:
+		GroundTiles.PATH:
+			return "Path"
+		GroundTiles.GRASS:
+			return "Grass"
+		GroundTiles.FLOWERS:
+			return "Flowers"
+		_ERASE_KIND:
+			return "Erase"
+	return kind.capitalize()
+
+
+static func _line_cells(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = [a]
+	var x := a.x
+	var y := a.y
+	var dx := absi(b.x - a.x)
+	var dy := absi(b.y - a.y)
+	var sx := 1 if a.x < b.x else -1
+	var sy := 1 if a.y < b.y else -1
+	var ix := 0
+	var iy := 0
+	while ix < dx or iy < dy:
+		if ix < dx and (iy == dy or (2 * ix + 1) * dy <= (2 * iy + 1) * dx):
+			ix += 1
+			x += sx
+		else:
+			iy += 1
+			y += sy
+		out.append(Vector2i(x, y))
+	return out
 
 
 static func _apply_ghost_material(root: Node, mat: Material) -> void:

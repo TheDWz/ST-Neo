@@ -1,10 +1,14 @@
 class_name BuildPanel
 extends VBoxContainer
 ## Left-side build menu: group selector, item list with pre-rendered sprites and costs,
-## and a Bulldoze toggle button.
+## ground painting tools with path-style picker, and a Bulldoze toggle button.
 
 signal building_selected(def_id: String)
+signal paint_selected(kind: String, style: int)
 signal bulldoze_toggled(active: bool)
+
+const GROUNDS_GROUP := "grounds"
+const ERASE_TOOL := "erase"
 
 const GROUPS: PackedStringArray = [
 	"academic",
@@ -20,6 +24,7 @@ const GROUPS: PackedStringArray = [
 	"decorative/other",
 	"decorative/fences",
 	"decorative/bushes",
+	GROUNDS_GROUP,
 ]
 
 const _FRIENDLY_NAME_FILES: PackedStringArray = [
@@ -27,33 +32,48 @@ const _FRIENDLY_NAME_FILES: PackedStringArray = [
 	"ui/decoration_friendly_name_text.json",
 ]
 
+const _PATH_DIR := "textures/pathtextures"
+const _LAWN_DIR := "textures/lawntextures"
+const _PATH_STYLE_COUNT := 16
 const _ICON_SIZE := Vector2i(48, 25)
+const _GROUND_ICON_SIZE := Vector2i(28, 28)
+const _STYLE_ICON_SIZE := Vector2i(32, 32)
 
 var _ui_built := false
 var _group_select: OptionButton = null
 var _item_list: ItemList = null
+var _style_list: ItemList = null
 var _bulldoze_button: Button = null
 
 var _import_dir := ""
 var _catalog: BuildingCatalog = null
+var _rules: SimRules = null
 var _strings: Dictionary = {}
 var _icon_cache: Dictionary = {}
+var _ground_icon_cache: Dictionary = {}
 var _active_groups := PackedStringArray()
+var _current_group := ""
+var _path_style := 0
 
 
 func _ready() -> void:
 	_ensure_ui()
 
 
-## Populates the panel for `catalog`, loading display names and build-menu sprites from `import_dir`.
-func setup(import_dir: String, catalog: BuildingCatalog) -> void:
+## Populates the panel for `catalog` and `rules`, loading display names and sprites from `import_dir`.
+func setup(import_dir: String, catalog: BuildingCatalog, rules: SimRules = null) -> void:
 	_ensure_ui()
 	if import_dir != _import_dir:
 		_import_dir = import_dir
 		_icon_cache.clear()
+		_ground_icon_cache.clear()
 		_strings = _load_friendly_names(_import_dir)
 	_catalog = catalog
+	_rules = rules if rules != null else SimRules.new()
+	_path_style = 0
 	_bulldoze_button.set_pressed_no_signal(false)
+	_rebuild_path_styles()
+	_style_list.visible = false
 	_rebuild_groups()
 
 
@@ -61,9 +81,14 @@ func setup(import_dir: String, catalog: BuildingCatalog) -> void:
 func clear() -> void:
 	_ensure_ui()
 	_catalog = null
+	_rules = null
+	_current_group = ""
+	_path_style = 0
 	_active_groups = PackedStringArray()
 	_group_select.clear()
 	_item_list.clear()
+	_style_list.clear()
+	_style_list.visible = false
 	_bulldoze_button.set_pressed_no_signal(false)
 
 
@@ -94,10 +119,17 @@ func set_bulldoze_pressed(pressed: bool) -> void:
 	_bulldoze_button.set_pressed_no_signal(pressed)
 
 
-## Clears any selected entry in the item list.
+## Clears any selected entry in the item list and hides the path-style picker.
 func clear_selection() -> void:
 	_ensure_ui()
 	_item_list.deselect_all()
+	_style_list.visible = false
+
+
+## Hides the path-style picker without disturbing building selection.
+func hide_path_styles() -> void:
+	_ensure_ui()
+	_style_list.visible = false
 
 
 func _ensure_ui() -> void:
@@ -121,6 +153,19 @@ func _ensure_ui() -> void:
 	_item_list.item_selected.connect(_on_item_selected)
 	add_child(_item_list)
 
+	_style_list = ItemList.new()
+	_style_list.name = "PathStyleList"
+	_style_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_style_list.size_flags_stretch_ratio = 2.5
+	_style_list.fixed_icon_size = _STYLE_ICON_SIZE
+	_style_list.max_columns = 2
+	_style_list.same_column_width = true
+	_style_list.allow_reselect = true
+	_style_list.visible = false
+	_style_list.item_selected.connect(_on_style_selected)
+	add_child(_style_list)
+
 	_bulldoze_button = Button.new()
 	_bulldoze_button.name = "BulldozeButton"
 	_bulldoze_button.text = "Bulldoze"
@@ -137,7 +182,7 @@ func _rebuild_groups() -> void:
 	if _catalog == null:
 		return
 	for group: String in GROUPS:
-		if _catalog.in_group(group).is_empty():
+		if group != GROUNDS_GROUP and _catalog.in_group(group).is_empty():
 			continue
 		var idx := _active_groups.size()
 		_active_groups.append(group)
@@ -148,7 +193,14 @@ func _rebuild_groups() -> void:
 
 
 func _populate_group(group: String) -> void:
+	_current_group = group
 	_item_list.clear()
+	_style_list.visible = false
+	if group == GROUNDS_GROUP:
+		_item_list.fixed_icon_size = _GROUND_ICON_SIZE
+		_populate_grounds()
+		return
+	_item_list.fixed_icon_size = _ICON_SIZE
 	if _catalog == null:
 		return
 	for def: BuildingDef in _catalog.in_group(group):
@@ -160,6 +212,50 @@ func _populate_group(group: String) -> void:
 		else:
 			idx = _item_list.add_item(label)
 		_item_list.set_item_metadata(idx, def.id)
+
+
+func _populate_grounds() -> void:
+	var r := _rules if _rules != null else SimRules.new()
+	var tools: Array[Dictionary] = [
+		{"label": "Path - $%d" % r.path_cost, "kind": GroundTiles.PATH, "icon": _path_texture_rel(_path_style)},
+		{"label": "Grass - $%d" % r.grass_cost, "kind": GroundTiles.GRASS, "icon": _LAWN_DIR.path_join("grass1.png")},
+		{"label": "Flowers - $%d" % r.flower_cost, "kind": GroundTiles.FLOWERS, "icon": _LAWN_DIR.path_join("flowers01.png")},
+		{"label": "Erase", "kind": ERASE_TOOL, "icon": ""},
+	]
+	for tool: Dictionary in tools:
+		var label := String(tool["label"])
+		var rel := String(tool["icon"])
+		var icon := _ground_icon(rel) if not rel.is_empty() else null
+		var idx := _item_list.add_item(label, icon) if icon != null else _item_list.add_item(label)
+		_item_list.set_item_metadata(idx, String(tool["kind"]))
+
+
+func _rebuild_path_styles() -> void:
+	_style_list.clear()
+	for style in _PATH_STYLE_COUNT:
+		var icon := _ground_icon(_path_texture_rel(style))
+		var label := "Style %d" % style
+		var idx := _style_list.add_item(label, icon) if icon != null else _style_list.add_item(label)
+		_style_list.set_item_metadata(idx, style)
+
+
+func _ground_icon(rel_path: String) -> Texture2D:
+	if _import_dir.is_empty():
+		return null
+	if _ground_icon_cache.has(rel_path):
+		return _ground_icon_cache[rel_path] as Texture2D
+	var full := _import_dir.path_join(rel_path)
+	var tex: Texture2D = null
+	if FileAccess.file_exists(full):
+		var img := Image.load_from_file(full)
+		if img != null:
+			tex = ImageTexture.create_from_image(img)
+	_ground_icon_cache[rel_path] = tex
+	return tex
+
+
+static func _path_texture_rel(style: int) -> String:
+	return _PATH_DIR.path_join("walkway_%02d.png" % style)
 
 
 func _icon_for(def: BuildingDef) -> Texture2D:
@@ -180,16 +276,37 @@ func _on_group_selected(index: int) -> void:
 
 
 func _on_item_selected(index: int) -> void:
-	var def_id := String(_item_list.get_item_metadata(index))
-	if def_id.is_empty():
+	var meta := String(_item_list.get_item_metadata(index))
+	if meta.is_empty():
 		return
 	_bulldoze_button.set_pressed_no_signal(false)
-	building_selected.emit(def_id)
+	if _current_group == GROUNDS_GROUP:
+		var is_path := meta == GroundTiles.PATH
+		_style_list.visible = is_path
+		if is_path and _style_list.item_count > 0:
+			_style_list.select(_path_style)
+		paint_selected.emit(meta, _path_style if is_path else 0)
+		return
+	_style_list.visible = false
+	building_selected.emit(meta)
+
+
+func _on_style_selected(index: int) -> void:
+	if index < 0 or index >= _PATH_STYLE_COUNT:
+		return
+	_path_style = index
+	if _current_group == GROUNDS_GROUP and _item_list.item_count > 0:
+		var icon := _ground_icon(_path_texture_rel(_path_style))
+		if icon != null:
+			_item_list.set_item_icon(0, icon)
+	_bulldoze_button.set_pressed_no_signal(false)
+	paint_selected.emit(GroundTiles.PATH, _path_style)
 
 
 func _on_bulldoze_toggled(toggled_on: bool) -> void:
 	if toggled_on:
 		_item_list.deselect_all()
+		_style_list.visible = false
 	bulldoze_toggled.emit(toggled_on)
 
 
