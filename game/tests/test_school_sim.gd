@@ -284,3 +284,74 @@ func test_star_rating_matches_the_original() -> void:
 	stars = SchoolSim.stars_for(gym_school, _class_of(21, 97.1, 87.5, 97.8, 31.8), 0.6, r)
 	check(absf(stars - 0.5027) < 0.01, "21 students with a gym: %.4f" % stars)
 	check_eq(SchoolSim.stars_for([] as Array[Person], [] as Array[Person], 0.0, r), 0.0, "empty school")
+
+
+func test_disasters_on_farmland() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 9)
+	var room := session.place(session.catalog.by_unique_name("MathSmall"), session.grid.size / 2, 0)
+	var teacher := Person.new()
+	teacher.type = sim.people.staff_of_type("Teacher")[0]
+	sim.hire(teacher)
+	for t in 213:
+		session.clock.advance(1.0)
+		sim.advance(1.0)
+	check(absf(sim.condition(room) - 0.894) < 0.002, "worn as in the original: %.3f" % sim.condition(room))
+	var happy := sim.students[0].happiness
+	check(sim.events.start("earthquake"), "earthquake starts")
+	check(not sim.events.start("tornado"), "one disaster at a time")
+	for t in 100:
+		session.clock.advance(1.0)
+		sim.advance(1.0)
+	# The original: 0.894 -> 0.405 over the earthquake's day.
+	check(absf(sim.condition(room) - 0.405) < 0.01, "earthquake damage: %.3f" % sim.condition(room))
+	check(sim.events.kind.is_empty(), "the earthquake is over")
+	check(sim.students.is_empty() or sim.students[0].happiness < happy, "students upset")
+	check(sim.events.start("hurricane"), "hurricane starts")
+	for t in 100:
+		session.clock.advance(1.0)
+		sim.advance(1.0)
+	check_eq(sim.condition(room), 0.0, "past the wear floor to 0, as the original's hurricane did")
+	check(not room in sim.classrooms(), "a wrecked classroom stops teaching")
+	var worker := Person.new()
+	worker.type = sim.people.staff_of_type("Maintainance")[0]
+	session.place(session.catalog.by_unique_name("MaintenanceSmall"), session.grid.size / 2 + Vector2i(0, 25), 0)
+	check(sim.hire(worker), "maintenance hired")
+	for t in 40:
+		sim.advance(1.0)
+	check(sim.condition(room) > 0.9, "repairs clear disaster damage: %.2f" % sim.condition(room))
+	session.free()
+	world.free()
+
+
+func test_tornado_wrecks_what_it_passes() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	var room := session.place(session.catalog.by_unique_name("MathSmall"), session.grid.size / 2, 0)
+	check(sim.events.start("tornado"), "tornado starts")
+	var node := session.node_of(room)
+	# Aim it straight through the classroom.
+	sim.events.tornado_xz = Vector2(node.position.x - 40.0, node.position.z)
+	sim.events.tornado_dir = Vector2.RIGHT
+	for t in 40:
+		sim.advance(1.0)
+	check_eq(sim.condition(room), 0.0, "a direct hit wrecks it")
+	check(sim.events.kind.is_empty(), "the tornado is gone")
+	session.free()
+	world.free()

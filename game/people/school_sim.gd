@@ -51,6 +51,9 @@ var _seats := {}  # def id -> student seats in its interior
 var _ap_cache: Dictionary = {}  # action point path -> ActionPointDef
 var _last_phase := ""
 var _repaired_at: Dictionary = {}  # building id -> its age when last repaired
+var _damage: Dictionary = {}  # building id -> condition lost to disasters since its last repair
+## Disasters under way (Create Havoc).
+var events := SchoolEvents.new()
 var _repair_clock := 0.0
 
 
@@ -60,12 +63,14 @@ func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int
 	rules = session.rules
 	rng.seed = seed_value
 	session.clock.day_ended.connect(_on_day_ended)
+	events.setup(self)
 
 
 ## Advances the school by `dt` game seconds (call it alongside SchoolClock.advance).
 func advance(dt: float) -> void:
 	if dt <= 0.0:
 		return
+	events.advance(dt)
 	_repair(dt)
 	if students.is_empty():
 		return
@@ -169,9 +174,16 @@ func classrooms() -> Array[int]:
 ## A building's condition: 1 when new, wearing at its DecayRate down to Ledger.WORN_OUT, where it
 ## stops working.
 # shortcut: repairs don't raise the sale price (Ledger still prices by age); check in the original.
+## Disasters take condition below the wear floor, down to 0 (a hurricane left a classroom at 0.000).
 func condition(id: int) -> float:
 	var worn := session.age_of(id) - float(_repaired_at.get(id, 0.0))
-	return clampf(1.0 - session.def_of(id).decay * worn, Ledger.WORN_OUT, 1.0)
+	var c := clampf(1.0 - session.def_of(id).decay * worn, Ledger.WORN_OUT, 1.0)
+	return maxf(0.0, c - float(_damage.get(id, 0.0)))
+
+
+## Disaster damage to building `id`.
+func damage(id: int, amount: float) -> void:
+	_damage[id] = float(_damage.get(id, 0.0)) + amount
 
 
 ## Gyms and fields that take students (FITNESS spots), working ones in placing order.
@@ -417,6 +429,7 @@ func _repair(dt: float) -> void:
 				worst = id
 		if worst != 0:
 			_repaired_at[worst] = session.age_of(worst)
+			_damage.erase(worst)
 
 
 func _average(stat: String) -> float:
