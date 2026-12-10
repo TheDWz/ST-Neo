@@ -93,8 +93,8 @@ back to back** (1653 in all): the first is the scene root; the rest are LODs and
 
 1. Indices: *T* × 3 u16.
 2. Positions: *V* × *F* × 3 f32 (frame-major).
-3. Triangles: *T* × 40 bytes. Each is a u32 material followed by 3 corners of (u32 UV index, u32 smooth-normal
-   index, u32 ARGB colour). The material is an entry index into the mesh's `_materials.mob`, or
+3. Triangles: *T* × 40 bytes (front faces wind **clockwise**: the stored face normal is (c−a)×(b−a)). Each is a u32 material followed by 3 corners of (u32 UV index, u32 smooth-normal
+   index, u32 ARGB colour: baked vertex lighting on buildings, white elsewhere). The material is an entry index into the mesh's `_materials.mob`, or
    `0xFFFFFFFF` for none.
 4. UVs: *U* × 2 f32.
 5. Face normals (if `0x10`): *T* × *F* × 3 f32.

@@ -166,7 +166,8 @@ def write_obj(meshes, src, outdir):
                 if mat != last:
                     f.write(f"usemtl mat{mat}\n" if mat < len(textures) else "usemtl none\n")
                     last = mat
-                f.write("f " + " ".join(f"{v0 + v + 1}/{t0 + cr[0] + 1}" for v, cr in zip((a, b, c), corners)) + "\n")
+                order = ((a, corners[0]), (c, corners[2]), (b, corners[1]))  # clockwise front faces -> OBJ's CCW
+                f.write("f " + " ".join(f"{v0 + v + 1}/{t0 + cr[0] + 1}" for v, cr in order) + "\n")
             v0, t0 = v0 + m["nvert"], t0 + len(m["uvs"])
     return len(textures)
 
