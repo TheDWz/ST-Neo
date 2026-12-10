@@ -134,6 +134,71 @@ func test_synthetic_fallback_cameras_and_occupants() -> void:
 	ImportJob.remove_dir_recursive(dir)
 
 
+func test_synthetic_compact_mode_and_named_points() -> void:
+	var dir := TestCase.tmp_dir().path_join("interior_view_compact")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var glb_path := dir.path_join("room_interior.glb")
+	check(_make_box_glb(glb_path), "synthetic room glb saved")
+
+	var nodes_path := glb_path.get_basename() + ".nodes.json"
+	var nodes_data := [
+		{
+			"id": 50000,
+			"kind": "point",
+			"mesh": 0,
+			"text": "ActionPoint\nIniFile = Data\\Buildings\\ActionPoints\\Test\\Seat.ini\nUsePosition = Seat01",
+			"world": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 5.0, 4.0, 0.0],
+		},
+		{
+			"id": 50000,
+			"kind": "point",
+			"mesh": 0,
+			"text": "Seat01",
+			"world": [0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 4.5, 4.2, 0.5],
+		},
+		{
+			"id": 50000,
+			"kind": "point",
+			"mesh": 0,
+			"text": "GridEntrance",
+			"world": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+		},
+	]
+	var f := FileAccess.open(nodes_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(nodes_data))
+	f.close()
+
+	var named := InteriorOccupants.read_named_points(nodes_path)
+	check_eq(named.size(), 1, "read_named_points reads Seat01 and skips ActionPoint/GridEntrance")
+	check(named.has("seat01"), "read_named_points lower-cases point key")
+	if named.has("seat01"):
+		var xf := named["seat01"] as Transform3D
+		check(xf.origin.distance_to(Vector3(4.5, 0.5, -4.2)) < 0.05, "named point transform converted to Godot space")
+
+	var packed: PackedScene = load(_INTERIOR_VIEW_SCENE_PATH)
+	var view := packed.instantiate() as InteriorView
+	check(view != null, "InteriorView instantiates")
+	if view != null:
+		var top_bar := view.get_node("MarginContainer/VBoxContainer/TopBar") as Control
+		view.set_compact_mode(true)
+		check(view.is_compact_mode(), "compact mode enabled")
+		check(not top_bar.visible, "TopBar hidden in compact mode")
+		check_eq(view.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_DISABLED,
+				"empty InteriorView disables SubViewport updates")
+		check(view.open_glb(glb_path, "Compact Room"), "open_glb succeeds in compact mode")
+		check_eq(view.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_ALWAYS,
+				"open InteriorView enables SubViewport updates")
+		view.clear()
+		check_eq(view.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_DISABLED,
+				"clear() disables SubViewport updates")
+		view.set_compact_mode(false)
+		check(not view.is_compact_mode(), "compact mode disabled")
+		check(top_bar.visible, "TopBar visible outside compact mode")
+		view.free()
+
+	ImportJob.remove_dir_recursive(dir)
+
+
 func test_all_imported_interiors_open_and_frame_room() -> void:
 	var imp_dir := OS.get_environment("ST_IMPORT")
 	if imp_dir.is_empty():

@@ -128,16 +128,19 @@ func sync(game_dt: float = 0.0) -> void:
 		var pt := item["point"] as Dictionary
 		var mode := String(item["mode"])
 		var pt_index := int(pt["index"])
+		var waypoints: Array[Dictionary] = []
+		if item.has("waypoints"):
+			waypoints = item["waypoints"] as Array[Dictionary]
 		if not _occupants.has(p):
-			_spawn_person(p, pt, mode, item.get("waypoints", []) as Array[Dictionary])
+			_spawn_person(p, pt, mode, waypoints)
 		else:
 			var state := _occupants[p] as Dictionary
 			var prev_mode := String(state["mode"])
 			var prev_idx := int(state["anchor_index"])
 			if prev_mode != mode or (mode != "staff_break" and prev_idx != pt_index):
-				_assign_person(state, pt, mode, item.get("waypoints", []) as Array[Dictionary], false)
+				_assign_person(state, pt, mode, waypoints, false)
 			elif mode == "staff_break":
-				state["waypoints"] = item.get("waypoints", []) as Array[Dictionary]
+				state["waypoints"] = waypoints
 
 	_ordered_people = new_order
 
