@@ -128,3 +128,13 @@ ticker messages ("TORNADO!!!").
   had strictness 4–8. Not modelled yet.
 - **Random happiness drops** appear again: the second quiet day lost 12.9 on average with a wide spread
   (sd 8.3), as in M5's runs. Still unexplained.
+- **Fire** (random): in a fresh school (Portable Math, Arcade, a Fun 7 / Strictness 3 / Skill 8 teacher),
+  with no disaster triggered, the classroom went from 0.544 to 0.000 between Days 10 and 11 and was gone
+  from the next day's save; the arcade beside it was untouched, and the camera had jumped to the map's
+  edge as it does for events. After the earlier earthquake, a "Fire!!" ticker preceded the same thing
+  (condition 0.40, then gone). So a fire takes one building to 0 and it burns down by the next day.
+  Rate: one fire in about 20 building-days here; none in about 110 building-days across the M5 runs.
+  The trigger (condition, chance, the arcade) is not known.
+- **Arcade:** happiness rose less than the M5 model predicts for a Fun 7 teacher (+9.4, +0.9, +4.6 on
+  the first days against +16), so this run can't isolate the arcade's effect; the Fun term may be
+  weaker at high Fun. Needs a controlled run.
