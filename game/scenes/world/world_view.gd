@@ -53,6 +53,7 @@ var _session: BuildSession = null
 var _sim: SchoolSim = null
 var _nav: NavGrid = null
 var _crowd: Crowd = null
+var _events_view: EventView = null
 var _placing_def: BuildingDef = null
 var _ghost: Node3D = null
 var _ghost_mat: StandardMaterial3D = null
@@ -99,6 +100,8 @@ func _notification(what: int) -> void:
 			_interior_view.clear()
 		if _crowd != null and is_instance_valid(_crowd):
 			_crowd.clear()
+		if _events_view != null and is_instance_valid(_events_view):
+			_events_view.clear()
 
 
 func _process(delta: float) -> void:
@@ -120,6 +123,8 @@ func step(real_delta: float) -> void:
 			_sim.advance(game_dt)
 		if _crowd != null:
 			_crowd.advance(game_dt)
+	if _events_view != null:
+		_events_view.advance(game_dt)
 	if is_interior_open():
 		_interior_view.sync_occupants(game_dt)
 	elif is_preview_interior_active():
@@ -238,6 +243,12 @@ func get_nav_grid() -> NavGrid:
 func get_crowd() -> Crowd:
 	_bind()
 	return _crowd
+
+
+## Returns the active EventView node under World, or null if no level is loaded.
+func get_event_view() -> EventView:
+	_bind()
+	return _events_view
 
 
 ## Returns the InteriorView child used to display building interiors.
@@ -816,6 +827,11 @@ func _load_level_at(index: int) -> bool:
 	_world.add_child(_crowd)
 	_crowd.setup(_resolved_import_dir, _world, _session, _sim, _nav)
 
+	_events_view = EventView.new()
+	_events_view.name = "Events"
+	_world.add_child(_events_view)
+	_events_view.setup(_resolved_import_dir, _world, _camera, _session, _sim)
+
 	_session.ledger.changed.connect(_on_money_changed)
 	_session.placed.connect(_on_buildings_changed)
 	_session.removed.connect(_on_buildings_removed)
@@ -838,6 +854,13 @@ func _clear_session() -> void:
 	_clear_paint()
 	_clear_hire_ghost()
 	_bulldozing = false
+	if _events_view != null:
+		if is_instance_valid(_events_view):
+			_events_view.clear()
+			if _events_view.get_parent() != null:
+				_events_view.get_parent().remove_child(_events_view)
+			_events_view.free()
+		_events_view = null
 	if _crowd != null:
 		if is_instance_valid(_crowd):
 			_crowd.clear()
