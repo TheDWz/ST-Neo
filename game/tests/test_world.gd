@@ -128,13 +128,9 @@ func test_game_camera_zoom_rotate_pan() -> void:
 	check(_approx(cam.zoom_fov, cam.start_fov), "level load zooms to start_fov")
 	check(_approx(cam.yaw_deg, 315.0), "level load resets the yaw")
 	cam.configure_scenario({"min_fov": 0.05, "max_fov": 0.2})
-	cam.face(Vector3(0.0, 0.0, -1.0))
-	check(_approx(cam.yaw_deg, 0.0), "face(-Z) looks along -Z (yaw 0)")
-	cam.face(Vector3(1.0, 5.0, -1.02))
-	check(_approx(cam.yaw_deg, 315.0), "face() snaps to 45 degrees (got %.2f)" % cam.yaw_deg)
-	cam.face(Vector3(0.0, 1.0, 0.0))
-	check(_approx(cam.yaw_deg, 315.0), "face() ignores a vertical direction")
 	check(_approx(cam.zoom_fov, 0.05), "start_fov is clamped to the map's limits")
+	cam.configure_scenario({"unique_name": "City", "min_fov": 0.008, "max_fov": 0.2})
+	check(_approx(cam.zoom_fov, 0.033), "City starts at its own measured zoom")
 	cam.configure_scenario({"min_fov": 0.009, "max_fov": 0.09})
 
 	# Zoom clamps at both ends without engine errors (even when min_fov * scale < 1 deg).
@@ -451,11 +447,6 @@ func test_imported_scenarios() -> void:
 				and cb.position.z >= aabb.position.z and cb.end.z <= aabb.end.z,
 				"%s camera_bounds lies inside terrain_aabb horizontally (cb=%s terrain=%s)" % [unique_name, str(cb), str(aabb)])
 		var start := world.start_point()
-		var view_cam := GameCamera.new()
-		view_cam.face(world.start_direction())
-		var expected_yaw := 0.0 if key == "beach" else 315.0
-		check(_approx(view_cam.yaw_deg, expected_yaw), "%s faces its entrance straight on (yaw %.1f)" % [unique_name, view_cam.yaw_deg])
-		view_cam.free()
 		check(start.distance_to(cb.get_center()) > 1.0, "%s starts at its spawn point, not the bounds centre" % unique_name)
 		check(start.x >= cb.position.x - 1.0 and start.x <= cb.end.x + 1.0 and start.z >= cb.position.z - 1.0
 				and start.z <= cb.end.z + 1.0, "%s spawn point %s lies inside camera_bounds" % [unique_name, str(start)])

@@ -144,3 +144,7 @@ What the disc holds (surveyed):
   slope 0.573 on screen) and the starting FOV is 0.018 (the gate courtyard spans ~30% of the
   screen). Our render matches the video frame's framing. Not done: the original flies the camera in
   from that view to the lot, and it places a sign reading "SCHOOL IS COOL! HOMWORK IS FUN!" by the road.
+- **Spawn view, corrected** against the same video's Beach (1:21:08) and City (1:26:44) starts: the
+  yaw is 315 on every map (Beach's arch is diagonal in the original too), so the per-map facing was
+  reverted. Starting zoom by best image match: Farmland 0.018, Beach 0.017, City 0.033 (City has a
+  wider zoom range; no rule found to derive it, so it is a per-map value).

@@ -48,8 +48,8 @@ Met: the viewer's **World** tab (`game/world/`, `game/scenes/world/`) loads all 
 dome, fog, the xref'd palms, trees, props and signs, the particle systems, and the ambient sound
 emitters (loops and random one-shots). `GameCamera` zooms between the scenario's FOV limits, rotates in
 90° steps and pans by keys, screen edge or drag inside the map's `camerabounds`, starting at the
-school gate (the map's `spawn` point), looking straight at the entrance with the lot behind it; its 35° pitch and
-starting zoom are matched to a gameplay video of the original's Farmland spawn view. `game/tools/compare_world.gd` sets each map beside the disc's
+school gate (the map's `spawn` point) at the same diagonal yaw on every map; its 35° pitch and
+each map's starting zoom are matched to a gameplay video of the original (`docs/reference-video.md`). `game/tools/compare_world.gd` sets each map beside the disc's
 in-game screenshots: the empty Farmland lot matches the Day 0 screenshot. Accepted gaps: the wave
 crests and other animated textures are static (scroll tracks decoded, fade not; playback with the M5
 animation work), the camera distance is an estimate, the original's

@@ -3,8 +3,11 @@ extends Camera3D
 ## Near-isometric narrow-FOV game camera with stepped 90-degree rotation,
 ## FOV zoom, and yaw-relative panning clamped to world bounds.
 
-# Used until face() turns the camera toward a map's school entrance.
+# Spawn view on every map (gameplay video: Farmland's and City's gates face the camera straight on,
+# Beach's arch sits at a diagonal).
 const _DEFAULT_YAW_DEG := 315.0
+# shortcut: City's start zoom is measured from the video, not derived; replace if the game's rule is found.
+const _START_FOV_BY_MAP := {"city": 0.033}
 const _MIN_GODOT_FOV_DEG := 1.0
 const _MAX_GODOT_FOV_DEG := 179.0
 
@@ -12,8 +15,8 @@ const _MAX_GODOT_FOV_DEG := 179.0
 @export var distance := 2500.0  # estimate: at max zoom (0.09) about the 200 m school lot fills the view
 @export var fov_to_degrees_scale := 57.2958
 @export var min_fov := 0.009
-## Zoom on spawn, in scenario FOV units. Matched to a gameplay video of Farmland's spawn view:
-## the gate house courtyard spans about 30% of a 1280x720 screen.
+## Zoom on spawn, in scenario FOV units: the best image match to a gameplay video's spawn views
+## (Farmland 0.018, Beach 0.017). City, with its wider zoom range, starts wider; see _START_FOV_BY_MAP.
 @export var start_fov := 0.018
 @export var max_fov := 0.09
 @export var zoom_step := 1.18
@@ -70,7 +73,8 @@ func configure_scenario(settings: Dictionary) -> void:
 		max_fov = float(settings["max_fov"])
 	if max_fov < min_fov:
 		max_fov = min_fov
-	zoom_fov = clampf(start_fov, min_fov, max_fov)
+	var start := float(_START_FOV_BY_MAP.get(String(settings.get("unique_name", "")).to_lower(), start_fov))
+	zoom_fov = clampf(start, min_fov, max_fov)
 	finish_rotation()
 	yaw_deg = _DEFAULT_YAW_DEG
 	_target_yaw_deg = _DEFAULT_YAW_DEG
@@ -186,18 +190,6 @@ func _rotate_by(delta_deg: float) -> void:
 	_yaw_tween.set_ease(Tween.EASE_OUT)
 	_yaw_tween.tween_method(_set_yaw_deg, yaw_deg, _target_yaw_deg, rotate_duration)
 	_yaw_tween.tween_callback(_on_rotation_finished)
-
-
-## Turns the camera at once to look horizontally along [param direction], snapped to 45 degrees.
-## Further rotations keep their 90-degree steps from there.
-func face(direction: Vector3) -> void:
-	if Vector2(direction.x, direction.z).length() < 1e-4:
-		return
-	finish_rotation()
-	var deg := rad_to_deg(atan2(-direction.x, -direction.z))  # forward is (-sin yaw, -cos yaw)
-	yaw_deg = fposmod(snappedf(deg, 45.0), 360.0)
-	_target_yaw_deg = yaw_deg
-	_update_transform()
 
 
 func _set_yaw_deg(value: float) -> void:
