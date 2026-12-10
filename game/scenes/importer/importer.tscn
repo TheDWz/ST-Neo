@@ -54,6 +54,11 @@ layout_mode = 2
 disabled = true
 text = "Import"
 
+[node name="OpenViewerButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons"]
+visible = false
+layout_mode = 2
+text = "Open viewer"
+
 [node name="PathLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 text = "No source selected."
