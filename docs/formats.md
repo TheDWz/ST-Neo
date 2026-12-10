@@ -26,24 +26,43 @@ against every file of that type on the retail disc.
 - Entries with data offset 0 are placeholders for setup files that live on the disc root.
 - Result: 2486 files, all MD5-verified. Game files live under `Data/`.
 
-## Textures `.tex` — verified (160/160), `tools/tex2png.py`
+## Textures `.tex` and `.mob` — verified, `tools/tex2png.py`
+
+One texture blob format is used both for the 160 loose `.tex` files and inside `.mob` containers
+(5528 textures in 411 files). All 5688 decode.
+
+### Texture blob
 
 | Offset | Meaning |
 |---|---|
-| `0x00` | 6 bytes, `07 10 00 00 00 00` in every file |
-| `0x06` | source file name (e.g. `studentshadow.tga`), NUL-padded |
+| `0x00` | signature `07 10 00 00 00 00` |
+| `0x06` | source file name (e.g. `barnFront.tga`), NUL-terminated |
+| `0x72` | marker `01 00 00 30` |
 | `0x76` | u32 width |
 | `0x7A` | u32 height |
-| `0x7E` | u32 bytes per pixel (4) |
-| `0x9E` | u32 mip level count *n* |
+| `0x7E` | u32 bytes per pixel of the stored data: 4 (BGRA) or 1 (DXT3 / palette index) |
+| `0x82` | u32[4] channel masks for 4-byte data (R `00ff0000`, G `0000ff00`, B `000000ff`, A `ff000000`), else 0 |
+| `0x92` | u32 flags: `0x1000` DXT3, `0x2000` 8-bit paletted; low bits (`0x33`/`0x37`/`0x3b`/`0x3f`, `0x0400`) not yet understood (`0x08` is set on textures with alpha) |
+| `0x9E` | u32 mip level count *n* (DXT3 stops at 4×4) |
 | `0xA2` | u32 uncompressed size of mip 0 |
 | `0xA6` | u32 uncompressed size of all mips |
-| `0xAA` | u32[*n*] cumulative end offset of each mip's compressed data |
-| `0xAA + 4n` | compressed data |
+| `0xAA` | paletted only: u32 palette count *p* (256, once 4), then *p* × 4 bytes BGRA |
+| next | u32[*n*] cumulative end offset of each mip's compressed data |
+| next | compressed data, starting at `blob size − last end` (used as a layout check) |
 
-- Each mip is LZO1X-compressed (the exe links LZO 1.04). Pixels are BGRA. Mip 0 is verified; the
-  smaller mips are assumed to follow the same pattern.
-- Unknown: the fields between `0x26` and `0x76`, and `0x82`–`0x9E` (they look like channel masks).
+- Each mip is LZO1X-compressed separately (the exe links LZO 1.04).
+- Mip 0 decodes to: BGRA (4 bytes/px), or **DXT3/BC2** blocks (w×h bytes; Godot loads them directly
+  as `Image.FORMAT_DXT3`), or palette indices (the `_LtMap.mob` lightmaps).
+- 22 animated textures (clouds, wave crests) insert extra data (a "No Node" name, then floats) before
+  the marker, shifting every field after it. The decoder finds the marker and accepts a position only
+  if the layout check passes. The inserted data is not decoded yet (needed for M3).
+
+### `.mob` container
+
+`u32 version` (always 1), `u32 count`, then *count* entries of 76 bytes: `TextureN.map` name
+(NUL-terminated, the rest of the 60 bytes is leftover memory), u32 junk, then u32 index, u32 offset,
+u32 size. The blobs follow the table back to back and end exactly at the end of the file. Each mesh has
+a `*_materials.mob` (its textures) and a `*_LtMap.mob` (its lightmap atlases).
 
 ## Music `.sgt` / `.spt` / `.aud` — partly understood
 
@@ -67,7 +86,6 @@ against every file of that type on the retail disc.
 | Ext | Count | Notes |
 |---|---|---|
 | `.mesh` | 306 | Binary geometry. Starts with small u32 counts, then floats |
-| `.mob` | 411 | Materials/objects. Contains texture slot names like `Texture0.map` |
 | `.bin` | 60 | UI layouts (53 under `Data/UI/`), e.g. `main.bin` starts with u32 100 then the name `main` |
 | `.sts` | 27 | Saved simulation state (challenges in `Data/CHALLENGES/GAMES`): scenario path, then `[BEGIN_SIM_SAVE]` |
 | `.nvo` | 7 | Shader fragments for the NVIDIA `nvlinker.dll` (skinning) |
