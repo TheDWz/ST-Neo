@@ -68,8 +68,8 @@ a `*_materials.mob` (its textures) and a `*_LtMap.mob` (its lightmap atlases).
 
 All 306 files parse exactly to the end with strict checks. Checked visually in Blender (buildings,
 interiors, a person, terrain). Little-endian; positions are **Z-up**. A file is **one or more meshes
-back to back** (1653 in all): the first is the scene root; the rest are LODs and parts (names such as
-`stuff_LOD1,pixels=300`), which use the first mesh's material library.
+back to back** (1653 in all) forming a **joint hierarchy** (below): the first is the scene root; the rest are LODs and
+parts (names such as `stuff_LOD1,pixels=300`, `JOINT_WHEEL`), which use the first mesh's material library.
 
 **Header** (240 bytes; the data starts at `0xF0`). Offsets are relative to the start of the mesh.
 
@@ -85,7 +85,7 @@ back to back** (1653 in all): the first is the scene root; the rest are LODs and
 | `0x7C` | smooth-normal count *S* |
 | `0x8C` / `0x90` | non-zero: lightmap patches present / per-triangle u32 present (values are stale pointers) |
 | `0x94` | scene node count *N* |
-| `0xB0` | count of a trailing u32 table |
+| `0xB0` | child count *C* |
 | `0xC4` | frame count *F* (1, or 101 for the one vertex-animated mesh) |
 | `0xE8` | count of the flag-`0x2000` u32 table |
 
@@ -106,7 +106,7 @@ back to back** (1653 in all): the first is the scene root; the rest are LODs and
 8. Per-triangle u32 (if `0x90`): *T* × u32 (probably smoothing groups).
 9. Scene nodes: *N* × (3×4 f32 matrix, u32 type id, u32 length, *length* bytes of type data); then
    *N* × u32 "animated" flags; then, for each flagged node, *F* × 48-byte matrices.
-10. `0xB0` × u32.
+10. Child slots: *C* × u32 node indices (see the hierarchy below).
 11. Flag `0x20000` (all first meshes): 64-byte NUL-terminated material library name, `<name>_materials.mob`.
     The lightmap atlas is `<name>_LtMap.mob` next to it.
 12. Flag `0x1000`: *V* × *F* × u16. Flag `0x2000`: `0xE8` × u32.
@@ -120,6 +120,36 @@ back to back** (1653 in all): the first is the scene root; the rest are LODs and
 18. Version ≥ 55: 8 × u32; if the last is non-zero, 88 bytes + *V* × u32.
 
 Flag `0x4000` (another sub-object) never occurs on the disc.
+
+### Hierarchy and scene nodes
+
+Verified on all 306 files, and visually: buildings rebuilt this way match the original's build-menu
+renders (`_builddialog.bin`).
+
+- Children follow their parent **depth-first**: mesh 0 is the root, its first child is mesh 1, and that
+  child's subtree comes before the root's second child.
+- Each child is placed by a **slot**: one of the parent's scene nodes, named by the parent's child-slot
+  table. Slots pair with the children in **reverse order**: the last child sits in the first slot.
+- The slot's matrix is the child's transform relative to the parent: 3×4 f32, row vectors
+  (*p*′ = *p* · R + t, with the rows of R first and t last). World = local · parent's world.
+- One file, `OBJECTS/WIND/Wind.mesh`, lists 2 children but holds none.
+- The rest pose is not always the displayed pose. Trees keep their canopy low and the `Clean`/`Dirty`/…
+  animation clips (node type 63) pose them. The keyframe data is not located yet.
+
+Scene node types (the u32 id; the matrix is the node's placement in its mesh's space):
+
+| Id | Data | Meaning |
+|---|---|---|
+| 0, 64 B | name of the bone or joint the slot hangs from | child slot. People attach props to bones (`Bip01 R Hand`), which needs the skeleton |
+| 0, 4 B | f32 | child slot of an LOD mesh; the float is its pixel threshold (also in the child's name) |
+| 0, 0 B | — | sound attach point (matches the `.sndt` `m_AttachPosition`) |
+| 50002 | 16 B | the mesh's unique id (GUID) |
+| 50000 | `key=value` text | gameplay point, e.g. `actionpoint.inifile=…`, `gridentrance` |
+| 50003 | text with a name | footprint and `unwalkable` areas |
+| 62 | 119 B, `particlesystem` + `.psys` path | particle emitter |
+| 63 | name + clip table | animation clips: name, frame range, 30 fps |
+| 1020 | `….mesh.attach=xrefnode,…` | reference to another mesh (terrain) |
+| 10000, 107, 1013, 1014, 1019, 50001 | — | not decoded (50001 contains `MULTITEXTURE_…`) |
 
 ## UI containers `Data/UI/**/*.bin` — images verified, `tools/bin2png.py`
 

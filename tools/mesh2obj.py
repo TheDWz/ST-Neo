@@ -32,7 +32,44 @@ def parse_all(d):
         meshes.append(parse(d, pos))
         pos = meshes[-1]["end"]
     assert "library" in meshes[0], "first mesh has no material library"
+    link_hierarchy(meshes)
     return meshes
+
+
+def link_hierarchy(meshes):
+    """Children follow their parent depth-first. A parent's child_refs index its own nodes: each one is
+    the slot holding a child's transform (relative to the parent), paired with the children in REVERSE
+    order (the last child sits in the first slot). Sets parent (-1 for the root), slot and local (the
+    slot's 3x4 row-vector matrix). A file may list more children than it holds (Wind.mesh)."""
+    meshes[0].update(parent=-1, slot=-1, local=IDENTITY)
+    nxt = 1
+
+    def walk(k):
+        nonlocal nxt
+        for ref in reversed(meshes[k]["child_refs"]):
+            if nxt >= len(meshes):
+                return
+            c, nxt = nxt, nxt + 1
+            meshes[c].update(parent=k, slot=ref, local=meshes[k]["nodes"][ref]["matrix"])
+            walk(c)
+    walk(0)
+    assert nxt == len(meshes), f"{len(meshes) - nxt} meshes outside the hierarchy"
+
+
+IDENTITY = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
+
+
+def compose(a, b):
+    """Row-vector 3x4 affine matrices: the result applies a, then b."""
+    rot = [sum(a[i * 3 + k] * b[k * 3 + j] for k in range(3)) for i in range(3) for j in range(3)]
+    return tuple(rot) + tuple(sum(a[9 + k] * b[k * 3 + j] for k in range(3)) + b[9 + j] for j in range(3))
+
+
+def world_matrices(meshes):
+    world = []
+    for m in meshes:  # parents always come before their children
+        world.append(m["local"] if m["parent"] < 0 else compose(m["local"], world[m["parent"]]))
+    return world
 
 
 def parse(d, base=0):
@@ -80,7 +117,8 @@ def parse(d, base=0):
     for node, (anim,) in zip(nodes, animated):
         node["frames"] = r.take(48 * frames) if anim else None
     m["nodes"] = nodes
-    r.take(4 * n_b0)
+    m["child_refs"] = [ref for (ref,) in r.arr("I", n_b0)]  # see link_hierarchy
+    assert all(ref < nnodes for ref in m["child_refs"]), "child slot out of range"
     if flags & 0x20000:
         lib = r.take(64)
         m["library"] = lib[:lib.index(b"\0")].decode("ascii")
@@ -155,9 +193,10 @@ def write_obj(meshes, src, outdir):
     with open(os.path.join(outdir, base + ".obj"), "w") as f:
         f.write(f"mtllib {base}.mtl\n")
         v0 = t0 = 0
-        for n, m in enumerate(meshes):
+        for n, (m, w) in enumerate(zip(meshes, world_matrices(meshes))):
             f.write(f"o {n}_{m['name'].split(',')[0]}\n")
-            for x, y, z in m["positions"][:m["nvert"]]:
+            for px, py, pz in m["positions"][:m["nvert"]]:
+                x, y, z = (px * w[j] + py * w[3 + j] + pz * w[6 + j] + w[9 + j] for j in range(3))
                 f.write(f"v {x} {z} {-y}\n")  # file is Z-up; OBJ is Y-up
             for u, v in m["uvs"]:
                 f.write(f"vt {u} {1 - v}\n")
@@ -182,7 +221,7 @@ def manifest_row(m):
             "tris_md5": md5("10I", [(mat, *c[0], *c[1], *c[2]) for mat, c in m["tris"]]),
             "uvs_md5": md5("2f", m["uvs"]), "lightmaps": len(m["lightmaps"]),
             "lightmap_md5": [md5("2f", uvs) + "/" + md5("4H", recs) for uvs, recs in m["lightmaps"]],
-            "end": m["end"]}
+            "parent": m["parent"], "slot": m["slot"], "local": list(m["local"]), "end": m["end"]}
 
 
 if __name__ == "__main__":
