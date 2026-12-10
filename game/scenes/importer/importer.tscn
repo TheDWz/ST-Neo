@@ -1,0 +1,106 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/importer/importer.gd" id="1_script"]
+
+[node name="Importer" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="MarginContainer" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Import your School Tycoon disc"
+
+[node name="SubtitleLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "ST-Neo needs your own copy of the game. Choose the disc drive, a disc image (.iso, .bin/.cue), or an installed School Tycoon folder."
+autowrap_mode = 3
+
+[node name="SourceButtons" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ChooseFolderButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons"]
+layout_mode = 2
+text = "Choose folder..."
+
+[node name="ChooseImageButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons"]
+layout_mode = 2
+text = "Choose disc image..."
+
+[node name="ImportButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons"]
+layout_mode = 2
+disabled = true
+text = "Import"
+
+[node name="PathLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "No source selected."
+autowrap_mode = 1
+
+[node name="StatusLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+visible = false
+layout_mode = 2
+
+[node name="ProgressBox" type="VBoxContainer" parent="MarginContainer/VBoxContainer"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ProgressBar" type="ProgressBar" parent="MarginContainer/VBoxContainer/ProgressBox"]
+layout_mode = 2
+
+[node name="CurrentFileLabel" type="Label" parent="MarginContainer/VBoxContainer/ProgressBox"]
+layout_mode = 2
+text_overrun_behavior = 3
+
+[node name="CancelButton" type="Button" parent="MarginContainer/VBoxContainer/ProgressBox"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Cancel"
+
+[node name="SummaryLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+visible = false
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="ErrorsText" type="TextEdit" parent="MarginContainer/VBoxContainer"]
+visible = false
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+size_flags_vertical = 3
+editable = false
+
+[node name="FolderDialog" type="FileDialog" parent="."]
+title = "Choose School Tycoon folder"
+size = Vector2i(700, 480)
+file_mode = 2
+access = 2
+
+[node name="ImageDialog" type="FileDialog" parent="."]
+title = "Choose disc image"
+size = Vector2i(700, 480)
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.iso, *.bin, *.cue ; Disc Images")
