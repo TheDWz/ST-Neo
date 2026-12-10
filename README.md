@@ -22,8 +22,10 @@ The asset pipeline (M1) and asset viewer (M2) work. Nothing is playable yet. See
   godot --path game res://scenes/viewer/viewer.tscn
   godot --path game res://scenes/viewer/viewer.tscn -- --import-dir=/path/to/import
   ```
-  It has three tabs: **Models** (all 306 models with part visibility toggles and the original build-menu renders),
-  **Audio** (sounds, `.sndt` tables and music), and **Particles** (live preview of all 94 `.psys` systems).
+  It has four tabs: **Models** (all 306 models with part visibility toggles and the original build-menu renders),
+  **Audio** (sounds, `.sndt` tables and music), **Particles** (live preview of all 94 `.psys` systems) and
+  **World** (the Beach, City and Farmland maps with the game's camera: wheel or buttons to zoom, Q/E to rotate
+  in 90° steps, arrow keys, WASD, screen edges or middle-drag to pan).
 - **From the command line** (the first command is needed once per checkout, to build Godot's script class cache):
   ```
   godot --headless --path game --import
