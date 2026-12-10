@@ -209,6 +209,48 @@ Other `.bin` files: `CatCore/DX8/compiled_pc/VShader*.bin` (6) are compiled Dire
 - `.sndt`: sound triggers (`SOUND_TRIGGER_VERSION=1.4`, `NumTriggers`, `m_WavFilename=…`).
 - `.eng`: English string tables (named `*_Text.eng`), not inspected yet.
 
+## Particle systems `.psys` — interpreted from the files' own comments
+
+94 files in `Data/Particles`, imported as KvText JSON. Every file starts from the same commented
+template, so the comments document each option. The meaning below comes from those comments and has not
+been checked against the original game in motion. Space is the mesh space: **Z-up, metres**. Particles
+spawn at a particle-system node (type 62) on a mesh.
+
+**Top level**
+- `SourceArt`: the texture path. It resolves under the import as `particles/<name>.tga`, so use the
+  extension given, even where a decoded `.png` of the same name exists. `Lice*.tga` (with
+  `AnimateTextures`) is a numbered frame sequence.
+- `DefaultParticleSize` (m), `DefaultLifespan` (s), `Range` (m, the maximum distance from the source).
+- `MaxParticlesHighDetail` / `MaxParticlesLowDetail`: particle caps.
+- `EmitScalarReference`: reference size for scaling the system to an object, e.g. `4.0f`.
+- `MinPixels` / `MaxPixels`: screen-size clamps.
+- `DragConstant`: also appears at the top level in 17 files.
+- Flags, enabled when present: `AdditiveTextures` (additive blend; otherwise alpha blend),
+  `AnimateTextures`, `VisCheckOnCreation`, `LightOnCreation`.
+
+**Modules** (a `Name = { ... }` block each; any of them may be absent or commented out):
+
+| Module | Keys | Meaning |
+|---|---|---|
+| VolumeGenerator | `ParticlesPerSecond`, `EmitCount`, `EmitOffset` (x,y,z), `EmitDimensions` (x,y,z), `BoundaryVariance`, `GeometryType`, `Timing` | emits `EmitCount` particles `ParticlesPerSecond` times a second, at a random point of the shape fitted to the box from `EmitOffset` (its lower corner) of size `EmitDimensions`, plus a random offset of up to `BoundaryVariance` m. Shapes on the disc: point, box, sphere (case varies) |
+| InitialVelocity | `BoundaryOffset`, `BoundaryDimensions`, `BoundaryVariance`, `GeometryType`, flags `RelativeEmitDirection`, `RelativeEmitVelocity` | the starting velocity is a random point of the same kind of shape, in m/s |
+| InitialVariance | `SizeVariance`, `LifeVariance` (max fraction), `Color1`, `Color2` (RGBA 0–255) | the size and life vary by up to ± that fraction; the colour is random between Color1 and Color2 |
+| PositionUpdater | `GlobalVelocity` (x,y,z) | velocity added to every particle (wind, rise) |
+| PlanarAcceleration | `Direction` (x,y,z), `TimingFunction`, flags `RelativeToEmitter`, `FunctionTimingToLife` | constant acceleration (gravity: `0, 0, -3.3`), scaled by the timing function |
+| LinearDrag | `DragConstant` | below 0 slows the particle, weighted by its speed |
+| 2DRotation | `Min/MaxInitialRotationalVelocity` (rad/s), `RotationalVelocityPerSpeed` | billboard spin |
+| GrowthRate | a function | growth in fraction of the current size per second (1.0 doubles each second) |
+| AlphaFunction | a function | alpha, 0–255 |
+| ColorBlendFunction | `DestColor1`, `DestColor2`, `Timing`, flag `BlendOverParticleLife` | fades the colour towards a random colour between the two destinations |
+| StandardRenderer | — | camera-facing quads |
+
+**Functions** are written `function( type=(v0, v1, …, vn) )`. Each is a curve over the particle's life,
+0 to 1: the values are evenly spaced keys, linearly interpolated. A single value is a constant.
+KvText splits them into key `function( type` and value `(v0, …))`; strip the brackets to get the
+numbers. Timing functions such as `{ (function( type=(1, 1), P, period=3, amp=1, phase=0 ) }` add a
+periodic part. Treat `P` as a sine of that period, amplitude and phase multiplying the curve. `{1}` or
+`{ 1 }` means a constant 1.
+
 ## Not decoded yet
 
 | Ext | Count | Notes |
