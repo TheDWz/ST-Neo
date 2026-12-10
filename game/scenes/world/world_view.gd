@@ -357,11 +357,6 @@ func _clear_session() -> void:
 			_session.get_parent().remove_child(_session)
 		_session.free()
 		_session = null
-	if _world != null:
-		var placed := _world.get_node_or_null("Placed")
-		if placed != null:
-			_world.remove_child(placed)
-			placed.free()
 	_last_day = -1
 	_money_label.text = "$0"
 	_day_label.text = "Day 0"

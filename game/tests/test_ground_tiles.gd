@@ -105,4 +105,6 @@ func test_painting_on_farmland() -> void:
 	check_eq(session.check(soda, c, 0), "", "with the paths gone the soda machine fits")
 
 	session.free()
+	check(world.get_children().filter(func(c: Node) -> bool: return c is GroundTiles).is_empty() and world.get_node_or_null("Placed") == null,
+			"freeing the session takes its tiles and buildings with it")
 	world.free()

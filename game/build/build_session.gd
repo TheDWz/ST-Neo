@@ -41,6 +41,16 @@ func setup(import_dir: String, the_world: World, the_catalog: BuildingCatalog = 
 	clock.day_ended.connect(_on_day_ended)
 
 
+# The placed buildings and painted ground live under the World; take them with the session.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for n: Node in [_root, ground]:
+			if is_instance_valid(n):
+				if n.get_parent() != null:
+					n.get_parent().remove_child(n)
+				n.free()
+
+
 func _process(delta: float) -> void:
 	clock.advance(delta)
 

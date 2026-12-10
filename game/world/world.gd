@@ -451,12 +451,14 @@ func _set_sun(entry: Dictionary, world_mat: PackedFloat32Array) -> void:
 ## texture). Called for the map itself; call it for anything added later, such as placed buildings.
 func add_shadow_pass(root: Node) -> void:
 	var passes := {}
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh := (mi as MeshInstance3D).mesh
+	var nodes := root.find_children("*", "MeshInstance3D", true, false)
+	nodes.append_array(root.find_children("*", "MultiMeshInstance3D", true, false))  # painted ground tiles
+	for mi in nodes:
+		var mesh: Mesh = (mi as MeshInstance3D).mesh if mi is MeshInstance3D else ((mi as MultiMeshInstance3D).multimesh.mesh if (mi as MultiMeshInstance3D).multimesh != null else null)
 		if mesh == null:
 			continue
 		for s in mesh.get_surface_count():
-			var mat := (mi as MeshInstance3D).get_active_material(s) as BaseMaterial3D
+			var mat := ((mi as MeshInstance3D).get_active_material(s) if mi is MeshInstance3D else mesh.surface_get_material(s)) as BaseMaterial3D
 			if mat == null or mat.blend_mode != BaseMaterial3D.BLEND_MODE_MIX \
 					or mat.transparency not in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]:
 				continue
