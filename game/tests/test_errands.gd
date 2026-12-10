@@ -226,11 +226,11 @@ func test_synthetic_errands_action_points_queues_and_staff() -> void:
 	student_type.mesh = "Data\\People\\Test\\Student.mesh"
 	student_type.walk_speed = 4.0
 
-	var janitor_type := PersonType.new()
-	janitor_type.id = "Janitor1"
-	janitor_type.type = "Janitor"
-	janitor_type.mesh = "Data\\People\\Test\\Student.mesh"
-	janitor_type.walk_speed = 2.0
+	var coach_type := PersonType.new()
+	coach_type.id = "Coach1"
+	coach_type.type = "Coach"
+	coach_type.mesh = "Data\\People\\Test\\Student.mesh"
+	coach_type.walk_speed = 2.0
 
 	var students: Array[Person] = []
 	for i in 4:
@@ -247,13 +247,13 @@ func test_synthetic_errands_action_points_queues_and_staff() -> void:
 		# Start close to buildings so errands complete quickly.
 		crowd.view_of(s).place_at(session.grid.corner_of(Vector2i(28 + i, 33)) + Vector2(0.5, 0.5))
 
-	var janitor := Person.new()
-	janitor.is_staff = true
-	janitor.type = janitor_type
+	var coach := Person.new()
+	coach.is_staff = true
+	coach.type = coach_type
 	crowd.set_next_hire_position(session.grid.corner_of(Vector2i(30, 34)) + Vector2(0.5, 0.5))
-	sim.hire(janitor)
-	var janitor_view := crowd.view_of(janitor)
-	check(janitor_view != null, "janitor spawned")
+	sim.hire(coach)
+	var coach_view := crowd.view_of(coach)
+	check(coach_view != null, "coach spawned")
 
 	# Enter break manually and assign exact errands to cover every branch:
 	# s0 & s1 -> SnackStand ("eat": BUY_FOOD -> EAT + queue), s2 -> OpenToilet (exterior PISS),
@@ -275,8 +275,8 @@ func test_synthetic_errands_action_points_queues_and_staff() -> void:
 	var s2_saw_piss := false
 	var s3_hidden_inside := false
 	var s3_emerged := false
-	var janitor_moved := false
-	var janitor_start := janitor_view.current_xz() if janitor_view != null else Vector2.ZERO
+	var coach_moved := false
+	var coach_start := coach_view.current_xz() if coach_view != null else Vector2.ZERO
 
 	# Expected facing of SnackStand's BUY_FOOD when rotated rot = 1 (-PI/2 about Y):
 	# local facing is (0, 0, -1); rotated -90 deg about Y -> (+1, 0, 0) -> rotation.y == 0.0.
@@ -303,8 +303,8 @@ func test_synthetic_errands_action_points_queues_and_staff() -> void:
 			s3_hidden_inside = true
 		if s3_hidden_inside and v3.visible and v3.state != PersonView.State.IN_ERRAND:
 			s3_emerged = true
-		if janitor_view != null and janitor_view.current_xz().distance_to(janitor_start) > 1.0:
-			janitor_moved = true
+		if coach_view != null and coach_view.current_xz().distance_to(coach_start) > 1.0:
+			coach_moved = true
 
 	check(s0_saw_buy, "eat errand plays weighted BUY_FOOD clip")
 	check(s0_buy_rot_ok, "character faces rotated exterior action point (+X -> rot.y ~ 0)")
@@ -313,7 +313,7 @@ func test_synthetic_errands_action_points_queues_and_staff() -> void:
 	check(s2_saw_piss, "outdoor PISS point plays its clip")
 	check(s3_hidden_inside, "restroom without exterior PISS hides student inside")
 	check(s3_emerged, "student emerges from entrance errand and resumes wandering")
-	check(janitor_moved and janitor_view.visible, "non-teacher staff stays visible and wanders near buildings")
+	check(coach_moved and coach_view.visible, "non-teacher staff stays visible and wanders near buildings")
 
 	# Trigger a fresh errand at SnackStand and sell SnackStand mid-errand.
 	session.clock.time_of_day = 1.0
@@ -384,7 +384,7 @@ func test_farmland_break_errands_and_mid_break_sale() -> void:
 		view.free()
 		return
 
-	# Hire a Teacher and a Janitor through the WorldView API.
+	# Hire a Teacher and a Coach through the WorldView API.
 	check(staff_panel.select_staff_type("Teacher"), "select Teacher")
 	var teacher := staff_panel.current_candidate()
 	check(bool(view.call("begin_hire", teacher)), "begin_hire Teacher")
@@ -392,14 +392,14 @@ func test_farmland_break_errands_and_mid_break_sale() -> void:
 	var drop_p2 := session.grid.corner_of(drop_cell) + Vector2(0.5, 0.5)
 	check(bool(view.call("confirm_hire_at", Vector3(drop_p2.x, y, drop_p2.y))), "hire Teacher")
 
-	check(staff_panel.select_staff_type("Janitor"), "select Janitor")
-	var janitor := staff_panel.current_candidate()
-	check(bool(view.call("begin_hire", janitor)), "begin_hire Janitor")
+	check(staff_panel.select_staff_type("Coach"), "select Coach")
+	var coach := staff_panel.current_candidate()
+	check(bool(view.call("begin_hire", coach)), "begin_hire Coach")
 	var j_cell := nav.nearest_walkable(door + Vector2i(-2, 3))
 	var j_p2 := session.grid.corner_of(j_cell) + Vector2(0.5, 0.5)
-	check(bool(view.call("confirm_hire_at", Vector3(j_p2.x, y, j_p2.y))), "hire Janitor")
-	var janitor_view := crowd.view_of(janitor)
-	check(janitor_view != null, "Janitor view spawned")
+	check(bool(view.call("confirm_hire_at", Vector3(j_p2.x, y, j_p2.y))), "hire Coach")
+	var coach_view := crowd.view_of(coach)
+	check(coach_view != null, "Coach view spawned")
 
 	# Advance Day 0 (100 s) so Day 1 opens and 10 students enrol.
 	for _i in 200:
@@ -410,7 +410,7 @@ func test_farmland_break_errands_and_mid_break_sale() -> void:
 	for _i in 120:
 		view.call("step", 0.5)
 	check_eq(session.clock.phase(), "class", "still in class at t=60s")
-	check(janitor_view != null and janitor_view.visible, "Janitor stays outside wandering during class")
+	check(coach_view != null and coach_view.visible, "Coach stays outside wandering during class")
 
 	# Set high needs before the first break: 0..3 bladder, 4..7 hunger, 8..9 none.
 	for i in sim.students.size():
