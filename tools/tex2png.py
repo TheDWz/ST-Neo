@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Probe: decode a School Tycoon .tex (LZO1X-compressed mip 0) to PNG. usage: tex2png.py in.tex out.png"""
+"""Reference decoder for School Tycoon textures: loose .tex files and the textures inside .mob containers.
+Decodes mip 0 to PNG. Layout and formats: docs/formats.md.
+usage: tex2png.py in.tex out.png
+       tex2png.py in.mob outdir/      (writes <index>_<source name>.png per entry)"""
 import struct, sys, zlib
 
 def lzo1x(src, out_len):
@@ -53,13 +56,100 @@ def lzo1x(src, out_len):
     assert len(out) == out_len, (len(out), out_len)
     return bytes(out)
 
-d = open(sys.argv[1], "rb").read()
-w, h, levels = struct.unpack_from("<I", d, 0x76)[0], struct.unpack_from("<I", d, 0x7a)[0], struct.unpack_from("<I", d, 0x9e)[0]
-ends = struct.unpack_from(f"<{levels}I", d, 0xaa)
-base = len(d) - ends[-1]
-assert base == 0xaa + 4 * levels, "unexpected header layout"
-px = lzo1x(d[base:base + ends[0]], w * h * 4)  # BGRA
-rows = b"".join(b"\0" + bytes(c for i in range(w) for c in (px[(y*w+i)*4+2], px[(y*w+i)*4+1], px[(y*w+i)*4], px[(y*w+i)*4+3])) for y in range(h))
-chunk = lambda t, b: struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b))
-open(sys.argv[2], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
-print(sys.argv[1].rsplit("/", 1)[-1], w, h, levels, "ok")
+
+SIG, MARK = b"\x07\x10\x00\x00\x00\x00", b"\x01\x00\x00\x30"
+F_DXT3, F_PALETTE = 0x1000, 0x2000
+u32 = lambda b, o: struct.unpack_from("<I", b, o)[0]
+
+
+def texture(b):
+    """Decode one texture blob -> (source_name, width, height, rgba bytes)."""
+    assert b[:6] == SIG, "not a texture"
+    # Animated textures (clouds, waves) insert extra data before the header tail, shifting it by t.
+    # shortcut: the tail is found by its marker and validated by the layout check; decode the inserted
+    # animation data when M3 needs it.
+    for m in (i for i in range(0x72, len(b)) if b.startswith(MARK, i)):
+        t = m - 0x72
+        w, h, bpp, flags, levels, size0 = (u32(b, t + o) for o in (0x76, 0x7A, 0x7E, 0x92, 0x9E, 0xA2))
+        if not (0 < w <= 4096 and 0 < h <= 4096 and 0 < levels <= 16):
+            continue
+        ends_at = t + 0xAA
+        palette = b""
+        if flags & F_PALETTE:
+            n = u32(b, ends_at)
+            palette = b[ends_at + 4:ends_at + 4 + 4 * n]
+            ends_at += 4 + 4 * n
+        ends = struct.unpack_from(f"<{levels}I", b, ends_at)
+        base = ends_at + 4 * levels
+        if base == len(b) - ends[-1]:
+            break
+    else:
+        raise AssertionError("unexpected header layout")
+    px = lzo1x(b[base:base + ends[0]], size0)
+    if flags & F_PALETTE:
+        assert bpp == 1 and size0 == w * h
+        rgba = bytes(c for i in px for c in (palette[4*i+2], palette[4*i+1], palette[4*i], palette[4*i+3]))
+    elif flags & F_DXT3:
+        assert bpp == 1 and size0 == w * h and w % 4 == 0 and h % 4 == 0
+        rgba = dxt3(px, w, h)
+    else:
+        assert bpp == 4 and size0 == w * h * 4
+        rgba = bytes(c for i in range(0, len(px), 4) for c in (px[i+2], px[i+1], px[i], px[i+3]))
+    return b[6:b.index(b"\0", 6)].decode("cp1252"), w, h, rgba
+
+
+def dxt3(data, w, h):
+    """DXT3/BC2 -> RGBA (for previews; the game keeps DXT3 on the GPU)."""
+    out = bytearray(w * h * 4)
+    rgb = lambda c: ((c >> 11 & 31) * 255 // 31, (c >> 5 & 63) * 255 // 63, (c & 31) * 255 // 31)
+    blk = 0
+    for by in range(0, h, 4):
+        for bx in range(0, w, 4):
+            alpha = int.from_bytes(data[blk:blk + 8], "little")
+            c0, c1, idx = struct.unpack_from("<HHI", data, blk + 8)
+            p0, p1 = rgb(c0), rgb(c1)
+            pal = (p0, p1, tuple((2*a + b) // 3 for a, b in zip(p0, p1)), tuple((a + 2*b) // 3 for a, b in zip(p0, p1)))
+            for i in range(16):
+                o = ((by + i // 4) * w + bx + i % 4) * 4
+                out[o:o + 3] = bytes(pal[idx >> (2 * i) & 3])
+                out[o + 3] = (alpha >> (4 * i) & 15) * 17
+            blk += 16
+    return bytes(out)
+
+
+def mob_entries(d):
+    """Split a .mob texture container -> [(entry name, blob)]. 76-byte entries; see docs/formats.md."""
+    assert u32(d, 0) == 1, "unknown .mob version"
+    count, pos, out = u32(d, 4), 8 + 76 * u32(d, 4), []
+    for i in range(count):
+        e = 8 + 76 * i
+        idx, off, size = struct.unpack_from("<3I", d, e + 64)
+        assert idx == i and off == pos, "entries not contiguous"
+        out.append((d[e:d.index(b"\0", e)].decode("cp1252"), d[off:off + size]))
+        pos = off + size
+    assert pos == len(d), "trailing bytes"
+    return out
+
+
+def write_png(path, w, h, rgba):
+    rows = b"".join(b"\0" + rgba[y * w * 4:(y + 1) * w * 4] for y in range(h))
+    chunk = lambda t, b: struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b))
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+if __name__ == "__main__":
+    import os
+    src, dst = sys.argv[1], sys.argv[2]
+    d = open(src, "rb").read()
+    if src.lower().endswith(".mob"):
+        os.makedirs(dst, exist_ok=True)
+        for i, (_, blob) in enumerate(mob_entries(d)):
+            name, w, h, rgba = texture(blob)
+            write_png(os.path.join(dst, f"{i}_{name.rsplit('.', 1)[0]}.png"), w, h, rgba)
+        print(src.rsplit("/", 1)[-1], len(mob_entries(d)), "textures ok")
+    else:
+        name, w, h, rgba = texture(d)
+        write_png(dst, w, h, rgba)
+        print(src.rsplit("/", 1)[-1], w, h, "ok")
