@@ -20,7 +20,7 @@ Turn the player's own disc into assets Godot can load.
 Met: all 2410 files import in about 40 s with 0 errors. The report lists 50 skipped files (saves, fonts, DirectMusic
 scripts, terrain paths and shaders, each tagged with the milestone that handles it) and 170 unsupported UI images. Left for
 later milestones: UI widget layout records (M6), the intro cartoon's playback speed (M6), the developer-logo animation and
-two hint-box images in an undecoded variant, and skeleton/animation data inside `.mesh` (M4).
+two hint-box images in an undecoded variant, and skeleton/animation data inside `.mesh` (M5).
 
 ## M2 — Asset viewer
 A Godot scene to browse every building, prop and character with textures, play every sound and
