@@ -167,3 +167,8 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
   some point on while salaries kept going, until money went negative.
 - **Bankruptcy:** at negative money the game shows "Bankrupt! 3 days left until you lose your school",
   advising to fire staff or sell buildings. What happens after the 3 days is not observed yet (M7).
+- **Food and restrooms** (third run: Port-O-Potty, soda machine, a fun-0 teacher): happiness fell about
+  2.2 a day against 4.7 without them, and no penalty showed for unmet needs over these days. Modelled as
+  hunger and bladder rising at the INI's 0.005/s; at break a student with a need of 0.5 or more visits a
+  food or restroom building; each need met adds 2.5 happiness (one errand per daily break). Occasional
+  12-point drops appear in every run: some other event, not yet identified.

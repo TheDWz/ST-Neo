@@ -17,6 +17,12 @@ var obedience := 0.0
 var academics := 0.0
 var athletics := 0.0
 var happiness := 0.0
+## Needs, 0 (none) to 1, rising every second (BaseNeedToEat/WeeTickFactor).
+var hunger := 0.0
+var bladder := 0.0
+## This break's errand: a building id to visit and why ("eat" or "wee"); 0 and "" when none.
+var goal_building := 0
+var goal_kind := ""
 ## Staff attributes (0-10) and daily salary.
 var fun := 0
 var strictness := 0

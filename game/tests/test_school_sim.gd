@@ -102,3 +102,48 @@ func test_school_day_on_farmland() -> void:
 	check(gained > acad, "the class learned")
 	session.free()
 	world.free()
+
+
+func test_break_errands_on_farmland() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 3)
+	var mid := session.grid.size / 2
+	check(session.place(session.catalog.by_unique_name("MathSmall"), mid, 0) > 0, "classroom")
+	var potty := session.place(session.catalog.by_unique_name("Port_o_potty"), mid + Vector2i(20, 0), 0)
+	var soda := session.place(session.catalog.by_unique_name("SodaMachineA"), mid + Vector2i(-20, 0), 0)
+	check(potty > 0 and soda > 0, "restroom and food placed")
+	var teacher := Person.new()
+	teacher.type = sim.people.staff_of_type("Teacher")[0]
+	teacher.skill = 5
+	sim.hire(teacher)
+	for t in 100:
+		session.clock.advance(1.0)
+		sim.advance(1.0)
+	check_eq(sim.students.size(), 10, "students enrolled")
+	for s in sim.students:
+		s.bladder = 0.9
+		s.hunger = 0.6
+	sim.students[0].bladder = 0.0
+	while session.clock.phase() != "break":
+		session.clock.advance(1.0)
+		sim.advance(1.0)
+	sim.advance(0.01)
+	check(sim.students[1].goal_kind == "wee" and sim.students[1].goal_building == potty, "the fullest need wins")
+	check(sim.students[0].goal_kind == "eat" and sim.students[0].goal_building == soda, "hungry goes to food")
+	var happy := sim.students[1].happiness
+	while session.clock.phase() == "break":
+		session.clock.advance(1.0)
+		sim.advance(1.0)
+	sim.advance(0.01)
+	check(sim.students[1].bladder < 0.01 and sim.students[1].goal_kind.is_empty(), "the need is met after break")
+	check(sim.students[1].happiness > happy, "meeting a need cheers a student up")
+	session.free()
+	world.free()

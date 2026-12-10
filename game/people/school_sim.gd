@@ -15,6 +15,11 @@ const ATHLETICS_CLASS_GAIN := 0.023
 const HAPPINESS_PER_FUN := 0.043
 ## Extra happiness drain on days nothing is taught.
 const HAPPINESS_IDLE_DRAIN := 0.137
+## A need this high sends a student on an errand at break.
+const NEED_THRESHOLD := 0.5
+## Happiness for each need met: food and a restroom together raised the daily trend by about 2.5,
+## and with one break a day a student meets one need a day.
+const NEED_MET_HAPPINESS := 2.5
 
 var session: BuildSession
 var people: PeopleCatalog
@@ -25,6 +30,7 @@ var staff: Array[Person] = []
 var _next_id := 1
 var _seats := {}  # def id -> student seats in its interior
 var _ap_cache: Dictionary = {}  # action point path -> ActionPointDef
+var _last_phase := ""
 
 
 func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int = 0) -> void:
@@ -39,8 +45,18 @@ func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int
 func advance(dt: float) -> void:
 	if dt <= 0.0 or students.is_empty():
 		return
+	var phase := session.clock.phase()
+	if phase != _last_phase:
+		if phase == "break":
+			_send_on_errands()
+		elif _last_phase == "break":
+			_finish_errands()
+		_last_phase = phase
+	for s in students:
+		s.hunger = minf(1.0, s.hunger + rules.base_need_to_eat_tick_factor * dt)
+		s.bladder = minf(1.0, s.bladder + rules.base_need_to_wee_tick_factor * dt)
 	var teacher_of := _teacher_of_seats()
-	var in_class := session.clock.phase() == "class"
+	var in_class := phase == "class"
 	for i in students.size():
 		step_student(students[i], teacher_of[i] if in_class and i < teacher_of.size() else null,
 				teacher_of.is_empty(), rules, dt)
@@ -182,6 +198,39 @@ func report_card() -> Dictionary:
 	for stat: String in ["academics", "athletics", "obedience", "happiness"]:
 		card[stat] = 0 if students.is_empty() else roundi(100.0 * sqrt(_average(stat) / 100.0))
 	return card
+
+
+# Break starts: each student with a pressing need picks a building that meets it.
+# shortcut: no queues or capacity at food and restrooms, and the nearest building isn't preferred.
+func _send_on_errands() -> void:
+	var food: Array[int] = []
+	var restrooms: Array[int] = []
+	for id: int in session.placed_ids():
+		match session.def_of(id).group:
+			"food": food.append(id)
+			"restrooms": restrooms.append(id)
+	for s in students:
+		s.goal_building = 0
+		s.goal_kind = ""
+		if s.bladder >= NEED_THRESHOLD and s.bladder >= s.hunger and not restrooms.is_empty():
+			s.goal_building = restrooms[rng.randi_range(0, restrooms.size() - 1)]
+			s.goal_kind = "wee"
+		elif s.hunger >= NEED_THRESHOLD and not food.is_empty():
+			s.goal_building = food[rng.randi_range(0, food.size() - 1)]
+			s.goal_kind = "eat"
+
+
+# Break ends: errands are done.
+func _finish_errands() -> void:
+	for s in students:
+		if s.goal_kind == "wee":
+			s.bladder = 0.0
+		elif s.goal_kind == "eat":
+			s.hunger = 0.0
+		if not s.goal_kind.is_empty():
+			s.happiness = minf(100.0, s.happiness + NEED_MET_HAPPINESS)
+		s.goal_building = 0
+		s.goal_kind = ""
 
 
 # Day end: income for the day's students, salaries, then the next morning's enrolment.
