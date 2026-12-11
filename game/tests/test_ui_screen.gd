@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends TestCase
+
+
+# 4x4 textures: "a" opaque red, "b" opaque green, "c" opaque blue, "t" left half transparent.
+func _textures(path: String) -> Texture2D:
+	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	img.fill({"a": Color.RED, "b": Color.GREEN, "c": Color.BLUE, "t": Color.WHITE}[path])
+	if path == "t":
+		img.fill_rect(Rect2i(0, 0, 2, 4), Color(0, 0, 0, 0))
+	return ImageTexture.create_from_image(img)
+
+
+func _view(image: String, x: int, y: int) -> Dictionary:
+	return {"layers": [{"image": image, "rect": [x, y, 4, 4], "src": [0, 0, 4, 4]}]}
+
+
+func _layout(screen: String) -> Dictionary:
+	return {"screen": screen, "widgets": [
+		{"name": "Go", "kind": "button", "rect": [100, 50, 4, 4], "hit_rect": [100, 50, 4, 4],
+			"frames": [_view("a", 100, 50), _view("b", 100, 50), _view("c", 100, 50)],
+			"states": {"normal": _view("a", 100, 50), "hover": _view("b", 100, 50), "pressed": _view("c", 100, 50)}},
+		{"name": "Corner", "kind": "image", "rect": [753, 5, 4, 4], "frames": [_view("t", 753, 5)]},
+		{"name": "Speed", "kind": "toggle", "rect": [147, 580, 4, 4], "hit_rect": [147, 580, 4, 4],
+			"instances": [[147, 580, 4, 4], [163, 580, 4, 4]],
+			"frames": [_view("a", 147, 580), _view("b", 147, 580)]},
+	]}
+
+
+func _screen(key: String, size: Vector2) -> UiScreen:
+	var s := UiScreen.new()
+	s.build(_layout(key), _textures)
+	s.size = size
+	s.relayout()
+	return s
+
+
+func test_letterboxed_screen_scales_and_centres_the_canvas() -> void:
+	var s := _screen("shell/main", Vector2(1920, 1080))
+	var go := s.widget("Go")
+	check_eq(go.scale, Vector2(1.8, 1.8), "scale fits the height")
+	check_eq(go.position, Vector2(240 + 100 * 1.8, 50 * 1.8), "centred with side bars")
+	s.free()
+
+
+func test_anchored_screen_pins_pieces_to_edges() -> void:
+	var s := _screen("ingameui/hud", Vector2(1920, 1080))
+	check_eq(s.widget("Go").position, Vector2(180, 90), "top-left piece stays left")
+	check_eq(s.widget("Corner").position, Vector2(1920 - 47 * 1.8, 9), "top-right piece pins right")
+	var speed := s.widget("Speed", 1)
+	check(speed != null, "second instance of a repeated widget")
+	check_eq(speed.canvas_origin, Vector2(163, 580), "instance at its own canvas spot")
+	check_eq(speed.position, Vector2(960 + (163 - 400) * 1.8, 1080 - 20 * 1.8), "bottom-centre piece")
+	s.free()
+
+
+func test_button_states_and_press() -> void:
+	var s := _screen("shell/main", Vector2(800, 600))
+	var go := s.widget("Go")
+	var got := []
+	s.widget_pressed.connect(func(n: String, i: int) -> void: got.append([n, i]))
+	check_eq(go.current_layers()[0]["tex"].get_image().get_pixel(0, 0), Color.RED, "normal art")
+	go.notification(Control.NOTIFICATION_MOUSE_ENTER)
+	check_eq(go.current_layers()[0]["tex"].get_image().get_pixel(0, 0), Color.GREEN, "hover art")
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	go._gui_input(down)
+	check_eq(go.current_layers()[0]["tex"].get_image().get_pixel(0, 0), Color.BLUE, "pressed art")
+	var up := down.duplicate()
+	up.pressed = false
+	go._gui_input(up)
+	check_eq(got, [["Go", 0]], "release over the button presses it")
+	go.disabled = true
+	go._gui_input(down)
+	go._gui_input(up)
+	check_eq(got.size(), 1, "a disabled button ignores clicks")
+	var speed := s.widget("Speed", 1)
+	speed.selected = true
+	check_eq(speed.current_layers()[0]["tex"].get_image().get_pixel(0, 0), Color.GREEN, "selected toggle")
+	s.free()
+
+
+func test_clicks_pass_through_transparent_pixels() -> void:
+	var s := _screen("shell/main", Vector2(800, 600))
+	var corner := s.widget("Corner")
+	check(not corner._has_point(Vector2(0.5, 1)), "transparent pixel lets the click through")
+	check(corner._has_point(Vector2(3, 1)), "opaque pixel takes the click")
+	check(s.widget("Go")._has_point(Vector2(1, 1)), "hit box takes the click")
+	s.free()
+
+
+func test_imported_screens_load() -> void:
+	var root := OS.get_environment("ST_IMPORT")
+	if root.is_empty() or not FileAccess.file_exists(root.path_join("ui/ingameui/hud/layout.json")):
+		skip("needs ST_IMPORT with UI layouts (importer 9)")
+		return
+	for key in ["shell/main", "shell/playselect", "ingameui/hud", "ingameui/bankrupcywarning"]:
+		var s := UiScreen.load_screen(root, key)
+		check(s != null and s.widget_names().size() > 0, "%s loads with widgets" % key)
+		if s != null:
+			var drawn := 0
+			for n in s.widget_names():
+				if not s.widget(n).current_layers().is_empty():
+					drawn += 1
+			check(drawn > 0, "%s draws images (%d widgets)" % [key, drawn])
+			s.free()
