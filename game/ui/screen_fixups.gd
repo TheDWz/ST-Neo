@@ -158,7 +158,7 @@ static func fix_text(key: String, t: Dictionary) -> Array[Dictionary]:
 	var rect: Array = t["rect"]
 	students["rect"] = [rect[0], int(rect[1]) + 77, rect[2], 116]
 	t = t.duplicate()
-	t["rect"] = [rect[0], int(rect[1]) + 11, rect[2], 54]
+	t["rect"] = [rect[0], int(rect[1]) + 3, rect[2], 54]
 	return [students, t]
 
 

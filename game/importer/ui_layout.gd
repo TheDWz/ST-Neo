@@ -719,14 +719,14 @@ const TEXT_FIELDS := {
 		{"name": "reportcard_percents", "rect": [715, 483, 28, 80], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
 		{"name": "reportcard_grades", "rect": [763, 483, 20, 80], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
 		{"name": "reportcard_total_grade", "rect": [740, 574, 24, 20], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "pause_subtitle", "rect": [256, 330, 287, 18], "font": FONT_UI, "size": 14, "color": "#f4f87f", "align": "center"},
+		{"name": "pause_subtitle", "rect": [256, 326, 287, 18], "font": FONT_UI, "size": 14, "color": "#f4f87f", "align": "center"},
 		{"name": "tooltip", "rect": [0, 0, 220, 18], "font": FONT_UI, "size": 16, "color": "#f7f06f", "align": "left"},
 		{"name": "placement_hint", "rect": [0, 0, 280, 18], "font": FONT_UI, "size": 15, "color": "#f7f06f", "align": "left"},
 	],
 	"ingameui/buildmenu": [
-		# Anchored to default _builddialog.bin origin [131, 90] (rel offsets: title [91, 10],
+		# Anchored to default _builddialog.bin origin [131, 90] (rel offsets: title [91, 5],
 		# description [147, 31], cost [70, 128]); shift by (card_x - 131, card_y - 90) per card.
-		{"name": "card_title", "rect": [222, 100, 165, 18], "font": FONT_UI, "size": 13, "color": "#f1f6a9", "bold": true, "align": "left"},
+		{"name": "card_title", "rect": [222, 95, 165, 18], "font": FONT_UI, "size": 13, "color": "#f1f6a9", "bold": true, "align": "left"},
 		{"name": "card_description", "rect": [278, 121, 138, 114], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
 		{"name": "card_cost", "rect": [201, 215, 66, 18], "font": FONT_UI, "size": 16, "color": "#2d1b8a", "bold": true, "align": "left"},
 	],
@@ -829,8 +829,8 @@ const TEXT_FIELDS := {
 		{"name": "event_button_4", "rect": [475, 503, 178, 20], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true, "align": "left"},
 	],
 	"ingameui/eventdescription": [
-		{"name": "description", "rect": [266, 225, 268, 54], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
-		{"name": "cost", "rect": [266, 280, 268, 18], "font": FONT_UI, "size": 16, "color": "#000000", "align": "left"},
+		{"name": "description", "rect": [266, 225, 268, 54], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "cost", "rect": [266, 280, 268, 18], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
 	],
 	"ingameui/bankrupcywarning": [
 		# Body message inside the blue box (same frame geometry as ObjectivesA, origin [252, 184]).

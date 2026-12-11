@@ -613,4 +613,8 @@ func test_all_screens_match_screenshots_and_coverage() -> void:
 	check_eq(_text_by_name(layouts["ingameui/hiremenu"], "candidate_stats").get("size", 0), 12, "HireDialog stats 12 px")
 	check(_text_by_name(layouts["ingameui/hiremenu"], "candidate_stats").get("bold", false), "HireDialog stats are bold")
 	check(not _text_by_name(layouts["ingameui/hud"], "money").has("bold"), "HUD money is not bold")
+	# Measured against uiref in the M6 final side-by-side: these text rows land on the original's.
+	_check_rect_near(_text_by_name(layouts["ingameui/hud"], "pause_subtitle").get("rect", []), [256, 326, 287, 18], "HUD pause subtitle rect")
+	_check_rect_near(_text_by_name(layouts["ingameui/buildmenu"], "card_title").get("rect", []), [222, 95, 165, 18], "Build card title rect")
+	check(_text_by_name(layouts["ingameui/eventdescription"], "description").get("bold", false), "Event description is bold")
 	check_eq(_text_by_name(layouts["shell/creditsscreen"], "credits_scroll").get("align", ""), "center", "Credits scroll centered")
