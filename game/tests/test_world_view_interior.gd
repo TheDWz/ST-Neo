@@ -30,6 +30,8 @@ func test_world_view_interior_entry_exit_and_sim() -> void:
 
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
 	var session: BuildSession = view.call("get_build_session")
+	if session != null:
+		session.unlocks_enforced = false
 	check(session != null, "BuildSession exists")
 	if session == null:
 		view.free()
@@ -156,6 +158,8 @@ func _place_building(view: Control, def_id: String, anchor: Vector3) -> int:
 	if not bool(view.call("begin_placement", def_id)):
 		return 0
 	var session: BuildSession = view.call("get_build_session")
+	if session != null:
+		session.unlocks_enforced = false
 	for ring in range(0, 45, 5):
 		for dx in [-ring, 0, ring]:
 			for dz in [-ring, 0, ring]:
@@ -186,6 +190,8 @@ func test_interior_occupants_class_break_gym_and_live_updates() -> void:
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
 
 	var session: BuildSession = view.call("get_build_session")
+	if session != null:
+		session.unlocks_enforced = false
 	var sim: SchoolSim = view.call("get_school_sim")
 	var world: World = view.call("get_world")
 	check(session != null and sim != null and world != null, "session, sim, and world exist")

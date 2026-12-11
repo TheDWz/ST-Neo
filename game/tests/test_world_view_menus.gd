@@ -28,6 +28,10 @@ func test_build_menu_card_and_placement() -> void:
 	menu.widget("locked_size", 1).mouse_entered.emit()
 	check(menu.widget("locked").visible, "missing prerequisites show the original lock card")
 	check(not menu.widget("build_button").visible, "the locked card has no placement action")
+	var card := menu.text_label("card_description").text
+	check(card.begins_with("To unlock this building, you must first build a ") and " and a " in card,
+			"the locked card lists what is missing: " + card)
+	check(not bool(view.call("begin_placement", "English_Medium")), "a locked building can't be placed")
 	menu.widget("build_small").mouse_entered.emit()
 	check(menu.widget("English_Portable").visible, "hovering a size previews the card")
 	menu.widget("build_small").pressed.emit()

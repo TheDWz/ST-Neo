@@ -71,6 +71,7 @@ func test_facilities_wear_down_on_farmland() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	sim.events.fire_chance_per_day = 0.0
@@ -93,6 +94,7 @@ func test_report_card_truncates_percentages() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	# 100 x sqrt(0.50) = 70.71: the card shows 70, not 71.
@@ -124,6 +126,7 @@ func test_facilities_pool_buildings_and_wearing_decorations() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	sim.events.fire_chance_per_day = 0.0
@@ -152,6 +155,7 @@ func test_school_day_on_farmland() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	sim.events.fire_chance_per_day = 0.0
@@ -198,6 +202,7 @@ func test_break_errands_on_farmland() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 3)
 	sim.events.fire_chance_per_day = 0.0
@@ -268,6 +273,7 @@ func test_gym_repairs_and_offices_on_farmland() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 5)
 	sim.events.fire_chance_per_day = 0.0
@@ -362,6 +368,7 @@ func test_disasters_on_farmland() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 9)
 	sim.events.fire_chance_per_day = 0.0
@@ -410,6 +417,7 @@ func test_tornado_wrecks_what_it_passes() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	sim.events.fire_chance_per_day = 0.0
@@ -437,6 +445,7 @@ func test_fire_on_farmland() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	var room := session.place(session.catalog.by_unique_name("MathSmall"), session.grid.size / 2, 0)
@@ -465,6 +474,7 @@ func test_certain_fire_burns_every_building() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	var mid := session.grid.size / 2
@@ -498,6 +508,7 @@ func test_detention_sets_obedience() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	for ob: float in [20.0, 60.0, 100.0]:
@@ -534,6 +545,7 @@ func test_arcade_cheers_students_at_break() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	sim.events.fire_chance_per_day = 0.0

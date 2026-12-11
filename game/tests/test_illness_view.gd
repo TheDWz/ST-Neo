@@ -61,6 +61,8 @@ func test_illness_emitters_in_the_crowd_and_the_interior() -> void:
 	view.call("set_import_dir", imp_dir)
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
 	var session: BuildSession = view.call("get_build_session")
+	if session != null:
+		session.unlocks_enforced = false
 	var sim: SchoolSim = view.call("get_school_sim")
 	var crowd: Crowd = view.call("get_crowd")
 	check(session != null and sim != null and crowd != null, "session, sim and crowd exist")
@@ -143,6 +145,8 @@ func test_food_poisoning_and_leaving_ticker_messages() -> void:
 	view.call("set_import_dir", imp_dir)
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
 	var session: BuildSession = view.call("get_build_session")
+	if session != null:
+		session.unlocks_enforced = false
 	var sim: SchoolSim = view.call("get_school_sim")
 	check(session != null and sim != null, "session and sim exist")
 	if session == null or sim == null:

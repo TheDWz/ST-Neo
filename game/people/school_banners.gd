@@ -65,7 +65,7 @@ func setup(sim: SchoolSim) -> void:
 	_rng.seed = 1
 	var session := sim.session
 	session.clock.day_ended.connect(_on_day_ended)
-	session.placed.connect(_on_placed)
+	session.placed.connect(func(_id: int) -> void: _refresh_unlocks())
 	session.removed.connect(_on_removed)
 	sim.events.started.connect(func(kind: String) -> void: post(String(DISASTERS.get(kind, ""))))
 	sim.events.fire_started.connect(func(_id: int) -> void: post(FIRE))
@@ -79,6 +79,7 @@ func setup(sim: SchoolSim) -> void:
 
 ## Every new game and load: the welcome, then the newspaper. Call once the level is up and `texts` is set.
 func begin() -> void:
+	_refresh_unlocks()  # what the school's preset buildings already unlock, before the welcome
 	post(WELCOME)
 	post(NEWSPAPER)
 
@@ -190,6 +191,7 @@ func _on_decoration_worn(id: int) -> void:
 
 func _on_removed(id: int, _refund: int) -> void:
 	_broken.erase(id)
+	_refresh_unlocks()
 
 
 func _on_student_left(student: Person) -> void:
@@ -218,21 +220,18 @@ func _on_day_ended(day: int) -> void:
 				break
 
 
-# A building type is announced once, the moment every building its LockValue names is standing.
-func _on_placed(_id: int) -> void:
-	var catalog := _sim.session.catalog
-	if catalog == null:
+# A building type is announced when it unlocks; selling a prerequisite re-locks it silently, so it
+# is announced again if it unlocks later.
+func _refresh_unlocks() -> void:
+	var session := _sim.session
+	if session.catalog == null:
 		return
-	var built := {}
-	for id: int in _sim.session.placed_ids():
-		built[_sim.session.def_of(id).unique_name.to_lower()] = true
-	for def: BuildingDef in catalog.all():
-		if _unlocked.has(def.id) or not def.locked or def.lock_type.to_lower() != "prereq" \
-				or def.lock_values.is_empty():
+	for def: BuildingDef in session.catalog.all():
+		if not def.locked or def.lock_type.to_lower() != "prereq":
 			continue
-		var met := true
-		for key in def.lock_values:
-			met = met and built.has(key.to_lower())
-		if met:
+		var open := session.missing_prerequisites(def).is_empty()
+		if open and not _unlocked.has(def.id):
 			_unlocked[def.id] = true
 			post(UNLOCKED, true, texts.lookup(def.friendly_name, def.id) if texts != null else def.id)
+		elif not open:
+			_unlocked.erase(def.id)

@@ -39,6 +39,8 @@ func test_disasters_add_and_remove_visual_nodes() -> void:
 		return
 
 	var session: BuildSession = view.call("get_build_session")
+	if session != null:
+		session.unlocks_enforced = false
 	var sim: SchoolSim = view.call("get_school_sim")
 	var world: World = view.call("get_world")
 	var cam: GameCamera = view.call("get_camera")
@@ -97,6 +99,8 @@ func test_tornado_follows_tornado_xz() -> void:
 		return
 
 	var session: BuildSession = view.call("get_build_session")
+	if session != null:
+		session.unlocks_enforced = false
 	var sim: SchoolSim = view.call("get_school_sim")
 	var world: World = view.call("get_world")
 	var event_view: EventView = view.call("get_event_view")
@@ -140,6 +144,8 @@ func test_fire_emitters_ticker_and_day_end_removal() -> void:
 		return
 
 	var session: BuildSession = view.call("get_build_session")
+	if session != null:
+		session.unlocks_enforced = false
 	var sim: SchoolSim = view.call("get_school_sim")
 	var event_view: EventView = view.call("get_event_view")
 	if event_view == null or session == null or sim == null:
@@ -198,6 +204,8 @@ func test_damage_wrench_threshold_and_repair() -> void:
 		return
 
 	var session: BuildSession = view.call("get_build_session")
+	if session != null:
+		session.unlocks_enforced = false
 	var sim: SchoolSim = view.call("get_school_sim")
 	var event_view: EventView = view.call("get_event_view")
 	if event_view == null or session == null or sim == null:

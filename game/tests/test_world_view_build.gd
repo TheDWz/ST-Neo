@@ -21,6 +21,8 @@ func test_world_view_build_mode() -> void:
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
 
 	var session: BuildSession = view.call("get_build_session")
+	if session != null:
+		session.unlocks_enforced = false
 	check(session != null, "BuildSession exists after level load")
 	if session == null:
 		view.free()

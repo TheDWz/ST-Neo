@@ -7,6 +7,8 @@ signal placed(id: int)
 signal removed(id: int, refund: int)
 signal relocated(id: int)
 
+const RANKS := ["portable", "standard", "deluxe"]
+
 var world: World
 var catalog: BuildingCatalog
 var grid: LotGrid
@@ -14,6 +16,8 @@ var ground: GroundTiles
 var rules: SimRules
 var ledger := Ledger.new()
 var clock := SchoolClock.new()
+## Tests that place buildings without their prerequisites turn this off.
+var unlocks_enforced := true
 var sales_scalar := 0.5
 var import_dir := ""
 var _root: Node3D
@@ -69,8 +73,10 @@ func plan(def: BuildingDef, cell: Vector2i, rot: int) -> Dictionary:
 	return {"transform": xf, "cells": grid.cells_under(fp.placed_rects(xf))}
 
 
-## Why `def` can't go there ("" if it can): "money", "blocked", "path" or "no footprint".
+## Why `def` can't go there ("" if it can): "locked", "money", "blocked", "path" or "no footprint".
 func check(def: BuildingDef, cell: Vector2i, rot: int, moving_id := 0) -> String:
+	if moving_id == 0 and unlocks_enforced and not missing_prerequisites(def).is_empty():
+		return "locked"
 	if footprint(def).is_empty():
 		return "no footprint"
 	var cells: Array[Vector2i] = plan(def, cell, rot)["cells"]
@@ -83,6 +89,38 @@ func check(def: BuildingDef, cell: Vector2i, rot: int, moving_id := 0) -> String
 	if moving_id == 0 and not ledger.can_afford(def.cost):
 		return "money"
 	return ""
+
+
+## How many `def` count as built (docs/unlocks.md): each standing building in def's family (same Type and
+## CategoryIconName) of the same or a higher rank counts, so a Large X also counts as a Small X and
+## Candy Machine A as B.
+func built_count(def: BuildingDef) -> int:
+	var n := 0
+	for id: int in _placed:
+		var other: BuildingDef = _placed[id]["def"]
+		if other.id == def.id or (not def.is_decoration and not other.is_decoration and other.type == def.type \
+				and not def.raw.get("categoryiconname", "").is_empty() \
+				and other.raw.get("categoryiconname", "") == def.raw["categoryiconname"] \
+				and _rank(other) >= _rank(def)):
+			n += 1
+	return n
+
+
+func _rank(def: BuildingDef) -> int:
+	return maxi(RANKS.find(def.classification_icon.to_lower()), 0)
+
+
+## The prerequisites of `def` that aren't built yet, in LockValue order; empty once it is unlocked.
+## A name matching no building is skipped (met), and a type already standing is unlocked whatever it needs.
+func missing_prerequisites(def: BuildingDef) -> Array[BuildingDef]:
+	var missing: Array[BuildingDef] = []
+	if not def.locked or def.lock_type.to_lower() != "prereq" or built_count(def) > 0:
+		return missing
+	for key in def.lock_values:
+		var required := catalog.by_unique_name(key)
+		if required != null and built_count(required) == 0:
+			missing.append(required)
+	return missing
 
 
 ## Builds `def` there and returns its id, or 0 if check() fails.

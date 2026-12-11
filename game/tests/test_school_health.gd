@@ -77,6 +77,7 @@ func test_nurse_cures_about_a_third() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 2)
 	sim.health.disable()
@@ -97,6 +98,7 @@ func test_nurse_cures_about_a_third() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland again")
 	session = BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	sim = SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 2)
 	sim.health.disable()
@@ -122,6 +124,7 @@ func test_food_poisoning_empties_the_cafe() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 4)
 	sim.health.disable()
@@ -196,6 +199,7 @@ func test_sick_students_gain_no_academics() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 6)
 	sim.health.disable()

@@ -66,7 +66,7 @@ func test_oracle_sequence() -> void:
 	check_eq(s.ledger.money, 6780, "second soda machine")
 	s.clock.advance(400.0 - 60.0)  # the original charged one machine's $10 at each of 4 day ends
 	check_eq(s.ledger.money, 6740, "four days of operating cost")
-	check(s.check(s.catalog.get_def("Art_Large"), Vector2i(10, 120), 0) == "money", "Art_Large ($16,000) is unaffordable")
+	check(s.check(s.catalog.get_def("Art_Large"), Vector2i(10, 120), 0) == "locked", "Art_Large needs buildings first")
 	s.free()
 	world.free()
 
@@ -76,3 +76,87 @@ func test_wear_stops_at_worn_out() -> void:
 	check_eq(Ledger.sale_value(1500, 0.0005, 20.0), 740, "a fresh classroom")
 	check_eq(Ledger.sale_value(1500, 0.0005, 1320.0), 250, "Day 13")
 	check_eq(Ledger.sale_value(1500, 0.0005, 4500.0), 240, "worn out: the value stops falling")
+
+
+func test_unlocks_follow_what_is_standing() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var s := BuildSession.new()
+	s.setup(import_dir, world)
+	s.ledger.earn(500000, "test")
+	var cafe := s.catalog.by_unique_name("Classic")
+	check_eq(_names(s.missing_prerequisites(cafe)),
+			PackedStringArray(["CandyMachineA", "CandyMachineB", "SodaMachineA", "SodaMachineB", "DetentionCenterSmall"]),
+			"the Classic Cafe starts needing all five")
+	check_eq(s.check(cafe, s.grid.size / 2, 0), "locked", "a locked building can't be placed")
+	check(s.place(cafe, s.grid.size / 2, 0) == 0, "place() refuses it")
+	var potty := _place(s, "Port_o_potty")
+	var candy := _place(s, "CandyMachineA")
+	check_eq(_names(s.missing_prerequisites(cafe)),
+			PackedStringArray(["SodaMachineA", "SodaMachineB", "DetentionCenterSmall"]),
+			"Candy Machine A counts as B too, so only the soda machines and a detention center are left")
+	var soda := _place(s, "SodaMachineB")
+	check_eq(_names(s.missing_prerequisites(cafe)), PackedStringArray(["DetentionCenterSmall"]),
+			"Soda Machine B counts as A too")
+	var detention := _place(s, "DetentionCenterMedium")
+	check(detention == 0, "Medium Detention needs a Small one first")
+	detention = _place(s, "DetentionCenterSmall")
+	check(detention > 0 and s.missing_prerequisites(cafe).is_empty(), "the cafe unlocks")
+	var cafe_id := _place(s, "Classic")
+	check(cafe_id > 0, "and can be placed")
+	# A Medium counts as a Small (not the other way round), and selling re-locks silently.
+	var small := s.catalog.by_unique_name("DetentionCenterSmall")
+	var medium := s.catalog.by_unique_name("DetentionCenterMedium")
+	check_eq(s.built_count(small), 1, "one Small standing")
+	check_eq(s.built_count(medium), 0, "a Small doesn't count as a Medium")
+	s.remove(cafe_id)
+	s.remove(soda)
+	check_eq(_names(s.missing_prerequisites(cafe)), PackedStringArray(["SodaMachineA", "SodaMachineB"]),
+			"selling the soda machine locks the cafe again")
+	check_eq(s.check(cafe, s.grid.size / 2, 0), "locked", "and it can't be placed again")
+	check(potty > 0 and candy > 0, "the others stand")
+	s.free()
+	world.free()
+
+
+func test_a_standing_building_is_unlocked_whatever_it_needs() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var s := BuildSession.new()
+	s.setup(import_dir, world)
+	var art := s.catalog.get_def("Art_Large")
+	check(not s.missing_prerequisites(art).is_empty(), "Art_Large is locked")
+	# A preset school can stand one without its prerequisites: build it by bypassing check().
+	s._placed[999] = {"def": art, "node": null, "built_at": 0.0, "rot": 0}
+	check(s.missing_prerequisites(art).is_empty(), "a standing Art_Large unlocks its own type")
+	s._placed.erase(999)
+	s.free()
+	world.free()
+
+
+func _names(defs: Array[BuildingDef]) -> PackedStringArray:
+	var names := PackedStringArray()
+	for d in defs:
+		names.append(d.unique_name)
+	return names
+
+
+# Places the building with this UniqueName on the first free spot near the lot's middle.
+func _place(s: BuildSession, unique_name: String) -> int:
+	var def := s.catalog.by_unique_name(unique_name)
+	for r in range(0, 40, 2):
+		for dy in range(-r, r + 1, 2):
+			for dx in range(-r, r + 1, 2):
+				if absi(dx) == r or absi(dy) == r:
+					var c := s.grid.size / 2 + Vector2i(dx, dy)
+					if s.check(def, c, 0).is_empty():
+						return s.place(def, c, 0)
+	return 0

@@ -325,6 +325,20 @@ func test_world_view_day_zero_ticker_and_pause() -> void:
 	for line in view.call("get_ticker_history"):
 		unlocked = unlocked or String(line).begins_with("Unlocked New Building: ")
 	check(unlocked, "placing it announced what it unlocked")
+	# Selling the prerequisite re-locks silently; building it again announces again.
+	var unlocks := func() -> int:
+		var n := 0
+		for line in view.call("get_ticker_history"):
+			n += int(String(line).begins_with("Unlocked New Building: "))
+		return n
+	var before: int = unlocks.call()
+	for id: int in session.placed_ids():
+		if session.def_of(id).unique_name == "Port_o_potty":
+			session.remove(id)
+			break
+	check_eq(unlocks.call(), before, "selling it announces nothing")
+	_place_near(session, session.catalog.by_unique_name("Port_o_potty"), session.grid.size / 2 + Vector2i(10, 0))
+	check(unlocks.call() > before, "building it again unlocks again")
 	view.free()
 
 

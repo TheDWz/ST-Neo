@@ -813,7 +813,7 @@ func begin_placement(def_id: String) -> bool:
 	if _session == null:
 		return false
 	var def := _session.catalog.get_def(def_id)
-	if def == null:
+	if def == null or (_session.unlocks_enforced and not _session.missing_prerequisites(def).is_empty()):
 		return false
 	var glb := BuildingCatalog.glb_path(_resolved_import_dir, def.mesh_exterior)
 	if glb.is_empty() or not FileAccess.file_exists(glb):

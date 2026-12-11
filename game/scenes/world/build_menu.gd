@@ -294,7 +294,9 @@ func _show_card(def: BuildingDef) -> void:
 	if missing.is_empty():
 		_refresh_description()
 	else:
-		_screen.set_text("card_description", "Required buildings\n" + "\n".join(missing))
+		var list := "a " + missing[0] if missing.size() == 1 else \
+				"a " + ", a ".join(missing.slice(0, -1)) + " and a " + missing[-1]
+		_screen.set_text("card_description", "To unlock this building, you must first build " + list)
 
 
 func _show_card_widget(wname: String, offset: Vector2) -> void:
@@ -317,18 +319,11 @@ func _refresh_description() -> void:
 	_screen.set_text("card_description", count if text.is_empty() else text + "\n" + count)
 
 
-# M7 owns persistent unlocks. The menu can show prerequisites the current lot still lacks.
+# Display names of the prerequisites the current lot still lacks (docs/unlocks.md).
 func _missing_prerequisites(def: BuildingDef) -> PackedStringArray:
 	var missing := PackedStringArray()
-	if not def.locked or def.lock_type.to_lower() != "prereq":
-		return missing
-	var built := {}
-	for id in _session.placed_ids():
-		built[_session.def_of(id).unique_name.to_lower()] = true
-	for key in def.lock_values:
-		if not built.has(key.to_lower()):
-			var required := _session.catalog.by_unique_name(key)
-			missing.append(_display_name(required) if required != null else key)
+	for required in _session.missing_prerequisites(def):
+		missing.append(_display_name(required))
 	return missing
 
 
