@@ -9,6 +9,14 @@ signal pressed
 
 ## Canvas position of this widget's top-left corner (its rect before scaling).
 var canvas_origin := Vector2.ZERO
+var canvas_offset := Vector2.ZERO
+## Optional localized text displayed by the world HUD’s tooltip.
+var popup_text := ""
+## Fraction of the imported fill strip to draw from the left.
+var fill_fraction := 1.0:
+	set(value):
+		fill_fraction = clampf(value, 0.0, 1.0)
+		queue_redraw()
 ## "button", "toggle", "variants", "animation", "image", "region" (from layout.json).
 var kind := "image"
 ## Shown frame for non-button widgets (variants such as report-card grades or star counts).
@@ -92,7 +100,12 @@ func current_layers() -> Array:
 
 func _draw() -> void:
 	for lay in current_layers():
-		draw_texture_rect_region(lay["tex"], lay["rect"], lay["src"])
+		var dest: Rect2 = lay["rect"]
+		var src: Rect2 = lay["src"]
+		dest.size.x *= fill_fraction
+		src.size.x *= fill_fraction
+		if dest.has_area():
+			draw_texture_rect_region(lay["tex"], dest, src)
 
 
 func _process(delta: float) -> void:

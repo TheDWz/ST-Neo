@@ -384,6 +384,11 @@ func _update_candidate_card() -> void:
 	_salary_label.visible = not no_office
 
 
+## The office requirement for the current candidate, or empty when hiring is allowed.
+func hire_refusal() -> String:
+	return _office_refusal() if _needs_office() and _office_slots() <= 0 else ""
+
+
 ## Free office slots for the selected type; 0 when the type needs no office.
 func _office_slots() -> int:
 	if not _needs_office():

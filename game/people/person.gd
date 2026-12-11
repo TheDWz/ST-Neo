@@ -11,6 +11,8 @@ var id := 0
 var type: PersonType
 var name := ""
 var is_staff := false
+## Selected portrait appearance for a manually created student.
+var appearance := 0
 ## Student traits, TRAITS order.
 var traits := PackedInt32Array([0, 0, 0, 0, 0, 0])
 ## Student stats, 0-100.
@@ -35,12 +37,16 @@ var salary := 0
 
 ## A new student of `student_type`, with traits rolled in its ranges and stats as the original's
 ## arrivals have them (fitted from 30 arrivals in saves: see docs/plans/m5-people.md).
-static func roll_student(student_type: PersonType, rng: RandomNumberGenerator) -> Person:
+static func roll_student(student_type: PersonType, rng: RandomNumberGenerator,
+		chosen_traits := PackedInt32Array()) -> Person:
 	var p := Person.new()
 	p.type = student_type
-	for i in TRAITS.size():
-		var r: Vector2i = student_type.traits.get(TRAITS[i], Vector2i(1, 10))
-		p.traits[i] = rng.randi_range(r.x, r.y)
+	if chosen_traits.size() == TRAITS.size():
+		p.traits = chosen_traits.duplicate()
+	else:
+		for i in TRAITS.size():
+			var r: Vector2i = student_type.traits.get(TRAITS[i], Vector2i(1, 10))
+			p.traits[i] = rng.randi_range(r.x, r.y)
 	p.academics = clampf(7.8 * p.traits[0] - 6.7 + rng.randfn(0.0, 5.0), 1.0, 100.0)
 	p.athletics = clampf(11.1 * p.traits[1] - 2.5 + rng.randfn(0.0, 3.0), 1.0, 100.0)
 	# Fitted on the saves: arrival obedience rises with Rowdy (slot 4), surprising as that is.

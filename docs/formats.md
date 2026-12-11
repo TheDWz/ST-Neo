@@ -311,6 +311,11 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
         drop at `(icon_x, row_y + 42 + 36 × i)` with `dropbutton_*` frames at `(icon_x − 1, row_y + 41 + 36 × i)`.
         Building cards (`_builddialog.bin`, `296×153`) open at `(icon_x + 43, row_y + 41)` beside multi-size
         dropdowns or `(icon_x, row_y + 41)` directly below single-size icons (verified on all 6 groups).
+        The catalog joins each building to its menu icon by `CategoryIconName` and to its size badge by
+        `ClassificationIconName`. Candy and soda each have two portable variants that share the same
+        badge art. A card previews on hover and pins on click. Its picture is the Build target. The UI
+        uses padlock art for missing prerequisites on the current lot. Persistent unlock state and
+        unlock banners belong to M7.
       - **Objects & Landscape (`objectsmenu.bin`, `_objectsslideout.bin`, `_plantsslideout.bin`):**
         Objects column at `x = 54` (5 groups: Fences 8, Fountains 6, Statues 6, Other 10, Editable Signs 3;
         icons at `x = 97 + 42 × col, y = 51 + 41 × g`); Landscape column at `x = 103` (2 groups: Trees 9 at `y = 51`,
@@ -324,7 +329,10 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
         `SpawnStudentMenu.bin` both open at `(243, 90)` (`_hiredialog` `faces (261, 121)`, `hire (294, 331)`;
         `SpawnStudentMenu` `faces (281, 153)` and 6 personality bars at `x = 353, y = 140 + 38 × i`);
         `HavokSlideOutMenu.bin` slides right from `Havok_Button` at `x = 245, 287, 329, y = 338` (caddies at
-        `x = 244, 286, 328, y = 336`, `nubright (370, 336)`).
+        `x = 244, 286, 328, y = 336`, `nubright (370, 336)`). Staff `UIFaceID` values index the
+        `faces` record's frame order. The referenced image indices run in reverse order. The two
+        `nub` records belong to different containers, one for the column end and one for candidate
+        position. Create Student groups its face frames by body type, with five pairs of images per type.
       - **Right-side list menus (`allstaffmenu.bin`, `allstudentsmenu.bin`, `buildinglistmenu.bin`, `allbuildingsmenu.bin`):**
         each `189×263` spiral notepad docks flush left of its dropdown column (`(365, 49)` Staff, `(414, 49)`
         Students, `(463, 49)` Buildings), with `up`/`down`/`close`/`label` at `origin + dst`, `highlight` at

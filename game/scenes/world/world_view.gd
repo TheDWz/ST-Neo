@@ -7,6 +7,8 @@ const _GHOST_OK_COLOR := Color(0.2, 1.0, 0.2, 0.45)
 const _GHOST_BAD_COLOR := Color(1.0, 0.2, 0.2, 0.45)
 const _ERASE_KIND := "erase"
 const _HUD_SCREEN := "ingameui/hud"
+const _BuildMenu := preload("res://scenes/world/build_menu.gd")
+const _HireMenu := preload("res://scenes/world/hire_menu.gd")
 const _HUD_SPEEDS: Array[int] = [1, 2, 4]
 const _HUD_POPUP_KEYS := {
 	"StucturesButton": "Buildings", "ObjectsButton": "Objects", "LandscapeButton": "Landscape",
@@ -69,7 +71,10 @@ var _camera: GameCamera = null
 var _interior_view: InteriorView = null
 var _hud: UiScreen = null
 var _hud_text: StringTable = null
-var _hud_tooltips: Dictionary = {}  # UiWidget -> imported text
+var _build_screen: UiScreen
+var _hire_screen: UiScreen
+var _build_menu: _BuildMenu
+var _hire_menu: _HireMenu
 var _hud_hover: UiWidget = null
 var _hud_hover_seconds := 0.0
 var _hud_report_card: Dictionary = {}
@@ -207,6 +212,9 @@ func handle_key_input(event: InputEvent) -> bool:
 			return true
 		if _ghost != null or _bulldozing:
 			cancel_placement()
+			return true
+		if (_build_screen != null and _build_screen.visible) or (_hire_screen != null and _hire_screen.visible):
+			_close_imported_menus()
 			return true
 		if _selected_building_id > 0:
 			clear_building_selection()
@@ -445,7 +453,7 @@ func close_interior() -> void:
 	_interior_view.clear()
 	_interior_view.visible = false
 	_viewport_container.visible = true
-	_build_panel.visible = true
+	_build_panel.visible = _build_screen == null
 	_sync_hud_visibility()
 
 
@@ -454,8 +462,7 @@ func set_staff_panel_visible(show_panel: bool) -> void:
 	_bind()
 	_staff_panel.visible = show_panel
 	_staff_button.set_pressed_no_signal(show_panel)
-	if _hud != null:
-		_hud.widget("HireStaffButton").selected = show_panel
+	_sync_hud_menu_buttons()
 	_sync_right_panel()
 
 
@@ -861,27 +868,32 @@ func _bind() -> void:
 
 func _load_imported_hud() -> void:
 	_hud_hover = null
-	_hud_tooltips.clear()
 	_hud_text = null
+	for screen: UiScreen in [_build_screen, _hire_screen]:
+		if screen != null:
+			screen.free()
+	_build_screen = null
+	_hire_screen = null
+	_build_menu = null
+	_hire_menu = null
 	_hud_zoom_level = -1
 	if _hud != null:
 		_hud.free()
 		_hud = null
-	if FileAccess.file_exists(_resolved_import_dir.path_join("ui/" + _HUD_SCREEN + "/layout.json")):
-		_hud = UiScreen.load_screen(_resolved_import_dir, _HUD_SCREEN)
+	_hud = _load_world_screen(_HUD_SCREEN)
 	if _hud != null:
-		_viewport_container.add_child(_hud)
-		_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_hud.widget_pressed.connect(_on_hud_widget_pressed)
 		for widget_name: String in _HUD_HIDDEN_ART:
 			_hud.widget(widget_name).visible = false
 		_hud.widget("startray").frame = 1
 		_hud_text = StringTable.load_from(_resolved_import_dir, ["ui/random_text.json", "ui/slidedownmenu_popup_text.json"])
 		for widget_name: String in _HUD_POPUP_KEYS:
-			_hud_tooltips[_hud.widget(widget_name)] = _hud_text.lookup(_HUD_POPUP_KEYS[widget_name])
+			_hud.widget(widget_name).popup_text = _hud_text.lookup(_HUD_POPUP_KEYS[widget_name])
 		for i in _HUD_SPEEDS.size():
 			var key := "Game Speed %d (%d)" % [i + 1, i + 1]
-			_hud_tooltips[_hud.widget("radial", i)] = _hud_text.lookup(key)
+			_hud.widget("radial", i).popup_text = _hud_text.lookup(key)
+		_hud.text_label("tooltip").z_index = 10
+		_load_imported_menus()
 	$MarginContainer/VBoxContainer/HudBar.visible = _hud == null
 	_build_panel.visible = _hud == null
 	_sync_hud_visibility()
@@ -891,13 +903,70 @@ func _sync_hud_visibility() -> void:
 	var show_hud := _hud != null and _session != null and not is_interior_open()
 	if _hud != null:
 		_hud.visible = show_hud
-		_hud.widget("StucturesButton").selected = _build_panel.visible
-		_hud.widget("HireStaffButton").selected = _staff_panel.visible
 		if not show_hud:
+			_close_imported_menus()
 			_hud_hover = null
 			_hud.set_text("tooltip", "")
+	_sync_hud_menu_buttons()
 	for control: Control in [_zoom_in_button, _zoom_out_button, _rotate_left_button, _rotate_right_button, _status_label]:
 		control.visible = not show_hud
+
+
+func _load_world_screen(key: String) -> UiScreen:
+	if not FileAccess.file_exists(_resolved_import_dir.path_join("ui").path_join(key).path_join("layout.json")):
+		return null
+	var screen := UiScreen.load_screen(_resolved_import_dir, key)
+	if screen != null:
+		_viewport_container.add_child(screen)
+		screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return screen
+
+
+func _load_imported_menus() -> void:
+	_build_screen = _load_world_screen("ingameui/buildmenu")
+	if _build_screen != null:
+		_build_menu = _BuildMenu.new()
+		_build_screen.add_child(_build_menu)
+		_build_menu.setup(_build_screen, _resolved_import_dir)
+		_build_menu.build_requested.connect(_on_menu_build_requested)
+	_hire_screen = _load_world_screen("ingameui/hiremenu")
+	if _hire_screen != null:
+		_hire_menu = _HireMenu.new()
+		_hire_screen.add_child(_hire_menu)
+		_hire_menu.setup(_hire_screen, _resolved_import_dir, _staff_panel)
+		_hire_menu.hire_requested.connect(_on_menu_hire_requested)
+		_hire_menu.havoc_requested.connect(_on_menu_havoc_requested)
+		_hire_menu.havoc_fallback_requested.connect(_on_havoc_pressed)
+
+
+func _close_imported_menus() -> void:
+	if _build_menu != null:
+		_build_menu.set_open(false)
+	if _hire_menu != null:
+		_hire_menu.set_open(false)
+	_sync_hud_menu_buttons()
+
+
+func _sync_hud_menu_buttons() -> void:
+	if _hud == null:
+		return
+	_hud.widget("StucturesButton").selected = _build_screen.visible if _build_screen != null else _build_panel.visible
+	_hud.widget("HireStaffButton").selected = _hire_screen.visible if _hire_screen != null else _staff_panel.visible
+
+
+func _on_menu_build_requested(def_id: String) -> void:
+	if begin_placement(def_id):
+		_close_imported_menus()
+
+
+func _on_menu_hire_requested(candidate: Person) -> void:
+	if begin_hire(candidate):
+		_close_imported_menus()
+
+
+func _on_menu_havoc_requested(kind: String) -> void:
+	if create_havoc(kind):
+		_close_imported_menus()
 
 
 func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
@@ -909,10 +978,37 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 		"pause":
 			_toggle_pause()
 		"StucturesButton":
-			_build_panel.visible = not _build_panel.visible
-			_hud.widget(widget_name).selected = _build_panel.visible
+			if _build_menu == null:
+				_build_panel.visible = not _build_panel.visible
+			else:
+				var open := not _build_screen.visible
+				_close_imported_menus()
+				_build_panel.hide()
+				set_staff_panel_visible(false)
+				_build_menu.set_open(open)
+			_sync_hud_menu_buttons()
 		"HireStaffButton":
-			set_staff_panel_visible(not _staff_panel.visible)
+			if _hire_menu == null:
+				set_staff_panel_visible(not _staff_panel.visible)
+			else:
+				var open := not _hire_screen.visible
+				_close_imported_menus()
+				_build_panel.hide()
+				set_staff_panel_visible(false)
+				_hire_menu.set_open(open)
+				_sync_hud_menu_buttons()
+		"ObjectsButton", "LandscapeButton", "PathsButton":
+			# These tools still use the existing panel until their imported screens are wired.
+			if _build_menu != null:
+				_close_imported_menus()
+				_build_panel.show()
+				var group: String = {"ObjectsButton": "decorative/statues", "LandscapeButton": "decorative/trees",
+						"PathsButton": BuildPanel.GROUNDS_GROUP}[widget_name]
+				_build_panel.select_group(group)
+		"StaffStatsButton":
+			if _hire_menu != null:
+				_close_imported_menus()
+				set_staff_panel_visible(not _staff_panel.visible)
 		"newspaper":
 			_on_events_pressed(_hud.widget(widget_name))
 		"reportcard":
@@ -940,7 +1036,7 @@ func _update_hud_tooltip(delta: float) -> void:
 	_hud_hover_seconds += delta
 	if _hud_hover_seconds < 1.5:
 		return
-	var tip: String = _hud_tooltips.get(hovered, "")
+	var tip := hovered.popup_text
 	if hovered == _hud.widget("star_popup_region"):
 		tip = "%.2f / 5.00" % _sim.star_rating()
 	if _hud.set_text("tooltip", tip) and not tip.is_empty():
@@ -1030,6 +1126,10 @@ func _load_level_at(index: int) -> bool:
 	_select_speed(1)
 	_build_panel.setup(_resolved_import_dir, _session.catalog, _session.rules)
 	_staff_panel.setup(_resolved_import_dir, _sim)
+	if _build_menu != null:
+		_build_menu.set_session(_session)
+	if _hire_menu != null:
+		_hire_menu.set_sim(_sim)
 	var desc := String(lvl["description"])
 	_status_label.text = desc if not desc.is_empty() else String(lvl["name"])
 	_sync_hud_visibility()
@@ -1041,6 +1141,10 @@ func _load_level_at(index: int) -> bool:
 
 func _clear_session() -> void:
 	close_interior()
+	if _build_menu != null:
+		_build_menu.set_session(null)
+	if _hire_menu != null:
+		_hire_menu.set_sim(null)
 	clear_building_selection()
 	_clear_ghost()
 	_clear_paint()
@@ -1345,7 +1449,7 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 func _is_view_hovered() -> bool:
 	if _hud != null and _hud.is_visible_in_tree():
 		var hovered := get_viewport().gui_get_hovered_control() as UiWidget
-		if hovered != null and hovered.get_parent() == _hud:
+		if hovered != null and _viewport_container.is_ancestor_of(hovered):
 			return false
 	if _hovered:
 		return true
@@ -1364,7 +1468,7 @@ func _is_text_focused() -> bool:
 
 
 func _on_money_changed(money: int) -> void:
-	_money_label.text = _format_money(money)
+	_money_label.text = Ledger.format_money(money)
 	if _hud != null:
 		_hud.set_text("money", _money_label.text)
 
@@ -1420,6 +1524,8 @@ func _on_food_poisoning(_building_id: int) -> void:
 
 func _on_staff_changed(_member: Person) -> void:
 	_staff_panel.refresh_hired()
+	if _hire_menu != null:
+		_hire_menu.refresh()
 	if is_interior_open():
 		_interior_view.sync_occupants(0.0)
 	elif is_preview_interior_active():
@@ -1427,9 +1533,11 @@ func _on_staff_changed(_member: Person) -> void:
 	_refresh_hud(true)
 
 
-func _on_havoc_pressed() -> void:
+func _on_havoc_pressed(anchor: Control = null) -> void:
 	_refresh_havoc_menu()
-	var at := _havoc_button.get_screen_position() + Vector2(0.0, _havoc_button.size.y)
+	if anchor == null:
+		anchor = _havoc_button
+	var at := anchor.get_screen_position() + Vector2(0.0, anchor.size.y * anchor.scale.y)
 	_havoc_menu.position = Vector2i(at)
 	_havoc_menu.popup()
 
@@ -1479,6 +1587,10 @@ func _on_grounds_advice(message: String) -> void:
 
 
 func _on_buildings_changed(_id: int) -> void:
+	if _build_menu != null:
+		_build_menu.refresh()
+	if _hire_menu != null:
+		_hire_menu.refresh()
 	if is_interior_open():
 		_interior_view.sync_occupants(0.0)
 	elif is_preview_interior_active():
@@ -1487,6 +1599,10 @@ func _on_buildings_changed(_id: int) -> void:
 
 
 func _on_buildings_removed(id: int, _refund: int) -> void:
+	if _build_menu != null:
+		_build_menu.refresh()
+	if _hire_menu != null:
+		_hire_menu.refresh()
 	if id == _interior_building_id:
 		close_interior()
 	if id == _selected_building_id:
@@ -1514,9 +1630,11 @@ func _sync_right_panel() -> void:
 func _refresh_havoc_menu() -> void:
 	if _havoc_menu == null:
 		return
-	var busy := _sim != null and not _sim.events.kind.is_empty()
+	var available := _sim != null and _sim.events.kind.is_empty()
+	if _hire_menu != null:
+		_hire_menu.set_havoc_available(available)
 	for i in _havoc_menu.item_count:
-		_havoc_menu.set_item_disabled(i, _sim == null or busy)
+		_havoc_menu.set_item_disabled(i, not available)
 
 
 func _refresh_events_menu() -> void:
@@ -1708,19 +1826,6 @@ static func _apply_ghost_material(root: Node, mat: Material) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for child in root.get_children():
 		_apply_ghost_material(child, mat)
-
-
-static func _format_money(amount: int) -> String:
-	var sign_str := "-" if amount < 0 else ""
-	var digits := str(absi(amount))
-	var parts := PackedStringArray()
-	var i := digits.length()
-	while i > 3:
-		i -= 3
-		parts.append(digits.substr(i, 3))
-	parts.append(digits.substr(0, i))
-	parts.reverse()
-	return "%s$%s" % [sign_str, ",".join(parts)]
 
 
 static func _resolve_path(path: String) -> String:

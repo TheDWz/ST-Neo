@@ -110,7 +110,11 @@ func test_world_view_interior_entry_exit_and_sim() -> void:
 	back_btn.pressed.emit()
 	check(not bool(view.call("is_interior_open")), "Back button closes interior view")
 	check(vp_container.visible, "map ViewportContainer restored on Back")
-	check(build_panel.visible, "BuildPanel restored on Back")
+	var imported_build := view.find_child("ingameui_buildmenu", true, false) as UiScreen
+	check_eq(build_panel.visible, imported_build == null, "Back restores the build panel when it is the fallback")
+	if imported_build != null:
+		var hud := view.find_child("ingameui_hud", true, false) as UiScreen
+		check(hud.visible, "Back restores the HUD that opens the imported build menu")
 	check(cam.target.is_equal_approx(cam_target_before), "camera target unchanged after Back")
 	check(absf(cam.yaw_deg - cam_yaw_before) < 1e-4, "camera yaw unchanged after Back")
 	check(absf(cam.zoom_fov - cam_fov_before) < 1e-6, "camera zoom unchanged after Back")

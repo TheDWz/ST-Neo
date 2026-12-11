@@ -194,6 +194,20 @@ func fire(p: Person) -> void:
 		fired.emit(p)
 
 
+## Enrols a student configured in the Create Student screen.
+func create_student(type: PersonType, student_name: String, traits: PackedInt32Array, appearance: int) -> void:
+	var student := Person.roll_student(type, rng, traits)
+	student.name = student_name
+	student.appearance = appearance
+	_enrol(student)
+
+
+func _enrol(student: Person) -> void:
+	student.id = _take_id()
+	students.append(student)
+	enrolled.emit(student)
+
+
 ## Removes student `s` from the school and reports it left, as a dropout does.
 func expel(s: Person) -> void:
 	if students.has(s):
@@ -420,10 +434,7 @@ func _on_day_ended(_day: int) -> void:
 		return
 	var types := people.students()
 	while students.size() < capacity() and not types.is_empty():
-		var s := Person.roll_student(types[rng.randi_range(0, types.size() - 1)], rng)
-		s.id = _take_id()
-		students.append(s)
-		enrolled.emit(s)
+		_enrol(Person.roll_student(types[rng.randi_range(0, types.size() - 1)], rng))
 
 
 ## The summed EntertainmentBonus of working Entertainment buildings (arcade, rides, half-pipes).

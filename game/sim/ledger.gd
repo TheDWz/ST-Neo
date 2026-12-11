@@ -54,3 +54,17 @@ func _add(amount: int, kind: String, note: String) -> void:
 	money += amount
 	entries.append({"amount": amount, "kind": kind, "note": note})
 	changed.emit(money)
+
+
+## Formats an amount for the HUD and in-game cards.
+static func format_money(amount: int) -> String:
+	var sign_str := "-" if amount < 0 else ""
+	var digits := str(absi(amount))
+	var parts := PackedStringArray()
+	var i := digits.length()
+	while i > 3:
+		i -= 3
+		parts.append(digits.substr(i, 3))
+	parts.append(digits.substr(0, i))
+	parts.reverse()
+	return "%s$%s" % [sign_str, ",".join(parts)]

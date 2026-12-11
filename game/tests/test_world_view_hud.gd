@@ -45,12 +45,14 @@ func test_imported_hud_follows_world_state() -> void:
 	check_eq(session.clock.speed, 4, "Space resumes the selected speed")
 	check(not overlay.visible, "resuming hides the overlay")
 
-	var build_panel := view.get_node("MarginContainer/VBoxContainer/Content/BuildPanel") as Control
-	check(not build_panel.visible, "build panel starts closed with the imported HUD")
+	var structures := view.find_child("ingameui_buildmenu", true, false) as Control
+	if structures == null:
+		structures = view.get_node("MarginContainer/VBoxContainer/Content/BuildPanel") as Control
+	check(not structures.visible, "structures start closed with the imported HUD")
 	hud.widget("StucturesButton").pressed.emit()
-	check(build_panel.visible, "Buildings opens the build panel")
+	check(structures.visible, "Buildings opens structures")
 	hud.widget("StucturesButton").pressed.emit()
-	check(not build_panel.visible, "Buildings closes the build panel")
+	check(not structures.visible, "Buildings closes structures")
 	var card_panel := view.get_node("MarginContainer/VBoxContainer/Content/RightPanel/ReportCardPanel") as Control
 	hud.widget("reportcard").pressed.emit()
 	check(card_panel.visible, "report card opens its panel")

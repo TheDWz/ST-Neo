@@ -12,6 +12,9 @@ signal widget_pressed(widget_name: String, instance: int)
 
 const CANVAS := Vector2(800, 600)
 const _SHELL_ROW_HEIGHT := 36
+const _TOP_LEFT_SCREENS := [
+	"ingameui/buildmenu", "ingameui/hiremenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu",
+]
 ## Anchored screens and where their pieces split into left, centre and right (canvas x of the centre
 ## piece's left and right edges, for the top and the bottom half). From the HUD's measured bars.
 const ANCHOR_BANDS := {
@@ -19,7 +22,7 @@ const ANCHOR_BANDS := {
 }
 const ANCHORED_SCREENS := [
 	"ingameui/hud", "ingameui/buildmenu", "ingameui/hiremenu", "ingameui/objectsmenu",
-	"ingameui/pathsmenu", "ingameui/havokmenu", "ingameui/buildingstats", "ingameui/staffstats",
+	"ingameui/pathsmenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu", "ingameui/buildingstats", "ingameui/staffstats",
 	"ingameui/studentstats", "ingameui/decorationstats",
 ]
 const _HUD_ZOOM_IMAGES := {
@@ -32,6 +35,7 @@ var anchored := false
 var _widgets := {}  # name -> Array[UiWidget] (one per instance)
 var _texts := {}  # name -> Label, from the layout's measured text fields
 var _text_rects := {}  # name -> Rect2 on the canvas
+var _text_offsets := {}  # name -> Vector2 offset on the canvas
 var _textures := {}
 var _dir := ""
 
@@ -69,6 +73,27 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 			e = _hud_entry(e, wname)
 		elif screen_key == "shell/instantaction" and wname == "hilite":
 			e = _instant_action_highlights(e)
+		elif screen_key == "ingameui/buildmenu":
+			if wname == "slidebutton":
+				e = _build_slideout(e, layout["widgets"])
+			elif wname == "build_small":
+				e = _repeat_menu_entry(e, wname, 2)  # A/B vending machines share the small icon.
+			elif wname == "locked":
+				match e["container"]:
+					"_builddrop.bin":
+						wname = "locked_size"
+						e = _repeat_menu_entry(e, wname, 3)
+					"_buildslideout.bin":
+						wname = "locked_icon"
+						e = _repeat_menu_entry(e, wname, 10)
+		elif screen_key == "ingameui/hiremenu" and String(e.get("container", "")) == "_hiredialog.bin":
+			if wname == "faces":
+				e = e.duplicate()
+				e["kind"] = "variants"  # UIFaceID indexes these frames in record order.
+			elif wname == "nub":
+				e = e.duplicate()
+				wname = "candidate_nub"
+				e["name"] = wname
 		var r: Array = e.get("rect", [0, 0, 0, 0])
 		var offsets: Array[Vector2] = [Vector2.ZERO]
 		if e.has("instances"):
@@ -141,6 +166,33 @@ static func _instant_action_highlights(entry: Dictionary) -> Dictionary:
 		rows.append([rect[0], int(rect[1]) + i * _SHELL_ROW_HEIGHT, rect[2], rect[3]])
 	button["instances"] = rows
 	return button
+
+
+# One caddy per icon. The academic row is the longest and supplies the column positions.
+static func _build_slideout(entry: Dictionary, widgets: Array) -> Dictionary:
+	var row := entry.duplicate()
+	var rect: Array = entry["rect"]
+	var columns: Array[int] = []
+	for icon: Dictionary in widgets:
+		if String(icon["name"]).begins_with("Acad_"):
+			columns.append(int(icon["rect"][0]))
+	columns.sort()
+	var instances: Array = []
+	for x in columns:
+		instances.append([int(rect[0]) + x - columns[0], rect[1], rect[2], rect[3]])
+	if not instances.is_empty():
+		row["instances"] = instances
+	return row
+
+
+static func _repeat_menu_entry(entry: Dictionary, wname: String, count: int) -> Dictionary:
+	var repeated := entry.duplicate()
+	repeated["name"] = wname
+	var instances := []
+	instances.resize(count)
+	instances.fill(entry["rect"])
+	repeated["instances"] = instances
+	return repeated
 
 
 func _order_shell_art() -> void:
@@ -224,6 +276,8 @@ func to_screen(canvas: Vector2, piece: Rect2) -> Vector2:
 	var s := _scale()
 	if not anchored:
 		return (size - CANVAS * s) * 0.5 + canvas * s
+	if screen_key in _TOP_LEFT_SCREENS:
+		return canvas * s
 	var mid := piece.get_center()
 	var bottom := mid.y >= CANVAS.y * 0.5
 	var bands: Array = ANCHOR_BANDS.get(screen_key, {}).get("bottom" if bottom else "top", [CANVAS.x / 3.0, CANVAS.x * 2.0 / 3.0])
@@ -234,6 +288,19 @@ func to_screen(canvas: Vector2, piece: Rect2) -> Vector2:
 		x = size.x * 0.5 + (canvas.x - CANVAS.x * 0.5) * s
 	var y := size.y - (CANVAS.y - canvas.y) * s if bottom else canvas.y * s
 	return Vector2(x, y)
+
+
+## Shifts imported art and hit targets together, relative to their measured position.
+func offset_widget(wname: String, offset: Vector2, instance := 0) -> void:
+	var w := widget(wname, instance)
+	w.canvas_offset = offset
+	_place_widget(w, _scale())
+
+
+## Moves a measured text field with its panel.
+func offset_text(field: String, offset: Vector2) -> void:
+	_text_offsets[field] = offset
+	_place_text(field, _scale())
 
 
 func _scale() -> float:
@@ -250,17 +317,27 @@ func _notification(what: int) -> void:
 ## Places every widget for the current size (call after resizing outside the scene tree).
 func relayout() -> void:
 	var s := _scale()
-	var centered_offset := (size - CANVAS * s) * 0.5
 	for list in _widgets.values():
 		for w: UiWidget in list:
-			w.scale = Vector2(s, s)
-			w.position = centered_offset + w.canvas_origin * s if w.name == &"pause_overlay" \
-					else to_screen(w.canvas_origin, Rect2(w.canvas_origin, w.size))
-	for field in _texts:
-		var label: Label = _texts[field]
-		var r: Rect2 = _text_rects[field]
-		label.scale = Vector2(s, s)
-		label.position = centered_offset + r.position * s if field == "pause_subtitle" else to_screen(r.position, r)
+			_place_widget(w, s)
+	for field: String in _texts:
+		_place_text(field, s)
+
+
+func _place_widget(w: UiWidget, s: float) -> void:
+	var origin := w.canvas_origin + w.canvas_offset
+	w.scale = Vector2(s, s)
+	w.position = (size - CANVAS * s) * 0.5 + origin * s if w.name == &"pause_overlay" \
+			else to_screen(origin, Rect2(origin, w.size))
+
+
+func _place_text(field: String, s: float) -> void:
+	var label: Label = _texts[field]
+	var r: Rect2 = _text_rects[field]
+	r.position += _text_offsets.get(field, Vector2.ZERO) as Vector2
+	label.scale = Vector2(s, s)
+	label.position = (size - CANVAS * s) * 0.5 + r.position * s if field == "pause_subtitle" \
+			else to_screen(r.position, r)
 
 
 func _load_texture(rel: String) -> Texture2D:
