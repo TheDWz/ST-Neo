@@ -341,13 +341,14 @@ Verified structurally across all 27 retail challenge saves (`Data/CHALLENGES/GAM
 
 **Top-level layout:**
 1. Header: `u32` (1), `u8` (0), `lstr` scenario path (e.g. `data/Scenario/FarmLand.ini`).
-2. `lstr "[BEGIN_SIM_SAVE]"`, followed by 88 bytes (version/metadata, not fully decoded).
-3. `lstr "[SIM_VARS]"`, followed by 37 bytes: `+0x00` u32, `+0x04` f32, `+0x08` i32 `money`, `+0x0C` f32 `sim_time` (seconds, 100 s/day), `+0x10` f32, `+0x14` f32, `+0x18` u32 `day`, `+0x1C` u32, `+0x20` u32, `+0x24` u8.
+2. `lstr "[BEGIN_SIM_SAVE]"`, followed by 84 bytes (`+0x50` u32 `next_obj_id`, growing `160 → 413` across Days 15–117; `+0x3C/+0x40/+0x44` step `0→3/4/5` on Days 31–33 as school events unlock; `+0x4C` flips `0→1` on Day 117 on bankruptcy).
+3. `lstr "[SIM_VARS]"`, followed by 33 bytes: `+0x00` u32, `+0x04` f32, `+0x08` i32 `money`, `+0x0C` f32 `sim_time` (seconds, 100 s/day), `+0x10` f32, `+0x14` f32, `+0x18` u32 `day`, `+0x1C` u32, `+0x20` u8.
 4. `lstr "[STRUCTURE_LIST]"`, `u32 count`, then `count` × `[STRUCTURE_ENTRY]`.
 5. `lstr "[STAFF_LIST]"`, `u32 count`, then `count` × (`[STAFF_ENTRY]` + `[PATH]`).
 6. `lstr "[STUDENT_LIST]"`, `u32 count`, then `count` × (`u32 archetype_tag` + `[STUDENT_ENTRY]` + `[PATH]` + 17-byte tail).
 7. `lstr "[DECORATIONS_LIST]"`, `u32 count`, then `count` × `[DECORATION_ENTRY]`.
-8. `lstr "[PATH_DATA]"` (grid / pathfinding / campus state), ending with `lstr "[END_SIM_SAVE]"`.
+8. `lstr "[PATH_DATA]"` (201×201 campus tile grid; in 12 older v1 challenge saves, `[PATH_DATA]` appears between `[BEGIN_SIM_SAVE]` and `[SIM_VARS]` instead).
+9. `lstr "[END_SIM_SAVE]"` (EOF immediately after the NUL).
 
 #### `[STUDENT_ENTRY]`
 
@@ -445,6 +446,26 @@ Verified across 1160 structure records in 307 saves (all 27 challenge saves + al
 | next | `lstr` + table | `lstr "[ActionPoints]"`, `u32 n_buckets` (`27`, or `26` in `h003.sts`/`m006.sts`), then `n_buckets` × (`u32 count`, `count × u32 action_point_obj_id`). The bucket table is static for the lifetime of the building (0 changes across all 103 days of `events/saves/`); action-point ids occupy the gap between consecutive structure `obj_id`s and are referenced by students' `aa+0x02`/`aa+0x0F`. |
 
 **Not in `[STRUCTURE_ENTRY]`:** neither building dirt/filth nor current occupant lists appear in `[STRUCTURE_ENTRY]` (all 1160 records end immediately after `[ActionPoints]`, and `0x54`/`0x58` remain `0` even with no janitor after Day 61 and on `Classic` during food poisoning Days 28–30). Occupancy is stored on each person's record (`aa+0x6D`/`aa+0x71`/`aa+0x75`).
+
+#### `[DECORATION_ENTRY]` and `[PATH_DATA]` (litter/trash and lawn/plant state)
+
+**No separate trash/litter entity list exists in `.sts`.** Every byte of the file is accounted for by the sections above (0 bytes after `[END_SIM_SAVE]`; `[DECORATIONS_LIST]` has `count = 0` in all 293 non-challenge autosaves including `events/saves/`, `arcade/`, `havoc*`, `saves*` even without a janitor). Instead, path litter/wear and plant/decoration state are stored in `[PATH_DATA]` and `[DECORATION_ENTRY]`:
+
+**`[PATH_DATA]`** (verified strictly across all 27 challenge saves and all autosaves):
+- Header (16 bytes): `u32` (`1`), `u32 ver` (`1` or `2`), `u32 width` (`201`), `u32 height` (`201`).
+- **v2** (15 challenge saves and all retail autosaves; `202,021` bytes total = `16 + 201 × 201 × 5`): `40,401` cells indexed by `idx = y × 201 + x` (1 m/cell matching world `(x, y)` coordinates — confirmed against Day 15 `Port_o_potty` at `(17, 46)` with cells `(18, 46), (19, 46)` and `MathSmall` at `(37, 11)` with cells `(37, 11..24)`). Each cell is `u8 tile_type` + `f32 cleanliness_or_condition`:
+  - `tile_type = 0xFF`: unpainted terrain/grass (`condition = 1.0`, except 16 worn grass cells `0.93..0.996` in `e008.sts`).
+  - `tile_type ∈ {0x00, 0x03..0x06, 0x08..0x0B, 0x0D, 0x0E, 0x10}`: painted path tiles (`0x00` is also auto-placed around buildings and cleared back to `0xFF, 1.0` when a building burns down — e.g. `events/saves/` Day 107→108 removes the last 2 tiles when `SodaMachineB` vanishes).
+  - **Wear & litter (Janitor):** `condition` starts at `1.0` and drops in steps of `0.002` (`CharacterPathDamage` in `Data/simulation.ini`, e.g. `0.996, 0.994, 0.936, 0.736`) as characters walk over tiles (and drops sharply on tornadoes, e.g. `max Δ = 0.930` on Day 32). As tile `condition` falls, the game overlays trash/dirt decals (`Data/Textures/Trash_textures/trash_03..010*.tex`). **The janitor resets `[PATH_DATA]` tiles back to `1.0`**: confirmed in `events/saves/` — `0` tile increases on Days 15–20 before janitor `Mr. Cushman` is hired on Day 20, then `268` tile resets back to `1.0` across Days 21–72 while `Mr. Cushman` is on staff (e.g. Day 21→22 `(44..48, 56)` jump `0.936..0.964 → 1.0`; Day 22→23 `(45..47, 11..15)` jump `0.736..0.742 → 1.0`).
+  - **Landscaper advice trigger:** on Day 32 of `events/saves/` (`"Your school needs a landscaper."`), `[DECORATIONS_LIST]` is empty (`0` plants), while worn `[PATH_DATA]` tiles jump from `3 → 21` at `0.0` (`30 → 76` below `0.5`).
+- **v1** (12 older challenge saves; `40,417` bytes total = `16 + 201 × 201 × 1`): `u8 tile_type` only (no per-tile `f32`).
+
+**`[DECORATION_ENTRY]`** (verified strictly across all 2,400 records in the 14 challenge saves that contain decorations):
+- Common prefix (72 bytes, same base header as `[STRUCTURE_ENTRY]`): `u32 1`, `u32 2`, `f32 age`, `12 × f32` transform matrix (`pos` at `+0x30`), `u32 obj_id`, `u32 1`, `u32 ver` (`6` in 2,363 records; `5` in 37 records in `h003.sts`/`m006.sts`).
+- If `ver >= 6`: `lstr display_name` (e.g. `"Wall1"`, `"small"`, `"SmallAspen"`, `"Trash1"`, `"Quad Fountain"`).
+- `lstr "[ActionPoints]"`, `u32 n_buckets` (`27`, or `26` for `ver == 5`), `n_buckets` × (`u32 count`, `count × u32 action_point_obj_id`), `lstr "[/ActionPoints]"`. Bucket `17` is `CLEAN_POINT` (Janitor: fences, tables, statues, signs, trash cans `Trash1`/`Trash2`); bucket `18` is `LANDSCAPER_POINT` (`GenericLandscaperPoint.ini` `Spray_High`: all trees `Tree1..Tree5*`).
+- **`f32 condition`** (`0.0..1.0`): **plant / decoration cleanliness/health** tracked for the landscaper/janitor (e.g. `Tree1 = 0.985`, `Tree4 = 0.834`, `Tree3h = 0.787`, `Fountain4 = 0.034`, `Statue3 = 0.425`, `Trash1 = 0.763`; static walls/fences/signs store `0.0`).
+- `lstr unique_name` (e.g. `"Tree3h"`, `"Fence6"`, `"Trash1"`, `"Fountain4"`).
 
 ## Executable `SchoolTycoon.exe`
 
