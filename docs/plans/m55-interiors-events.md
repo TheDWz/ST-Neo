@@ -240,3 +240,8 @@ ticker messages ("TORNADO!!!").
     daily 12% roll; the cause is unknown.
   - Obedience gains 0.023/s per strictness point (the INI's 0.025) plus a term in the classroom's
     condition.
+- **Teacher messages are student comments** ("You have good teachers.", "Your teachers are too strict.",
+  "You have boring teachers.", "You have stupid teachers." are the `GeneralStudentComments` entries of the
+  text tables): shown in the ticker, not advice rules with clean thresholds. One run's timeline cannot pin
+  when they are chosen. Deferred to M6 (text, banners and hints) with "A new teacher is required.",
+  which matched "fewer teachers than working classrooms" on all 103 days.
