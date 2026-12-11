@@ -335,19 +335,19 @@ periodic part. Treat `P` as a sine of that period, amplitude and phase multiplyi
 
 ### Save files (`.sts`)
 
-Verified structurally across all 27 retail challenge saves (`Data/CHALLENGES/GAMES/*.sts`) and 160+ autosaves from the original executable (`events/saves/`, `havoc3/`, `arcade/`, `tornado/`, `saves*`). Little-endian throughout.
+Verified byte-exact from byte `0` to `EOF` across all 27 retail challenge saves (`Data/CHALLENGES/GAMES/*.sts`) and 293 autosaves from the original executable (320/320 files). Little-endian throughout.
 
 **Framing and strings.** Every string — including section tags — is length-prefixed: `u32 len` (counting the trailing NUL) followed by `len` bytes (`latin1`, NUL-terminated).
 
 **Top-level layout:**
 1. Header: `u32` (1), `u8` (0), `lstr` scenario path (e.g. `data/Scenario/FarmLand.ini`).
-2. `lstr "[BEGIN_SIM_SAVE]"`, followed by 84 bytes (`+0x50` u32 `next_obj_id`, growing `160 → 413` across Days 15–117; `+0x3C/+0x40/+0x44` step `0→3/4/5` on Days 31–33 as school events unlock; `+0x4C` flips `0→1` on Day 117 on bankruptcy).
-3. `lstr "[SIM_VARS]"`, followed by 33 bytes: `+0x00` u32, `+0x04` f32, `+0x08` i32 `money`, `+0x0C` f32 `sim_time` (seconds, 100 s/day), `+0x10` f32, `+0x14` f32, `+0x18` u32 `day`, `+0x1C` u32, `+0x20` u8.
+2. `lstr "[BEGIN_SIM_SAVE]"`: `u32` (`1`), `u32 save_ver` (`7`, `8`, or `9`), then 8 bytes (`save_ver < 9`, 16 B total in all 27 challenge saves) or 76 bytes (`save_ver == 9`, 84 B total in all retail autosaves: `+0x50` u32 `next_obj_id`, growing `160 → 413` across Days 15–117; `+0x3C/+0x40/+0x44` step `0→3/4/5` on Days 31–33 as school events unlock; `+0x4C` flips `0→1` on Day 117 on bankruptcy).
+3. `lstr "[SIM_VARS]"`: 28 bytes (`+0x00` u32, `+0x04` f32, `+0x08` i32 `money`, `+0x0C` f32 `sim_time` in seconds at 100 s/day, `+0x10` f32, `+0x14` f32, `+0x18` u32 `day`), followed by `+0x1C` `lstr challenge_ini` (`""` in sandbox saves, e.g. `"data/challenges/easy/002.ini"` in challenge saves).
 4. `lstr "[STRUCTURE_LIST]"`, `u32 count`, then `count` × `[STRUCTURE_ENTRY]`.
 5. `lstr "[STAFF_LIST]"`, `u32 count`, then `count` × (`[STAFF_ENTRY]` + `[PATH]`).
 6. `lstr "[STUDENT_LIST]"`, `u32 count`, then `count` × (`u32 archetype_tag` + `[STUDENT_ENTRY]` + `[PATH]` + 17-byte tail).
 7. `lstr "[DECORATIONS_LIST]"`, `u32 count`, then `count` × `[DECORATION_ENTRY]`.
-8. `lstr "[PATH_DATA]"` (201×201 campus tile grid; in 12 older v1 challenge saves, `[PATH_DATA]` appears between `[BEGIN_SIM_SAVE]` and `[SIM_VARS]` instead).
+8. `lstr "[PATH_DATA]"` (201×201 campus tile grid; when `save_ver == 7` in 12 older challenge saves, `[PATH_DATA]` v1 appears between `[BEGIN_SIM_SAVE]` and `[SIM_VARS]` instead).
 9. `lstr "[END_SIM_SAVE]"` (EOF immediately after the NUL).
 
 #### `[STUDENT_ENTRY]`
@@ -364,7 +364,7 @@ Preceded in `[STUDENT_LIST]` by a `u32` student-type tag (`1, 2, 4, 5, 6, 7, 8, 
 | `0x0C` | `12 × f32` | 3×4 row-vector world transform matrix (same convention as `.mesh`); translation `(x, y, z)` at `0x30..0x3B` is the student's world position (Z-up, metres). |
 | `0x3C` | `u32` | Unique `obj_id` (shared namespace with structures, action points, and staff; persists across days). |
 | `0x40` | `u32` | Always `1`. |
-| `0x44` | `u32` | Record format version: `11` in all retail gameplay autosaves; `10` in 15 challenge saves (omits the 5-byte v11 block at `post+0x37`); `7` in `h003.sts` and `m006.sts` (single animation string and 8 fewer bytes in the post-animation block). |
+| `0x44` | `u32` | Record format version: `11` in all retail gameplay autosaves; `10` in 15 challenge saves (omits the 5-byte v11 block at `post+0x37`); `7` in `h003.sts` and `m006.sts` (single animation string and 9 fewer bytes in the post-animation block). |
 | `0x48..0x5B` | `5 × u32` | Constants `1, 1, 0, 1, 1` across all 2234 v11 records. |
 | `0x5C` | `lstr`, `i32`, `lstr` | `"OLDFOOD"`, `-1`, `"OLDFOOD"` in every inspected save (legacy placeholder). |
 | next | `lstr` | Student full name (e.g. `"Chris Johnson"`). |
@@ -387,7 +387,7 @@ Preceded in `[STUDENT_LIST]` by a `u32` student-type tag (`1, 2, 4, 5, 6, 7, 8, 
 | next | `3×u32, f32` | Present when `ver >= 10` (values typically `1, 16, 4096, <f32 phase/speed>`). |
 | next | `lstr` | `anim2` (present when `ver >= 10`): movement/fallback clip name (`Walk`, or `Pizza_Walk` in `h001.sts`). |
 
-**Post-animation block** (122 bytes = `0x7A` when `ver >= 10`, 114 bytes when `ver == 7`; offsets from byte after `anim2`'s NUL):
+**Post-animation block** (122 bytes = `0x7A` when `ver >= 10`, 113 bytes when `ver == 7`; offsets from byte after `anim2`'s NUL):
 
 | Offset | Type | Meaning & evidence |
 |---|---|---|
