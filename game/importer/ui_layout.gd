@@ -593,6 +593,79 @@ const MEASURED_POSITIONS := {
 		"nub": [749, 131],
 		"settings": {"unused": true},
 	},
+	"ingameui/graphsmenu": {
+		# Measured on uiref/ingame/graphsmenu_open.png, financesmenu_summary.png,
+		# graphsdialog_finance_history.png, graphsdialog_academics.png (800x600).
+		# Dropdown column at x=702 (y=49..295); finance summary/history panels dock left at (352, 49).
+		# Legacy small-bar widgets (*_graph, report_card, graph_button, graphbar, reportcard.bin) are unused.
+		"_container_origins": {
+			"graphsmenu.bin": [352, 49],
+		},
+		"Summary": [702, 49],
+		"History": [702, 90],
+		"academic_button": [702, 131],
+		"athletic_button": [702, 172],
+		"morale_button": [702, 213],
+		"obedience_button": [702, 254],
+		"condition_button": [702, 295],
+		"nub": [700, 336],
+		"academic_graph": {"unused": true},
+		"morale_graph": {"unused": true},
+		"athletic_graph": {"unused": true},
+		"condition_graph": {"unused": true},
+		"obedience_graph": {"unused": true},
+		"report_card": {"unused": true},
+		"graph_button": {"unused": true},
+		"graphbar": {"unused": true},
+		"reportcard.bin:background": {"unused": true},
+	},
+	"ingameui/graphsdialog": {
+		# Measured on uiref/ingame/graphsdialog_{academics,athletics,morale,discipline,condition}.png (800x600);
+		# docked flush left of graphsmenu dropdown at (352, 49).
+		"_panel_origin": [352, 49],
+	},
+	"ingameui/financesmenu": {
+		# Measured on uiref/ingame/financesmenu_summary.png, graphsdialog_finance_history.png (800x600);
+		# shares panel origin (352, 49) and button column x=702 with graphsmenu.
+		"_panel_origin": [352, 49],
+		"summary": [702, 49],
+		"history": [702, 90],
+		"nub": [700, 131],
+	},
+	"ingameui/bannerhistorymenu": {
+		# Measured on uiref/ingame/bannerhistorymenu.png (800x600); centered dialog at (225, 88).
+		"_panel_origin": [225, 88],
+		"nub": [549, 136],
+		"HistoryButton": [530, 567],
+	},
+	"ingameui/objectives": {
+		# Measured on uiref/ingame/objectives_challenge_mode.png, objectives_instant_action.png (800x600).
+		# Challenge dialogs (296x225) centered at (252, 187); Instant Action (296x176) centered at (252, 212).
+		"_panel_origin": [252, 187],
+		"backgroundInstantAction": [252, 212],
+		"ObjectivesButton": [472, 567],
+	},
+	"ingameui/areyousurescreen": {
+		# Measured on uiref/ingame/areyousure.png, areyousure_yes_hover.png, areyousure_no_hover.png (800x600).
+		"_panel_origin": [252, 236],
+	},
+	"ingameui/savedialog": {
+		# Verified on uiref/ingame/savedialog*.png (800x600).
+		# hilite steps +36 px/row from (399, 190) in .bin; cursor starts at (401, 118) and advances with text.
+		"nub": [773, 232],
+		"cursor": [401, 118],
+	},
+	"ingameui/fullscreenviewport": {
+		# Verified on uiref/ingame/fullscreenviewport_*.png (800x600).
+		"expand": [780, 580],
+		"camera": [6, 543],
+		"1024x768": {"unused": true},
+		"1280x960": {"unused": true},
+	},
+	# Genuinely runtime-positioned screens (left as "bin_relative"):
+	#   - "global" (mousecursor.bin:mousecursor): follows OS mouse pointer; .bin dst is the cursor hotspot.
+	#   - "ingameui/emoticons" (emoticons.bin:happy/learning/training/behaving): projected in world space
+	#     above people's heads (verified on uiref/ingame/emoticon_over_person_hud.png).
 }
 
 
