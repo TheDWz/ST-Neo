@@ -358,6 +358,16 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
       `BannerHistoryMenu.bin (225, 88)` (plus `nub (549, 136)` and HUD toggle button `(530, 567)`),
       `NewspaperMenu.bin (59, 12)` (`Images (304, 111)`, 4 `EventButton`s at `(149/468, 455/498)`), and all
       child buttons at `origin + dst`.
+    - **Newspaper, event description and report card text:** the paper's `school_day` field holds only
+      the day number ("SCHOOL DAY #" is baked into the page art). `event_button_1..4` hold an offered
+      coupon's `events_text` name and price ("Pep Rally = $4,080") or "No Coupon Available.";
+      `headline_col1..3` and `article_col1..3` hold the issue's stories (14 px headlines over 12 px
+      bodies, wrapping and top-aligned in their columns). `EventDescription.bin`'s `description` holds
+      up to three 14 px lines of the event's `events_text` description and `cost` holds "Cost: $4,920"
+      (`DIALOG_COST` plus the price, with thousands commas). The original pauses the game while the
+      paper is open. The HUD report card's five boxes (Academics, Athletics, Discipline, Morale,
+      Facilities) are 18 px apart from `y = 488`; its percent and grade labels start at `y = 483` and
+      need an 18 px line pitch over five lines (90 px) to fill the last row.
     - **Runtime-only widgets (`position_source = "bin_relative"`):** only 6 of 638 widgets have no fixed
       800×600 origin: `global/mousecursor.bin:mousecursor` (tracks OS cursor; `dst` is hotspot offset),
       `ingameui/emoticons/emoticons.bin` (`happy`, `learning`, `training`, `behaving` — 3D-to-2D billboards

@@ -19,6 +19,11 @@ const _REPORT_FIELDS := ["reportcard_percents", "reportcard_grades", "reportcard
 const _BannerHistoryDialog := preload("res://scenes/world/banner_history_dialog.gd")
 const _AreYouSureDialog := preload("res://scenes/world/are_you_sure_dialog.gd")
 const _BankruptcyDialog := preload("res://scenes/world/bankruptcy_dialog.gd")
+const _NEWSPAPER_SCREEN := "ingameui/newspapermenu"
+const _EVENT_DESCRIPTION_SCREEN := "ingameui/eventdescription"
+## Vertical step of the HUD report card's five rows, from the card art's boxes.
+const _HUD_REPORT_CARD_ROW_PITCH := 18
+const _HUD_REPORT_CARD_ROWS := 5
 const _HUD_SPEEDS: Array[int] = [1, 2, 4]
 const _HUD_POPUP_KEYS := {
 	"StucturesButton": "Buildings", "ObjectsButton": "Objects", "LandscapeButton": "Landscape",
@@ -46,6 +51,7 @@ const EVENT_NAMES := {
 var import_dir: String = "user://import"
 
 var _level_select: OptionButton = null
+var _top_bar: HBoxContainer = null
 var _zoom_in_button: Button = null
 var _zoom_out_button: Button = null
 var _rotate_left_button: Button = null
@@ -101,6 +107,8 @@ var _ticker_history := PackedStringArray()
 var _hud_hover: UiWidget = null
 var _hud_hover_seconds := 0.0
 var _hud_report_card: Dictionary = {}
+var _newspaper: NewspaperView = null
+var _newspaper_resume_speed := 1
 var _resume_speed := 1
 var _hud_zoom_level := -1
 
@@ -226,6 +234,11 @@ func handle_key_input(event: InputEvent) -> bool:
 	if _bankruptcy_dialog != null and _bankruptcy_dialog.is_open():
 		return true
 	var ke := event as InputEventKey
+	# The newspaper is modal: Escape closes it and no other world key gets through.
+	if is_newspaper_open():
+		if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
+			close_newspaper()
+		return true
 	if _is_space(ke) and _session != null:
 		if ke.pressed and not ke.echo:
 			_toggle_pause()
@@ -306,6 +319,7 @@ func set_import_dir(path: String) -> void:
 	_clear_session()
 	_world.clear_scenario()
 	_load_imported_hud()
+	_load_imported_newspaper()
 	_levels = Scenario.levels(_resolved_import_dir)
 	_rebuild_level_select()
 
@@ -581,14 +595,54 @@ func buy_event(slot: int) -> bool:
 	var event_id := _sim.offers.slots[slot]
 	if event_id == 0:
 		_refresh_events_menu()
+		_refresh_newspaper()
 		return false
 	var ok := _sim.offers.buy(slot)
 	_refresh_events_menu()
+	_refresh_newspaper()
 	if not ok:
 		_set_ticker("Not enough money.")
 		return false
 	_set_ticker("%s!" % String(EVENT_NAMES[event_id]))
 	return true
+
+
+## Opens the original's newspaper over the HUD and pauses the game, as the original does. False
+## while no level is loaded or the newspaper layouts are missing.
+func open_newspaper() -> bool:
+	_bind()
+	if _newspaper == null or _session == null:
+		return false
+	if _newspaper.is_open():
+		return true
+	_newspaper_resume_speed = _session.clock.speed
+	if _session.clock.speed != 0:
+		_resume_speed = _session.clock.speed
+	_session.clock.speed = 0
+	_newspaper.open(_session.clock.day, _sim.offers if _sim != null else null)
+	_refresh_hud_speed(0)
+	return true
+
+
+## Closes the newspaper and resumes the speed the game ran at when it opened.
+func close_newspaper() -> void:
+	_bind()
+	if _newspaper == null or not _newspaper.is_open():
+		return
+	_newspaper.close()
+	if _session != null:
+		_session.clock.speed = _newspaper_resume_speed
+		_refresh_hud_speed(_newspaper_resume_speed)
+	_refresh_hud(true)
+
+
+func is_newspaper_open() -> bool:
+	return _newspaper != null and _newspaper.is_open()
+
+
+## Returns the newspaper view, or null when the import has no newspaper layouts.
+func get_newspaper() -> NewspaperView:
+	return _newspaper
 
 
 ## Enters drop-to-hire mode for `candidate`, adding a translucent ghost under the World.
@@ -911,6 +965,7 @@ func _bind() -> void:
 	if _bound:
 		return
 	_bound = true
+	_top_bar = $MarginContainer/VBoxContainer/TopBar
 	_level_select = $MarginContainer/VBoxContainer/TopBar/LevelSelect
 	_zoom_in_button = $MarginContainer/VBoxContainer/TopBar/ZoomInButton
 	_zoom_out_button = $MarginContainer/VBoxContainer/TopBar/ZoomOutButton
@@ -1058,9 +1113,44 @@ func _load_imported_hud() -> void:
 		_follow_camera.current = true
 		_hud.resized.connect(_layout_stats_preview)
 		_layout_stats_preview()
+		_fix_hud_report_card_rows()
 	$MarginContainer/VBoxContainer/HudBar.visible = _hud == null
 	_build_panel.visible = _hud == null
 	_sync_hud_visibility()
+
+
+# The card art's five rows are 18 px apart; the measured text rects fit only four at 16 px, so the
+# Facilities row fell off the bottom. Give both rows' labels the art's pitch and a fifth row.
+func _fix_hud_report_card_rows() -> void:
+	for field in ["reportcard_percents", "reportcard_grades"]:
+		var label := _hud.text_label(field)
+		if label == null:
+			continue
+		var font_size := label.get_theme_font_size("font_size")
+		var font_height := roundi(label.get_theme_font("font").get_height(font_size))
+		label.add_theme_constant_override("line_spacing", _HUD_REPORT_CARD_ROW_PITCH - font_height)
+		label.size.y = _HUD_REPORT_CARD_ROW_PITCH * _HUD_REPORT_CARD_ROWS
+
+
+func _load_imported_newspaper() -> void:
+	if _newspaper != null:
+		_newspaper.free()
+		_newspaper = null
+	var newspaper_dir := _resolved_import_dir.path_join("ui/" + _NEWSPAPER_SCREEN)
+	var description_dir := _resolved_import_dir.path_join("ui/" + _EVENT_DESCRIPTION_SCREEN)
+	if not FileAccess.file_exists(newspaper_dir.path_join("layout.json")) \
+			or not FileAccess.file_exists(description_dir.path_join("layout.json")):
+		return
+	var paper := NewspaperView.new()
+	paper.name = "Newspaper"
+	add_child(paper)
+	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not paper.setup(_resolved_import_dir):
+		paper.free()
+		return
+	paper.closed.connect(close_newspaper)
+	paper.purchase_requested.connect(_on_newspaper_purchase)
+	_newspaper = paper
 
 
 func _sync_hud_visibility() -> void:
@@ -1076,6 +1166,8 @@ func _sync_hud_visibility() -> void:
 			_hud_hover = null
 			_hud.set_text("tooltip", "")
 	_sync_hud_menu_buttons()
+	# The original HUD brings its own bars; the debug level picker's strip is placeholder-only.
+	_top_bar.visible = not show_hud
 	for control: Control in [_zoom_in_button, _zoom_out_button, _rotate_left_button, _rotate_right_button, _status_label]:
 		control.visible = not show_hud
 
@@ -1213,7 +1305,10 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 			if _stats_preview != null and _stats_preview.visible:
 				open_interior(_stats_preview_room)
 		"newspaper":
-			_on_events_pressed(_hud.widget(widget_name))
+			if _newspaper != null:
+				open_newspaper()
+			else:
+				_on_events_pressed(_hud.widget(widget_name))
 		"reportcard":
 			if _hud.widget("reportcard").content_texture == null:
 				set_report_card_visible(not _report_card_panel.visible)
@@ -1352,6 +1447,7 @@ func _load_level_at(index: int) -> bool:
 
 
 func _clear_session() -> void:
+	close_newspaper()
 	close_interior()
 	if _build_menu != null:
 		_build_menu.set_session(null)
@@ -1569,7 +1665,7 @@ func _refresh_hud_speed(speed: int) -> void:
 		var selected := speed == _HUD_SPEEDS[i]
 		if radial.selected != selected:
 			radial.selected = selected
-	var paused := speed == 0
+	var paused := speed == 0 and not is_newspaper_open()
 	var pause := _hud.widget("pause")
 	if pause.selected != paused:
 		pause.selected = paused
@@ -1959,6 +2055,16 @@ func _on_events_pressed(anchor: Control = null) -> void:
 
 func _on_events_menu_id_pressed(item_id: int) -> void:
 	buy_event(item_id)
+
+
+func _on_newspaper_purchase(slot: int) -> void:
+	if buy_event(slot) and _newspaper != null:
+		_newspaper.close_description()
+
+
+func _refresh_newspaper() -> void:
+	if _newspaper != null and _newspaper.is_open():
+		_newspaper.refresh()
 
 
 ## The original's banner wording for a coupon that has just been offered.
