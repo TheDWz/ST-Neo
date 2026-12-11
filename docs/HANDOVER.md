@@ -61,11 +61,17 @@ Plan: `docs/plans/m6-ui-text.md`. Done and on main:
 - `game/tools/compare_ui.gd` renders screens at 800x600 (beside a reference shot), 1920x1080 and 2560x1080.
 - The world camera is Hor+ (wider screens see more to the sides).
 
-In progress at handover: Sol is wiring the HUD into the world view (`wk/hud` worktree; ticket in
-`$S/tickets/hudwire.md`): buttons to existing panels, speed/pause, texts from the sim, stars, tooltips.
+Also done: the in-game HUD runs on the original's art (`world_view.gd`; some HUD-only fixes sit in
+`ui_screen.gd` `_hud_entry` and should move to the world view; the half-star rating crops the gold tray, an
+inference not checked against the original), and the shell (`game/scenes/shell/`): main menu, play select,
+instant action with map choice into the world view, our credits; Settings, Challenge, Load Game and Tutorial are
+shown but disabled. Neither has been looked at in a real window yet: render both at 1920x1080 and fix what's off.
+
+In progress at handover: Sol on phase D batch 1, the build menu and hire screens (`wk/menus1`, ticket
+`$S/tickets/menus1.md`, run visible on the phone).
 
 Next, in order:
-1. Finish the HUD (review Sol's diff and screenshots). Use the original's wider bottom bars
+1. Review batch 1; look at the HUD and shell in a window. Use the original's wider bottom bars
    (`bg_center_bot2/3`, 1024 and 1280 px wide, `position_source: unused`) on wide windows; their children's
    positions at those widths are unknown and must be measured or reasoned.
 2. Shell screens (phase C): splash/intro, main menu, play select, instant action, challenge list, load game,
