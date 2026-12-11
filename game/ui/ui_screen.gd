@@ -11,38 +11,8 @@ extends Control
 signal widget_pressed(widget_name: String, instance: int)
 
 const CANVAS := Vector2(800, 600)
-const _SHELL_ROW_HEIGHT := 36
-const STATS_LIST_ROWS := 10
-const _STATS_ROW_HEIGHT := 17
-const _STATS_LIST_SCREENS := [
-	"ingameui/allbuildingsmenu", "ingameui/allstaffmenu", "ingameui/allstudentsmenu",
-]
-const _BOTTOM_RIGHT_SCREENS := [
-	"ingameui/buildingstats", "ingameui/decorationstats", "ingameui/staffstats",
-	"ingameui/studentstats", "ingameui/commandstudentmenu",
-]
-const _GRAPHS_SCREENS := ["ingameui/graphsmenu", "ingameui/financesmenu", "ingameui/graphsdialog"]
-const _TOP_LEFT_SCREENS := [
-	"ingameui/buildmenu", "ingameui/hiremenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu",
-	"ingameui/objectsmenu", "ingameui/pathsmenu",
-]
-## Anchored screens and where their pieces split into left, centre and right (canvas x of the centre
-## piece's left and right edges, for the top and the bottom half). From the HUD's measured bars.
-const ANCHOR_BANDS := {
-	"ingameui/hud": {"top": [323, 545], "bottom": [137, 611]},
-}
-const ANCHORED_SCREENS := [
-	"ingameui/hud", "ingameui/buildmenu", "ingameui/hiremenu", "ingameui/objectsmenu",
-	"ingameui/pathsmenu", "ingameui/optionsmenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu",
-	"ingameui/buildinglistmenu",
-] + _STATS_LIST_SCREENS + _BOTTOM_RIGHT_SCREENS + _GRAPHS_SCREENS
-const _HUD_ZOOM_IMAGES := {
-	"zoom_in_z1": [9, 10], "zoom_in_z2": [7, 8],
-	"zoom_out_z0": [0, 6], "zoom_out_z1": [4, 5],
-}
 
 var screen_key := ""
-var anchored := false
 var _widgets := {}  # name -> Array[UiWidget] (one per instance)
 var _texts := {}  # name -> Label, from the layout's measured text fields
 var _text_rects := {}  # name -> Rect2 on the canvas
@@ -73,66 +43,14 @@ static func load_screen(import_root: String, key: String) -> UiScreen:
 func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 	screen_key = String(layout.get("screen", ""))
 	name = screen_key.replace("/", "_").validate_node_name()
-	anchored = screen_key in ANCHORED_SCREENS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for entry in layout.get("widgets", []):
 		var e: Dictionary = entry
 		if String(e.get("position_source", "")) == "unused":
 			continue  # art the retail game never shows (or only at other resolutions)
 		var wname := String(e.get("name", ""))
-		if screen_key == "ingameui/hud":
-			e = _hud_entry(e, wname)
-		elif screen_key == "shell/instantaction" and wname == "hilite":
-			e = _instant_action_highlights(e)
-		elif screen_key == "ingameui/buildmenu":
-			if wname == "slidebutton":
-				e = _build_slideout(e, layout["widgets"])
-			elif wname == "build_small":
-				e = _repeat_menu_entry(e, wname, 2)  # A/B vending machines share the small icon.
-			elif wname == "locked":
-				match e["container"]:
-					"_builddrop.bin":
-						wname = "locked_size"
-						e = _repeat_menu_entry(e, wname, 3)
-					"_buildslideout.bin":
-						wname = "locked_icon"
-						e = _repeat_menu_entry(e, wname, 10)
-		elif screen_key == "ingameui/objectsmenu":
-			if String(e.get("container", "")) == "_plantsslideout.bin":
-				if wname in ["button_caddy", "nubright"]:
-					wname = "plant_" + wname  # The objects slideout uses the same names.
-					e = e.duplicate()
-					e["name"] = wname
-				if wname == "plant_button_caddy":
-					e = _repeat_menu_entry(e, wname, 9)
-				elif wname == "dropbutton":
-					e = _repeat_menu_entry(e, wname, 3)
-				elif e.get("kind") == "button":
-					e = _repeat_menu_entry(e, wname, 2)  # A family's row icon reappears in its dropdown.
-			elif wname == "button_caddy":
-				e = _repeat_menu_entry(e, wname, 10)
-		elif screen_key == "ingameui/hiremenu" and String(e.get("container", "")) == "_hiredialog.bin":
-			if wname == "faces":
-				e = e.duplicate()
-				e["kind"] = "variants"  # UIFaceID indexes these frames in record order.
-			elif wname == "nub":
-				e = e.duplicate()
-				wname = "candidate_nub"
-				e["name"] = wname
-		elif screen_key in _STATS_LIST_SCREENS and wname == "highlight":
-			e = _stats_list_highlights(e)
-		elif (screen_key == "ingameui/studentstats" and wname == "background") \
-				or (screen_key == "ingameui/allstudentsmenu" and wname == "dialog_background"):
-			e = e.duplicate()
-			e["kind"] = "variants"
-		elif screen_key == "ingameui/studentstats" and wname == "graph":
-			e = e.duplicate()
-			# Four stat bars followed by the six bars on the personality page.
-			var rows: Array = e["instances"].duplicate()
-			var rect: Array = e["rect"]
-			for i in 6:
-				rows.append([rect[0], int(rect[1]) + 38 * i, rect[2], rect[3]])
-			e["instances"] = rows
+		e = ScreenFixups.fix_entry(screen_key, wname, e, layout["widgets"])
+		wname = String(e.get("name", wname))
 		var r: Array = e.get("rect", [0, 0, 0, 0])
 		var offsets: Array[Vector2] = [Vector2.ZERO]
 		if e.has("instances"):
@@ -149,131 +67,11 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 			add_child(w)
 			list.append(w)
 		_widgets[wname] = list
-	if screen_key == "ingameui/decorationstats" and widget("background") != null:
-		move_child(widget("background"), 0)
-	if screen_key == "ingameui/pathsmenu":
-		for panel in ["LawnBackground", "PathBackground"]:
-			if widget(panel) != null:
-				move_child(widget(panel), 0)
-	if screen_key == "ingameui/hud" and widget("stars") != null and widget("startray") != null:
-		move_child(widget("startray"), widget("stars").get_index())
-	if screen_key.begins_with("shell/"):
-		_order_shell_art()
+	ScreenFixups.after_build(self)
 	for t in layout.get("texts", []):
-		if screen_key == "ingameui/buildingstats" and t["name"] == "occupants":
-			var students: Dictionary = t.duplicate()
-			students["name"] = "student_occupants"
-			var rect: Array = t["rect"]
-			students["rect"] = [rect[0], int(rect[1]) + 77, rect[2], 116]
-			_add_text(students, fonts)
-			t = t.duplicate()
-			t["rect"] = [rect[0], int(rect[1]) + 11, rect[2], 54]
-		_add_text(t, fonts)
+		for text: Dictionary in ScreenFixups.fix_text(screen_key, t):
+			_add_text(text, fonts)
 	relayout()
-
-
-# Importer 9 supplies alternating highlight/normal trays, each with all or no stars filled.
-# Derive ten half-star fill levels from the normal gold tray over the empty tray.
-static func _hud_entry(entry: Dictionary, wname: String) -> Dictionary:
-	if wname == "stars" and entry.get("frames", []).size() == 10:
-		var fill: Dictionary = entry["frames"][1]
-		var frames: Array[Dictionary] = []
-		for i in 10:
-			var frame: Dictionary = fill.duplicate(true)
-			for layer: Dictionary in frame["layers"]:
-				for field in ["rect", "src"]:
-					layer[field][2] = roundi(float(layer[field][2]) * (i + 1) / 10.0)
-			frames.append(frame)
-		entry = entry.duplicate()
-		entry["frames"] = frames
-	elif wname == "background":
-		entry = entry.duplicate()
-		entry["kind"] = "variants"
-	elif wname == "reportcard":
-		entry = entry.duplicate()
-		entry["kind"] = "button"  # The card itself is the alpha-tested hit area.
-		entry.erase("states")
-	elif wname.begins_with("rotate_") and wname.ends_with("_over"):
-		entry = entry.duplicate(true)
-		entry["states"]["normal"] = {}  # All three source frames are highlights.
-	elif _HUD_ZOOM_IMAGES.has(wname):
-		entry = entry.duplicate(true)
-		var images: Array = _HUD_ZOOM_IMAGES[wname]
-		var states := ["hover", "pressed"]
-		for i in states.size():
-			for layer: Dictionary in entry["states"][states[i]]["layers"]:
-				layer["image"] = String(layer["image"]).get_base_dir().path_join("%d.png" % images[i])
-	return entry
-
-
-# The import has one highlight frame. The Instant Action notebook repeats it on three
-# selectable rows, which have a 36 px pitch on the 800x600 canvas.
-static func _instant_action_highlights(entry: Dictionary) -> Dictionary:
-	var button := entry.duplicate()
-	var rect: Array = entry["rect"]
-	button["kind"] = "toggle"
-	button["hit_rect"] = rect
-	button["frames"] = [{}, entry["frames"][0]]
-	var rows: Array = []
-	for i in 3:
-		rows.append([rect[0], int(rect[1]) + i * _SHELL_ROW_HEIGHT, rect[2], rect[3]])
-	button["instances"] = rows
-	return button
-
-
-static func _stats_list_highlights(entry: Dictionary) -> Dictionary:
-	var button := entry.duplicate()
-	var rect: Array = entry["rect"]
-	button["kind"] = "button"
-	button["hit_rect"] = rect
-	var art: Dictionary = entry["frames"][0]
-	button["states"] = {"normal": {}, "hover": art, "pressed": art}
-	var rows: Array = []
-	for i in STATS_LIST_ROWS:
-		rows.append([rect[0], int(rect[1]) + i * _STATS_ROW_HEIGHT, rect[2], rect[3]])
-	button["instances"] = rows
-	return button
-
-
-# One caddy per icon. The academic row is the longest and supplies the column positions.
-static func _build_slideout(entry: Dictionary, widgets: Array) -> Dictionary:
-	var row := entry.duplicate()
-	var rect: Array = entry["rect"]
-	var columns: Array[int] = []
-	for icon: Dictionary in widgets:
-		if String(icon["name"]).begins_with("Acad_"):
-			columns.append(int(icon["rect"][0]))
-	columns.sort()
-	var instances: Array = []
-	for x in columns:
-		instances.append([int(rect[0]) + x - columns[0], rect[1], rect[2], rect[3]])
-	if not instances.is_empty():
-		row["instances"] = instances
-	return row
-
-
-static func _repeat_menu_entry(entry: Dictionary, wname: String, count: int) -> Dictionary:
-	var repeated := entry.duplicate()
-	repeated["name"] = wname
-	var instances := []
-	instances.resize(count)
-	instances.fill(entry["rect"])
-	repeated["instances"] = instances
-	return repeated
-
-
-func _order_shell_art() -> void:
-	var background := widget("Background")
-	if background == null:
-		background = widget("background")
-	if background != null:
-		move_child(background, 0)
-		background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if screen_key == "shell/tutorial":
-		var dialog := widget("dialog")
-		if dialog != null:
-			move_child(dialog, 1)
-			dialog.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 ## The widget named in the layout (instance `i` of a repeated one), or null.
@@ -314,36 +112,11 @@ func _add_text(t: Dictionary, fonts: Callable) -> void:
 		var font: Font = fonts.call(String(t.get("font", "")))
 		if font != null:
 			label.add_theme_font_override("font", font)
-	if screen_key == "shell/instantaction" and field == "map_list_rows":
-		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		var font_height := label.get_theme_font("font").get_height(label.get_theme_font_size("font_size"))
-		label.add_theme_constant_override("line_spacing", _SHELL_ROW_HEIGHT - roundi(font_height))
-	if screen_key == "shell/creditsscreen" and field == "credits_scroll":
-		label.add_theme_color_override("font_outline_color", Color("#87432a"))
-		label.add_theme_constant_override("outline_size", 3)
-	if screen_key == "ingameui/hud" and field in ["reportcard_percents", "reportcard_grades"]:
-		label.add_theme_constant_override("line_spacing", 16 - roundi(label.get_theme_font("font").get_height(16)))
-	if screen_key == "ingameui/hud" and field == "tooltip":
-		label.add_theme_color_override("font_outline_color", Color.BLACK)
-		label.add_theme_constant_override("outline_size", 2)
-	if screen_key in _STATS_LIST_SCREENS and field in ["list_rows", "thoughts_rows"]:
-		_text_row_pitch(label, _STATS_ROW_HEIGHT)
-	if screen_key == "ingameui/commandstudentmenu" and field == "command_rows":
-		_text_row_pitch(label, 21)
-	if screen_key == "ingameui/financesmenu" and (field.ends_with("_labels") or field.ends_with("_values")):
-		_text_row_pitch(label, 13)
-	if field in ["occupants", "student_occupants"]:
-		_text_row_pitch(label, 16)
+	ScreenFixups.style_text(screen_key, field, label)
 	label.visible = false
 	add_child(label)
 	_texts[field] = label
 	_text_rects[field] = Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
-
-
-static func _text_row_pitch(label: Label, pitch: int) -> void:
-	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	var height := label.get_theme_font("font").get_height(label.get_theme_font_size("font_size"))
-	label.add_theme_constant_override("line_spacing", pitch - roundi(height))
 
 
 ## Every widget name of this screen.
@@ -355,17 +128,21 @@ func widget_names() -> Array:
 ## rect): its centre picks the left, centre or right band and the top or bottom half.
 func to_screen(canvas: Vector2, piece: Rect2) -> Vector2:
 	var s := _scale()
-	if not anchored:
-		return (size - CANVAS * s) * 0.5 + canvas * s
-	if screen_key in _TOP_LEFT_SCREENS:
-		return canvas * s
-	if screen_key in _STATS_LIST_SCREENS or screen_key in _GRAPHS_SCREENS or screen_key == "ingameui/buildinglistmenu":
-		return Vector2(size.x - (CANVAS.x - canvas.x) * s, canvas.y * s)
-	if screen_key in _BOTTOM_RIGHT_SCREENS:
-		return size - (CANVAS - canvas) * s
+	var mode := ScreenFixups.anchor(screen_key)
+	match mode:
+		ScreenFixups.Anchor.LETTERBOX:
+			return (size - CANVAS * s) * 0.5 + canvas * s
+		ScreenFixups.Anchor.TOP_LEFT:
+			return canvas * s
+		ScreenFixups.Anchor.TOP_RIGHT:
+			return Vector2(size.x - (CANVAS.x - canvas.x) * s, canvas.y * s)
+		ScreenFixups.Anchor.BOTTOM_RIGHT:
+			return size - (CANVAS - canvas) * s
 	var mid := piece.get_center()
 	var bottom := mid.y >= CANVAS.y * 0.5
-	var bands: Array = ANCHOR_BANDS.get(screen_key, {}).get("bottom" if bottom else "top", [CANVAS.x / 3.0, CANVAS.x * 2.0 / 3.0])
+	var bands := ScreenFixups.bands(screen_key, bottom)
+	if bands.is_empty():
+		bands = [CANVAS.x / 3.0, CANVAS.x * 2.0 / 3.0]
 	var x := canvas.x * s
 	if mid.x >= float(bands[1]):
 		x = size.x - (CANVAS.x - canvas.x) * s
@@ -412,7 +189,7 @@ func relayout() -> void:
 func _place_widget(w: UiWidget, s: float) -> void:
 	var origin := w.canvas_origin + w.canvas_offset
 	w.scale = Vector2(s, s)
-	w.position = (size - CANVAS * s) * 0.5 + origin * s if w.name == &"pause_overlay" \
+	w.position = (size - CANVAS * s) * 0.5 + origin * s if ScreenFixups.letterboxed(w.name) \
 			else to_screen(origin, Rect2(origin, w.size))
 
 
@@ -421,7 +198,7 @@ func _place_text(field: String, s: float) -> void:
 	var r: Rect2 = _text_rects[field]
 	r.position += _text_offsets.get(field, Vector2.ZERO) as Vector2
 	label.scale = Vector2(s, s)
-	label.position = (size - CANVAS * s) * 0.5 + r.position * s if field == "pause_subtitle" \
+	label.position = (size - CANVAS * s) * 0.5 + r.position * s if ScreenFixups.letterboxed(field) \
 			else to_screen(r.position, r)
 
 

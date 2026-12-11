@@ -153,7 +153,7 @@ func _update_visibility() -> void:
 		screen.widget("close").visible = screen == notebook
 		for arrow in ["up", "down"]:
 			screen.widget(arrow).visible = screen == notebook and _page != "averages"
-		for i in UiScreen.STATS_LIST_ROWS:
+		for i in ScreenFixups.STATS_LIST_ROWS:
 			screen.widget("highlight", i).hide()
 		screen.set_text("list_rows", "")
 
@@ -162,7 +162,7 @@ func _draw_rows() -> void:
 	var screen := _notebook()
 	if screen == null:
 		return
-	var count := UiScreen.STATS_LIST_ROWS
+	var count := ScreenFixups.STATS_LIST_ROWS
 	var last_row := maxi(0, _items.size() - count)
 	_scroll = clampi(_scroll, 0, last_row)
 	var names := PackedStringArray()
