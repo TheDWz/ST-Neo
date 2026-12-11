@@ -6,6 +6,12 @@ extends SceneTree
 ## A screen with an empty reference ("ingameui/hud=") renders alone.
 
 
+const _SAMPLE_TEXT := {"ingameui/hud": {"money": "$1,881,410", "ticker": "You're a millionaire!!",
+		"day": "Day 116", "students": "9 Students", "reportcard_percents": "84\n84\n78\n54\n80",
+		"reportcard_grades": "B\nB\nC\nF\nB", "reportcard_total_grade": "C",
+		"pause_subtitle": "press SPACEBAR to continue"}}
+
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 3:
@@ -16,7 +22,7 @@ func _initialize() -> void:
 	for pair in args.slice(2):
 		var key := String(pair).get_slice("=", 0)
 		var ref := String(pair).get_slice("=", 1)
-		for win in [Vector2i(800, 600), Vector2i(1280, 720)]:
+		for win in [Vector2i(800, 600), Vector2i(1920, 1080), Vector2i(2560, 1080)]:
 			if win.x != 800 and key != "ingameui/hud":
 				continue
 			var shot := await _render(args[0], key, win)
@@ -36,21 +42,28 @@ func _initialize() -> void:
 
 
 func _render(import_dir: String, key: String, win: Vector2i) -> Image:
-	root.size = win
+	# An off-screen viewport renders the exact size; a real window is clamped to the monitor.
+	var vp := SubViewport.new()
+	vp.size = win
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
 	var screen := UiScreen.load_screen(import_dir, key)
 	if screen == null:
+		vp.queue_free()
 		return null
 	var bg := ColorRect.new()
 	bg.color = Color(0.2, 0.45, 0.25)  # stands in for the world behind the HUD
 	bg.size = Vector2(win)
-	root.add_child(bg)
-	root.add_child(screen)
+	vp.add_child(bg)
+	vp.add_child(screen)
 	screen.size = Vector2(win)
 	screen.relayout()
+	# The values in the reference shot hud_paused_reportcard_ticker.png, to compare the text.
+	for field in _SAMPLE_TEXT.get(key, {}):
+		screen.set_text(field, _SAMPLE_TEXT[key][field])
 	for _i in 3:
 		await process_frame
-	var img := root.get_texture().get_image()
-	bg.queue_free()
-	screen.queue_free()
+	var img := vp.get_texture().get_image()
+	vp.queue_free()
 	await process_frame
 	return img

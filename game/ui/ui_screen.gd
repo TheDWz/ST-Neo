@@ -25,6 +25,8 @@ const ANCHORED_SCREENS := [
 var screen_key := ""
 var anchored := false
 var _widgets := {}  # name -> Array[UiWidget] (one per instance)
+var _texts := {}  # name -> Label, from the layout's measured text fields
+var _text_rects := {}  # name -> Rect2 on the canvas
 var _textures := {}
 var _dir := ""
 
@@ -40,18 +42,23 @@ static func load_screen(import_root: String, key: String) -> UiScreen:
 		return null
 	var screen := UiScreen.new()
 	screen._dir = dir
-	screen.build(parsed, screen._load_texture)
+	screen.build(parsed, screen._load_texture, func(rel: String) -> Font:
+		var f := import_root.path_join(rel)
+		return load(f) as Font if FileAccess.file_exists(f) else null)
 	return screen
 
 
-## Builds the widgets from a parsed layout; `textures` maps a screen-relative image path to a texture.
-func build(layout: Dictionary, textures: Callable) -> void:
+## Builds the widgets from a parsed layout; `textures` maps a screen-relative image path to a texture,
+## `fonts` an import-relative font path to a Font (text fields use the default font without it).
+func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 	screen_key = String(layout.get("screen", ""))
 	name = screen_key.replace("/", "_").validate_node_name()
 	anchored = screen_key in ANCHORED_SCREENS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for entry in layout.get("widgets", []):
 		var e: Dictionary = entry
+		if String(e.get("position_source", "")) == "unused":
+			continue  # art the retail game never shows (or only at other resolutions)
 		var wname := String(e.get("name", ""))
 		var r: Array = e.get("rect", [0, 0, 0, 0])
 		var offsets: Array[Vector2] = [Vector2.ZERO]
@@ -69,6 +76,8 @@ func build(layout: Dictionary, textures: Callable) -> void:
 			add_child(w)
 			list.append(w)
 		_widgets[wname] = list
+	for t in layout.get("texts", []):
+		_add_text(t, fonts)
 	relayout()
 
 
@@ -78,23 +87,61 @@ func widget(wname: String, i := 0) -> UiWidget:
 	return list[i] if i < list.size() else null
 
 
+## Shows `value` in the measured text field `field` (empty hides it). False if the screen has no such field.
+func set_text(field: String, value: String) -> bool:
+	var label: Label = _texts.get(field)
+	if label == null:
+		return false
+	label.text = value
+	label.visible = not value.is_empty()
+	return true
+
+
+## The label of a text field, or null (tooltips and hints move it with the mouse).
+func text_label(field: String) -> Label:
+	return _texts.get(field)
+
+
+func _add_text(t: Dictionary, fonts: Callable) -> void:
+	var r: Array = t.get("rect", [0, 0, 0, 0])
+	var label := Label.new()
+	label.name = ("text_" + String(t.get("name", ""))).validate_node_name()
+	label.size = Vector2(float(r[2]), float(r[3]))
+	label.horizontal_alignment = {"center": HORIZONTAL_ALIGNMENT_CENTER, "right": HORIZONTAL_ALIGNMENT_RIGHT}.get(
+			String(t.get("align", "left")), HORIZONTAL_ALIGNMENT_LEFT)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_color_override("font_color", Color.from_string(String(t.get("color", "#ffffff")), Color.WHITE))
+	label.add_theme_font_size_override("font_size", int(t.get("size", 16)))
+	if fonts.is_valid():
+		var font: Font = fonts.call(String(t.get("font", "")))
+		if font != null:
+			label.add_theme_font_override("font", font)
+	label.visible = false
+	add_child(label)
+	_texts[String(t["name"])] = label
+	_text_rects[String(t["name"])] = Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+
+
 ## Every widget name of this screen.
 func widget_names() -> Array:
 	return _widgets.keys()
 
 
-## Window position of a canvas point for a widget anchored like the one given (tests and labels).
-func to_screen(canvas: Vector2, like: UiWidget = null) -> Vector2:
+## Window position of the canvas point `canvas`, anchored by the piece it belongs to (`piece`, a canvas
+## rect): its centre picks the left, centre or right band and the top or bottom half.
+func to_screen(canvas: Vector2, piece: Rect2) -> Vector2:
 	var s := _scale()
 	if not anchored:
 		return (size - CANVAS * s) * 0.5 + canvas * s
-	var at := like.canvas_origin if like != null else canvas
-	var bottom := at.y + (like.size.y if like != null else 0.0) * 0.5 >= CANVAS.y * 0.5
+	var mid := piece.get_center()
+	var bottom := mid.y >= CANVAS.y * 0.5
 	var bands: Array = ANCHOR_BANDS.get(screen_key, {}).get("bottom" if bottom else "top", [CANVAS.x / 3.0, CANVAS.x * 2.0 / 3.0])
 	var x := canvas.x * s
-	if at.x >= float(bands[1]):
+	if mid.x >= float(bands[1]):
 		x = size.x - (CANVAS.x - canvas.x) * s
-	elif at.x >= float(bands[0]):
+	elif mid.x >= float(bands[0]):
 		x = size.x * 0.5 + (canvas.x - CANVAS.x * 0.5) * s
 	var y := size.y - (CANVAS.y - canvas.y) * s if bottom else canvas.y * s
 	return Vector2(x, y)
@@ -117,7 +164,12 @@ func relayout() -> void:
 	for list in _widgets.values():
 		for w in list:
 			(w as UiWidget).scale = Vector2(s, s)
-			(w as UiWidget).position = to_screen(w.canvas_origin, w)
+			(w as UiWidget).position = to_screen(w.canvas_origin, Rect2(w.canvas_origin, w.size))
+	for field in _texts:
+		var label: Label = _texts[field]
+		var r: Rect2 = _text_rects[field]
+		label.scale = Vector2(s, s)
+		label.position = to_screen(r.position, r)
 
 
 func _load_texture(rel: String) -> Texture2D:

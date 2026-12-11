@@ -24,7 +24,7 @@ func _layout(screen: String) -> Dictionary:
 		{"name": "Speed", "kind": "toggle", "rect": [147, 580, 4, 4], "hit_rect": [147, 580, 4, 4],
 			"instances": [[147, 580, 4, 4], [163, 580, 4, 4]],
 			"frames": [_view("a", 147, 580), _view("b", 147, 580)]},
-	]}
+	], "texts": [{"name": "money", "rect": [331, 7, 136, 24], "size": 16, "color": "#2d1b8a", "align": "center"}]}
 
 
 func _screen(key: String, size: Vector2) -> UiScreen:
@@ -105,3 +105,15 @@ func test_imported_screens_load() -> void:
 					drawn += 1
 			check(drawn > 0, "%s draws images (%d widgets)" % [key, drawn])
 			s.free()
+
+
+func test_text_fields_show_set_values() -> void:
+	var s := _screen("ingameui/hud", Vector2(1920, 1080))
+	var label := s.text_label("money")
+	check(label != null and not label.visible, "a text field starts hidden")
+	check(s.set_text("money", "$1,881,410"), "set a measured field")
+	check(label.visible and label.text == "$1,881,410", "the value shows")
+	check_eq(label.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER, "alignment from the layout")
+	check_eq(label.position, Vector2(960 + (331 - 400) * 1.8, 7 * 1.8), "anchored like the top-centre bar")
+	check(not s.set_text("nope", "x"), "unknown field")
+	s.free()
