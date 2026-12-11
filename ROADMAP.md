@@ -131,11 +131,33 @@ detention counts and expulsion aren't modelled; entertainment ignores building c
 comments, advice messages and newspaper layout are M6, building unlocks M7. Details:
 `docs/plans/m55-interiors-events.md`.
 
-## M6 — UI and text
+## M6 — UI and text ✅
 Main menu, options and in-game panels rebuilt from the `.bin` layouts, strings from `.eng`.
 Tooltips, info panels, banners and hints.
 
 **Done when** every screen in the original has a working counterpart.
+
+**Done.** Every screen is rebuilt from the player's own disc: `ui_layout.gd` turns each `.bin` into a layout
+(widgets, states, measured text fields), `UiScreen` builds it, and the HUD family pins to the screen's bands so
+16:9 and 21:9 show more world rather than stretched panels (wider bottom bars swap in). The shell (main menu,
+play select, Instant Action, our own credits, loading screen with the original's hints) and the in-game screens
+(HUD, build menus and cards, hire, stats panels and lists, newspaper, finances and graphs, objects/landscape/
+paths, banner history, objectives, save dialog, havoc, emoticons, full-screen viewport) all run on the original's
+art and wording. Measured in the original and specified in `docs/`:
+- **Banners** (`docs/banners.md`): all 38 messages, one at a time for 10 game-seconds, forced vs droppable.
+- **School comments** (`docs/comments.md`): the 75%-of-students rule, once a day, in priority order; Student
+  Thoughts lists them with counts.
+- **Newspaper** (`docs/newspaper.md`): the story queue, priorities, fillers, the lead photo, BACK/NEXT.
+- **Staff remarks** (`docs/staff_comments.md`): each role's triggers and the Comment History tab.
+- Students named from the disc's name table; the original's bold small text and truncated report card.
+- An optional original intro (the logos and the 63 s cartoon at 30 fps from the disc), off by default; the
+  owner chose OpenRCT2's way: ST-Neo opens at its own menu.
+Each screen was compared beside the original's (phase F and a final pass).
+
+Accepted gaps: small-text letter spacing and a few panel fields (moved to M9); lawn/landscaper comments wait on
+the ground tile groups; tooltips and hovers checked by tests, not by eye; small gaps beside the widest bottom bar
+at 21:9; the developer-logo animation (catsplash) isn't decoded and the intro has no in-game toggle until M9's
+settings; Challenge, Load Game and Tutorial are M7. Details: `docs/plans/m6-ui-text.md`.
 
 ## M7 — Content and saves
 Scenarios and challenges (`Data/CHALLENGES`), win/lose conditions, sandbox. Our own save format;

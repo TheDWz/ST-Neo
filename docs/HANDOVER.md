@@ -20,10 +20,10 @@ plan in `docs/plans/` first. Last updated 2026-12-11, during M6.
 - Repo `~/Projects/ST-Neo` (private GitHub `TheDWz/ST-Neo`), branch `main`, push after each merged piece.
 - Godot: `G="$HOME/.local/share/Steam/steamapps/common/Godot Engine/godot.x11.opt.tools.64"`.
 - Tests: `"$G" --headless --path game -s res://tests/run.gd`, then again with game data:
-  `ST_DATA=$S/g3 ST_IMPORT=$S/imp_v9` where `S=/home/dw/.local/share/st-neo-data` (the extracted
+  `ST_DATA=$S/g3 ST_IMPORT=$S/imp_v13` where `S=/home/dw/.local/share/st-neo-data` (the extracted
   disc, a full import and the original's reference shots `uiref/`; kept outside any repo. If lost: re-extract with `tools/` per the README and
   re-import with `"$G" --headless --path game -s res://importer/import_cli.gd -- <disc dir> <out dir>`, ~40 s).
-  Both runs must print `0 failed`. At handover: 144 passed without data; ~210 with.
+  Both runs must print `0 failed`. At M6's close: 199 passed without data; 303 with.
 - **After merges or new `class_name`s run `"$G" --headless --path game --import`**, or tests fail with
   "does not compile" from a stale class cache.
 - Never run two Godot processes on the same project at once (an import hung for 90 minutes next to test runs).
@@ -46,48 +46,20 @@ the product. `$O/st.sh click|rclick|key|shot`; on Wayland run `xdotool windowact
 208 labelled screenshots of every screen: `$S/uiref/` with `index.md` (click routes, button positions). Editing
 the oracle's own saves is allowed; never in the repo.
 
-## Where M6 (UI and text) stands
-Plan: `docs/plans/m6-ui-text.md`. Done and on main:
-- **A. Layout:** `game/importer/ui_layout.gd` writes `<import>/ui/<screen>/layout.json` for all 40 screens:
-  widgets with frames, layers, states, 800x600 rects (from the `.bin` files or measured: `MEASURED_POSITIONS`),
-  repeated instances, and measured text fields (`TEXT_FIELDS`: rect, font, size, colour, alignment). Format in
-  `docs/formats.md` ("UI containers", "Fonts (.cdf)").
-- **Fonts:** `game/importer/cdf_font.gd` imports both `.cdf` fonts to `<import>/fonts/*.res`.
-- **B. Framework:** `game/ui/ui_screen.gd` + `ui_widget.gd` build any screen from its layout: button states,
-  toggles, animations, variants, instances, clicks through transparent pixels, text fields (`set_text`).
-  Letterboxed screens fit the 800x600 canvas; anchored screens (HUD family, `ANCHORED_SCREENS`) pin each piece
-  by its centre to the left/centre/right band and top/bottom half, scaled uniformly, so wide windows show more
-  world. **Widescreen (16:9, 21:9) is the real target; 4:3 is only the reference check.**
-- `game/tools/compare_ui.gd` renders screens at 800x600 (beside a reference shot), 1920x1080 and 2560x1080.
-- The world camera is Hor+ (wider screens see more to the sides).
+## Where things stand (M6 done, M7 starting)
+M6 (UI and text) is done: see its paragraph in `ROADMAP.md` and `docs/plans/m6-ui-text.md`. The UI is built
+from the player's import by `game/importer/ui_layout.gd` (layouts, `TEXT_FIELDS`) and `game/ui/ui_screen.gd`
+(+ `screen_fixups.gd` for per-screen fixes); `game/tools/compare_ui.gd` and `shot_scene.gd` render screens.
+The importer is at version 13: any change to layouts or text tables needs a version bump and a re-import.
 
-Also done: the in-game HUD runs on the original's art (`world_view.gd`; some HUD-only fixes sit in
-`ui_screen.gd` `_hud_entry` and should move to the world view; the half-star rating crops the gold tray, an
-inference not checked against the original), and the shell (`game/scenes/shell/`): main menu, play select,
-instant action with map choice into the world view, our credits; Settings, Challenge, Load Game and Tutorial are
-shown but disabled. Neither has been looked at in a real window yet: render both at 1920x1080 and fix what's off.
+M7 (content and saves) has an approved plan (save format, `.sts` reader, challenges, unlocks, tutorial). Its
+studies are done and in `docs/challenges.md`, `docs/unlocks.md`, `docs/tutorial.md`. Next: phase B (our own
+save format: `to_dict`/`from_dict` per state holder, save dialog and Load Game), then the `.sts` reader, then
+challenges; unlocks and tutorial alongside.
 
-In progress at handover:
-- M6 phase D screens are all merged (HUD, build, hire, stats, dialogs, newspaper, finances/graphs, objects/
-  landscape/paths, save/options, objectives, full-screen viewport, emoticon bubbles).
-- Work is dispatched through the owner's Paperclip board (project ST-Neo): Opus reviewer, two Sonnet builders, a
-  Haiku worker, each ticket in its own worktree under `~/Projects/st-neo-board/`. Agents leave changes
-  uncommitted; the lead reviews, commits, merges and pushes.
-- Next: phase E (banners, ticker, hints in the original's wording and timing; a study of when the original shows
-  each banner is in progress), moving HUD-specific code out of `ui_screen.gd`, wider bottom bars on wide windows,
-  phase F side-by-side checks.
-
-Next, in order:
-1. Review batch 1; look at the HUD and shell in a window. The HUD now swaps in the original's wider bottom bars
-   (`bg_center_bot2/3`, 1024 and 1280 px wide; `ScreenFixups.bottom_bar_art`), centred in the gap; the bar's
-   buttons stay put (their positions at those widths are unknown, so not yet checked in a window).
-2. Shell screens (phase C): splash/intro, main menu, play select, instant action, challenge list, load game,
-   options, credits (ours), tutorial, load progress; the main scene should become the shell instead of the
-   importer once the import is done.
-3. In-game screens (phase D): build menus and cards, hire, stats panels, lists, newspaper (coupons from
-   `SchoolOffers`), finances, graphs, banner history, objectives, save dialog, are-you-sure, bankruptcy warning,
-   havoc menu, emoticons, full-screen viewport. Each replaces a placeholder panel and keeps its tests.
-4. Text in play (phase E): banners and ticker in the original's wording, comments, hints, tutorial text.
-5. Close-out (phase F): every screen beside the oracle's; roadmap tick; notification.
+Work goes through the owner's Paperclip board (project ST-Neo): an Opus reviewer, two Sonnet builders and a
+Haiku worker, each ticket in its own worktree under `~/Projects/st-neo-board/`. Agents leave changes
+uncommitted and never copy files from main; the lead reviews, renders, commits, rebases, merges and pushes.
+Watch the board for tickets stuck in review with no run, and wake the agent with the ticket in the payload.
 
 Known gaps carried from M5.5 are listed in `ROADMAP.md`.

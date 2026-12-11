@@ -83,3 +83,9 @@ checked by tests, not by eye; small end gaps beside the widest bottom bar at 21:
 - The layout may live in the executable rather than the `.bin` files. Positions then come from measuring the
   oracle's screens, written into the repo as our own numbers.
 - Fonts: the original's bitmap fonts may need decoding; until then a close free font.
+
+## Closed (2026-12-11, about 5:15 PM)
+All phases are merged. After phase F: newspaper stories (`docs/newspaper.md`), student names and Student
+Thoughts, the original's bold small text, truncated report card, loading HINT bar (row opcodes 04/05), optional
+original intro, and staff remarks with the Comment History tab (`docs/staff_comments.md`). A final side-by-side
+pass found the remaining differences cosmetic; they are listed under M9 in `ROADMAP.md` ("Small-text fidelity").
