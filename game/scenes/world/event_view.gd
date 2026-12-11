@@ -20,8 +20,6 @@ const _HURRICANE_CLOUD_HEIGHT := 26.0
 const _WRENCH_FLOAT_CLEARANCE := 1.0
 const _WRENCH_BOB_AMP := 0.3
 const _WRENCH_BOB_SPEED := 2.4
-const _PREWARM_STEPS := 20
-const _PREWARM_DT := 0.05
 const _FIRE_STEMS: Array[String] = ["buildingfire1", "buildingfire2", "buildingfire3"]
 const _SMOKE_STEMS: Array[String] = ["buildingsmoke1", "buildingsmoke2", "buildingsmoke3"]
 
@@ -42,8 +40,6 @@ var _fires: Dictionary = {}  # building id (int) -> {"root": Node3D, "emitters":
 var _wrenches: Dictionary = {}  # building id (int) -> {"root": Node3D, "ap": AnimationPlayer, "base_y": float, "phase": float}
 var _wrench_template: Node3D = null
 var _wrench_template_loaded := false
-var _tex_cache: Dictionary = {}  # path -> Texture2D
-var _psys_cache: Dictionary = {}  # json path -> Dictionary (raw parsed settings)
 var _elapsed := 0.0
 var _shake_offset := Vector2.ZERO
 
@@ -99,8 +95,7 @@ func clear() -> void:
 	_clear_wrenches()
 	_free_wrench_template()
 	_reset_camera_shake()
-	_tex_cache.clear()
-	_psys_cache.clear()
+	Psys.clear_cache()
 	_world = null
 	_camera = null
 	_session = null
@@ -787,8 +782,10 @@ func _spawn_emitter_from_game_path(game_path: String, parent: Node3D,
 
 func _spawn_emitter(stem: String, parent: Node3D, overrides: Dictionary = {},
 		prewarm: bool = false) -> PsysEmitter:
-	var json_path := _import_dir.path_join("particles").path_join(stem.to_lower() + ".json")
-	return _spawn_emitter_at_path(json_path, parent, overrides, prewarm)
+	var em := _create_emitter(stem, parent, overrides, prewarm)
+	if em != null:
+		_disaster_emitters.append(em)
+	return em
 
 
 func _spawn_emitter_at_path(json_path: String, parent: Node3D,
@@ -801,82 +798,20 @@ func _spawn_emitter_at_path(json_path: String, parent: Node3D,
 
 func _create_emitter(stem: String, parent: Node3D, overrides: Dictionary = {},
 		prewarm: bool = false) -> PsysEmitter:
-	var json_path := _import_dir.path_join("particles").path_join(stem.to_lower() + ".json")
-	return _create_emitter_at_path(json_path, parent, overrides, prewarm)
+	return _attach_emitter(Psys.create_emitter(_import_dir, stem, overrides, prewarm, _rng), parent)
 
 
 func _create_emitter_at_path(json_path: String, parent: Node3D,
 		overrides: Dictionary = {}, prewarm: bool = false) -> PsysEmitter:
-	if json_path.is_empty() or not FileAccess.file_exists(json_path):
+	return _attach_emitter(
+			Psys.create_emitter(_import_dir, json_path, overrides, prewarm, _rng), parent)
+
+
+static func _attach_emitter(em: PsysEmitter, parent: Node3D) -> PsysEmitter:
+	if em == null:
 		return null
-	var base := _load_psys_settings(json_path)
-	if base.is_empty():
-		return null
-	var settings := _normalize_psys_settings(base, overrides)
-	var tex_path := Psys.texture_path(_import_dir, String(settings["source_art"]))
-	var texture := _load_texture(tex_path)
-	var em := PsysEmitter.new()
-	em.name = json_path.get_file().get_basename()
-	em.set_seed(_rng.randi())
-	em.set_process(false)
-	em.setup(settings, texture)
 	parent.add_child(em)
-	if prewarm:
-		for _i in _PREWARM_STEPS:
-			em.step(_PREWARM_DT)
 	return em
-
-
-func _load_psys_settings(json_path: String) -> Dictionary:
-	if _psys_cache.has(json_path):
-		return _psys_cache[json_path] as Dictionary
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(json_path))
-	if not parsed is Array:
-		return {}
-	var settings := Psys.parse(parsed as Array)
-	_psys_cache[json_path] = settings
-	return settings
-
-
-func _normalize_psys_settings(base: Dictionary, overrides: Dictionary) -> Dictionary:
-	var s := base.duplicate(true)
-	# Retail .psys files often write LifeVariance as a percentage (e.g. 10.0 for 10%) while
-	# PsysEmitter treats it as a fraction (1.0 +/- variance).
-	var ivar: Dictionary = s["initial_variance"]
-	var lv := float(ivar.get("life_variance", 0.0))
-	if lv >= 1.0:
-		ivar["life_variance"] = clampf(lv / 100.0, 0.0, 0.8)
-
-	# If the spawn volume exceeds Range, disable the range kill so particles aren't culled on spawn.
-	var vg: Dictionary = s["volume_generator"]
-	var dims := vg.get("emit_dimensions", Vector3.ZERO) as Vector3
-	var rng_dist := float(s.get("range", 0.0))
-	if rng_dist > 0.0 and dims.length() * 0.5 > rng_dist:
-		s["range"] = 0.0
-
-	for key in overrides:
-		var val: Variant = overrides[key]
-		if val is Dictionary and s.has(key) and s[key] is Dictionary:
-			var sub := (s[key] as Dictionary).duplicate(true)
-			for sub_key in (val as Dictionary):
-				sub[sub_key] = (val as Dictionary)[sub_key]
-			s[key] = sub
-		else:
-			s[key] = val
-	return s
-
-
-func _load_texture(tex_path: String) -> Texture2D:
-	if tex_path.is_empty() or not FileAccess.file_exists(tex_path):
-		return null
-	if _tex_cache.has(tex_path):
-		return _tex_cache[tex_path] as Texture2D
-	var img := Image.load_from_file(tex_path)
-	if img == null:
-		return null
-	var tex := ImageTexture.create_from_image(img)
-	_tex_cache[tex_path] = tex
-	return tex
 
 
 func _register_idle_animation(root: Node) -> void:

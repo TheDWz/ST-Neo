@@ -131,6 +131,15 @@ func test_world_view_interior_entry_exit_and_sim() -> void:
 	view.free()
 
 
+static func _stat_emitters(view: InteriorView, stem: String) -> Array[PsysEmitter]:
+	var out: Array[PsysEmitter] = []
+	for child in view.get_occupants_root().find_children("*", "PsysEmitter", true, false):
+		var em := child as PsysEmitter
+		if em != null and em.name == stem:
+			out.append(em)
+	return out
+
+
 func _place_building(view: Control, def_id: String, anchor: Vector3) -> int:
 	if not bool(view.call("begin_placement", def_id)):
 		return 0
@@ -239,12 +248,27 @@ func test_interior_occupants_class_break_gym_and_live_updates() -> void:
 				"teacher placed at TEACHER_TEACH point")
 		check_eq(teacher_entries[0]["person"], teacher, "occupant teacher matches hired Teacher")
 
+	# 2b. Each seated student shows the green academics stat icon above the head; staff and a
+	#     non-athletic room have no athletics icons. The stat rate is ~0.3/s, so step 4 s to see icons.
+	view.call("step", 4.0)
+	var academics := _stat_emitters(iview, "particle_academics")
+	check_eq(academics.size(), 10, "Math_Small in class has 10 academics stat emitters")
+	for em in academics:
+		check(em.get_parent() != null and em.get_parent().get_parent() == iview.get_occupants_root(),
+				"academics emitter hangs on a student in the room")
+		check(em.position.y > 1.0, "academics emitter sits above the student (y=%.2f)" % em.position.y)
+		check(em.get_particle_count() > 0, "academics emitter has live particles")
+	check(_stat_emitters(iview, "particle_athletics").is_empty(),
+			"Math_Small in class has no athletics stat emitters")
+
 	# 3. Dynamic update without reopening: student drops out -> 9 students; re-enrol -> 10 students.
 	var dropped := sim.students[sim.students.size() - 1]
 	dropped.happiness = 0.0
 	view.call("step", 0.5)
 	check_eq(sim.students.size(), 9, "unhappy student dropped out")
 	check_eq(iview.get_occupant_count(), 10, "open interior drops to 9 students + 1 teacher without reopening")
+	check_eq(_stat_emitters(iview, "particle_academics").size(), 9,
+			"academics icons drop with the student who left")
 	var re_student := Person.roll_student(sim.people.students()[0], sim.rng)
 	re_student.id = 9999
 	sim.students.append(re_student)
@@ -267,6 +291,8 @@ func test_interior_occupants_class_break_gym_and_live_updates() -> void:
 			break_students += 1
 	check_eq(break_students, 0, "Math_Small has no students at break")
 	check_eq(break_staff, 1, "teacher stays in Math_Small at break")
+	check(_stat_emitters(iview, "particle_academics").is_empty(),
+			"Math_Small shows no academics icons at break")
 	# Step several seconds so break staff wandering advances cleanly without errors.
 	for _i in 6:
 		view.call("step", 1.5)
@@ -342,6 +368,15 @@ func test_interior_occupants_class_break_gym_and_live_updates() -> void:
 		check_eq(gym_pts_seen.size(), expected_gym_students.size(),
 				"gym students occupy distinct FITNESS points")
 		check_eq(gym_coaches, 1, "Generic_Gym holds its coach")
+
+		view.call("step", 4.0)
+		var gym_athletics := _stat_emitters(iview, "particle_athletics")
+		check_eq(gym_athletics.size(), expected_gym_students.size(),
+				"Generic_Gym has one athletics icon per gym student")
+		for em in gym_athletics:
+			check(em.get_particle_count() > 0, "athletics emitter has live particles")
+		check(_stat_emitters(iview, "particle_academics").is_empty(),
+				"Generic_Gym has no academics icons")
 
 		# 7. Room switch without reopening: advance across day end so SchoolSim swaps students.
 		var before_ids: Array[int] = []

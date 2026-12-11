@@ -6,14 +6,17 @@ var emitting := true
 var rng := RandomNumberGenerator.new()
 
 var _initialized := false
-var _mmi: MultiMeshInstance3D = null
-var _multimesh: MultiMesh = null
+var _mmis: Array[MultiMeshInstance3D] = []
+var _multimeshes: Array[MultiMesh] = []
 
 var _max_particles := 500
 var _default_size := 0.2
 var _default_life := 1.0
 var _range := 4.0
 var _range_sq := 16.0
+var _sprite_cells: Array[Rect2] = []
+var _cell_count := 1
+var _side_drift := 0.0
 
 var _particles_per_second := 0.0
 var _emit_count := 1
@@ -70,6 +73,7 @@ var _life := PackedFloat32Array()
 var _size := PackedFloat32Array()
 var _rot := PackedFloat32Array()
 var _rot_vel := PackedFloat32Array()
+var _cell := PackedInt32Array()  # sprite-cell index per particle
 var _base_color := PackedColorArray()
 var _dest_color := PackedColorArray()
 
@@ -82,10 +86,22 @@ func set_seed(seed_value: int) -> void:
 ## Configures the emitter from parsed Psys settings and an optional particle texture.
 func setup(settings: Dictionary, texture: Texture2D) -> void:
 	_max_particles = maxi(1, int(settings.get("max_particles_high_detail", 500)))
-	_default_size = maxf(0.001, float(settings.get("default_particle_size", 0.2)))
+	var size_multiplier := maxf(0.0, float(settings.get("particle_size_multiplier", 1.0)))
+	_default_size = maxf(0.001, float(settings.get("default_particle_size", 0.2)) * size_multiplier)
 	_default_life = maxf(0.05, float(settings.get("default_lifespan", 1.0)))
 	_range = maxf(0.0, float(settings.get("range", 4.0)))
 	_range_sq = _range * _range
+	_side_drift = maxf(0.0, float(settings.get("side_drift", 0.0)))
+
+	# Atlas cells: each particle draws one UV rect picked at random. Empty means the whole texture.
+	# Retail .psys files declare no atlas grid, so callers that know the texture is an atlas pass cells.
+	_sprite_cells.clear()
+	var cells_var: Variant = settings.get("sprite_cells", [])
+	if cells_var is Array:
+		for cell_var: Variant in cells_var as Array:
+			if cell_var is Rect2:
+				_sprite_cells.append(cell_var as Rect2)
+	_cell_count = maxi(1, _sprite_cells.size())
 
 	var vg: Dictionary = settings.get("volume_generator", {})
 	_particles_per_second = maxf(0.0, float(vg.get("particles_per_second", 0.0)))
@@ -151,6 +167,7 @@ func setup(settings: Dictionary, texture: Texture2D) -> void:
 	_size.resize(_max_particles)
 	_rot.resize(_max_particles)
 	_rot_vel.resize(_max_particles)
+	_cell.resize(_max_particles)
 	_base_color.resize(_max_particles)
 	_dest_color.resize(_max_particles)
 
@@ -254,47 +271,69 @@ func get_particle_lifespans() -> PackedFloat32Array:
 	return _life.slice(0, _count)
 
 
-## Returns the underlying MultiMesh used to render particles.
+## Returns the first MultiMesh used to render particles (one per texture sprite cell).
 func get_multimesh() -> MultiMesh:
-	return _multimesh
+	return _multimeshes[0] if not _multimeshes.is_empty() else null
 
 
 func _build_renderer(additive: bool, texture: Texture2D) -> void:
-	if _mmi == null:
-		_mmi = MultiMeshInstance3D.new()
-		_mmi.name = "ParticlesMultiMesh"
-		add_child(_mmi)
+	for mmi_var: Variant in _mmis:
+		var old := mmi_var as MultiMeshInstance3D
+		if old != null and is_instance_valid(old):
+			remove_child(old)
+			old.free()
+	_mmis.clear()
+	_multimeshes.clear()
 
-	var mat := StandardMaterial3D.new()
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.billboard_keep_scale = true
-	mat.particles_anim_h_frames = 1
-	mat.particles_anim_v_frames = 1
-	mat.particles_anim_loop = false
-	mat.vertex_color_use_as_albedo = true
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	if additive:
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	if texture != null:
-		mat.albedo_texture = texture
+	var cells: Array[Rect2] = _sprite_cells.duplicate()
+	if cells.is_empty():
+		cells.append(Rect2(0.0, 0.0, 1.0, 1.0))
 
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE
-	quad.material = mat
+	for i in cells.size():
+		var cell := cells[i]
+		var cell_texture := texture
+		if texture != null and not _sprite_cells.is_empty():
+			var tex_size := Vector2(texture.get_size())
+			var atlas := AtlasTexture.new()
+			atlas.atlas = texture
+			atlas.region = Rect2(cell.position * tex_size, cell.size * tex_size)
+			cell_texture = atlas
 
-	var mm := MultiMesh.new()
-	mm.instance_count = 0
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.use_custom_data = true
-	mm.mesh = quad
-	mm.instance_count = _max_particles
-	mm.visible_instance_count = 0
+		var mat := StandardMaterial3D.new()
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.billboard_keep_scale = true
+		mat.particles_anim_h_frames = 1
+		mat.particles_anim_v_frames = 1
+		mat.particles_anim_loop = false
+		mat.vertex_color_use_as_albedo = true
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		if additive:
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		if cell_texture != null:
+			mat.albedo_texture = cell_texture
 
-	_multimesh = mm
-	_mmi.multimesh = mm
+		var quad := QuadMesh.new()
+		quad.size = Vector2.ONE
+		quad.material = mat
+
+		var mm := MultiMesh.new()
+		mm.instance_count = 0
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = quad
+		mm.instance_count = _max_particles
+		mm.visible_instance_count = 0
+
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "ParticlesMultiMesh" if cells.size() == 1 else "ParticlesMultiMesh%d" % i
+		mmi.multimesh = mm
+		add_child(mmi)
+
+		_mmis.append(mmi)
+		_multimeshes.append(mm)
 
 
 func _spawn_particle() -> void:
@@ -308,6 +347,10 @@ func _spawn_particle() -> void:
 
 	_pos[idx] = _to_godot(spawn_zup)
 	_vel[idx] = _to_godot(vel_zup)
+	if _side_drift > 0.0:
+		var drift_angle := rng.randf_range(0.0, TAU)
+		_vel[idx] += Vector3(cos(drift_angle), 0.0, sin(drift_angle)) * _side_drift
+	_cell[idx] = rng.randi_range(0, _cell_count - 1) if _cell_count > 1 else 0
 	_age[idx] = 0.0
 
 	var life_scale := 1.0 + rng.randf_range(-_life_variance, _life_variance)
@@ -338,6 +381,7 @@ func _remove_at(idx: int) -> void:
 		_size[idx] = _size[last]
 		_rot[idx] = _rot[last]
 		_rot_vel[idx] = _rot_vel[last]
+		_cell[idx] = _cell[last]
 		_base_color[idx] = _base_color[last]
 		_dest_color[idx] = _dest_color[last]
 	_count = last
@@ -355,15 +399,24 @@ func _compute_color(idx: int) -> Color:
 
 
 func _sync_multimesh() -> void:
-	if _multimesh == null:
+	if _multimeshes.is_empty():
 		return
-	_multimesh.visible_instance_count = _count
+	var cell_counts := PackedInt32Array()
+	cell_counts.resize(_multimeshes.size())
 	for i in _count:
+		var c := _cell[i]
+		if c < 0 or c >= _multimeshes.size():
+			continue
+		var idx := cell_counts[c]
 		var s := _size[i]
 		var xform := Transform3D(Basis.from_scale(Vector3(s, s, s)), _pos[i])
-		_multimesh.set_instance_transform(i, xform)
-		_multimesh.set_instance_color(i, _compute_color(i))
-		_multimesh.set_instance_custom_data(i, Color(_rot[i], 0.0, 0.0, 0.0))
+		var mm := _multimeshes[c]
+		mm.set_instance_transform(idx, xform)
+		mm.set_instance_color(idx, _compute_color(i))
+		mm.set_instance_custom_data(idx, Color(_rot[i], 0.0, 0.0, 0.0))
+		cell_counts[c] = idx + 1
+	for c in _multimeshes.size():
+		_multimeshes[c].visible_instance_count = cell_counts[c]
 
 
 func _sample_shape(offset: Vector3, dims: Vector3, variance: float, shape: String) -> Vector3:

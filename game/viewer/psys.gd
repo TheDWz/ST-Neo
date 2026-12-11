@@ -1,6 +1,12 @@
 class_name Psys
 extends RefCounted
-## Parser and curve helpers for imported .psys particle systems (KvText JSON).
+## Parser, curve helpers and emitter factory for imported .psys particle systems (KvText JSON).
+
+const _PREWARM_STEPS := 20
+const _PREWARM_DT := 0.05
+
+static var _settings_cache: Dictionary = {}  # json path -> parsed settings
+static var _texture_cache: Dictionary = {}  # texture path -> Texture2D
 
 
 ## Turns a KvText JSON array of [key, value] pairs into typed particle settings.
@@ -79,6 +85,93 @@ static func texture_path(import_dir: String, source_art: String) -> String:
 	return import_dir.path_join(rel)
 
 
+## Builds a PsysEmitter from an imported particle definition. `json_or_stem` is either a path to a
+## `particles/*.json` sidecar or a bare system stem (e.g. "particle_academics"), resolved under
+## `<import_dir>/particles/`. `overrides` replaces top-level values and merges one level into module
+## dictionaries, for call sites that retune a retail system. Seeding comes from `rng`; `prewarm`
+## advances the emitter before it is parented. The caller owns the returned emitter (not added to
+## the scene tree) and steps it. Returns null when the definition is missing or malformed.
+static func create_emitter(import_dir: String, json_or_stem: String, overrides: Dictionary,
+		prewarm: bool, rng: RandomNumberGenerator) -> PsysEmitter:
+	var json_path := json_or_stem if json_or_stem.ends_with(".json") \
+			else import_dir.path_join("particles").path_join(json_or_stem.to_lower() + ".json")
+	if json_path.is_empty() or not FileAccess.file_exists(json_path):
+		return null
+	var base := _load_settings(json_path)
+	if base.is_empty():
+		return null
+	var settings := _normalize_settings(base, overrides)
+	var texture := _load_texture(texture_path(import_dir, String(settings["source_art"])))
+	var em := PsysEmitter.new()
+	em.name = json_path.get_file().get_basename()
+	if rng != null:
+		em.set_seed(rng.randi())
+	em.set_process(false)
+	em.setup(settings, texture)
+	if prewarm:
+		for _i in _PREWARM_STEPS:
+			em.step(_PREWARM_DT)
+	return em
+
+
+## Drops cached particle settings and textures. Cached textures stay alive until this runs.
+static func clear_cache() -> void:
+	_settings_cache.clear()
+	_texture_cache.clear()
+
+
+static func _load_settings(json_path: String) -> Dictionary:
+	if _settings_cache.has(json_path):
+		return _settings_cache[json_path] as Dictionary
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(json_path))
+	if not parsed is Array:
+		return {}
+	var settings := parse(parsed as Array)
+	_settings_cache[json_path] = settings
+	return settings
+
+
+static func _normalize_settings(base: Dictionary, overrides: Dictionary) -> Dictionary:
+	var s := base.duplicate(true)
+	# Retail .psys files often write LifeVariance as a percentage (e.g. 10.0 for 10%) while
+	# PsysEmitter treats it as a fraction (1.0 +/- variance).
+	var ivar: Dictionary = s["initial_variance"]
+	var lv := float(ivar.get("life_variance", 0.0))
+	if lv >= 1.0:
+		ivar["life_variance"] = clampf(lv / 100.0, 0.0, 0.8)
+
+	# If the spawn volume exceeds Range, disable the range kill so particles aren't culled on spawn.
+	var vg: Dictionary = s["volume_generator"]
+	var dims := vg.get("emit_dimensions", Vector3.ZERO) as Vector3
+	var rng_dist := float(s.get("range", 0.0))
+	if rng_dist > 0.0 and dims.length() * 0.5 > rng_dist:
+		s["range"] = 0.0
+
+	for key in overrides:
+		var val: Variant = overrides[key]
+		if val is Dictionary and s.has(key) and s[key] is Dictionary:
+			var sub := (s[key] as Dictionary).duplicate(true)
+			for sub_key in (val as Dictionary):
+				sub[sub_key] = (val as Dictionary)[sub_key]
+			s[key] = sub
+		else:
+			s[key] = val
+	return s
+
+
+static func _load_texture(tex_path: String) -> Texture2D:
+	if tex_path.is_empty() or not FileAccess.file_exists(tex_path):
+		return null
+	if _texture_cache.has(tex_path):
+		return _texture_cache[tex_path] as Texture2D
+	var img := Image.load_from_file(tex_path)
+	if img == null:
+		return null
+	var tex := ImageTexture.create_from_image(img)
+	_texture_cache[tex_path] = tex
+	return tex
+
+
 static func _default_settings() -> Dictionary:
 	return {
 		"name": "",
@@ -96,6 +189,9 @@ static func _default_settings() -> Dictionary:
 		"default_lifespan": 1.0,
 		"range": 4.0,
 		"emit_scalar_reference": 4.0,
+		"particle_size_multiplier": 1.0,
+		"side_drift": 0.0,
+		"sprite_cells": [],  # UV Rect2s of texture-atlas cells a particle picks from; empty = whole texture
 		"volume_generator": {
 			"particles_per_second": 0.0,
 			"emit_count": 1,

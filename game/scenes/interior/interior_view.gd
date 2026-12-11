@@ -22,6 +22,17 @@ const _FALLBACK_YAW_DEG := 45.0
 const _FALLBACK_PITCH_DEG := 35.0
 const _FALLBACK_MARGIN := 1.12
 const _OUTDOOR_CAMERA_GROUPS: PackedStringArray = ["entertainment", "athletic"]
+const _STAT_ACADEMICS_STEM := "particle_academics"
+const _STAT_ATHLETICS_STEM := "particle_athletics"
+const _STAT_HEAD_CLEARANCE := 0.2
+const _DEFAULT_OCCUPANT_HEIGHT := 1.7
+const _STAT_PARTICLES_PER_SECOND := 0.3  # Matched by eye to the original: one icon per student every few seconds.
+const _STAT_SIZE_MULTIPLIER := 2.0  # The original's icon is about the width of a student's face.
+const _STAT_SIDE_DRIFT := 0.25  # m/s random horizontal push, so icons do not rise in a straight column.
+const _STAT_SPRITE_CELLS := [  # The two halves of Particle_Learn/Athletics.tga (object, plus).
+	Rect2(0.0, 0.0, 0.5, 0.5),
+	Rect2(0.5, 0.5, 0.5, 0.5),
+]
 
 var _margin: MarginContainer = null
 var _top_bar: HBoxContainer = null
@@ -49,6 +60,9 @@ var _cameras: Array[Dictionary] = []
 var _action_points: Array[Dictionary] = []
 var _named_points: Dictionary = {}
 var _occupants := InteriorOccupants.new()
+var _import_dir := ""
+var _stat_rng := RandomNumberGenerator.new()
+var _stat_emitters: Dictionary = {}  # occupant Node3D -> PsysEmitter
 var _camera_index := 0
 var _base_fov := _DEFAULT_VFOV_DEG
 var _zoom_mult := 1.0
@@ -232,6 +246,7 @@ func open_glb(glb_path: String, title: String = "", outdoor: bool = false) -> bo
 func clear() -> void:
 	_occupants.clear()
 	clear_occupants()
+	_import_dir = ""
 	if _room_scene != null:
 		if is_instance_valid(_room_scene):
 			if _room_scene.get_parent() != null:
@@ -253,8 +268,9 @@ func clear() -> void:
 			_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
-## Removes and frees all occupant nodes placed under the occupants root.
+## Removes and frees all occupant nodes placed under the occupants root, plus their stat icons.
 func clear_occupants() -> void:
+	_clear_stat_emitters()
 	_occupants.clear_occupants()
 	if _occupants_root == null or not is_instance_valid(_occupants_root):
 		return
@@ -272,6 +288,8 @@ func bind_sim(import_dir: String, sim: SchoolSim, building_id: int,
 	if sim == null or building_id <= 0:
 		_occupants.clear()
 		return
+	_import_dir = import_dir
+	_stat_rng.seed = seed_value
 	_occupants.setup(import_dir, sim, building_id, _current_def, _occupants_root,
 			_action_points, _named_points, crowd, seed_value)
 	_occupants.sync(0.0)
@@ -279,13 +297,22 @@ func bind_sim(import_dir: String, sim: SchoolSim, building_id: int,
 
 ## Disconnects from SchoolSim and removes live occupants.
 func unbind_sim() -> void:
+	_import_dir = ""
 	_occupants.clear()
 	clear_occupants()
 
 
-## Syncs live occupants with SchoolSim and advances animations/wandering by `game_dt` game seconds.
+## Syncs live occupants with SchoolSim, advances animations/wandering by `game_dt` game seconds,
+## and keeps the students' stat icons in step with the room.
 func sync_occupants(game_dt: float = 0.0) -> void:
 	_occupants.sync(game_dt)
+	_sync_stat_emitters()
+	if game_dt <= 0.0:
+		return
+	for em_var: Variant in _stat_emitters.values():
+		var em := em_var as PsysEmitter
+		if em != null and is_instance_valid(em):
+			em.step(game_dt)
 
 
 ## Returns metadata for every live occupant managed from SchoolSim.
@@ -447,6 +474,79 @@ func is_room_in_frustum() -> bool:
 	if _room_scene == null or _room_aabb.size.length_squared() <= 1e-6:
 		return false
 	return _aabb_intersects_camera_frustum(_room_aabb, _camera, _viewport_aspect())
+
+
+func _sync_stat_emitters() -> void:
+	if not _occupants.is_bound() or _import_dir.is_empty():
+		_clear_stat_emitters()
+		return
+	var desired: Dictionary = {}  # occupant Node3D -> particle stem
+	for entry in _occupants.get_entries():
+		if bool(entry["is_staff"]):
+			continue
+		var stem := _stat_stem_for(int(entry["kind"]))
+		var node := entry["node"] as Node3D
+		if not stem.is_empty() and node != null and is_instance_valid(node):
+			desired[node] = stem
+	for node_var: Variant in _stat_emitters.keys():
+		if not is_instance_valid(node_var) or not desired.has(node_var):
+			_remove_stat_emitter(node_var)
+	for node_var: Variant in desired.keys():
+		var stem := String(desired[node_var])
+		var em_var: Variant = _stat_emitters.get(node_var)
+		if is_instance_valid(em_var) and (em_var as PsysEmitter).name == stem:
+			continue
+		_remove_stat_emitter(node_var)
+		_add_stat_emitter(node_var as Node3D, stem)
+
+
+func _add_stat_emitter(node: Node3D, stem: String) -> void:
+	var overrides := {
+		"volume_generator": {"particles_per_second": _STAT_PARTICLES_PER_SECOND},
+		"particle_size_multiplier": _STAT_SIZE_MULTIPLIER,
+		"side_drift": _STAT_SIDE_DRIFT,
+		"sprite_cells": _STAT_SPRITE_CELLS,
+	}
+	var em := Psys.create_emitter(_import_dir, stem, overrides, false, _stat_rng)
+	if em == null:
+		return
+	em.position = Vector3(0.0, _occupant_height(node) + _STAT_HEAD_CLEARANCE, 0.0)
+	node.add_child(em)
+	_stat_emitters[node] = em
+
+
+func _remove_stat_emitter(key: Variant) -> void:
+	var em_var: Variant = _stat_emitters.get(key)
+	_stat_emitters.erase(key)
+	if not is_instance_valid(em_var):
+		return
+	var em := em_var as PsysEmitter
+	if em.get_parent() != null:
+		em.get_parent().remove_child(em)
+	em.free()
+
+
+func _clear_stat_emitters() -> void:
+	for key: Variant in _stat_emitters.keys():
+		_remove_stat_emitter(key)
+
+
+## Stat icon shown above a student's head at an action point of `kind`, or "" for other points.
+static func _stat_stem_for(kind: int) -> String:
+	match kind:
+		ActionPointDef.Kind.LEARN:
+			return _STAT_ACADEMICS_STEM
+		SchoolSim.FITNESS_POINT:
+			return _STAT_ATHLETICS_STEM
+	return ""
+
+
+## Height of `node`'s visible geometry above its own origin, in room space.
+static func _occupant_height(node: Node3D) -> float:
+	var res := _collect_mesh_aabb(node, Transform3D.IDENTITY, true)
+	if not bool(res["has_aabb"]):
+		return _DEFAULT_OCCUPANT_HEIGHT
+	return maxf(0.2, (res["aabb"] as AABB).end.y - node.position.y)
 
 
 func _bind() -> void:
