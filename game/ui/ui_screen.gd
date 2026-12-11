@@ -111,6 +111,12 @@ func _add_text(t: Dictionary, fonts: Callable) -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_color_override("font_color", Color.from_string(String(t.get("color", "#ffffff")), Color.WHITE))
 	label.add_theme_font_size_override("font_size", int(t.get("size", 16)))
+	if t.get("bold", false):
+		# The bitmap font has no bold face; a 1 px copy beside each glyph thickens it.
+		label.add_theme_color_override("font_shadow_color", label.get_theme_color("font_color"))
+		label.add_theme_constant_override("shadow_offset_x", 1)
+		label.add_theme_constant_override("shadow_offset_y", 0)
+		label.add_theme_constant_override("shadow_outline_size", 0)
 	var field := String(t["name"])
 	if fonts.is_valid():
 		var font: Font = fonts.call(String(t.get("font", "")))

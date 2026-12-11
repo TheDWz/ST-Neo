@@ -183,6 +183,17 @@ func test_text_fields_show_set_values() -> void:
 	s.free()
 
 
+func test_bold_text_is_a_one_pixel_x_copy() -> void:
+	var s := UiScreen.new()
+	s.build({"screen": "x/y", "widgets": [], "texts": [
+		{"name": "b", "rect": [0, 0, 50, 10], "bold": true}, {"name": "r", "rect": [0, 0, 50, 10]}]}, _textures)
+	var b := s.text_label("b")
+	check_eq(Vector2(b.get_theme_constant("shadow_offset_x"), b.get_theme_constant("shadow_offset_y")), Vector2(1, 0), "bold copy is 1 px in x only")
+	check_eq(b.get_theme_constant("shadow_outline_size"), 0, "bold copy has no outline")
+	check(not s.text_label("r").has_theme_constant_override("shadow_offset_x"), "regular text has no copy")
+	s.free()
+
+
 # Variants with frame durations (the HUD's star tray) hold their frame; only animations cycle.
 func test_variants_hold_their_frame() -> void:
 	var entry := {"name": "Tray", "kind": "variants", "rect": [0, 0, 4, 4], "frames": [

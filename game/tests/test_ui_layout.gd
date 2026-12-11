@@ -610,5 +610,7 @@ func test_all_screens_match_screenshots_and_coverage() -> void:
 	_check_rect_near(hud_money.get("rect", []), [331, 7, 136, 24], "HUD money text rect")
 	check_eq(hud_money.get("align", ""), "center", "HUD money text align")
 	check_eq(_text_by_name(layouts["ingameui/hud"], "day").get("align", ""), "left", "HUD day text align")
-	check_eq(_text_by_name(layouts["ingameui/hiremenu"], "candidate_stats").get("size", 0), 14, "HireDialog stats 14 px")
+	check_eq(_text_by_name(layouts["ingameui/hiremenu"], "candidate_stats").get("size", 0), 12, "HireDialog stats 12 px")
+	check(_text_by_name(layouts["ingameui/hiremenu"], "candidate_stats").get("bold", false), "HireDialog stats are bold")
+	check(not _text_by_name(layouts["ingameui/hud"], "money").has("bold"), "HUD money is not bold")
 	check_eq(_text_by_name(layouts["shell/creditsscreen"], "credits_scroll").get("align", ""), "center", "Credits scroll centered")
