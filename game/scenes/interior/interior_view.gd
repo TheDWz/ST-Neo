@@ -414,6 +414,15 @@ func set_compact_mode(enabled: bool) -> void:
 	_margin.add_theme_constant_override("margin_bottom", pad)
 
 
+## Shows or hides the Back/camera/zoom bar and its margins (the imported full-screen frame replaces them).
+func set_top_bar_visible(visible_bar: bool) -> void:
+	_bind()
+	_top_bar.visible = visible_bar
+	var pad := 8 if visible_bar else 0
+	for side in ["left", "top", "right", "bottom"]:
+		_margin.add_theme_constant_override("margin_" + side, pad)
+
+
 ## Returns true when rendered in compact info-panel preview mode.
 func is_compact_mode() -> bool:
 	return _compact

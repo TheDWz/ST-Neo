@@ -385,6 +385,14 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
       `ingameui/emoticons/emoticons.bin` (`happy`, `learning`, `training`, `behaving` — 3D-to-2D billboards
       drawn above people in world space), and `shell/challenge/challenge.bin:Check` (placed beside completed
       challenge rows at run time). Unused cut/alt-res widgets in retail `.bin` files are tagged `"unused"`.
+    - **Emoticons:** the four `emoticons.bin` icons are stat icons (Athletics, Happyness, Learning, Obedience),
+      not mood icons. What triggers them is not known yet, so ST-Neo does not draw them. The thought bubbles
+      over people (sad, food, restroom, illnesses) use the `Data/Textures/Emoticon/emoticon_*.tex` images;
+      ST-Neo shows sad (happiness below 25), food and restroom (a pending eat or wee errand).
+    - **Save and Objectives:** the in-game Options button drops down Save Game and Exit Game
+      (`optionsmenu.bin`); the Instant Action objectives panel holds one fixed sentence in
+      `random_dialog_pupup_text`. The full-screen viewport (`viewport.bin`) is a frame drawn over the interior
+      with a camera button (cycles the room's cameras) and a shrink button.
     - **Dynamic text fields (`UiLayout.TEXT_FIELDS` → `layout.json` `"texts"`):** all runtime dynamic UI text
       across all 208 reference screenshots (HUD cash/ticker/day/students/report card/pause subtitle/tooltips,
       build cards, hire stats, stats panels, list rows, finances/graphs, newspaper, events, objectives, history,

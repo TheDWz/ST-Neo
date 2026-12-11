@@ -27,6 +27,10 @@ const _EVENT_DESCRIPTION_SCREEN := "ingameui/eventdescription"
 ## Vertical step of the HUD report card's five rows, from the card art's boxes.
 const _HUD_REPORT_CARD_ROW_PITCH := 18
 const _HUD_REPORT_CARD_ROWS := 5
+const _OptionsMenu := preload("res://scenes/world/options_menu.gd")
+const _SaveDialog := preload("res://scenes/world/save_dialog.gd")
+const _ObjectivesDialog := preload("res://scenes/world/objectives_dialog.gd")
+const _FullscreenViewport := preload("res://scenes/world/fullscreen_viewport.gd")
 const _HUD_SPEEDS: Array[int] = [1, 2, 4]
 const _HUD_POPUP_KEYS := {
 	"StucturesButton": "Buildings", "ObjectsButton": "Objects", "LandscapeButton": "Landscape",
@@ -95,6 +99,10 @@ var _hire_screen: UiScreen
 var _banner_history_screen: UiScreen
 var _are_you_sure_screen: UiScreen
 var _bankruptcy_screen: UiScreen
+var _options_screen: UiScreen
+var _save_screen: UiScreen
+var _objectives_screen: UiScreen
+var _fullscreen_screen: UiScreen
 var _build_menu: _BuildMenu
 var _hire_menu: _HireMenu
 var _objects_screen: UiScreen
@@ -111,6 +119,10 @@ var _follow_camera: Camera3D
 var _banner_history_dialog: _BannerHistoryDialog
 var _are_you_sure_dialog: _AreYouSureDialog
 var _bankruptcy_dialog: _BankruptcyDialog
+var _options_menu: _OptionsMenu
+var _save_dialog: _SaveDialog
+var _objectives_dialog: _ObjectivesDialog
+var _fullscreen_viewport: _FullscreenViewport
 var _ticker_history := PackedStringArray()
 var _hud_hover: UiWidget = null
 var _hud_hover_seconds := 0.0
@@ -255,6 +267,15 @@ func handle_key_input(event: InputEvent) -> bool:
 		if _are_you_sure_dialog != null and _are_you_sure_dialog.is_open():
 			_are_you_sure_dialog.close()
 			return true
+		if _save_dialog != null and _save_dialog.is_open():
+			_save_dialog.set_open(false)
+			_sync_hud_menu_buttons()
+			return true
+		if (_options_menu != null and _options_menu.is_open()) \
+				or (_objectives_dialog != null and _objectives_dialog.is_open()):
+			_close_hud_dialogs()
+			_sync_hud_menu_buttons()
+			return true
 		if _banner_history_dialog != null and _banner_history_dialog.is_open():
 			_banner_history_dialog.set_open(false)
 			_sync_hud_menu_buttons()
@@ -293,6 +314,12 @@ func handle_key_input(event: InputEvent) -> bool:
 			and (_are_you_sure_dialog == null or not _are_you_sure_dialog.is_open()):
 		_banner_history_dialog.set_open(not _banner_history_dialog.is_open())
 		_sync_hud_menu_buttons()
+		return true
+	if ke.pressed and not ke.echo and (ke.keycode == KEY_O or ke.physical_keycode == KEY_O) \
+			and _hud != null and _hud.visible and _objectives_dialog != null \
+			and (_are_you_sure_dialog == null or not _are_you_sure_dialog.is_open()) \
+			and (_save_dialog == null or not _save_dialog.is_open()):
+		_toggle_objectives()
 		return true
 	if is_interior_open():
 		if ke.pressed and not ke.echo:
@@ -542,6 +569,9 @@ func open_interior(building_id: int) -> bool:
 	_build_panel.visible = false
 	_viewport_container.visible = false
 	_interior_view.visible = true
+	if _fullscreen_viewport != null:
+		_interior_view.set_top_bar_visible(false)
+		_fullscreen_viewport.set_open(true)
 	_sync_hud_visibility()
 	if _camera != null:
 		_camera.pan_input_active = false
@@ -556,6 +586,9 @@ func close_interior() -> void:
 	_interior_building_id = 0
 	_interior_view.clear()
 	_interior_view.visible = false
+	if _fullscreen_viewport != null:
+		_interior_view.set_top_bar_visible(true)
+		_fullscreen_viewport.set_open(false)
 	_viewport_container.visible = true
 	_build_panel.visible = _build_screen == null
 	_sync_hud_visibility()
@@ -1074,7 +1107,8 @@ func _load_imported_hud() -> void:
 	_follow_viewport = null
 	_follow_camera = null
 	for screen: UiScreen in [_build_screen, _hire_screen, _objects_screen, _paths_screen, _banner_history_screen,
-			_are_you_sure_screen, _bankruptcy_screen]:
+			_are_you_sure_screen, _bankruptcy_screen, _options_screen, _save_screen, _objectives_screen,
+			_fullscreen_screen]:
 		if screen != null:
 			screen.free()
 	_build_screen = null
@@ -1084,6 +1118,14 @@ func _load_imported_hud() -> void:
 	_banner_history_screen = null
 	_are_you_sure_screen = null
 	_bankruptcy_screen = null
+	_options_screen = null
+	_save_screen = null
+	_objectives_screen = null
+	_fullscreen_screen = null
+	_options_menu = null
+	_save_dialog = null
+	_objectives_dialog = null
+	_fullscreen_viewport = null
 	_build_menu = null
 	_hire_menu = null
 	_objects_menu = null
@@ -1190,21 +1232,22 @@ func _sync_hud_visibility() -> void:
 				_banner_history_dialog.set_open(false)
 			if _are_you_sure_dialog != null:
 				_are_you_sure_dialog.close()
+			_close_hud_dialogs()
 			_hud_hover = null
 			_hud.set_text("tooltip", "")
 	_sync_hud_menu_buttons()
 	# The original HUD brings its own bars; the debug level picker's strip is placeholder-only.
-	_top_bar.visible = not show_hud
+	_top_bar.visible = not show_hud and not (is_interior_open() and _fullscreen_viewport != null)
 	for control: Control in [_zoom_in_button, _zoom_out_button, _rotate_left_button, _rotate_right_button, _status_label]:
 		control.visible = not show_hud
 
 
-func _load_world_screen(key: String) -> UiScreen:
+func _load_world_screen(key: String, parent: Control = null) -> UiScreen:
 	if not FileAccess.file_exists(_resolved_import_dir.path_join("ui").path_join(key).path_join("layout.json")):
 		return null
 	var screen := UiScreen.load_screen(_resolved_import_dir, key)
 	if screen != null:
-		_viewport_container.add_child(screen)
+		(parent if parent != null else _viewport_container).add_child(screen)
 		screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return screen
 
@@ -1255,6 +1298,41 @@ func _load_imported_menus() -> void:
 		_bankruptcy_dialog.setup(_bankruptcy_screen, _resolved_import_dir)
 		_bankruptcy_dialog.continued.connect(_on_bankruptcy_continued)
 		_bankruptcy_dialog.quit_requested.connect(_on_bankruptcy_quit)
+	_options_screen = _load_world_screen("ingameui/optionsmenu")
+	if _options_screen != null:
+		_options_menu = _OptionsMenu.new()
+		_options_screen.add_child(_options_menu)
+		_options_menu.setup(_options_screen, _hud_text)
+		_options_menu.save_requested.connect(_on_save_requested)
+		_options_menu.exit_requested.connect(_on_exit_requested)
+	_save_screen = _load_world_screen("ingameui/savedialog")
+	if _save_screen != null:
+		_save_dialog = _SaveDialog.new()
+		_save_screen.add_child(_save_dialog)
+		_save_dialog.setup(_save_screen, StringTable.load_from(_resolved_import_dir, ["ui/shell_text.json"]))
+		_save_dialog.closed.connect(_sync_hud_menu_buttons)
+	_objectives_screen = _load_world_screen("ingameui/objectives")
+	if _objectives_screen != null:
+		_objectives_dialog = _ObjectivesDialog.new()
+		_objectives_screen.add_child(_objectives_dialog)
+		_objectives_dialog.setup(_objectives_screen, _hud_text)
+		_objectives_dialog.closed.connect(_sync_hud_menu_buttons)
+	_fullscreen_screen = _load_world_screen("ingameui/fullscreenviewport", _interior_view)
+	if _fullscreen_screen != null:
+		_fullscreen_viewport = _FullscreenViewport.new()
+		_fullscreen_screen.add_child(_fullscreen_viewport)
+		_fullscreen_viewport.setup(_fullscreen_screen, _interior_view)
+		_fullscreen_viewport.shrink_requested.connect(close_interior)
+
+
+## Closes the Options dropdown, Save Game and Objectives dialogs.
+func _close_hud_dialogs() -> void:
+	if _options_menu != null:
+		_options_menu.set_open(false)
+	if _save_dialog != null:
+		_save_dialog.set_open(false)
+	if _objectives_dialog != null:
+		_objectives_dialog.set_open(false)
 
 
 func _close_imported_menus() -> void:
@@ -1267,6 +1345,8 @@ func _close_imported_menus() -> void:
 		_stats_lists.close()
 	if _graphs_menu != null:
 		_graphs_menu.set_open(false)
+	if _options_menu != null:
+		_options_menu.set_open(false)
 	_sync_hud_menu_buttons()
 
 
@@ -1290,6 +1370,11 @@ func _sync_hud_menu_buttons() -> void:
 	var history_btn := _hud.widget("HistoryButton")
 	history_btn.selected = history_open
 	history_btn.popup_text = _hud_text.lookup("Hide Banner History" if history_open else "View Banner History")
+	var objectives_open := _objectives_dialog != null and _objectives_dialog.is_open()
+	var objectives_btn := _hud.widget("ObjectivesButton")
+	objectives_btn.selected = objectives_open
+	objectives_btn.popup_text = _hud_text.lookup("Hide Objectives" if objectives_open else "View Objectives")
+	_hud.widget("SaveButton").selected = _options_menu != null and _options_menu.is_open()
 
 
 func _on_menu_build_requested(def_id: String) -> void:
@@ -1391,6 +1476,14 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 			if _banner_history_dialog != null:
 				_banner_history_dialog.set_open(not _banner_history_dialog.is_open())
 				_sync_hud_menu_buttons()
+		"ObjectivesButton":
+			_toggle_objectives()
+		"SaveButton":
+			if _options_menu != null:
+				var open := not _options_menu.is_open()
+				_close_imported_menus()
+				_options_menu.set_open(open)
+				_sync_hud_menu_buttons()
 		"trash":
 			cancel_placement()
 		"zoom_in_z0", "zoom_in_z1", "zoom_in_z2":
@@ -1411,6 +1504,26 @@ func _show_build_panel_group(widget_name: String) -> void:
 		var group: String = {"ObjectsButton": "decorative/statues", "LandscapeButton": "decorative/trees",
 				"PathsButton": BuildPanel.GROUNDS_GROUP}[widget_name]
 		_build_panel.select_group(group)
+
+
+func _toggle_objectives() -> void:
+	if _objectives_dialog != null:
+		_objectives_dialog.set_open(not _objectives_dialog.is_open())
+		_sync_hud_menu_buttons()
+
+
+func _on_save_requested() -> void:
+	_save_dialog.set_open(true)
+	_set_ticker("Saving games is not available yet.")
+	_sync_hud_menu_buttons()
+
+
+func _on_exit_requested() -> void:
+	_sync_hud_menu_buttons()
+	if _are_you_sure_dialog != null:
+		_are_you_sure_dialog.ask(_on_bankruptcy_quit)
+	else:
+		_on_bankruptcy_quit()
 
 
 func _update_hud_tooltip(delta: float) -> void:
@@ -1553,6 +1666,7 @@ func _clear_session() -> void:
 		_banner_history_dialog.set_open(false)
 	if _are_you_sure_dialog != null:
 		_are_you_sure_dialog.close()
+	_close_hud_dialogs()
 	if _bankruptcy_dialog != null:
 		_bankruptcy_dialog.set_open(false)
 	clear_building_selection()

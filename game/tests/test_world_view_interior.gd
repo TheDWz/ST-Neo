@@ -7,10 +7,10 @@ const _WORLD_VIEW_SCENE_PATH := "res://scenes/world/world_view.tscn"
 
 
 class FallbackWorld extends "res://scenes/world/world_view.gd":
-	func _load_world_screen(key: String) -> UiScreen:
+	func _load_world_screen(key: String, parent: Control = null) -> UiScreen:
 		if key == "ingameui/buildingstats":
 			return null
-		return super(key)
+		return super(key, parent)
 
 
 func test_world_view_interior_entry_exit_and_sim() -> void:

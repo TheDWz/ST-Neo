@@ -33,7 +33,8 @@ const ANCHOR_BANDS := {
 }
 const ANCHORED_SCREENS := [
 	"ingameui/hud", "ingameui/buildmenu", "ingameui/hiremenu", "ingameui/objectsmenu",
-	"ingameui/pathsmenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu", "ingameui/buildinglistmenu",
+	"ingameui/pathsmenu", "ingameui/optionsmenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu",
+	"ingameui/buildinglistmenu",
 ] + _STATS_LIST_SCREENS + _BOTTOM_RIGHT_SCREENS + _GRAPHS_SCREENS
 const _HUD_ZOOM_IMAGES := {
 	"zoom_in_z1": [9, 10], "zoom_in_z2": [7, 8],
