@@ -160,3 +160,8 @@ ticker messages ("TORNADO!!!").
     entertainment or bathrooms, needs a landscaper, needs maintenance; "A new newspaper has been
     released" every 3 days; "Science Fair Available", "School Dance Available".
   - Salaries are charged daily (−$3.9k a day with five staff and no students).
+- **Bankruptcy, end to end** (for M7): with money below 0 at a day end, a "Bankruptcy Notice" dialog
+  pauses the game: "BANKRUPT! 3 days left…" with QUIT and CONTINUE. It returns at each day end
+  (2 days, 1 day left) while money stays negative; on the fourth it reads "BANKRUPT! Sorry, you
+  failed. Sorry, you lost the game. Press Quit to return to the main menu and play again", with QUIT
+  only. Recovering above 0 within the 3 days was not tried.
