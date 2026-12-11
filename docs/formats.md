@@ -329,9 +329,98 @@ periodic part. Treat `P` as a sine of that period, amplitude and phase multiplyi
 
 | Ext | Count | Notes |
 |---|---|---|
-| `.sts` | 27 | Saved simulation state (challenges in `Data/CHALLENGES/GAMES`): scenario path, then `[BEGIN_SIM_SAVE]` |
+| `.sts` | 27 | Saved simulation state (challenges in `Data/CHALLENGES/GAMES`): scenario path, then `[BEGIN_SIM_SAVE]` — partly decoded below |
 | `.nvo` | 7 | Shader fragments for the NVIDIA `nvlinker.dll` (skinning) |
 | `.cdf` | 2 | Fonts (`ComixHeavy`) |
+
+### Save files (`.sts`)
+
+Verified structurally across all 27 retail challenge saves (`Data/CHALLENGES/GAMES/*.sts`) and 160+ autosaves from the original executable (`events/saves/`, `havoc3/`, `arcade/`, `tornado/`, `saves*`). Little-endian throughout.
+
+**Framing and strings.** Every string — including section tags — is length-prefixed: `u32 len` (counting the trailing NUL) followed by `len` bytes (`latin1`, NUL-terminated).
+
+**Top-level layout:**
+1. Header: `u32` (1), `u8` (0), `lstr` scenario path (e.g. `data/Scenario/FarmLand.ini`).
+2. `lstr "[BEGIN_SIM_SAVE]"`, followed by 88 bytes (version/metadata, not fully decoded).
+3. `lstr "[SIM_VARS]"`, followed by 37 bytes: `+0x00` u32, `+0x04` f32, `+0x08` i32 `money`, `+0x0C` f32 `sim_time` (seconds, 100 s/day), `+0x10` f32, `+0x14` f32, `+0x18` u32 `day`, `+0x1C` u32, `+0x20` u32, `+0x24` u8.
+4. `lstr "[STRUCTURE_LIST]"`, `u32 count`, then `count` × `[STRUCTURE_ENTRY]`.
+5. `lstr "[STAFF_LIST]"`, `u32 count`, then `count` × (`[STAFF_ENTRY]` + `[PATH]`).
+6. `lstr "[STUDENT_LIST]"`, `u32 count`, then `count` × (`u32 archetype_tag` + `[STUDENT_ENTRY]` + `[PATH]` + 17-byte tail).
+7. `lstr "[DECORATIONS_LIST]"`, `u32 count`, then `count` × `[DECORATION_ENTRY]`.
+8. `lstr "[PATH_DATA]"` (grid / pathfinding / campus state), ending with `lstr "[END_SIM_SAVE]"`.
+
+#### `[STUDENT_ENTRY]`
+
+Preceded in `[STUDENT_LIST]` by a `u32` student-type tag (`1, 2, 4, 5, 6, 7, 8, 9`, pairing 1-to-1 with `post+0x16` below). After `lstr "[STUDENT_ENTRY]"`:
+
+**Pre-name block** (offsets from the byte after `"[STUDENT_ENTRY]\0"`):
+
+| Offset | Type | Meaning & evidence |
+|---|---|---|
+| `0x00` | `u32` | Always `1` (2234/2234 v11 records). |
+| `0x04` | `u32` | Always `2` (entity class id: student). |
+| `0x08` | `f32` | Student age / time since spawn in seconds (`+100.0` per day across consecutive saves; e.g. `id=156` goes `8.0 → 92.9 → 192.9 → … → 1593.1` Days 15–31). |
+| `0x0C` | `12 × f32` | 3×4 row-vector world transform matrix (same convention as `.mesh`); translation `(x, y, z)` at `0x30..0x3B` is the student's world position (Z-up, metres). |
+| `0x3C` | `u32` | Unique `obj_id` (shared namespace with structures, action points, and staff; persists across days). |
+| `0x40` | `u32` | Always `1`. |
+| `0x44` | `u32` | Record format version: `11` in all retail gameplay autosaves; `10` in 15 challenge saves (omits the 5-byte v11 block at `post+0x37`); `7` in `h003.sts` and `m006.sts` (single animation string and 8 fewer bytes in the post-animation block). |
+| `0x48..0x5B` | `5 × u32` | Constants `1, 1, 0, 1, 1` across all 2234 v11 records. |
+| `0x5C` | `lstr`, `i32`, `lstr` | `"OLDFOOD"`, `-1`, `"OLDFOOD"` in every inspected save (legacy placeholder). |
+| next | `lstr` | Student full name (e.g. `"Chris Johnson"`). |
+
+**Post-name block** (offsets from the byte immediately after the name's NUL):
+
+| Offset | Type | Meaning & evidence |
+|---|---|---|
+| `0x00..0x0F` | `4 × u32` | Constants `1, 2, 1, 1` (all 2234 v11 records). |
+| `0x10..0x15` | `6 × u8` | Static traits: `IQ`, `Athletic`, `Friendly`, `Cute`, `Rowdy`, `Clutz` (1–10). Confirmed against `Data/People/studenttraits.ini` ranges per archetype: `MaleNerd` (`pre=4`) has `[4]` in 1–3 (`Rowdy`) and `[5]` in 1–5 (`Clutz`); `Rocker` (`pre=7`) has `[4]` in 5–10; `Bully` (`pre=9`) has `[4]` in 7–10; `Jock`/`Cheerleader` (`pre=5,6`) have `[5]` in 1–2 (`Clutz`). |
+| `0x16` | `u8` | Student archetype id (`1, 2, 3, 5, 6, 7, 8, 9`), paired 1-to-1 with the `pre_u32` before `[STUDENT_ENTRY]` across all autosaves and all 27 challenge saves: `(1,1)` MaleNormal, `(2,2)` FemaleNormal, `(4,5)` MaleNerd, `(5,3)` female athletic (Jock/Cheerleader trait range), `(6,6)` Cheerleader, `(7,7)` Rocker, `(8,8)` Snob, `(9,9)` Bully. |
+| `0x17..0x19` | `3 × u8` | Always `0, 0, 0`. |
+| `0x1A..0x29` | `4 × f32` | Dynamic stats `0..100`: `obedience`, `academics`, `athletics`, `happiness`. |
+| `0x2A` | `u8` | Always `0`. |
+| `0x2B` | `f32` | **Hunger** (`NeedToEat`, `0.0` = just ate, `1.0` = hungry). Rises at `+0.005/s` (`+0.50/day`, matching `BaseNeedToEatTickFactor` in `Data/simulation.ini`). Confirmed: stays `1.0` in `saves3/` (which has `Port_o_potty` + `SodaMachineA`, no cafeteria), and drops near `0.0` immediately on visiting `Classic` cafeteria in `events/saves/` (e.g. `id=185` `0.14 → 0.64 → 1.00` Days 28–30; `id=156` `1.00 → 0.11 → 0.61 → 1.00` Days 28–31). |
+| `0x2F` | `f32` | **Bladder** (`NeedToWee`, `0.0` = relieved, `1.0` = desperate). Rises at `+0.005/s` (`+0.50/day`, matching `BaseNeedToWeeTickFactor`). Confirmed: in `saves3/` (has `Port_o_potty`, no cafeteria), drops to `0.139..0.395` while `hunger` stays `1.0` (e.g. `id=144` `0.139 → 0.639` Days 14–15, `8.6 m` from `Port_o_potty`; `id=112` `0.306 → 0.806` Days 8–9). |
+| `0x33` | `u32` | **Illness / injury state**: `0` = healthy, `1` = injured, `2` = flu, `3` = lice, `4` = food poisoning. Confirmed: `1` jumps from `0 → 3` students across the earthquake (`havoc3/eq_before.sts → eq_after.sts`) and appears in `GenericGym` (Days 20–21); `2` appears with `anim1="Sit_Flu"` (`id=307`, Day 20 in `NursesOfficeSmall`) and persists 4 days without a nurse (`id=401`, Days 56–59); `3` spreads contagiously (`arcade/` Days 2–15: `1 → 2 → 3 → 4` students; `events/saves/` Day 15→16: `1 → 2`) and is cured at `NursesOfficeSmall` (Day 20→21); `4` appears exclusively on Days 30 (14 students) and 31 (3 students) after `"Food poisoning in the cafeteria!"` on Days 28–30 (`events/saves/`). Each non-zero value pairs 1-to-1 with a persistent emoticon (`aa+0x38`: `1→6`, `2→7`, `3→4`, `4→3` with duration `-1.0`). All 17 food-poisoned students have `aa+0x0A = 1` (leaving immediately), suffer normal 1-day stat decay (`Δob ≈ -5, Δac ≈ -7.5, Δat ≈ -7, Δha ≈ -5.5..-6.4`, no class gains), and vanish by the next day's save. |
+| `0x37` | `u32`, `u8` | Present only when `ver >= 11` (always `1, 0` across all 2234 v11 records). |
+| next | `lstr` | `anim1`: current animation clip name (e.g. `Walk`, `Sit_Learn`, `Sit_Flu`, `Eat_Cafe`, `Bad_Action`, `SchoolMap`). |
+| next | `3×u32, f32` | Present when `ver >= 10` (values typically `1, 16, 4096, <f32 phase/speed>`). |
+| next | `lstr` | `anim2` (present when `ver >= 10`): movement/fallback clip name (`Walk`, or `Pizza_Walk` in `h001.sts`). |
+
+**Post-animation block** (122 bytes = `0x7A` when `ver >= 10`, 114 bytes when `ver == 7`; offsets from byte after `anim2`'s NUL):
+
+| Offset | Type | Meaning & evidence |
+|---|---|---|
+| `0x00` | `u8` | Always `0`. |
+| `0x01` | `u8` | Boolean (`0`/`1`): `1` for almost all students in `MathSmall` (108/108), `Arcade` (61/61), `GenericGym` (106/110), `0` for `Classic` (85/89), `NursesOfficeSmall` (2/2), `NONE` (299/323). Guess: enrolled/attending scheduled class flag. |
+| `0x02` | `i32` | Interaction target `obj_id` (`-1` if none). Matches another student's `obj_id` during social interactions (`u14=9`, e.g. Day 49 `id=367 ↔ id=370` `Bad_Action`/`Bad_ReAction`) or a building action-point `obj_id` (e.g. `144..146` in `MathSmall`, `212..213` in `DetentionCenterSmall` with `SchoolMap`). |
+| `0x06` | `i32` | Interaction target kind: `-1` none, `0` self/idle (`Standing_Goof1`), `1` student (`u14=9`), `3` building action-point. |
+| `0x0A` | `u8` | **Leaving school flag** (`0` = normal, `1` = leaving campus). Confirmed across all 138 occurrences in `events/saves/`: every `aa+0x0A = 1` student is walking (`u14=2`) to the campus exit (`wp[0] = (8.5, 6.0)`, `aa+0x5D = 126`) and disappears by the next day's save (e.g. 16/16 Day 30 leavers and 5/5 Day 31 leavers match `analysis.txt`). **No separate leaving-reason enum is stored**: byte-level diff across students leaving for Unhappy, Low academics, and Low athletics shows all non-kinematic/non-timer fields identical; non-food-poisoning leavers display permanent `emoticon_sad` (`u38 = 8`, `f48 = 9999.0`), while food-poisoning leavers have `u33 = 4` and `u38 = 3` (`f48 = -1.0`). |
+| `0x0B` | `f32` | Individual walk speed in m/s (`1.355..2.250`, centered on `Walkspeed = 1.8` in `Data/People/students.ini`; invariant across all days for all 121 tracked students). |
+| `0x0F` | `i32` | Secondary copy of interaction target `obj_id` (equals `aa+0x02` across all 2234 records). |
+| `0x13` | `u8` | Always `0`. |
+| `0x14` | `u32` | Activity/AI state enum: `0` idle/transition in building, `1` starting walk, `2` walking (`Walk`, has `[PATH]` waypoints), `5` using building / seated (`Sit_Learn`, `Gym1`, `Eat_Cafe`, `Arcade`, etc.), `9` social interaction with another student (`Good_Action`/`Bad_Action`/`*ReAction`), `10` standing goof (`Standing_Goof1`). |
+| `0x18` | `3 × f32` | Unit facing/heading vector `(dx, dy, dz)`. |
+| `0x24` | `3 × f32` | Navigation / current grid-cell position `(x, y, z)` (identical to `aa+0x61`, within `≤ 4.4 m` of render position `0x30`). |
+| `0x30` | `f32` | Action / step timer (seconds, `-13.1..2.0`). |
+| `0x34` | `i32` | Always `-3` (absent in `ver == 7`). |
+| `0x38` | `i32` | Active thought-bubble / emoticon id (`-1` none, `0..22`, matching `Data/Textures/Emoticon/emoticon_*.tex`: `3` food poisoning, `4` lice, `6` injured, `7` flu, `8` sad/leaving). |
+| `0x3C` | `i32` | Queued or previous emoticon id (`0..26`; usually equals `aa+0x38`, differs in 62/2234 records during transitions). |
+| `0x40..0x4B` | `3 × f32` | Emoticon timers: remaining display time (`0x40`), remaining fade/secondary time (`0x44`), total duration (`0x48`: `3.0` s, `10.0` s, `9999.0` s while leaving, `-1.0` for persistent illness icons). |
+| `0x4C..0x4F` | `4 × u8` | Emoticon state flags: `(1,0,0,0)` active (`f44 > 0`), `(0,0,0,0)` fading (`f44 ≤ 0, f40 > 0`), `(0,0,1,0)` inactive (`f40 ≤ 0`). |
+| `0x50` | `f32` | Emoticon height/bob (`1.00..1.50`; `1.00` on persistent illness icons, `~1.46..1.49` on normal bubbles). |
+| `0x54` | `f32` | Emoticon scale (`0.65` normally; `0.10` for lice/food poisoning). |
+| `0x58` | `f32` | Emoticon alpha (`0.0..255.0`). |
+| `0x5C` | `u8` | Boolean (`0`/`1`), varies day-to-day (meaning not yet confirmed). |
+| `0x5D` | `i32` | Current/target navigation node id (`-1` if none; `126` for all campus-exit leavers). |
+| `0x61` | `3 × f32` | Duplicate of `aa+0x24` navigation position (`0.00 m` delta on 387/387 checked records). |
+| `0x6D` | `i32` | **Building occupancy state**: `0` = none (`aa+0x71 == -1`, 617/617), `1` = entering / walking into building (9/9 have `[PATH]` waypoints into `Classic` or `DetentionCenterSmall`), `2` = inside / assigned to building (1608/1608). |
+| `0x71` | `i32` | **Building `obj_id`** the student is in or entering (`-1` if none; matches `[STRUCTURE_ENTRY]` `obj_id` for `MathSmall`, `GenericGym`, `Classic`, `Arcade`, `DetentionCenterSmall`, `NursesOfficeSmall`). Being in detention is `aa+0x71 == <DetentionCenterSmall obj_id>` (13/13 observed occurrences). |
+| `0x75` | `u32` | Seat / action-point slot index inside the building (`0..9`). |
+| `0x79` | `u8` | Always `0`. |
+
+**`[PATH]` and 17-byte tail** (follows `aa+0x7A`):
+- `lstr "[PATH]"`, `u32 n_wp`, then `n_wp` × 20-byte waypoints `(f32 x, f32 y, f32 z, u32 node_type, i32 target_struct_id)` stored in **goal-first (reverse) order**: `wp[0]` is the final destination (e.g. `(8.5, 6.0, 0.1)` for campus exit, or inside target structure `target_struct_id` when heading to a building), and `wp[n_wp - 1]` is the student's current position. Followed by `lstr "[/PATH]"`.
+- **17-byte tail** after `"[/PATH]\0"`: `u32` (always `1`), `u32` (always `2`), **`u32 detention_count`** (`+0x08`, range `0..3`), `u32` (always `1`), `u8` (always `0`). Confirmed: `detention_count` starts at `0` for every student before `DetentionCenterSmall` exists (Days 15–18), never decreases, increments exclusively on detention visits (when `obedience` jumps to ~100 or the student is inside `DetentionCenterSmall`), and caps at `3`; both observed `"Expelled"` departures (`events/saves/` Day 21 `Lori Davis`, Day 26 `Adam Grant`) occurred on students with `detention_count == 3`.
 
 ## Executable `SchoolTycoon.exe`
 
