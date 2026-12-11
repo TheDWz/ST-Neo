@@ -3,7 +3,8 @@ extends Node3D
 ## Manages all on-screen PersonView nodes under a World, driven by SchoolSim and NavGrid.
 ## Shares one loaded .glb template per person mesh path and one flipped emoticon texture.
 
-const _SAD_EMOTICON_REL := "textures/emoticon/emoticon_sad.png"
+## Thought-bubble icons by name, from <import_dir>/textures/emoticon/emoticon_<file>.png.
+const _EMOTICONS := ["sad", "food", "restroom"]
 const _WANDER_MIN_RADIUS := 3
 const _WANDER_MAX_RADIUS := 14
 const _STAFF_WANDER_MAX_RADIUS := 8
@@ -33,7 +34,7 @@ var _rng := RandomNumberGenerator.new()
 var _illness_rng := RandomNumberGenerator.new()
 
 var _templates: Dictionary = {}  # glb path -> Node3D (cached, not in tree)
-var _sad_icon: Texture2D = null
+var _icons: Dictionary = {}  # emoticon name -> Texture2D
 var _ap_defs: Dictionary = {}  # lower-case ini path -> ActionPointDef
 var _building_ap_cache: Dictionary = {}  # mesh_exterior -> Array[Dictionary]
 var _views: Dictionary = {}  # Person -> PersonView
@@ -63,7 +64,7 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 	_nav = nav
 	_rng.seed = seed_value
 	_illness_rng.seed = seed_value + 1
-	_sad_icon = _load_sad_icon(_import_dir)
+	_icons = _load_icons(_import_dir)
 	var ap_root := _resolve_path(_import_dir).path_join("buildings").path_join("actionpoints")
 	if not _import_dir.is_empty() and DirAccess.dir_exists_absolute(ap_root):
 		_ap_defs = ActionPointDef.load_all(_import_dir)
@@ -132,7 +133,7 @@ func clear() -> void:
 	_ap_defs.clear()
 	_building_ap_cache.clear()
 	_free_templates()
-	_sad_icon = null
+	_icons = {}
 	_world = null
 	_session = null
 	_sim = null
@@ -470,7 +471,7 @@ func _on_view_finished(view: PersonView, phase: String) -> void:
 func _spawn_view(p: Person, xz: Vector2) -> PersonView:
 	var view := PersonView.new()
 	var model := duplicate_model_for(p.type)
-	view.setup(p, model, _world.start_point().y, _sad_icon)
+	view.setup(p, model, _world.start_point().y, _icons)
 	view.place_at(xz)
 	add_child(view)
 	_views[p] = view
@@ -1292,16 +1293,16 @@ func _free_templates() -> void:
 	free_template_cache(_templates)
 
 
-## Loads the original game's sad emoticon from <import_dir>/textures/emoticon/emoticon_sad.png.
-## Decoded .tex PNGs are stored bottom-up, so flip_y() turns the face right-side up for Sprite3D.
-static func _load_sad_icon(import_dir: String) -> Texture2D:
+## Loads the original's thought-bubble icons (those the import has). Decoded .tex PNGs are stored
+## bottom-up, so flip_y() turns each face right-side up for Sprite3D.
+static func _load_icons(import_dir: String) -> Dictionary:
+	var icons := {}
 	if import_dir.is_empty():
-		return null
-	var full := import_dir.path_join(_SAD_EMOTICON_REL)
-	if not FileAccess.file_exists(full):
-		return null
-	var img := Image.load_from_file(full)
-	if img == null:
-		return null
-	img.flip_y()
-	return ImageTexture.create_from_image(img)
+		return icons
+	for key in _EMOTICONS:
+		var full := import_dir.path_join("textures/emoticon/emoticon_%s.png" % key)
+		var img := Image.load_from_file(full) if FileAccess.file_exists(full) else null
+		if img != null:
+			img.flip_y()
+			icons[key] = ImageTexture.create_from_image(img)
+	return icons

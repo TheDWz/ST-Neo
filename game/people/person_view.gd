@@ -48,6 +48,7 @@ var _idle_clip := ""
 var _action_clip := ""
 var _active_clip := ""
 var _bubble: Node3D = null
+var _icons: Dictionary = {}  # emoticon name (sad, food, restroom) -> Texture2D
 var _illness_emitter: PsysEmitter = null
 var _illness_stem := ""
 var _path := PackedVector2Array()
@@ -56,7 +57,7 @@ var _moving := false
 
 
 ## Attaches `model_inst` (a duplicated character scene) and sets up animation clips and bubble.
-func setup(p: Person, model_inst: Node3D, ground_y: float, sad_icon: Texture2D = null) -> void:
+func setup(p: Person, model_inst: Node3D, ground_y: float, icons: Dictionary = {}) -> void:
 	person = p
 	_ground_y = ground_y
 	name = "%s_%d" % ["Staff" if p.is_staff else "Student", p.id]
@@ -69,7 +70,8 @@ func setup(p: Person, model_inst: Node3D, ground_y: float, sad_icon: Texture2D =
 			_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			_resolve_clips()
 	if not p.is_staff:
-		_build_bubble(sad_icon)
+		_icons = icons
+		_build_bubble(icons.get("sad"))
 	_ensure_clip(_idle_clip)
 	_update_bubble()
 
@@ -403,7 +405,20 @@ func _build_bubble(sad_icon: Texture2D) -> void:
 		_bubble = lbl
 
 
+## The emoticon a student shows: sad when unhappy, else food or restroom while an errand for it is pending.
+func current_emoticon() -> String:
+	if person == null or person.is_staff:
+		return ""
+	if person.happiness < UNHAPPY_THRESHOLD:
+		return "sad"
+	return {"eat": "food", "wee": "restroom"}.get(person.goal_kind, "")
+
+
 func _update_bubble() -> void:
 	if _bubble == null or person == null:
 		return
-	_bubble.visible = visible and not person.is_staff and person.happiness < UNHAPPY_THRESHOLD
+	var icon := current_emoticon()
+	var drawable := icon == "sad" or (_bubble is Sprite3D and _icons.has(icon))  # the Label3D fallback only says sad
+	if _bubble is Sprite3D and _icons.has(icon):
+		(_bubble as Sprite3D).texture = _icons[icon]
+	_bubble.visible = visible and drawable and not icon.is_empty()
