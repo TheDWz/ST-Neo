@@ -1,5 +1,6 @@
 extends SceneTree
-## Dev tool: renders the shell main menu and the Farmland world view (map plus HUD) at 1920x1080 and
+## Dev tool: renders the shell main menu and the Farmland world view (map plus HUD, then with the
+## finance summary, finance history and academic graphs open after a few days) at 1920x1080 and
 ## saves one PNG each. Needs a window (not --headless):
 ##   godot --path game -s res://tools/shot_scene.gd -- <import_dir> <out_dir>
 
@@ -20,6 +21,8 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(args[1])
 	_save(await _render_shell(args[0]), args[1].path_join("shell_main_%dx%d.png" % [_SIZE.x, _SIZE.y]))
 	_save(await _render_world(args[0]), args[1].path_join("world_farmland_%dx%d.png" % [_SIZE.x, _SIZE.y]))
+	for page in ["Summary", "History", "academic_button"]:
+		_save(await _render_world(args[0], page), args[1].path_join("world_graphs_%s_%dx%d.png" % [page.to_lower(), _SIZE.x, _SIZE.y]))
 	quit(0)
 
 
@@ -54,13 +57,23 @@ func _render_shell(import_dir: String) -> Image:
 	return img
 
 
-func _render_world(import_dir: String) -> Image:
+## `graphs_page`: a Graphs column button to press after a teacher, a classroom and a few days.
+func _render_world(import_dir: String, graphs_page := "") -> Image:
 	var vp := _viewport()
 	var view: Node = load(_WORLD_SCENE).instantiate()
 	vp.add_child(view)
 	view.call("set_import_dir", import_dir)
 	if not view.call("select_level", _LEVEL):
 		printerr("failed to load level ", _LEVEL)
+	if not graphs_page.is_empty():
+		var sim: SchoolSim = view.call("get_school_sim")
+		sim.hire(sim.candidates("Teacher", 1)[0])
+		sim.session.place(sim.session.catalog.get_def("Math_Small"), sim.session.grid.size / 2, 0)
+		for _i in 5:
+			view.call("step", sim.session.rules.day_length)
+		var hud := view.find_child("ingameui_hud", true, false) as UiScreen
+		hud.widget("GraphsButton").pressed.emit()
+		(view.find_child("ingameui_graphsmenu", true, false) as UiScreen).widget(graphs_page).pressed.emit()
 	for _i in _WORLD_FRAMES:
 		await process_frame
 	var img := vp.get_texture().get_image()
