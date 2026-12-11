@@ -673,7 +673,7 @@ func open_newspaper() -> bool:
 	if _session.clock.speed != 0:
 		_resume_speed = _session.clock.speed
 	_session.clock.speed = 0
-	_newspaper.open(_session.clock.day, _sim.offers if _sim != null else null)
+	_newspaper.open(_sim.news if _sim != null else null, _sim.offers if _sim != null else null)
 	_refresh_hud_speed(0)
 	return true
 
@@ -1669,6 +1669,7 @@ func _load_level_at(index: int) -> bool:
 	_refresh_havoc_menu()
 	_refresh_events_menu()
 	_sim.banners.begin()
+	_sim.news.begin()
 	return true
 
 

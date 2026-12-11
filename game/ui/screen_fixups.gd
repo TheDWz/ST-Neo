@@ -149,6 +149,8 @@ static func fix_entry(key: String, wname: String, e: Dictionary, widgets: Array)
 
 ## The text fields that stand for layout text `t` on `key` (the original packs two lists into one).
 static func fix_text(key: String, t: Dictionary) -> Array[Dictionary]:
+	if key == "ingameui/newspapermenu" and t["name"] in ["headline_col1", "headline_col3", "article_col1", "article_col3"]:
+		return _newspaper_text(t)
 	if key != "ingameui/buildingstats" or t["name"] != "occupants":
 		return [t]
 	var students: Dictionary = t.duplicate()
@@ -158,6 +160,22 @@ static func fix_text(key: String, t: Dictionary) -> Array[Dictionary]:
 	t = t.duplicate()
 	t["rect"] = [rect[0], int(rect[1]) + 11, rect[2], 54]
 	return [students, t]
+
+
+# The paper's side columns hold two stories each (second headlines at y 188 on the left and 258 on the
+# right, measured), the layout only one: the first story's article stops above the second headline.
+static func _newspaper_text(t: Dictionary) -> Array[Dictionary]:
+	var second_y := 188 if String(t["name"]).ends_with("col1") else 258
+	var rect: Array = t["rect"]
+	var second := t.duplicate()
+	second["name"] = String(t["name"]) + "b"
+	var first := t.duplicate()
+	if String(t["name"]).begins_with("headline"):
+		second["rect"] = [rect[0], second_y, rect[2], rect[3]]
+	else:
+		first["rect"] = [rect[0], rect[1], rect[2], second_y - 3 - int(rect[1])]
+		second["rect"] = [rect[0], second_y + 23, rect[2], int(rect[1]) + int(rect[3]) - second_y - 23]
+	return [first, second]
 
 
 ## Per-field label styling, once the label has its font.

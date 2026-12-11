@@ -86,6 +86,8 @@ var offers := SchoolOffers.new()
 var grounds := GroundsKeeping.new()
 ## What the ticker says and when (docs/banners.md); stepped with game time.
 var banners := SchoolBanners.new()
+## The School Gazette's stories and issues (docs/newspaper.md).
+var news := SchoolNews.new()
 ## Detention chance scale; tests set it high to make the roll certain.
 var detention_rate := DETENTION_RATE
 ## Days left in the bankruptcy countdown (-1 when solvent, 3..1 warning, 0 lost).
@@ -109,6 +111,7 @@ func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int
 	offers.setup(self)
 	grounds.setup(self)
 	banners.setup(self)
+	news.setup(self)
 
 
 ## Advances the school by `dt` game seconds (call it alongside SchoolClock.advance).

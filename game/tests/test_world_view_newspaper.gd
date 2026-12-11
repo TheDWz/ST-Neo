@@ -75,9 +75,9 @@ func test_newspaper_opens_pauses_and_purchases() -> void:
 		return
 	var price := sim.offers.price(SchoolOffers.STAFF_MEETING)
 	check_eq(price, 10000, "the farm's Staff Meeting price")
-	check_eq(screen.text_label("school_day").text, "0", "the issue names the school day")
-	check_eq(screen.text_label("headline_col1").text, "New School starts!",
-			"the front page headline comes from newspaper_text.json")
+	check_eq(screen.text_label("school_day").text, "1", "the start issue names day 1 (day 0 is stored as 1)")
+	check_eq(screen.text_label("headline_col2").text, "New School starts!",
+			"the lead headline comes from newspaper_text.json")
 	check_eq(screen.text_label("event_button_1").text, "Staff Meeting = $10,000",
 			"an offered coupon names the event and its price")
 	check_eq(screen.text_label("event_button_2").text, "No Coupon Available.",

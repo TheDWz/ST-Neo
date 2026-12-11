@@ -105,3 +105,13 @@ staff member (it also picks a random staff member, but the name is not shown). S
   rebuilt at load with day 0 before the save data is applied; not yet seen in game).
 - Medium: star stories every issue at 3+ stars (code clear; not seen, Farmland is 1.3 stars).
 
+
+## Remake notes
+- `game/people/school_news.gd` holds the queue and archive; `NewspaperView` shows the issues. Story texts are found in
+  `newspaper_text.json` by position (`SchoolNews.text_index`): 46 headline/article pairs in file order. Type 16 has
+  no pair, so types after it sit one pair earlier; except that the file lists the anniversaries (3 months first), the
+  star ratings (3 first) and the populations (100 first) in the opposite order to their type numbers.
+- The side columns' second stories use two fields added at run time (`ScreenFixups`), as the layout has one per column.
+- The daily graph samples are SchoolNews' own (the same report-card values the Graphs recorder keeps).
+- Food poisoning victims leave at the day end before the issue is made, so a poisoning story only shows if the
+  sim's illness pass leaves them in; check against the original.

@@ -23,14 +23,20 @@ const _EVENT_TEXT := {
 	SchoolOffers.SCIENCE_FAIR: ["Science Fair = ", "Acad_Event_Desc"],
 	SchoolOffers.SCHOOL_DANCE: ["School Dance = ", "Ath_Event_Desc"],
 }
-## The Images widget's frames: the new-school picture, and an empty frame for issues without one.
-const _IMAGE_NEW_SCHOOL := 17
-const _IMAGE_NONE := 5
+## Story slot -> [headline field, article field]: the lead in the middle column, then the left column's
+## two stories and the right column's two (docs/newspaper.md).
+const _SLOT_FIELDS := [
+	["headline_col2", "article_col2"], ["headline_col1", "article_col1"], ["headline_col1b", "article_col1b"],
+	["headline_col3", "article_col3"], ["headline_col3b", "article_col3b"],
+]
 
 var _paper: UiScreen = null
 var _description: UiScreen = null
 var _texts: StringTable = null
+var _stories: StringTable = null  # newspaper_text.json alone: stories are looked up by position
 var _offers: SchoolOffers = null
+var _news: SchoolNews = null
+var _shown := -1  # index in the news archive of the issue on the page
 var _slot := -1
 var _open := false
 
@@ -45,8 +51,8 @@ func setup(import_root: String) -> bool:
 	_description = UiScreen.load_screen(root, DESCRIPTION_SCREEN)
 	if _description == null:
 		return false
-	_texts = StringTable.load_from(root, ["ui/random_dialog_pupup_text.json", "ui/events_text.json",
-			"ui/newspaper_text.json"])
+	_texts = StringTable.load_from(root, ["ui/random_dialog_pupup_text.json", "ui/events_text.json"])
+	_stories = StringTable.load_from(root, ["ui/newspaper_text.json"])
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -54,8 +60,8 @@ func setup(import_root: String) -> bool:
 	_paper.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_paper)
 	_paper.widget_pressed.connect(_on_paper_pressed)
-	for field in ["article_col1", "article_col2", "article_col3"]:
-		var article := _paper.text_label(field)
+	for slot: Array in _SLOT_FIELDS:
+		var article := _paper.text_label(slot[1])
 		if article != null:
 			article.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			article.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -73,16 +79,47 @@ func setup(import_root: String) -> bool:
 	return true
 
 
-## Shows the issue for `day`, listing `offers`' coupons. Hides any open description.
-func open(day: int, offers: SchoolOffers) -> void:
+## Shows the newest issue of `news`, listing `offers`' coupons. Hides any open description.
+func open(news: SchoolNews, offers: SchoolOffers) -> void:
+	if _news != null and _news.issued.is_connected(_on_issued):
+		_news.issued.disconnect(_on_issued)
+	_news = news
+	if _news != null:
+		_news.issued.connect(_on_issued)
 	_offers = offers
 	_slot = -1
 	_description.visible = false
-	_paper.set_text("school_day", str(day))
-	_set_issue_story(day)
+	show_issue(_news.issues.size() - 1 if _news != null else -1)
 	refresh()
 	visible = true
 	_open = true
+
+
+## Shows archive issue `index`, clamped to the archive; an empty archive shows a blank page.
+func show_issue(index: int) -> void:
+	var count := _news.issues.size() if _news != null else 0
+	_shown = clampi(index, 0, count - 1) if count > 0 else -1
+	var issue: Dictionary = _news.issues[_shown] if _shown >= 0 else {}
+	var types: Array = issue.get("types", [])
+	_paper.set_text("school_day", str(issue["day"]) if _shown >= 0 else "")
+	for i in _SLOT_FIELDS.size():
+		var at := SchoolNews.text_index(types[i]) if i < types.size() else -1
+		_paper.set_text(_SLOT_FIELDS[i][0], _story_text(at))
+		_paper.set_text(_SLOT_FIELDS[i][1], _story_text(at + 1 if at >= 0 else -1))
+	var images := _paper.widget("Images")
+	if images != null and not types.is_empty():
+		images.frame = types[0]
+
+
+# The story string at `index` in file order ("" when there is none).
+func _story_text(index: int) -> String:
+	var keys := _stories.keys()
+	return _stories.lookup(String(keys[index])) if index >= 0 and index < keys.size() else ""
+
+
+## The index of the issue on the page, -1 when there is none.
+func shown_index() -> int:
+	return _shown
 
 
 ## Hides the paper and its description. Does not resume the game (the WorldView owns the clock).
@@ -127,24 +164,10 @@ func description_screen() -> UiScreen:
 	return _description
 
 
-# The first day's front page is the only story the simulation can tell so far: the game keeps no
-# newspaper history yet, so later issues carry only the coupons.
-func _set_issue_story(day: int) -> void:
-	var headline := ""
-	var body := ""
-	var image := _IMAGE_NONE
-	if day == 0:
-		headline = _texts.lookup("New School starts!")
-		body = _texts.lookup("You rule the school!  This new school will be the starting point of many "
-				+ "students education.  It promises to be one of the best schools in the state!")
-		image = _IMAGE_NEW_SCHOOL
-	_paper.set_text("headline_col1", headline)
-	_paper.set_text("article_col1", body)
-	for field in ["headline_col2", "headline_col3", "article_col2", "article_col3"]:
-		_paper.set_text(field, "")
-	var images := _paper.widget("Images")
-	if images != null:
-		images.frame = image
+# A new issue while the paper is open puts it on the page.
+func _on_issued(_issue: Dictionary) -> void:
+	if _open:
+		show_issue(_news.issues.size() - 1)
 
 
 func _refresh_description() -> void:
@@ -169,8 +192,10 @@ func _on_paper_pressed(widget_name: String, instance: int) -> void:
 				_description.visible = true
 		"Close":
 			closed.emit()
-		"Prev", "Next":
-			pass  # No issue archive yet, so the paper only ever shows the current day.
+		"Prev":
+			show_issue(_shown - 1)
+		"Next":
+			show_issue(_shown + 1)
 
 
 func _on_description_pressed(widget_name: String, _instance: int) -> void:
