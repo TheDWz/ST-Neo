@@ -230,3 +230,13 @@ ticker messages ("TORNADO!!!").
   (Days 3–9) to +4.2 a day (Days 10–15), so the arcade (EntertainmentBonus 0.5) adds about +5 a day.
   The Port-O-Potty's EntertainmentBonus of 4.0 added nothing, so only Entertainment buildings count.
   Modelled as 0.33 × the summed bonus per second of break, for every student.
+- **Teacher influence on happiness, refitted** (Neon's fit over every daily-save series: 218 clean
+  student-days in a full classroom, six teachers with Fun 0–6 and Strictness 2–10):
+  - Gross happiness a day = +0.27 + 0.75 × fun + 2.86 × the classroom's condition (R² 0.90, RMSE 0.44);
+    strictness adds nothing (±0.02 a point, no threshold from 5 to 8 helps). The M5 constant
+    (0.043/s per fun point) fitted its one Fun 1 run but overstated a Fun 4 teacher fourfold.
+  - The "strict teacher costs happiness" day above was a random bad day: 12% of student-days lose a
+    flat ~10 happiness (9.9–11.5), unrelated to traits, stats, needs or the teacher. Modelled as a
+    daily 12% roll; the cause is unknown.
+  - Obedience gains 0.023/s per strictness point (the INI's 0.025) plus a term in the classroom's
+    condition.

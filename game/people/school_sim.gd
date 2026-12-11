@@ -12,7 +12,11 @@ signal fired(member: Person)
 const ACADEMICS_CLASS_BASE := 0.40
 const OBEDIENCE_CLASS_BASE := 0.086
 const ATHLETICS_CLASS_GAIN := 0.023
-const HAPPINESS_PER_FUN := 0.043
+## Happiness in class: a fit over 192 clean student-days and six teachers (Fun 0-6, Strictness 2-10; R2 0.90)
+## gave gross +0.27 + 0.75 x fun + 2.86 x the classroom's condition a day; strictness had no effect.
+const HAPPINESS_CLASS_BASE := 0.0039
+const HAPPINESS_PER_FUN := 0.0107
+const HAPPINESS_PER_CONDITION := 0.0408
 ## Extra happiness drain on days nothing is taught.
 const HAPPINESS_IDLE_DRAIN := 0.137
 ## Gross gains per second in a gym with a coach, measured on full gym days (coach Fun 0, Strictness 7,
@@ -104,6 +108,7 @@ func advance(dt: float) -> void:
 		s.hunger = minf(1.0, s.hunger + rules.base_need_to_eat_tick_factor * dt)
 		s.bladder = minf(1.0, s.bladder + rules.base_need_to_wee_tick_factor * dt)
 	var teacher_of := _teacher_of_seats()
+	var room_of := _room_of_seats()
 	var in_class := phase == "class"
 	var fun := entertainment() * HAPPINESS_PER_ENTERTAINMENT * dt if phase == "break" else 0.0
 	if fun > 0.0:
@@ -113,7 +118,7 @@ func advance(dt: float) -> void:
 		var taught: Person = teacher_of[i] if in_class and i < teacher_of.size() else null
 		# Sick students skip their stat gains in class (they still decay).
 		step_student(students[i], null if students[i].illness != 0 else taught,
-				teacher_of.is_empty(), rules, dt)
+				teacher_of.is_empty(), rules, dt, condition(room_of[i]) if i < room_of.size() else 1.0)
 	for s: Person in students.duplicate():
 		if s.wants_to_leave():
 			expel(s)
@@ -121,7 +126,8 @@ func advance(dt: float) -> void:
 
 ## One student's stats over `dt` game seconds: the INI decay always; in class with `teacher`, the
 ## fitted gains; on days nothing is taught (`idle`), an extra happiness drain.
-static func step_student(s: Person, teacher: Person, idle: bool, r: SimRules, dt: float) -> void:
+static func step_student(s: Person, teacher: Person, idle: bool, r: SimRules, dt: float,
+		room_condition := 1.0) -> void:
 	s.obedience -= r.base_obedience_degradation_factor * dt
 	s.academics -= r.base_intelligence_degradation_factor * dt
 	s.athletics -= r.base_athletics_degradation_factor * dt
@@ -137,7 +143,8 @@ static func step_student(s: Person, teacher: Person, idle: bool, r: SimRules, dt
 		s.academics += (ACADEMICS_CLASS_BASE + r.academic_tick_per_skill_point * teacher.skill) * dt
 		s.obedience += (OBEDIENCE_CLASS_BASE + r.obedience_tick_per_skill_point * teacher.strictness) * dt
 		s.athletics += ATHLETICS_CLASS_GAIN * dt
-		s.happiness += HAPPINESS_PER_FUN * teacher.fun * dt
+		s.happiness += (HAPPINESS_CLASS_BASE + HAPPINESS_PER_FUN * teacher.fun
+				+ HAPPINESS_PER_CONDITION * room_condition) * dt
 	s.obedience = clampf(s.obedience, 0.0, 100.0)
 	s.academics = clampf(s.academics, 0.0, 100.0)
 	s.athletics = clampf(s.athletics, 0.0, 100.0)
@@ -442,6 +449,22 @@ func send_to_detention() -> int:
 			st.obedience = 100.0
 			sent += 1
 	return sent
+
+
+# The building of each taught seat, in the same order as _teacher_of_seats().
+func _room_of_seats() -> Array[int]:
+	var out: Array[int] = []
+	var rooms := classrooms()
+	var teachers := teachers_of_classes()
+	for c in teachers.size():
+		for k in seats(session.def_of(rooms[c])):
+			out.append(rooms[c])
+	if teachers.size() == rooms.size():
+		var gyms_ := gyms()
+		for c in coaches_of_gyms().size():
+			for k in seats(session.def_of(gyms_[c])):
+				out.append(gyms_[c])
+	return out
 
 
 # The teacher of each taught seat, in seat order: classrooms fill in placing order, one teacher each.

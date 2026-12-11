@@ -202,7 +202,7 @@ func test_food_poisoning_and_leaving_ticker_messages() -> void:
 	check_eq(ticker.text, "unchanged", "a student leaving sick gets no message")
 
 	# ...a healthy dropout names the stat that hit 0.
-	drop.happiness = 0.0
+	drop.happiness = -5.0  # below 0: one class step of gains cannot lift it back
 	view.call("step", 0.5)
 	check(not sim.students.has(drop), "the unhappy student left")
 	check_eq(ticker.text, "Student leaves school: Unhappy.", "the dropout reason is on the ticker")

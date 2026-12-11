@@ -263,7 +263,7 @@ func test_interior_occupants_class_break_gym_and_live_updates() -> void:
 
 	# 3. Dynamic update without reopening: student drops out -> 9 students; re-enrol -> 10 students.
 	var dropped := sim.students[sim.students.size() - 1]
-	dropped.happiness = 0.0
+	dropped.happiness = -5.0  # below 0: one class step of gains cannot lift it back
 	view.call("step", 0.5)
 	check_eq(sim.students.size(), 9, "unhappy student dropped out")
 	check_eq(iview.get_occupant_count(), 10, "open interior drops to 9 students + 1 teacher without reopening")

@@ -28,6 +28,10 @@ const LEAVE_SICK := {INJURED: 0.025, FLU: 0.05, LICE: 0.03}
 ## One outbreak in ~45 cafeteria-days, the cafe at 0.37-0.42; 14 of 27 students, all gone the next day.
 const FOOD_POISONING_CHANCE := 0.02
 const WORN_FACTOR := 3.0
+## Bad days: 26 of 218 clean student-days (12%) lost a flat ~10 happiness (9.9-11.5) beyond the model,
+## unrelated to traits, stats, needs or the teacher. shortcut: the original's cause is unknown.
+const BAD_DAY_CHANCE := 0.12
+const BAD_DAY_HAPPINESS := 10.2
 
 ## The rates above, one var each so tests can force or disable them (disable()).
 var lice_base := LICE_BASE
@@ -39,6 +43,7 @@ var injury_quake := INJURY_QUAKE
 var nurse_cure := NURSE_CURE
 var leave_sick: Dictionary = LEAVE_SICK.duplicate()
 var food_poisoning_chance := FOOD_POISONING_CHANCE
+var bad_day_chance := BAD_DAY_CHANCE
 
 var _sim: SchoolSim
 # An earthquake ran today: this day's injuries carry the quake extra.
@@ -64,6 +69,7 @@ func disable() -> void:
 	nurse_cure = 0.0
 	leave_sick.clear()
 	food_poisoning_chance = 0.0
+	bad_day_chance = 0.0
 
 
 ## Break end: each food building with an interior that students ate at may poison its eaters, once a day.
@@ -92,6 +98,9 @@ func after_meals() -> void:
 func _on_day_ended(_day: int) -> void:
 	var quake := _quake
 	_quake = false
+	for s: Person in _sim.students:
+		if _sim.rng.randf() < bad_day_chance:
+			s.happiness = maxf(0.0, s.happiness - BAD_DAY_HAPPINESS)
 	for s: Person in _sim.students.duplicate():
 		if s.illness == FOOD_POISONING:
 			_sim.expel(s)

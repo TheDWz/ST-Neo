@@ -500,3 +500,17 @@ func test_arcade_cheers_students_at_break() -> void:
 			"a break with the arcade adds ~5 happiness (got %.2f from %.2f, start %.1f)" % [st.happiness, after_class, before])
 	session.free()
 	world.free()
+
+
+func test_teacher_fun_and_room_condition_drive_happiness() -> void:
+	# Fitted on the original's saves: gross +0.27 + 0.75 x fun + 2.86 x condition a day; strictness no part.
+	var r := SimRules.new()
+	for c: Array in [[4, 5, 0.81, 0.65], [0, 4, 0.725, -2.73], [1, 8, 0.674, -2.01], [3, 10, 0.38, -1.79]]:
+		var t := Person.new()
+		t.fun = c[0]
+		t.strictness = c[1]
+		var s := _student(50.0, 50.0, 50.0, 50.0)
+		for k in 100:
+			SchoolSim.step_student(s, t if k < 70 else null, false, r, 1.0, c[2])
+		check(absf(s.happiness - 50.0 - c[3]) < 0.6, "fun %d strictness %d: %.2f a day, original %.2f"
+				% [c[0], c[1], s.happiness - 50.0, c[3]])
