@@ -55,10 +55,8 @@ See [AGENTS.md](AGENTS.md). The rules there apply to humans too, above all: neve
 ## Credits
 
 - **AlphaYellow**: the School Tycoon Widescreen & FOV Fix
-  ([AlphaYellowWidescreenFixes](https://github.com/alphayellow1/AlphaYellowWidescreenFixes), MIT). ST-Neo's
-  world camera uses its widescreen method: the original's field of view is horizontal at 4:3 and is widened
-  for wider screens so they show more to the sides (Hor+), with its FOVFactor and ZoomFactor settings for
-  the zoom limits (`game/world/game_camera.gd`).
+  ([AlphaYellowWidescreenFixes](https://github.com/alphayellow1/AlphaYellowWidescreenFixes), MIT). Its source
+  confirmed how the original's camera field of view works, which ST-Neo's widescreen camera builds on.
 
 ## License
 

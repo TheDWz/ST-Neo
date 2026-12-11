@@ -20,10 +20,6 @@ const _MAX_GODOT_FOV_DEG := 179.0
 ## (Farmland 0.032, Beach 0.030). City, with its wider zoom range, starts wider; see _START_FOV_BY_MAP.
 @export var start_fov := 0.032
 @export var max_fov := 0.09
-## AlphaYellow's Widescreen & FOV Fix settings (FOVFactor, ZoomFactor): widen the zoom-out limit and
-## deepen the zoom-in limit. 1.0 keeps the original's limits.
-@export var fov_factor := 1.0
-@export var zoom_factor := 1.0
 @export var zoom_step := 1.18
 @export var pan_speed := 0.9
 @export var drag_pan_sensitivity := 1.0
@@ -81,8 +77,6 @@ func configure_scenario(settings: Dictionary) -> void:
 		min_fov = float(settings["min_fov"])
 	if settings.has("max_fov"):
 		max_fov = float(settings["max_fov"])
-	min_fov /= maxf(zoom_factor, 0.01)
-	max_fov *= maxf(fov_factor, 0.01)
 	if max_fov < min_fov:
 		max_fov = min_fov
 	var start := float(_START_FOV_BY_MAP.get(String(settings.get("unique_name", "")).to_lower(), start_fov))
@@ -189,8 +183,8 @@ func visible_width() -> float:
 	return 2.0 * distance * tan(deg_to_rad(fov_deg) * 0.5)
 
 
-## Hor+ widening from AlphaYellow's School Tycoon Widescreen & FOV Fix (MIT): the original's FOVs are
-## horizontal at 4:3, so a wider screen keeps the 4:3 height and shows more to the sides.
+## Hor+ widening: the original's FOVs are horizontal at 4:3 (confirmed by AlphaYellow's Widescreen & FOV
+## Fix), so a wider screen keeps the 4:3 height and shows more to the sides.
 static func hor_plus_fov_deg(fov_deg: float, aspect: float) -> float:
 	var scale := aspect / (4.0 / 3.0)
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov_deg) * 0.5) * scale))

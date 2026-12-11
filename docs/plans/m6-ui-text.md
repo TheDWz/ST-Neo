@@ -16,9 +16,9 @@
   Events menus, HUD bar, info panel with the interior preview).
 - The oracle (the original under Wine, local only) can show and screenshot every screen.
 - AlphaYellow's MIT-licensed Widescreen & FOV Fix (`alphayellow1/AlphaYellowWidescreenFixes`) patches the
-  original's aspect ratio and camera FOV (Hor+) only; it leaves the UI as the engine draws it. The world
-  camera now uses its method (Hor+ widening, FOVFactor and ZoomFactor; credited in the README); the options
-  screen (phase D) exposes the two factors.
+  original's aspect ratio and camera FOV (Hor+) only; it leaves the UI as the engine draws it. Its source
+  confirmed the original's FOV is horizontal at 4:3; the world camera widens it for wider screens (Hor+).
+  Credited in the README.
 
 ## Phases
 **A. Where the layout lives (reverse engineering).** Find each widget's screen position and behaviour: the
