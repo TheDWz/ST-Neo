@@ -195,6 +195,9 @@ func sync_wrenches() -> void:
 	var active: Dictionary = {}
 	for id_var: Variant in _session.placed_ids():
 		var id := int(id_var)
+		var def := _session.def_of(id)
+		if def == null or def.is_decoration:
+			continue
 		var needs_wrench := _sim.condition(id) < WRENCH_CONDITION_THRESHOLD and not _sim.events.burning.has(id)
 		if needs_wrench:
 			active[id] = true

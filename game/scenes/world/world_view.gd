@@ -54,6 +54,7 @@ var _sim: SchoolSim = null
 var _nav: NavGrid = null
 var _crowd: Crowd = null
 var _events_view: EventView = null
+var _grounds_view: GroundsView = null
 var _placing_def: BuildingDef = null
 var _ghost: Node3D = null
 var _ghost_mat: StandardMaterial3D = null
@@ -102,6 +103,8 @@ func _notification(what: int) -> void:
 			_crowd.clear()
 		if _events_view != null and is_instance_valid(_events_view):
 			_events_view.clear()
+		if _grounds_view != null and is_instance_valid(_grounds_view):
+			_grounds_view.clear()
 
 
 func _process(delta: float) -> void:
@@ -125,6 +128,8 @@ func step(real_delta: float) -> void:
 			_crowd.advance(game_dt)
 	if _events_view != null:
 		_events_view.advance(game_dt)
+	if _grounds_view != null:
+		_grounds_view.advance(game_dt)
 	if is_interior_open():
 		_interior_view.sync_occupants(game_dt)
 	elif is_preview_interior_active():
@@ -249,6 +254,12 @@ func get_crowd() -> Crowd:
 func get_event_view() -> EventView:
 	_bind()
 	return _events_view
+
+
+## Returns the active GroundsView node under World, or null if no level is loaded.
+func get_grounds_view() -> GroundsView:
+	_bind()
+	return _grounds_view
 
 
 ## Returns the InteriorView child used to display building interiors.
@@ -818,6 +829,7 @@ func _load_level_at(index: int) -> bool:
 	_sim.events.started.connect(_on_disaster_started)
 	_sim.events.ended.connect(_on_disaster_ended)
 	_sim.events.fire_started.connect(_on_fire_started)
+	_sim.grounds.advice_triggered.connect(_on_grounds_advice)
 	_sim.enrolled.connect(_on_people_changed)
 	_sim.left.connect(_on_people_changed)
 	_sim.hired.connect(_on_staff_changed)
@@ -832,6 +844,11 @@ func _load_level_at(index: int) -> bool:
 	_events_view.name = "Events"
 	_world.add_child(_events_view)
 	_events_view.setup(_resolved_import_dir, _world, _camera, _session, _sim)
+
+	_grounds_view = GroundsView.new()
+	_grounds_view.name = "Grounds"
+	_world.add_child(_grounds_view)
+	_grounds_view.setup(_resolved_import_dir, _session, _sim)
 
 	_session.ledger.changed.connect(_on_money_changed)
 	_session.placed.connect(_on_buildings_changed)
@@ -855,6 +872,13 @@ func _clear_session() -> void:
 	_clear_paint()
 	_clear_hire_ghost()
 	_bulldozing = false
+	if _grounds_view != null:
+		if is_instance_valid(_grounds_view):
+			_grounds_view.clear()
+			if _grounds_view.get_parent() != null:
+				_grounds_view.get_parent().remove_child(_grounds_view)
+			_grounds_view.free()
+		_grounds_view = null
 	if _events_view != null:
 		if is_instance_valid(_events_view):
 			_events_view.clear()
@@ -884,6 +908,8 @@ func _clear_session() -> void:
 			_sim.events.ended.disconnect(_on_disaster_ended)
 		if _sim.events.fire_started.is_connected(_on_fire_started):
 			_sim.events.fire_started.disconnect(_on_fire_started)
+		if _sim.grounds.advice_triggered.is_connected(_on_grounds_advice):
+			_sim.grounds.advice_triggered.disconnect(_on_grounds_advice)
 		_sim = null
 	_nav = null
 	if _session != null:
@@ -1201,6 +1227,10 @@ func _on_disaster_ended(_kind: String) -> void:
 
 func _on_fire_started(_id: int) -> void:
 	_status_label.text = "Fire!!"
+
+
+func _on_grounds_advice(message: String) -> void:
+	_status_label.text = message
 
 
 func _on_buildings_changed(_id: int) -> void:

@@ -20,6 +20,9 @@ const _QUEUE_SPACING := 0.9
 const _FOOD_ENTRANCE_CAPACITY := 4
 ## SodaMachine/GetFood.ini uses ActionPointType 19 (VENDING_EAT_POINT).
 const _KIND_VENDING_EAT := 19
+## GenericLandscaperPoint.ini uses ActionPointType 18 (LANDSCAPER_POINT).
+const _KIND_LANDSCAPER := 18
+const _GROUNDS_ACTION_MIN := 3.5
 
 var _import_dir := ""
 var _world: World = null
@@ -36,6 +39,7 @@ var _views: Dictionary = {}  # Person -> PersonView
 var _leaving: Array[PersonView] = []
 var _targets: Dictionary = {}  # target key -> Dictionary (active/waiting/en_route queue)
 var _errands: Dictionary = {}  # PersonView -> Dictionary (current errand plan)
+var _worker_fx: Dictionary = {}  # PersonView -> PsysEmitter (sweep dust / spray mist)
 var _gate_cell := Vector2i(-1, -1)
 var _last_phase := ""
 var _has_next_hire_xz := false
@@ -68,6 +72,8 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 	_sim.left.connect(_on_left)
 	_sim.hired.connect(_on_hired)
 	_sim.fired.connect(_on_fired)
+	_sim.grounds.job_started.connect(_on_grounds_job_started)
+	_sim.grounds.job_finished.connect(_on_grounds_job_finished)
 	_session.placed.connect(_on_building_placed)
 	_session.removed.connect(_on_building_removed)
 
@@ -88,6 +94,10 @@ func clear() -> void:
 			_sim.hired.disconnect(_on_hired)
 		if _sim.fired.is_connected(_on_fired):
 			_sim.fired.disconnect(_on_fired)
+		if _sim.grounds.job_started.is_connected(_on_grounds_job_started):
+			_sim.grounds.job_started.disconnect(_on_grounds_job_started)
+		if _sim.grounds.job_finished.is_connected(_on_grounds_job_finished):
+			_sim.grounds.job_finished.disconnect(_on_grounds_job_finished)
 	if _session != null:
 		if _session.placed.is_connected(_on_building_placed):
 			_session.placed.disconnect(_on_building_placed)
@@ -106,6 +116,12 @@ func clear() -> void:
 				view.get_parent().remove_child(view)
 			view.free()
 	_leaving.clear()
+	for em: PsysEmitter in _worker_fx.values():
+		if is_instance_valid(em):
+			if em.get_parent() != null:
+				em.get_parent().remove_child(em)
+			em.free()
+	_worker_fx.clear()
 	_targets.clear()
 	_errands.clear()
 	_ap_defs.clear()
@@ -139,8 +155,17 @@ func advance(game_dt: float) -> void:
 	for view: PersonView in _views.values():
 		if not is_instance_valid(view):
 			continue
+		if view.person != null and view.person.is_staff \
+				and (view.state == PersonView.State.IDLE or view.state == PersonView.State.WANDERING):
+			var job := _sim.grounds.job_of(view.person)
+			if not job.is_empty():
+				_start_grounds_job(view, job)
 		if view.step(game_dt):
 			_on_view_finished(view, phase)
+		if _worker_fx.has(view):
+			var em := _worker_fx[view] as PsysEmitter
+			if is_instance_valid(em) and game_dt > 0.0:
+				em.step(game_dt)
 
 	for i in range(_leaving.size() - 1, -1, -1):
 		var view := _leaving[i]
@@ -264,7 +289,10 @@ func _on_hired(member: Person) -> void:
 	var view := _spawn_view(member, drop_xz)
 	var phase := _session.clock.phase()
 	var room_id := _sim.classroom_of(member)
-	if phase == "class" and room_id > 0:
+	var job := _sim.grounds.job_of(member)
+	if not job.is_empty():
+		_start_grounds_job(view, job)
+	elif phase == "class" and room_id > 0:
 		_send_to_class(view, room_id, 0.0)
 	else:
 		_start_wander(view, _rng.randf_range(0.2, 1.0))
@@ -275,6 +303,8 @@ func _on_fired(member: Person) -> void:
 		return
 	var view := _views[member] as PersonView
 	_views.erase(member)
+	_clear_worker_fx(view)
+	_errands.erase(view)
 	if is_instance_valid(view):
 		if view.get_parent() != null:
 			view.get_parent().remove_child(view)
@@ -309,6 +339,7 @@ func _on_building_removed(id: int, _refund: int) -> void:
 			_start_wander(view, 0.0)
 		elif view.errand_building_id == id:
 			var was_inside := view.state == PersonView.State.IN_ERRAND
+			_clear_worker_fx(view)
 			_errands.erase(view)
 			view.errand_building_id = 0
 			view.errand_kind = ""
@@ -330,6 +361,8 @@ func _on_phase_changed(phase: String) -> void:
 	if phase == "class":
 		for p: Person in _views:
 			var view := _views[p] as PersonView
+			if _is_grounds_errand(view):
+				continue
 			var had_errand := _errands.has(view) or view.errand_building_id > 0 \
 					or view.state == PersonView.State.WALKING_TO_ERRAND \
 					or view.state == PersonView.State.QUEUING_ERRAND \
@@ -343,12 +376,14 @@ func _on_phase_changed(phase: String) -> void:
 			elif had_errand:
 				_start_wander(view, 0.0)
 		_targets.clear()
-		_errands.clear()
+		_erase_non_grounds_errands()
 	else:
 		_targets.clear()
-		_errands.clear()
+		_erase_non_grounds_errands()
 		for p: Person in _views:
 			var view := _views[p] as PersonView
+			if _is_grounds_errand(view):
+				continue
 			var stagger := _rng.randf_range(0.0, _BREAK_STAGGER_MAX)
 			var exited_class := false
 			if view.state == PersonView.State.IN_CLASS or view.state == PersonView.State.WALKING_TO_CLASS:
@@ -519,6 +554,9 @@ func _dispatch_to_target(view: PersonView, building_id: int, kind: String, stage
 
 
 func _on_errand_arrived(view: PersonView, phase: String) -> void:
+	if _is_grounds_errand(view):
+		_begin_grounds_action(view)
+		return
 	if not _errands.has(view) or phase != "break":
 		_release_errand(view, false)
 		_resume_after_errand(view, phase)
@@ -577,6 +615,19 @@ func _begin_using_target(view: PersonView, target: Dictionary) -> void:
 
 
 func _on_errand_used(view: PersonView, phase: String) -> void:
+	if _is_grounds_errand(view):
+		_clear_worker_fx(view)
+		_errands.erase(view)
+		view.errand_building_id = 0
+		view.errand_kind = ""
+		view.queue_facing = Vector2.ZERO
+		view.clear_action()
+		var next_job := _sim.grounds.job_of(view.person)
+		if not next_job.is_empty():
+			_start_grounds_job(view, next_job)
+		else:
+			_start_wander(view, 0.0)
+		return
 	var errand: Dictionary = _errands.get(view, {})
 	var target_key := String(errand.get("target_key", ""))
 	var target: Dictionary = _targets.get(target_key, {})
@@ -616,6 +667,7 @@ func _resume_after_errand(view: PersonView, phase: String) -> void:
 
 
 func _release_errand(view: PersonView, reveal_if_inside: bool, advance_waiting: bool = true) -> void:
+	_clear_worker_fx(view)
 	var was_inside := view.state == PersonView.State.IN_ERRAND
 	var errand: Dictionary = _errands.get(view, {})
 	var target_key := String(errand.get("target_key", ""))
@@ -795,6 +847,166 @@ func _get_or_create_entrance_target(building_id: int, capacity: int) -> Dictiona
 	}
 	_targets[key] = target
 	return target
+
+
+func _is_grounds_errand(view: PersonView) -> bool:
+	return _errands.has(view) and bool((_errands[view] as Dictionary).get("grounds", false))
+
+
+func _erase_non_grounds_errands() -> void:
+	for v: PersonView in _errands.keys():
+		if not bool((_errands[v] as Dictionary).get("grounds", false)):
+			_errands.erase(v)
+
+
+func _on_grounds_job_started(worker: Person, job: Dictionary) -> void:
+	if not _views.has(worker):
+		return
+	var view := _views[worker] as PersonView
+	if is_instance_valid(view):
+		_start_grounds_job(view, job)
+
+
+func _on_grounds_job_finished(worker: Person, _job: Dictionary) -> void:
+	if not _views.has(worker):
+		return
+	var view := _views[worker] as PersonView
+	if not is_instance_valid(view) or not _is_grounds_errand(view):
+		return
+	# Keep playing briefly if still walking or let the next job take over; if no next job, wander.
+	var next_job := _sim.grounds.job_of(worker)
+	if not next_job.is_empty():
+		_start_grounds_job(view, next_job)
+	elif view.state == PersonView.State.WALKING_TO_ERRAND:
+		_release_errand(view, false)
+		_start_wander(view, 0.0)
+
+
+func _start_grounds_job(view: PersonView, job: Dictionary) -> void:
+	_release_errand(view, false)
+	var kind := String(job.get("kind", ""))
+	var pos := view.current_xz()
+	var facing := Vector2(1.0, 0.0)
+	var approach := Vector2i(-1, -1)
+	var clip := "Sweep"
+	var building_id := 0
+
+	if kind == "sweep":
+		var cell: Vector2i = job["cell"]
+		pos = _cell_centre(cell)
+		approach = cell if _session.grid.state(cell) == LotGrid.FREE else _nav.nearest_walkable(cell)
+		var delta := pos - view.current_xz()
+		if delta.length_squared() > 1e-4:
+			facing = delta.normalized()
+		clip = "Sweep"
+	elif kind == "clean" or kind == "spray":
+		building_id = int(job.get("building_id", 0))
+		var def := _session.def_of(building_id)
+		var node := _session.node_of(building_id)
+		if def == null or node == null:
+			_start_wander(view, 0.0)
+			return
+		var ap_kind := ActionPointDef.Kind.CLEAN if kind == "clean" else _KIND_LANDSCAPER
+		var pts := _matching_points(def, [ap_kind], false)
+		if not pts.is_empty():
+			var pt := pts[0]
+			var world_xf := _global_transform_of(node) * (pt["local_xf"] as Transform3D)
+			pos = Vector2(world_xf.origin.x, world_xf.origin.z)
+			var f := Vector2(world_xf.basis.x.x, world_xf.basis.x.z)
+			facing = f.normalized() if f.length_squared() > 1e-6 else _inward_direction(building_id, pos)
+			var pt_cell := _session.grid.cell_at(pos)
+			approach = pt_cell if _session.grid.state(pt_cell) == LotGrid.FREE else _nav.nearest_walkable(pt_cell)
+			var ap_clip := _pick_weighted_animation(pt["def"] as ActionPointDef)
+			if not ap_clip.is_empty():
+				clip = ap_clip
+			else:
+				clip = "Clean" if kind == "clean" else "Spray_High"
+		else:
+			var center_xz := Vector2(node.position.x, node.position.z)
+			approach = _nav.nearest_walkable(_session.grid.cell_at(center_xz))
+			if approach.x < 0:
+				_start_wander(view, 0.0)
+				return
+			pos = _cell_centre(approach)
+			facing = _inward_direction(building_id, pos)
+			if kind == "clean":
+				clip = "Clean" if not view.find_clip("Clean").is_empty() else "Sweep"
+			else:
+				clip = "Spray_Low" if def.group == "decorative/bushes" else "Spray_High"
+	else:
+		return
+
+	if approach.x < 0:
+		_start_wander(view, 0.0)
+		return
+
+	_errands[view] = {
+		"grounds": true,
+		"kind": kind,
+		"building_id": building_id,
+		"pos": pos,
+		"facing": facing,
+		"clip": clip,
+	}
+	view.state = PersonView.State.WALKING_TO_ERRAND
+	view.target_room_id = 0
+	view.errand_building_id = building_id
+	view.errand_kind = kind
+	view.queue_facing = facing
+	view.wait_time = 0.0
+	if view.current_xz().distance_to(pos) <= 0.45:
+		_begin_grounds_action(view)
+	else:
+		view.set_path(_route_to_point(view, approach, pos))
+
+
+func _begin_grounds_action(view: PersonView) -> void:
+	if not _is_grounds_errand(view):
+		return
+	var errand := _errands[view] as Dictionary
+	var kind := String(errand["kind"])
+	var pos := errand["pos"] as Vector2
+	var facing := errand["facing"] as Vector2
+	var clip := String(errand["clip"])
+	view.place_at(pos)
+	view.state = PersonView.State.USING_ERRAND
+	var job := _sim.grounds.job_of(view.person)
+	var dur := maxf(_GROUNDS_ACTION_MIN, float(job.get("time_left", _GROUNDS_ACTION_MIN)))
+	view.start_action(clip, dur, facing)
+	_spawn_worker_fx(view, kind)
+
+
+func _spawn_worker_fx(view: PersonView, kind: String) -> void:
+	_clear_worker_fx(view)
+	if _import_dir.is_empty():
+		return
+	var stem := ""
+	var local_pos := Vector3.ZERO
+	if kind == "sweep":
+		stem = "janitordust"
+		local_pos = Vector3(0.55, 0.15, 0.0)
+	elif kind == "spray":
+		stem = "chemicalspray"
+		local_pos = Vector3(0.55, 1.35, 0.0)
+	if stem.is_empty():
+		return
+	var em := Psys.create_emitter(_import_dir, stem, {"range": 0.0}, true, _rng)
+	if em == null:
+		return
+	em.position = local_pos
+	view.add_child(em)
+	_worker_fx[view] = em
+
+
+func _clear_worker_fx(view: PersonView) -> void:
+	if not _worker_fx.has(view):
+		return
+	var em := _worker_fx[view] as PsysEmitter
+	_worker_fx.erase(view)
+	if is_instance_valid(em):
+		if em.get_parent() != null:
+			em.get_parent().remove_child(em)
+		em.free()
 
 
 func _inward_direction(building_id: int, from_xz: Vector2) -> Vector2:

@@ -14,16 +14,22 @@ const FLOWERS := "flowers"
 
 const _PATH_DIR := "textures/pathtextures"
 const _LAWN_DIR := "textures/lawntextures"
+const _TRASH_DIR := "textures/trash_textures"
+const _TRASH_VARIANTS: PackedStringArray = ["", "b", "c"]
 const _PATH_STYLES := 16
 ## Tiles sit just above the terrain so they don't z-fight with it.
 const _LIFT := 0.03
+## Trash decals sit just above painted path quads.
+const _TRASH_LIFT := 0.008
 
 var _import_dir := ""
 var _grid: LotGrid
 var _height := 0.0
 var _tiles := {}  # Vector2i -> {"kind": String, "style": int}
+var _path_conds := {}  # Vector2i -> float (0.0..1.0)
 var _textures := {}  # file path -> Texture2D, or null when the file is missing
 var _materials := {}  # file path -> StandardMaterial3D, or null when the texture is missing
+var _trash_materials := {}  # file path -> StandardMaterial3D (alpha-blended)
 var _dirty := false
 
 
@@ -61,6 +67,7 @@ func clear_tile(cell: Vector2i) -> bool:
 	if not _tiles.has(cell):
 		return false
 	_tiles.erase(cell)
+	_path_conds.erase(cell)
 	_mark_dirty()
 	return true
 
@@ -82,6 +89,36 @@ func path_cells() -> Array[Vector2i]:
 		if String((_tiles[cell] as Dictionary)["kind"]) == PATH:
 			out.append(cell)
 	return out
+
+
+## Updates path tile conditions (Vector2i -> 0.0..1.0) and schedules a rebuild only when a tile's
+## visible trash decal level changes.
+func set_path_conditions(conds: Dictionary) -> void:
+	var changed := false
+	for cell: Vector2i in _tiles:
+		if String((_tiles[cell] as Dictionary)["kind"]) != PATH:
+			continue
+		var old_c := float(_path_conds.get(cell, 1.0))
+		var new_c := clampf(float(conds.get(cell, 1.0)), 0.0, 1.0)
+		if GroundsKeeping.trash_level_for(old_c) != GroundsKeeping.trash_level_for(new_c):
+			changed = true
+		_path_conds[cell] = new_c
+	for cell: Vector2i in _path_conds.keys():
+		if not _tiles.has(cell):
+			_path_conds.erase(cell)
+			changed = true
+	if changed:
+		_mark_dirty()
+
+
+## Number of painted path tiles currently showing a trash/dirt decal overlay.
+func trash_decal_count() -> int:
+	var n := 0
+	for cell: Vector2i in _tiles:
+		if String((_tiles[cell] as Dictionary)["kind"]) == PATH \
+				and GroundsKeeping.trash_level_for(float(_path_conds.get(cell, 1.0))) >= 3:
+			n += 1
+	return n
 
 
 ## The piece and quarter-turn for a path tile with the given neighbours (n = -z, e = +x,
@@ -125,16 +162,29 @@ func _rebuild() -> void:
 		remove_child(child)
 		child.free()
 	var batches := {}  # texture path -> {"transforms": Array[Transform3D], "cut": bool}
+	var trash_batches := {}  # texture path -> Array[Transform3D]
 	for cell: Vector2i in _tiles:
-		var info := _draw_info(cell, _tiles[cell] as Dictionary)
+		var tile := _tiles[cell] as Dictionary
+		var info := _draw_info(cell, tile)
 		var tex_path := String(info["texture"])
 		if not batches.has(tex_path):
-			batches[tex_path] = {"transforms": [] as Array[Transform3D], "cut": String(_tiles[cell]["kind"]) == PATH}
+			batches[tex_path] = {"transforms": [] as Array[Transform3D], "cut": String(tile["kind"]) == PATH}
 		(batches[tex_path]["transforms"] as Array[Transform3D]).append(
 				_instance_transform(cell, int(info["rot"])))
+		if String(tile["kind"]) == PATH:
+			var level := GroundsKeeping.trash_level_for(float(_path_conds.get(cell, 1.0)))
+			if level >= 3:
+				var trash_path := _trash_texture_path(cell, level)
+				if not trash_batches.has(trash_path):
+					trash_batches[trash_path] = [] as Array[Transform3D]
+				var trot := posmod(cell.x * 13 + cell.y * 7, 4)
+				(trash_batches[trash_path] as Array[Transform3D]).append(
+						_instance_transform(cell, trot, _TRASH_LIFT))
 	for tex_path: String in batches:
 		var batch: Dictionary = batches[tex_path]
 		_add_batch(tex_path, batch["transforms"] as Array[Transform3D], bool(batch["cut"]))
+	for trash_path: String in trash_batches:
+		_add_trash_batch(trash_path, trash_batches[trash_path] as Array[Transform3D])
 	var parent := get_parent()
 	if parent is World:
 		(parent as World).add_shadow_pass(self)
@@ -158,13 +208,53 @@ func _add_batch(tex_path: String, transforms: Array[Transform3D], cut: bool) -> 
 	add_child(mmi)
 
 
+func _add_trash_batch(tex_path: String, transforms: Array[Transform3D]) -> void:
+	var material := _trash_material_for(tex_path)
+	if material == null or transforms.is_empty():
+		return
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.material = material
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad
+	mm.instance_count = transforms.size()
+	for i in transforms.size():
+		mm.set_instance_transform(i, transforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.multimesh = mm
+	add_child(mmi)
+
+
 # shortcut: one flat height for every tile; the map's terrain height is not sampled.
-func _instance_transform(cell: Vector2i, rot: int) -> Transform3D:
+func _instance_transform(cell: Vector2i, rot: int, extra_lift: float = 0.0) -> Transform3D:
 	var centre := _grid.corner_of(cell) + Vector2(0.5, 0.5)
 	# A QuadMesh faces +z with its image top at +y: tip it onto the ground so the image top is at
 	# -z and its right at +x, then turn it about the cell centre.
 	var basis := Basis(Vector3.UP, rot * PI / 2.0) * Basis(Vector3.RIGHT, -PI / 2.0)
-	return Transform3D(basis, Vector3(centre.x, _height + _LIFT, centre.y))
+	return Transform3D(basis, Vector3(centre.x, _height + _LIFT + extra_lift, centre.y))
+
+
+func _trash_texture_path(cell: Vector2i, level: int) -> String:
+	var variant := _TRASH_VARIANTS[posmod(cell.x * 31 + cell.y * 17, _TRASH_VARIANTS.size())]
+	return _import_dir.path_join(_TRASH_DIR).path_join("trash_0%d%s.png" % [level, variant])
+
+
+func _trash_material_for(tex_path: String) -> StandardMaterial3D:
+	if not _trash_materials.has(tex_path):
+		var texture := _texture_for(tex_path)
+		if texture == null:
+			_trash_materials[tex_path] = null
+		else:
+			var material := StandardMaterial3D.new()
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			material.albedo_texture = texture
+			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			_trash_materials[tex_path] = material
+	return _trash_materials[tex_path] as StandardMaterial3D
 
 
 ## Texture file and quarter-turn for one tile, with path pieces chosen from its neighbours.

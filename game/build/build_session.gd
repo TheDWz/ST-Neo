@@ -207,7 +207,10 @@ func _instance(def: BuildingDef) -> Node3D:
 	if glb.is_empty() or not FileAccess.file_exists(glb):
 		push_warning("BuildSession: no mesh for %s" % def.id)
 		return null
-	return MeshBuilder.load_glb(glb)
+	var node := MeshBuilder.load_glb(glb)
+	if node != null and def.is_decoration:
+		World.pose_attachment(node)
+	return node
 
 
 # Each building's OperatingCost is charged at the end of every day (measured: one $800 soda
