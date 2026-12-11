@@ -24,6 +24,7 @@ const _BOTTOM_RIGHT_SCREENS := [
 const _GRAPHS_SCREENS := ["ingameui/graphsmenu", "ingameui/financesmenu", "ingameui/graphsdialog"]
 const _TOP_LEFT_SCREENS := [
 	"ingameui/buildmenu", "ingameui/hiremenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu",
+	"ingameui/objectsmenu", "ingameui/pathsmenu",
 ]
 ## Anchored screens and where their pieces split into left, centre and right (canvas x of the centre
 ## piece's left and right edges, for the top and the bottom half). From the HUD's measured bars.
@@ -95,6 +96,20 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 					"_buildslideout.bin":
 						wname = "locked_icon"
 						e = _repeat_menu_entry(e, wname, 10)
+		elif screen_key == "ingameui/objectsmenu":
+			if String(e.get("container", "")) == "_plantsslideout.bin":
+				if wname in ["button_caddy", "nubright"]:
+					wname = "plant_" + wname  # The objects slideout uses the same names.
+					e = e.duplicate()
+					e["name"] = wname
+				if wname == "plant_button_caddy":
+					e = _repeat_menu_entry(e, wname, 9)
+				elif wname == "dropbutton":
+					e = _repeat_menu_entry(e, wname, 3)
+				elif e.get("kind") == "button":
+					e = _repeat_menu_entry(e, wname, 2)  # A family's row icon reappears in its dropdown.
+			elif wname == "button_caddy":
+				e = _repeat_menu_entry(e, wname, 10)
 		elif screen_key == "ingameui/hiremenu" and String(e.get("container", "")) == "_hiredialog.bin":
 			if wname == "faces":
 				e = e.duplicate()
@@ -135,6 +150,10 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 		_widgets[wname] = list
 	if screen_key == "ingameui/decorationstats" and widget("background") != null:
 		move_child(widget("background"), 0)
+	if screen_key == "ingameui/pathsmenu":
+		for panel in ["LawnBackground", "PathBackground"]:
+			if widget(panel) != null:
+				move_child(widget(panel), 0)
 	if screen_key == "ingameui/hud" and widget("stars") != null and widget("startray") != null:
 		move_child(widget("startray"), widget("stars").get_index())
 	if screen_key.begins_with("shell/"):

@@ -2,7 +2,9 @@ extends SceneTree
 ## Dev tool: renders the shell main menu and the Farmland world view (map plus HUD, then with the
 ## finance summary, finance history and academic graphs open after a few days) at 1920x1080 and
 ## saves one PNG each. Needs a window (not --headless):
-##   godot --path game -s res://tools/shot_scene.gd -- <import_dir> <out_dir>
+##   godot --path game -s res://tools/shot_scene.gd -- <import_dir> <out_dir> [<screen>:<widget>[:<instance>] ...]
+## Each optional step clicks (or, with a leading ~, hovers) a widget of a UiScreen node such as
+## ingameui_hud:ObjectsButton before the world shot, which is then saved as world_farmland_menu_*.png.
 
 const _SIZE := Vector2i(1920, 1080)
 const _SHELL_SCENE := "res://scenes/shell/shell.tscn"
@@ -20,9 +22,14 @@ func _initialize() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(args[1])
 	_save(await _render_shell(args[0]), args[1].path_join("shell_main_%dx%d.png" % [_SIZE.x, _SIZE.y]))
+	var steps := args.slice(2)
+	if not steps.is_empty():
+		_save(await _render_world(args[0], steps), args[1].path_join("world_farmland_menu_%dx%d.png" % [_SIZE.x, _SIZE.y]))
+		quit(0)
+		return
 	_save(await _render_world(args[0]), args[1].path_join("world_farmland_%dx%d.png" % [_SIZE.x, _SIZE.y]))
 	for page in ["Summary", "History", "academic_button"]:
-		_save(await _render_world(args[0], page), args[1].path_join("world_graphs_%s_%dx%d.png" % [page.to_lower(), _SIZE.x, _SIZE.y]))
+		_save(await _render_world(args[0], PackedStringArray(), page), args[1].path_join("world_graphs_%s_%dx%d.png" % [page.to_lower(), _SIZE.x, _SIZE.y]))
 	quit(0)
 
 
@@ -57,8 +64,9 @@ func _render_shell(import_dir: String) -> Image:
 	return img
 
 
-## `graphs_page`: a Graphs column button to press after a teacher, a classroom and a few days.
-func _render_world(import_dir: String, graphs_page := "") -> Image:
+## `steps`: widgets to click or hover (see above). `graphs_page`: a Graphs column button to press
+## after a teacher, a classroom and a few days.
+func _render_world(import_dir: String, steps := PackedStringArray(), graphs_page := "") -> Image:
 	var vp := _viewport()
 	var view: Node = load(_WORLD_SCENE).instantiate()
 	vp.add_child(view)
@@ -75,6 +83,17 @@ func _render_world(import_dir: String, graphs_page := "") -> Image:
 		hud.widget("GraphsButton").pressed.emit()
 		(view.find_child("ingameui_graphsmenu", true, false) as UiScreen).widget(graphs_page).pressed.emit()
 	for _i in _WORLD_FRAMES:
+		await process_frame
+	for step in steps:
+		var parts := step.trim_prefix("~").split(":")
+		var screen := view.find_child(parts[0], true, false) as UiScreen
+		var w := screen.widget(parts[1], int(parts[2]) if parts.size() > 2 else 0) if screen != null else null
+		if w == null:
+			printerr("no widget for step ", step)
+		elif step.begins_with("~"):
+			w.mouse_entered.emit()
+		else:
+			w.pressed.emit()
 		await process_frame
 	var img := vp.get_texture().get_image()
 	vp.queue_free()

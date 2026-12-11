@@ -320,10 +320,17 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
         Objects column at `x = 54` (5 groups: Fences 8, Fountains 6, Statues 6, Other 10, Editable Signs 3;
         icons at `x = 97 + 42 × col, y = 51 + 41 × g`); Landscape column at `x = 103` (2 groups: Trees 9 at `y = 51`,
         Bushes 6 at `y = 92`, starting at `x = 146 + 42 × col`, with size/variant dropdowns dropping at
-        `y = row_y + 42 + 36 × k` inside `dropbutton_*` frames).
+        `y = row_y + 42 + 36 × k` inside `dropbutton_*` frames). A landscape row shows one icon per family:
+        the decorations whose `IconName` widgets share a measured column `x`, with the topmost one in the row
+        (its `decoration_popup_text` entry, such as `OakGreenMed` "Green Oak", is the family tooltip). Hovering
+        it drops the whole family in catalog order at `row_y + 42 + 36 × k`; icons repeat when two sizes
+        share art (`OakGreenLrg` for Huge and Large). This matches every measured dropdown position. Objects
+        have one icon per decoration and show its price as the tooltip; landscape items show their names.
       - **Paths & Terrain (`_pathsmenu.bin`):** `PathBackground` opens at `(195, 49)` with `4×4` `Path1` grid
         starting at `(208, 82)` (`38 px` pitch) and brush buttons at `y = 232`; `LawnBackground` opens at
-        `(195, 85)` with `Path1` starting at `(208, 118)` and brush buttons at `y = 192`.
+        `(195, 85)` with `Path1` starting at `(208, 118)` and brush buttons at `y = 192`. Path swatch `i`
+        is `walkway_%02d` (style `i`). The eight lawn swatches are `grass1`, `flowers1`, `flowers01`, then
+        `flowers01a`–`e`; ST-Neo paints only `grass1` (grass) and `flowers01` (flowers) so far.
       - **Staff / Create Student / Havoc (`_hiremenu.bin`, `_hiredialog.bin`, `SpawnStudentMenu.bin`, `HavokSlideOutMenu.bin`):**
         column at `x = 202` (8 buttons, `y = 49..336`, `principal_button` unused); `_hiredialog.bin` and
         `SpawnStudentMenu.bin` both open at `(243, 90)` (`_hiredialog` `faces (261, 121)`, `hire (294, 331)`;

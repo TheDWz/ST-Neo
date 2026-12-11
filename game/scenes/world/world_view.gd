@@ -12,6 +12,8 @@ const _ERASE_KIND := "erase"
 const _HUD_SCREEN := "ingameui/hud"
 const _BuildMenu := preload("res://scenes/world/build_menu.gd")
 const _HireMenu := preload("res://scenes/world/hire_menu.gd")
+const _ObjectsMenu := preload("res://scenes/world/objects_menu.gd")
+const _PathsMenu := preload("res://scenes/world/paths_menu.gd")
 const _StatsPanels := preload("res://scenes/world/stats_panels.gd")
 const _StatsLists := preload("res://scenes/world/stats_lists.gd")
 const _GraphsMenu := preload("res://scenes/world/graphs_menu.gd")
@@ -95,6 +97,10 @@ var _are_you_sure_screen: UiScreen
 var _bankruptcy_screen: UiScreen
 var _build_menu: _BuildMenu
 var _hire_menu: _HireMenu
+var _objects_screen: UiScreen
+var _paths_screen: UiScreen
+var _objects_menu: _ObjectsMenu
+var _paths_menu: _PathsMenu
 var _stats_panels: _StatsPanels
 var _stats_lists: _StatsLists
 var _graphs_menu: _GraphsMenu
@@ -268,7 +274,7 @@ func handle_key_input(event: InputEvent) -> bool:
 		if _ghost != null or _bulldozing:
 			cancel_placement()
 			return true
-		if (_build_screen != null and _build_screen.visible) or (_hire_screen != null and _hire_screen.visible):
+		if [_build_screen, _hire_screen, _objects_screen, _paths_screen].any(func(m: UiScreen) -> bool: return m != null and m.visible):
 			_close_imported_menus()
 			return true
 		if _stats_panels != null and _stats_panels.close_commands():
@@ -949,6 +955,8 @@ func end_paint() -> void:
 	_bind()
 	_clear_paint()
 	_build_panel.clear_selection()
+	if _paths_menu != null:
+		_paths_menu.clear_selection()
 	_status_label.text = ""
 
 
@@ -1065,16 +1073,21 @@ func _load_imported_hud() -> void:
 	_stats_preview = null
 	_follow_viewport = null
 	_follow_camera = null
-	for screen: UiScreen in [_build_screen, _hire_screen, _banner_history_screen, _are_you_sure_screen, _bankruptcy_screen]:
+	for screen: UiScreen in [_build_screen, _hire_screen, _objects_screen, _paths_screen, _banner_history_screen,
+			_are_you_sure_screen, _bankruptcy_screen]:
 		if screen != null:
 			screen.free()
 	_build_screen = null
 	_hire_screen = null
+	_objects_screen = null
+	_paths_screen = null
 	_banner_history_screen = null
 	_are_you_sure_screen = null
 	_bankruptcy_screen = null
 	_build_menu = null
 	_hire_menu = null
+	_objects_menu = null
+	_paths_menu = null
 	_banner_history_dialog = null
 	_are_you_sure_dialog = null
 	_bankruptcy_dialog = null
@@ -1211,6 +1224,18 @@ func _load_imported_menus() -> void:
 		_hire_menu.hire_requested.connect(_on_menu_hire_requested)
 		_hire_menu.havoc_requested.connect(_on_menu_havoc_requested)
 		_hire_menu.havoc_fallback_requested.connect(_on_havoc_pressed)
+	_objects_screen = _load_world_screen("ingameui/objectsmenu")
+	if _objects_screen != null:
+		_objects_menu = _ObjectsMenu.new()
+		_objects_screen.add_child(_objects_menu)
+		_objects_menu.setup(_objects_screen, _resolved_import_dir)
+		_objects_menu.build_requested.connect(_on_menu_build_requested)
+	_paths_screen = _load_world_screen("ingameui/pathsmenu")
+	if _paths_screen != null:
+		_paths_menu = _PathsMenu.new()
+		_paths_screen.add_child(_paths_menu)
+		_paths_menu.setup(_paths_screen, _resolved_import_dir)
+		_paths_menu.paint_requested.connect(begin_paint)
 	_banner_history_screen = _load_world_screen("ingameui/bannerhistorymenu")
 	if _banner_history_screen != null:
 		_banner_history_dialog = _BannerHistoryDialog.new()
@@ -1237,6 +1262,7 @@ func _close_imported_menus() -> void:
 		_build_menu.set_open(false)
 	if _hire_menu != null:
 		_hire_menu.set_open(false)
+	_close_tool_menus()
 	if _stats_lists != null:
 		_stats_lists.close()
 	if _graphs_menu != null:
@@ -1244,11 +1270,22 @@ func _close_imported_menus() -> void:
 	_sync_hud_menu_buttons()
 
 
+func _close_tool_menus() -> void:
+	if _objects_menu != null:
+		_objects_menu.set_open("")
+	if _paths_menu != null:
+		_paths_menu.set_open(false)
+
+
 func _sync_hud_menu_buttons() -> void:
 	if _hud == null:
 		return
 	_hud.widget("StucturesButton").selected = _build_screen.visible if _build_screen != null else _build_panel.visible
 	_hud.widget("HireStaffButton").selected = _hire_screen.visible if _hire_screen != null else _staff_panel.visible
+	var objects_mode := _objects_menu.open_mode() if _objects_menu != null else ""
+	_hud.widget("ObjectsButton").selected = objects_mode == _ObjectsMenu.OBJECTS
+	_hud.widget("LandscapeButton").selected = objects_mode == _ObjectsMenu.LANDSCAPE
+	_hud.widget("PathsButton").selected = _paths_screen != null and _paths_screen.visible
 	var history_open := _banner_history_dialog != null and _banner_history_dialog.is_open()
 	var history_btn := _hud.widget("HistoryButton")
 	history_btn.selected = history_open
@@ -1298,14 +1335,27 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 				set_staff_panel_visible(false)
 				_hire_menu.set_open(open)
 				_sync_hud_menu_buttons()
-		"ObjectsButton", "LandscapeButton", "PathsButton":
-			# These tools still use the existing panel until their imported screens are wired.
-			if _build_menu != null:
+		"ObjectsButton", "LandscapeButton":
+			if _objects_menu != null:
+				var mode := _ObjectsMenu.OBJECTS if widget_name == "ObjectsButton" else _ObjectsMenu.LANDSCAPE
+				var open := _objects_menu.open_mode() != mode
 				_close_imported_menus()
-				_build_panel.show()
-				var group: String = {"ObjectsButton": "decorative/statues", "LandscapeButton": "decorative/trees",
-						"PathsButton": BuildPanel.GROUNDS_GROUP}[widget_name]
-				_build_panel.select_group(group)
+				_build_panel.hide()
+				set_staff_panel_visible(false)
+				_objects_menu.set_open(mode if open else "")
+				_sync_hud_menu_buttons()
+			else:
+				_show_build_panel_group(widget_name)
+		"PathsButton":
+			if _paths_menu != null:
+				var open := not _paths_screen.visible
+				_close_imported_menus()
+				_build_panel.hide()
+				set_staff_panel_visible(false)
+				_paths_menu.set_open(open)
+				_sync_hud_menu_buttons()
+			else:
+				_show_build_panel_group(widget_name)
 		"StaffStatsButton", "StudentStatsButton", "StructureStatsButton":
 			if _stats_lists != null and _stats_lists.toggle(widget_name):
 				if _graphs_menu != null:
@@ -1314,6 +1364,7 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 					_build_menu.set_open(false)
 				if _hire_menu != null:
 					_hire_menu.set_open(false)
+				_close_tool_menus()
 				set_staff_panel_visible(false)
 				_sync_hud_menu_buttons()
 			elif widget_name == "StaffStatsButton":
@@ -1350,6 +1401,16 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 			_on_rotate_left_pressed()
 		"rotate_right_z0_over", "rotate_right_z1_over", "rotate_right_z2_over":
 			_on_rotate_right_pressed()
+
+
+# Fallback when the imported Objects or Paths screen is missing: the placeholder panel's matching group.
+func _show_build_panel_group(widget_name: String) -> void:
+	if _build_menu != null:
+		_close_imported_menus()
+		_build_panel.show()
+		var group: String = {"ObjectsButton": "decorative/statues", "LandscapeButton": "decorative/trees",
+				"PathsButton": BuildPanel.GROUNDS_GROUP}[widget_name]
+		_build_panel.select_group(group)
 
 
 func _update_hud_tooltip(delta: float) -> void:
@@ -1458,6 +1519,9 @@ func _load_level_at(index: int) -> bool:
 		_build_menu.set_session(_session)
 	if _hire_menu != null:
 		_hire_menu.set_sim(_sim)
+	if _objects_menu != null:
+		_objects_menu.set_session(_session)
+		_paths_menu.set_session(_session)
 	if _stats_panels != null:
 		_stats_panels.set_sim(_sim)
 		_stats_lists.set_sim(_sim)
@@ -1479,6 +1543,10 @@ func _clear_session() -> void:
 		_build_menu.set_session(null)
 	if _hire_menu != null:
 		_hire_menu.set_sim(null)
+	if _objects_menu != null:
+		_objects_menu.set_session(null)
+	if _paths_menu != null:
+		_paths_menu.set_session(null)
 	_ticker_history.clear()
 	if _banner_history_dialog != null:
 		_banner_history_dialog.set_messages(_ticker_history)
