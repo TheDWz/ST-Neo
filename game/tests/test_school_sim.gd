@@ -84,6 +84,65 @@ func test_facilities_wear_down_on_farmland() -> void:
 	world.free()
 
 
+func test_report_card_truncates_percentages() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	# 100 x sqrt(0.50) = 70.71: the card shows 70, not 71.
+	sim.students.append(_student(50.0, 50.0, 50.0, 50.0))
+	var card := sim.report_card()
+	check_eq(card["academics"], 70, "academics truncates 70.71 to 70")
+	check_eq(card["athletics"], 70, "athletics truncates 70.71 to 70")
+	check_eq(card["obedience"], 70, "obedience truncates 70.71 to 70")
+	check_eq(card["happiness"], 70, "happiness truncates 70.71 to 70")
+	session.free()
+	world.free()
+
+
+# First free cell along a row from `start`, so tests don't depend on the Farmland layout.
+static func _place_first_free(session: BuildSession, def: BuildingDef, start: Vector2i) -> int:
+	for dx in range(0, 24):
+		var c := start + Vector2i(dx, 0)
+		if session.check(def, c, 0).is_empty():
+			return session.place(def, c, 0)
+	return 0
+
+
+func test_facilities_pool_buildings_and_wearing_decorations() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	sim.events.fire_chance_per_day = 0.0
+	sim.health.disable()
+	var center := session.grid.size / 2
+	check(session.place(session.catalog.by_unique_name("MathSmall"), center, 0) > 0, "classroom placed")
+	var tree := _place_first_free(session, session.catalog.get_def("Tree1"), center + Vector2i(6, 0))
+	check(tree > 0, "tree placed")
+	# Buildings and decorations pool: (1.0 + 0.5) / 2 = 0.75, and 100 x sqrt(0.75) = 86.6 shows 86.
+	sim.grounds.set_decoration_condition(tree, 0.5)
+	check_eq(sim.facilities(), 86, "a worn tree pools with the classroom (truncated 86.6)")
+	# Fountains never wear, so they don't count even when placed.
+	var fountain := _place_first_free(session, session.catalog.get_def("Fountain2"), center + Vector2i(-6, 0))
+	check(fountain > 0, "fountain placed")
+	check_eq(sim.facilities(), 86, "a fountain does not change facilities")
+	session.free()
+	world.free()
+
+
 func test_school_day_on_farmland() -> void:
 	var import_dir := OS.get_environment("ST_IMPORT")
 	if import_dir.is_empty():

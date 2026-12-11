@@ -391,11 +391,11 @@ static func _cap(v: float, limit: float) -> float:
 	return v if limit <= 0.0 else minf(v, limit)
 
 
-## Report card percentages as the HUD shows them: 100 x sqrt(class average / 100).
+## Report card percentages as the HUD shows them: 100 x sqrt(class average / 100), truncated (docs/challenges.md).
 func report_card() -> Dictionary:
 	var card := {}
 	for stat: String in ["academics", "athletics", "obedience", "happiness"]:
-		card[stat] = 0 if students.is_empty() else roundi(100.0 * sqrt(_average(stat) / 100.0))
+		card[stat] = 0 if students.is_empty() else int(100.0 * sqrt(_average(stat) / 100.0))
 	card["facilities"] = facilities()
 	return card
 
@@ -444,17 +444,28 @@ func _finish_errands() -> void:
 		s.goal_kind = ""
 
 
-## The buildings' condition as a percentage: 100 x sqrt(mean condition over placed buildings), 0 with
-## none. Measured in the original: a lone Portable Math read 99 -> 88 over 4 days as its condition
-## fell 5% a day, so the square root, not the condition itself, is what the report card shows.
+## The Facilities value: 100 x sqrt(mean condition), truncated, 0 with nothing counted. The mean pools every
+## placed building with every decoration that wears (docs/challenges.md, "Condition"). Measured in the
+## original: a lone Portable Math read 99 -> 88 over 4 days as its condition fell 5% a day, so the square
+## root, not the condition itself, is what the report card shows.
+## shortcut: "wears" is GroundsKeeping.wears (decay > 0, not fences/fountains); bushes and other objects are
+## untested in the original, so they count here.
 func facilities() -> int:
-	var ids := session.placed_ids()
-	if ids.is_empty():
-		return 0
 	var total := 0.0
-	for id: int in ids:
+	var count := 0
+	for id: int in session.placed_ids():
+		if session.def_of(id).is_decoration:
+			continue
 		total += condition(id)
-	return roundi(100.0 * sqrt(total / ids.size()))
+		count += 1
+	for id: int in grounds.decoration_ids():
+		if not GroundsKeeping.wears(session.def_of(id)):
+			continue
+		total += minf(grounds.decoration_condition(id), 1.0)
+		count += 1
+	if count == 0:
+		return 0
+	return int(100.0 * sqrt(total / count))
 
 
 # Day end: income for the day's students (BaseDailyIncome plus DailyIncomePerStudent x students x stars,
