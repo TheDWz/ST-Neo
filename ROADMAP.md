@@ -189,7 +189,7 @@ letters also sit about 1 px further apart, so ST-Neo's fields use larger sizes t
 different words (newspaper, Student Thoughts, objectives, build card description). Fix: letter spacing on
 bold labels (a FontVariation in UiScreen) with the smaller measured sizes. Also: stats panels' name and value
 fields are bold in the original and sit about 4 px higher; finances lacks its dashed rules and its labels
-have no colons; the credits don't scroll; settings show no selected radio until there are settings behind them.
+have no colons; the credits don't scroll; settings show no selected radio until there are settings behind them. The tutorial's text box shows it: our wider text pushes the last word of page 5 ("Button") past the box.
 
 **Done when** a new player with their own disc goes from download to playing in a few minutes on
 all three platforms.
