@@ -4,7 +4,8 @@ extends RefCounted
 ## draws it.
 
 ## Trait slots in the order the original's saves store them (studenttraits.ini's order).
-const TRAITS: PackedStringArray = ["iq", "athletic", "friendly", "cute", "clutz", "rowdy"]
+## Trait order as the saves store it (slot 4 Rowdy, slot 5 Clutz: Bullies always have 7-10 in slot 4).
+const TRAITS: PackedStringArray = ["iq", "athletic", "friendly", "cute", "rowdy", "clutz"]
 
 var id := 0
 var type: PersonType
@@ -40,7 +41,7 @@ static func roll_student(student_type: PersonType, rng: RandomNumberGenerator) -
 		p.traits[i] = rng.randi_range(r.x, r.y)
 	p.academics = clampf(7.8 * p.traits[0] - 6.7 + rng.randfn(0.0, 5.0), 1.0, 100.0)
 	p.athletics = clampf(11.1 * p.traits[1] - 2.5 + rng.randfn(0.0, 3.0), 1.0, 100.0)
-	# Obedience follows the fifth trait slot in the saves, not Rowdy as the name would suggest.
+	# Fitted on the saves: arrival obedience rises with Rowdy (slot 4), surprising as that is.
 	p.obedience = clampf(9.1 * p.traits[4] + 2.0 + rng.randfn(0.0, 4.0), 1.0, 100.0)
 	p.happiness = 55.0
 	return p
