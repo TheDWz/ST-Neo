@@ -179,6 +179,19 @@ func test_banner_history_lists_messages_newest_first_and_scrolls() -> void:
 	view.free()
 
 
+func test_imported_hud_fills_the_window() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var margins := view.get_node("MarginContainer") as MarginContainer
+	for side: String in ["left", "top", "right", "bottom"]:
+		check_eq(margins.get_theme_constant("margin_" + side), 0, "no %s inset around the imported HUD" % side)
+	var hud := view.find_child("ingameui_hud", true, false) as UiScreen
+	check(hud.widget("expand").get_index() > hud.widget("reportcard").get_index(),
+			"the Full Screen icon draws over the report card's corner")
+	view.free()
+
+
 func _load_world() -> Control:
 	var import_dir := OS.get_environment("ST_IMPORT")
 	if import_dir.is_empty():

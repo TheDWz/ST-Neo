@@ -10,7 +10,11 @@ func test_building_click_shows_name_condition_and_preview() -> void:
 		return
 	var tree := Engine.get_main_loop() as SceneTree
 	await tree.process_frame
-	tree.root.add_child(view)
+	# The original's canvas size: the headless root window is too small for the HUD's minimum sizes.
+	var holder := SubViewport.new()
+	holder.size = Vector2i(800, 600)
+	tree.root.add_child(holder)
+	holder.add_child(view)
 	await tree.process_frame
 	var sim: SchoolSim = view.call("get_school_sim")
 	var session := sim.session
@@ -19,7 +23,7 @@ func test_building_click_shows_name_condition_and_preview() -> void:
 	var id := session.place(definition, cell, 0)
 	check(id > 0, "classroom placed on Farmland")
 	if id == 0:
-		view.free()
+		holder.free()
 		return
 	var corner := session.grid.corner_of(cell)
 	var point := Vector3(corner.x + 2.5, session.world.start_point().y, corner.y + 2.5)
@@ -36,18 +40,21 @@ func test_building_click_shows_name_condition_and_preview() -> void:
 	var stats := _screen(view, "buildingstats")
 	if stats != null:
 		check(stats.visible, "map click opens the building notebook")
-		check_eq(stats.text_label("name").text, definition.friendly_name, "building name")
+		check_eq(stats.text_label("name").text, "Portable Math", "building name from the string table")
 		check(not view.find_child("BuildingInfoPanel", true, false).visible, "imported panel takes over")
 		sim.damage(id, 0.35)
 		view.call("step", 0.0)
 		check(is_equal_approx(stats.widget("graph").fill_fraction, sim.condition(id)), "live condition bar")
 		check(bool(view.call("is_preview_interior_active")), "first tab shows the live preview")
+		var card := _screen(view, "hud").widget("reportcard")
+		check_eq((view.call("get_preview_interior_view") as Control).get_global_rect().position, card.get_global_rect().position,
+				"the live preview sits over the report card")
 		stats.widget("tab2").pressed.emit()
 		check(stats.widget("tab2").selected, "occupants tab is selected")
 		check(not bool(view.call("is_preview_interior_active")), "occupants tab restores the report card")
 		stats.widget("tab1").pressed.emit()
 		check(bool(view.call("is_preview_interior_active")), "first tab restores the live preview")
-	view.free()
+	holder.free()
 
 
 func test_hired_staff_list_opens_staff_panel_and_fires() -> void:

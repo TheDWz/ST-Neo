@@ -94,6 +94,8 @@ var _camera: GameCamera = null
 var _interior_view: InteriorView = null
 var _hud: UiScreen = null
 var _hud_text: StringTable = null
+## Building and decoration names ("Portable_Math_Name" -> "Portable Math").
+var _name_text: StringTable = null
 var _build_screen: UiScreen
 var _hire_screen: UiScreen
 var _banner_history_screen: UiScreen
@@ -1146,9 +1148,14 @@ func _load_imported_hud() -> void:
 		_hud = null
 	_hud = _load_world_screen(_HUD_SCREEN)
 	if _hud != null:
+		# The original's screens are full-bleed; the 8 px inset only frames the placeholder layout.
+		for side: String in ["left", "top", "right", "bottom"]:
+			$MarginContainer.add_theme_constant_override("margin_" + side, 0)
 		_hud.widget_pressed.connect(_on_hud_widget_pressed)
 		for widget_name: String in _HUD_HIDDEN_ART:
 			_hud.widget(widget_name).visible = false
+		# The Full Screen icon sits on the report card's corner; the original draws it on top.
+		_hud.move_child(_hud.widget("expand"), _hud.widget("reportcard").get_index())
 		_hud.widget("startray").frame = 1
 		_hud_text = StringTable.load_from(_resolved_import_dir, [
 			"ui/random_text.json", "ui/slidedownmenu_popup_text.json",
@@ -1187,7 +1194,8 @@ func _load_imported_hud() -> void:
 		_follow_camera = Camera3D.new()
 		_follow_viewport.add_child(_follow_camera)
 		_follow_camera.current = true
-		_hud.resized.connect(_layout_stats_preview)
+		# Follow the card itself: the HUD's resized signal comes before UiScreen has moved it.
+		_hud.widget("reportcard").item_rect_changed.connect(_layout_stats_preview)
 		_layout_stats_preview()
 		_fix_hud_report_card_rows()
 	$MarginContainer/VBoxContainer/HudBar.visible = _hud == null
@@ -1616,6 +1624,8 @@ func _load_level_at(index: int) -> bool:
 	_sim.banners.texts = StringTable.load_from(_resolved_import_dir,
 			["ui/banner_messages_text.json", "ui/building_friendly_name_text.json",
 			"ui/general_comments_text.json"])
+	_name_text = StringTable.load_from(_resolved_import_dir,
+			["ui/building_friendly_name_text.json", "ui/decoration_friendly_name_text.json"])
 	_sim.banners.ticker.changed.connect(_on_ticker_changed)
 
 	_crowd = Crowd.new()
@@ -2343,7 +2353,7 @@ func _on_building_inside_pressed() -> void:
 
 func _building_display_name(def: BuildingDef) -> String:
 	if not def.friendly_name.is_empty():
-		return def.friendly_name
+		return _name_text.lookup(def.friendly_name) if _name_text != null else def.friendly_name
 	if not def.unique_name.is_empty():
 		return def.unique_name
 	return def.id
