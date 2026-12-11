@@ -669,6 +669,193 @@ const MEASURED_POSITIONS := {
 }
 
 
+const FONT_UI := "fonts/comixheavy_1.res"
+
+## Dynamic text fields measured from 800x600 screenshots of the original game (not stored in .bin).
+## Keyed by screen ("<area>/<screen>"); each entry has:
+##   name  — semantic field name
+##   rect  — [x, y, w, h] text box on the 800x600 canvas (origin [0, 0] for cursor-attached tooltips)
+##   font  — imported FontFile path under <import>/ (fonts/comixheavy_1.res sans-serif;
+##           fonts/comixheavy.res comic display face is not used for dynamic runtime UI fields)
+##   size  — line height in px on the 800x600 canvas
+##   color — "#rrggbb" hex ink colour
+##   align — "left", "center", or "right"
+const TEXT_FIELDS := {
+	"shell/challenge": [
+		# 8 visible rows at y=160..448, 36 px row step (matches hilite at y=154 + 36*row).
+		{"name": "challenge_list_rows", "rect": [420, 160, 340, 288], "font": FONT_UI, "size": 24, "color": "#000000", "align": "left"},
+		{"name": "description", "rect": [38, 250, 278, 210], "font": FONT_UI, "size": 18, "color": "#000000", "align": "left"},
+	],
+	"shell/instantaction": [
+		# Map rows at y=160 + 36*row (Farmland, Beach, City).
+		{"name": "map_list_rows", "rect": [420, 160, 340, 288], "font": FONT_UI, "size": 24, "color": "#000000", "align": "left"},
+		{"name": "description", "rect": [35, 250, 278, 210], "font": FONT_UI, "size": 18, "color": "#000000", "align": "left"},
+	],
+	"shell/loadgame": [
+		# Save rows at y=160 + 36*row; info box shows "Load Game Info:" + timestamp.
+		{"name": "save_list_rows", "rect": [420, 160, 340, 288], "font": FONT_UI, "size": 24, "color": "#000000", "align": "left"},
+		{"name": "save_info", "rect": [35, 250, 278, 210], "font": FONT_UI, "size": 16, "color": "#000000", "align": "left"},
+	],
+	"shell/creditsscreen": [
+		# Scrolling credits text inside translucent panel, centered on x=400.
+		{"name": "credits_scroll", "rect": [120, 74, 560, 402], "font": FONT_UI, "size": 24, "color": "#ffe373", "align": "center"},
+	],
+	"shell/loadprogress": [
+		# Hint text inside the green HINT! bar (panel at [150, 486], text right of lightbulb).
+		{"name": "hint_text", "rect": [234, 498, 398, 62], "font": FONT_UI, "size": 13, "color": "#0000cc", "align": "left"},
+	],
+	"shell/tutorial": [
+		# Multi-line blue tutorial text inside dialog (default origin [253, 358]; rel [10, 10, 222, 130], 13 px step).
+		{"name": "dialog_text", "rect": [263, 368, 222, 130], "font": FONT_UI, "size": 14, "color": "#1818de", "align": "left"},
+	],
+	"ingameui/hud": [
+		# Top-centre cash box, bottom ticker/day/students, report card (5 rows, 16 px step),
+		# pause subtitle, and cursor-attached tooltip / placement hint (origin [0, 0] = cursor-relative).
+		{"name": "money", "rect": [331, 7, 136, 24], "font": FONT_UI, "size": 16, "color": "#2d1b8a", "align": "center"},
+		{"name": "ticker", "rect": [153, 540, 444, 20], "font": FONT_UI, "size": 18, "color": "#f1f6a9", "align": "left"},
+		{"name": "day", "rect": [308, 572, 64, 20], "font": FONT_UI, "size": 16, "color": "#f1f6a9", "align": "left"},
+		{"name": "students", "rect": [386, 572, 80, 20], "font": FONT_UI, "size": 16, "color": "#f1f6a9", "align": "left"},
+		{"name": "reportcard_percents", "rect": [715, 483, 28, 80], "font": FONT_UI, "size": 16, "color": "#000000", "align": "left"},
+		{"name": "reportcard_grades", "rect": [763, 483, 20, 80], "font": FONT_UI, "size": 16, "color": "#000000", "align": "left"},
+		{"name": "reportcard_total_grade", "rect": [740, 574, 24, 20], "font": FONT_UI, "size": 16, "color": "#000000", "align": "left"},
+		{"name": "pause_subtitle", "rect": [256, 330, 287, 18], "font": FONT_UI, "size": 14, "color": "#f4f87f", "align": "center"},
+		{"name": "tooltip", "rect": [0, 0, 220, 18], "font": FONT_UI, "size": 16, "color": "#f7f06f", "align": "left"},
+		{"name": "placement_hint", "rect": [0, 0, 280, 18], "font": FONT_UI, "size": 15, "color": "#f7f06f", "align": "left"},
+	],
+	"ingameui/buildmenu": [
+		# Anchored to default _builddialog.bin origin [131, 90] (rel offsets: title [91, 10],
+		# description [147, 31], cost [70, 128]); shift by (card_x - 131, card_y - 90) per card.
+		{"name": "card_title", "rect": [222, 100, 165, 18], "font": FONT_UI, "size": 16, "color": "#f1f6a9", "align": "left"},
+		{"name": "card_description", "rect": [278, 121, 138, 114], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
+		{"name": "card_cost", "rect": [201, 218, 66, 18], "font": FONT_UI, "size": 16, "color": "#2d1b8a", "align": "left"},
+	],
+	"ingameui/hiremenu": [
+		# Candidate stats inside _hiredialog.bin (origin [243, 90]): Fun, Strictness, Skill, Salary (19 px step).
+		{"name": "candidate_stats", "rect": [263, 246, 112, 76], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+	],
+	"ingameui/staffstats": [
+		{"name": "name", "rect": [649, 190, 140, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "salary", "rect": [722, 341, 66, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "comments", "rect": [649, 227, 142, 168], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
+	],
+	"ingameui/studentstats": [
+		{"name": "name", "rect": [648, 190, 140, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "status", "rect": [715, 397, 76, 16], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "comments", "rect": [649, 227, 142, 168], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+	],
+	"ingameui/buildingstats": [
+		{"name": "name", "rect": [648, 190, 140, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "capacity", "rect": [722, 228, 66, 16], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "value", "rect": [722, 265, 66, 16], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "occupants", "rect": [649, 227, 142, 168], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
+	],
+	"ingameui/decorationstats": [
+		{"name": "name", "rect": [649, 190, 140, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "value", "rect": [722, 265, 66, 16], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+	],
+	"ingameui/allstaffmenu": [
+		# 10 rows per page, 17 px vertical spacing.
+		{"name": "list_rows", "rect": [403, 91, 142, 170], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+	],
+	"ingameui/allstudentsmenu": [
+		# 10 student rows (17 px step); 12 thought rows (14 px step).
+		{"name": "list_rows", "rect": [451, 91, 142, 170], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "thoughts_rows", "rect": [450, 91, 146, 168], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+	],
+	"ingameui/allbuildingsmenu": [
+		# 10 rows per page, 17 px vertical spacing.
+		{"name": "list_rows", "rect": [501, 91, 142, 170], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+	],
+	"ingameui/commandstudentmenu": [
+		# 4 command labels at y=237, 258, 279, 300 (21 px step).
+		{"name": "command_rows", "rect": [456, 235, 122, 84], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+	],
+	"ingameui/spawnstudentmenu": [
+		{"name": "student_name", "rect": [285, 124, 140, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+	],
+	"ingameui/pathsmenu": [
+		{"name": "paths_title", "rect": [199, 54, 134, 20], "font": FONT_UI, "size": 20, "color": "#f1f6a9", "align": "center"},
+		{"name": "lawns_title", "rect": [199, 90, 134, 20], "font": FONT_UI, "size": 20, "color": "#f1f6a9", "align": "center"},
+	],
+	"ingameui/financesmenu": [
+		# Summary panel (origin [352, 49]): two expense columns (6 rows, 13 px step), totals, profit box.
+		{"name": "staff_expenses_header", "rect": [370, 76, 132, 18], "font": FONT_UI, "size": 16, "color": "#000000", "align": "left"},
+		{"name": "staff_expenses_labels", "rect": [371, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "staff_expenses_values", "rect": [440, 98, 56, 84], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "building_expenses_header", "rect": [513, 76, 150, 18], "font": FONT_UI, "size": 16, "color": "#000000", "align": "left"},
+		{"name": "building_expenses_labels", "rect": [513, 98, 82, 84], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "building_expenses_values", "rect": [598, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "total_expenses", "rect": [370, 208, 142, 18], "font": FONT_UI, "size": 15, "color": "#000000", "align": "left"},
+		{"name": "total_income", "rect": [513, 208, 154, 18], "font": FONT_UI, "size": 15, "color": "#000000", "align": "left"},
+		{"name": "profit_total", "rect": [534, 238, 128, 22], "font": FONT_UI, "size": 18, "color": "#000000", "align": "left"},
+		# History graph panel (origin [352, 49]).
+		{"name": "history_y_axis", "rect": [369, 78, 44, 156], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "history_x_axis", "rect": [361, 244, 329, 12], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "history_legend_income", "rect": [470, 78, 72, 12], "font": FONT_UI, "size": 12, "color": "#00ff00", "align": "left"},
+		{"name": "history_legend_expense", "rect": [470, 89, 72, 12], "font": FONT_UI, "size": 12, "color": "#ff0000", "align": "left"},
+	],
+	"ingameui/graphsmenu": [
+		# Embeds the same finance summary and finance history panels at [352, 49].
+		{"name": "staff_expenses_header", "rect": [370, 76, 132, 18], "font": FONT_UI, "size": 16, "color": "#000000", "align": "left"},
+		{"name": "staff_expenses_labels", "rect": [371, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "staff_expenses_values", "rect": [440, 98, 56, 84], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "building_expenses_header", "rect": [513, 76, 150, 18], "font": FONT_UI, "size": 16, "color": "#000000", "align": "left"},
+		{"name": "building_expenses_labels", "rect": [513, 98, 82, 84], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "building_expenses_values", "rect": [598, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "total_expenses", "rect": [370, 208, 142, 18], "font": FONT_UI, "size": 15, "color": "#000000", "align": "left"},
+		{"name": "total_income", "rect": [513, 208, 154, 18], "font": FONT_UI, "size": 15, "color": "#000000", "align": "left"},
+		{"name": "profit_total", "rect": [534, 238, 128, 22], "font": FONT_UI, "size": 18, "color": "#000000", "align": "left"},
+		{"name": "history_y_axis", "rect": [369, 78, 44, 156], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "history_x_axis", "rect": [361, 244, 329, 12], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "history_legend_income", "rect": [470, 78, 72, 12], "font": FONT_UI, "size": 12, "color": "#00ff00", "align": "left"},
+		{"name": "history_legend_expense", "rect": [470, 89, 72, 12], "font": FONT_UI, "size": 12, "color": "#ff0000", "align": "left"},
+	],
+	"ingameui/graphsdialog": [
+		# Panel title bar ("Academic Rating", "Athletic Rating", etc.).
+		{"name": "title", "rect": [368, 56, 290, 18], "font": FONT_UI, "size": 16, "color": "#f1f6a9", "align": "left"},
+	],
+	"ingameui/newspapermenu": [
+		{"name": "school_day", "rect": [159, 54, 40, 14], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
+		{"name": "headline_col1", "rect": [83, 80, 195, 16], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "headline_col2", "rect": [302, 80, 195, 16], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "headline_col3", "rect": [511, 80, 206, 16], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "article_col1", "rect": [83, 103, 195, 325], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "article_col2", "rect": [302, 306, 195, 122], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "article_col3", "rect": [511, 103, 206, 325], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "event_button_1", "rect": [156, 460, 178, 20], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "event_button_2", "rect": [475, 460, 178, 20], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "event_button_3", "rect": [156, 503, 178, 20], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "event_button_4", "rect": [475, 503, 178, 20], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+	],
+	"ingameui/eventdescription": [
+		{"name": "description", "rect": [266, 225, 268, 54], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "cost", "rect": [266, 280, 268, 18], "font": FONT_UI, "size": 16, "color": "#000000", "align": "left"},
+	],
+	"ingameui/bankrupcywarning": [
+		# Body message inside the blue box (same frame geometry as ObjectivesA, origin [252, 184]).
+		{"name": "message", "rect": [269, 222, 262, 146], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+	],
+	"ingameui/bannerhistorymenu": [
+		# Scrollable message history rows, 14 px line spacing.
+		{"name": "messages", "rect": [245, 118, 298, 362], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+	],
+	"ingameui/objectives": [
+		# Challenge mode (origin [252, 187]) and Instant Action (origin [252, 212]).
+		{"name": "description", "rect": [269, 223, 262, 134], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "description_instant_action", "rect": [269, 248, 262, 130], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "time_limit", "rect": [268, 385, 80, 16], "font": FONT_UI, "size": 15, "color": "#f1f6a9", "align": "left"},
+		{"name": "time_left", "rect": [362, 385, 80, 16], "font": FONT_UI, "size": 15, "color": "#f1f6a9", "align": "left"},
+		{"name": "best_time", "rect": [456, 385, 80, 16], "font": FONT_UI, "size": 15, "color": "#f1f6a9", "align": "left"},
+	],
+	"ingameui/savedialog": [
+		# Editable save name at top, lined-paper save list (36 px row step), and green info box.
+		{"name": "save_name", "rect": [401, 118, 358, 30], "font": FONT_UI, "size": 25, "color": "#000000", "align": "left"},
+		{"name": "save_list_rows", "rect": [400, 198, 360, 270], "font": FONT_UI, "size": 24, "color": "#000000", "align": "left"},
+		{"name": "save_info", "rect": [34, 250, 278, 210], "font": FONT_UI, "size": 20, "color": "#000000", "align": "left"},
+	],
+}
+
+
 ## Builds a per-screen layout dictionary from raw .bin container bytes.
 ## container_bytes maps relative .bin path (e.g. "main.bin" or "nav_box/nav_box.bin") -> PackedByteArray.
 static func build_from_bytes(screen_id: String, container_bytes: Dictionary) -> Dictionary:
@@ -771,11 +958,25 @@ static func build_screen(screen_id: String, container_specs: Array[Dictionary]) 
 				entry["instances"] = inst_rects
 			out_widgets.append(entry)
 
+	var out_texts: Array[Dictionary] = []
+	for t_var in TEXT_FIELDS.get(screen_key, []) as Array:
+		var t: Dictionary = t_var
+		var tr: Array = t["rect"]
+		out_texts.append({
+			"name": String(t["name"]),
+			"rect": [int(tr[0]), int(tr[1]), int(tr[2]), int(tr[3])],
+			"font": String(t["font"]),
+			"size": int(t["size"]),
+			"color": String(t["color"]),
+			"align": String(t["align"]),
+		})
+
 	return {
 		"screen": screen_key,
 		"canvas": [CANVAS_SIZE[0], CANVAS_SIZE[1]],
 		"containers": containers,
 		"widgets": out_widgets,
+		"texts": out_texts,
 	}
 
 

@@ -259,51 +259,96 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
     is baked into the parent background). Known exceptions: `tab1`–`tab3` in `buildingstats.bin`,
     `staffstats.bin`, `studentstats.bin` store `[down, hover, up]`; `flowers` in `objectsmenu.bin` swaps
     frames 1 and 2.
-  - **Full-screen 800×600 shell screens** (`Main.bin`, `PlaySelect.bin`, `LoadGame.bin`, `Challenge.bin`,
-    `InstantAction.bin`, `CreditsScreen.bin`, `SHELL/OPTIONSMENU/optionsmenu.bin`, `SaveDialog.bin`):
-    `frame.rect` and `layer.dst` are **exact 800×600 screen coordinates** (confirmed pixel-for-pixel
-    against oracle screenshots `q2.png`, `play.png`, and `load.png`: 96%–100% opaque pixels match within
-    RGB555 rounding `≤ 8`, MAD `0.67–1.38`, including the `src` crop on `PlaySelect` `LoadGame`).
+  - **Full-screen 800×600 shell screens and full-screen in-game overlays** (`Main.bin`, `PlaySelect.bin`,
+    `LoadGame.bin`, `Challenge.bin`, `InstantAction.bin`, `CreditsScreen.bin`,
+    `SHELL/OPTIONSMENU/optionsmenu.bin`, `progress.bin`, `tutorial.bin`, `SPLASH/*.bin`, `SaveDialog.bin`,
+    `FULLSCREENVIEWPORT/viewport.bin`): `frame.rect` and `layer.dst` are **exact 800×600 screen coordinates**
+    for static chrome and buttons (confirmed pixel-for-pixel across all 208 800×600 reference screenshots).
+    Sub-widgets stored at `(0, 0)` in those containers are placed in code and measured in `UiLayout.MEASURED_POSITIONS`:
+    - `Challenge.bin` / `LoadGame.bin`: scrollbar `nub` at `(773, 212)`; `hilite` steps `+36 px`/row from `(399, 154)`; `Challenge.bin:Check` is placed beside completed rows at run time.
+    - `SHELL/OPTIONSMENU/optionsmenu.bin`: 10 `radial` radio circles at `(36, 108), (123, 108), (208, 108)` (Detail), `(589, 108), (702, 108)` (Colour depth), `(387, 201), (387, 295), (387, 388)` (Resolution), `(645, 326), (645, 424)` (Shadows); alpha-blended volume fills (`SoundColorSlide`, `alpha = 164`) at `x = 35, y = 299 / 370 / 441` and handles at `y = 291 / 362 / 432`.
+    - `progress.bin`: `hint` (`500×85`) centered at `(150, 486)`; `LOADING_PROGRESS` dots at `(574/596/617/638, 326)`.
+    - `SPLASH/*.bin`: logos centered on 800×600 — `globalsplash` `(249, 172)`, `catsplash` `(0, 129)`, `RPSplash` `(202, 207)`.
+    - `tutorial.bin`: `dialog` placed per stage from `Tutorial.ini` (default `(253, 358)` with `next`/`prev`/`quit` at `dialog + dst`); `arrow` and `hint` also move per stage via `Tutorial.ini` (stage `[002]` arrow `(26, 99)`, stage `[005]` hint `(523, 346)`).
+    - `SaveDialog.bin`: `nub` at `(773, 232)`, `cursor` starts at `(401, 118)`, `hilite` steps `+36 px`/row from `(399, 190)`.
+    - `viewport.bin` (`FULLSCREENVIEWPORT`): `800x600` frame at `(0, 0)`, `camera` toggle at `(6, 543)`, `expand` shrink button at `(780, 580)`.
   - **Floating dialogs and HUD sub-panels** (`bankrupcywarning.bin`, `_hiredialog.bin`, `_builddialog.bin`,
-    `all*menu.bin`, `*stats.bin`, `NewspaperMenu.bin`, `objectives.bin`, `EventDescription.bin`,
-    `BannerHistoryMenu.bin`, `GraphsDialog.bin`, `_pathsmenu.bin`, `SpawnStudentMenu.bin`, `nav_box.bin`,
+    `all*menu.bin`, `buildinglistmenu.bin`, `*stats.bin`, `CommandStudentMenu.bin`, `SpawnStudentMenu.bin`,
+    `graphsmenu.bin`, `graphsdialog.bin`, `financesmenu.bin`, `NewspaperMenu.bin`, `objectives.bin`,
+    `EventDescription.bin`, `BannerHistoryMenu.bin`, `_pathsmenu.bin`, `nav_box.bin`,
     `AreYouSureScreen.bin`, and `hud.bin` bottom-bar/report-card children): child widgets store
     **panel-relative** coordinates in `frame.rect` and `layer.dst`, while the top-level panel/bar screen
-    origins and dynamically positioned grids (build/staff/objects dropdowns, icon rows, HUD corner anchors,
-    `_hiredialog.bin` `faces` and `hire`) live in the executable and were measured on 800×600 oracle
-    screenshots via masked template matching (90%–100% opaque pixels within RGB555 rounding `≤ 8`):
-    - **HUD (`hud.bin`, `nav_box.bin`; `ent1.png`, `pots.png`, `tt_pause.png`, `ev10.png`):**
+    origins and dynamically positioned grids live in the executable and are measured in `UiLayout.MEASURED_POSITIONS`
+    (90%–100% opaque pixels within RGB555 rounding `≤ 8`):
+    - **HUD (`hud.bin`, `nav_box.bin`):**
       top bars `bg_left (0, 0)`, `bg_center (323, 0)` (centered), `bg_right (545, 0)`; top-left 5 buttons
       (`40×40` at `y = 5`) at `x = 7, 56, 105, 155, 204`; top-right 5 buttons (`40×40` at `y = 5`) at
       `x = 556, 605, 654, 704, 753`; `startray`/`stars` at `(346, 39)`; bottom corners
       `bg_left_bot`/`nav_box (0, 487)`, `bg_center_bot (137, 528)`, `bg_right_bot (611, 449)`;
       speed radio circles (`13×13`, inner `9×9` at `dst=(2, 2)`) at `(147, 580)` (1×), `(163, 580)` (2×),
-      `(179, 580)` (4×) and `pause` at `(198, 567)` (`ff0`–`ff2` are unused in the retail bar);
+      `(179, 580)` (4×), `pause` at `(198, 567)`, and centered `pause_overlay` (`287×123`) at `(256, 238)`
+      (`ff0`–`ff2` and `bg_center_bot2`/`3` for 1024/1280 are unused on 800×600);
       `bg_center_bot` children (`newspaper`, `ObjectivesButton`, `HistoryButton`, `Focus*`) sit at
       `(137, 528) + dst`; `bg_right_bot` children sit at `(611, 449) + dst` (`reportcard (623, 464)`,
       `expand (780, 580)`, `ReportCardGreen`/`Red` at `x = 697`); `trash (698, 347)`.
-    - **Top-bar dropdown menus (`ent1.png`, `b3.png`, `g2.png`, `r1.png`, `f3.png`, `p1.png`, `ev1.png`):**
-      every dropdown column hangs at `x = parent_button_x − 2` (`5, 54, 103, 153, 202, 751`), stacking
-      `42×41` buttons at `y = 49 + 41 × row` with a `46×5` bottom cap at `(col_x − 2, 49 + 41 × n)`.
-      Build-menu slideout icons (`42×35`) run horizontally at `x = 46 + 42 × col, y = row_y + 3` with
-      `slidetab` at `(46 + 42 × n, row_y)` (Academic row `y = 52`, 10 icons; Athletic `y = 134`, 6 icons;
-      Entertainment `y = 175`, 5 icons); size dropdown (`_builddrop.bin`) drops at
-      `(icon_x, row_y + 42 + 36 × i)`; `_builddialog.bin` opens at `(icon_x + 43, row_y + 41)` beside the
-      size dropdown (`(131, 90)` on `b3.png`) or `(icon_x, row_y + 41)` directly below single-size icons
-      (`(46, 172)` on `g2.png`). Staff menu (`_hiremenu.bin`) drops at `x = 202` (8 buttons, `y = 49..336`),
-      `_hiredialog.bin` opens at `(243, 90)` with `faces` at `(261, 121)` (`+18, +31`), `hire` at
-      `(294, 331)` (`+51, +241`), and `close`/`scroll_*`/`bar_back` at `(243, 90) + dst`;
-      `HavokSlideOutMenu.bin` slides right from `Havok_Button` at `x = 245, 287, 329, y = 338` (`hv1.png`).
-      Objects slideout icons run at `x = 97 + 42 × col, y = 51` (`f3.png`); `_pathsmenu.bin`
-      `PathBackground` opens at `(195, 49)` with child controls at `(195, 49) + dst` (`p1.png`).
-    - **Right-edge stats panels (`b3.png`, `ab_hire.png`):** `staffstats.bin` and `buildingstats.bin`
-      (`189×308`) dock flush above `bg_right_bot` at `(611, 141)`, with `tab1 (645, 141)`, `tab2 (696, 141)`,
-      and buttons at `(611, 141) + dst`.
-    - **Centered modal dialogs (`q1.png`, `ev107.png`, `ev108.png`):** centered on 800×600 at
-      `(floor((800 − W)/2), floor((600 − H)/2))` — `bankrupcywarning.bin` at `(252, 184)`,
-      `EventDescription.bin` at `(252, 193)`, `NewspaperMenu.bin` at `(59, 12)` (with `Images` at
-      `(304, 111)` and 4 coupon `EventButton`s at `(149, 455), (468, 455), (149, 498), (468, 498)`), and all
+    - **Top-bar dropdown menus (all 10 buttons):**
+      every dropdown column hangs at `x = parent_button_x − 2` (`5, 54, 103, 153, 202, 554, 603, 652, 702, 751`),
+      stacking `42×41` buttons at `y = 49 + 41 × row` with a `46×5` bottom cap at `(col_x − 2, 49 + 41 × n)`.
+      - **Build menu (`_buildmenu.bin`, `icons.bin`, `_buildslideout.bin`, `_builddrop.bin`, `_builddialog.bin`):**
+        6 group rows (`y = 49..254`); icons (`42×35`) run horizontally at `x = 46 + 42 × col, y = row_y + 3`
+        (Academic 10, Admin 6, Athletic 6, Entertainment 5, Food 5, Restrooms 3), backed by `slidebutton` at
+        `(icon_x − 1, row_y)` and capped by `slidetab` at `(46 + 42 × n, row_y)`. Size dropdowns (`_builddrop.bin`)
+        drop at `(icon_x, row_y + 42 + 36 × i)` with `dropbutton_*` frames at `(icon_x − 1, row_y + 41 + 36 × i)`.
+        Building cards (`_builddialog.bin`, `296×153`) open at `(icon_x + 43, row_y + 41)` beside multi-size
+        dropdowns or `(icon_x, row_y + 41)` directly below single-size icons (verified on all 6 groups).
+      - **Objects & Landscape (`objectsmenu.bin`, `_objectsslideout.bin`, `_plantsslideout.bin`):**
+        Objects column at `x = 54` (5 groups: Fences 8, Fountains 6, Statues 6, Other 10, Editable Signs 3;
+        icons at `x = 97 + 42 × col, y = 51 + 41 × g`); Landscape column at `x = 103` (2 groups: Trees 9 at `y = 51`,
+        Bushes 6 at `y = 92`, starting at `x = 146 + 42 × col`, with size/variant dropdowns dropping at
+        `y = row_y + 42 + 36 × k` inside `dropbutton_*` frames).
+      - **Paths & Terrain (`_pathsmenu.bin`):** `PathBackground` opens at `(195, 49)` with `4×4` `Path1` grid
+        starting at `(208, 82)` (`38 px` pitch) and brush buttons at `y = 232`; `LawnBackground` opens at
+        `(195, 85)` with `Path1` starting at `(208, 118)` and brush buttons at `y = 192`.
+      - **Staff / Create Student / Havoc (`_hiremenu.bin`, `_hiredialog.bin`, `SpawnStudentMenu.bin`, `HavokSlideOutMenu.bin`):**
+        column at `x = 202` (8 buttons, `y = 49..336`, `principal_button` unused); `_hiredialog.bin` and
+        `SpawnStudentMenu.bin` both open at `(243, 90)` (`_hiredialog` `faces (261, 121)`, `hire (294, 331)`;
+        `SpawnStudentMenu` `faces (281, 153)` and 6 personality bars at `x = 353, y = 140 + 38 × i`);
+        `HavokSlideOutMenu.bin` slides right from `Havok_Button` at `x = 245, 287, 329, y = 338` (caddies at
+        `x = 244, 286, 328, y = 336`, `nubright (370, 336)`).
+      - **Right-side list menus (`allstaffmenu.bin`, `allstudentsmenu.bin`, `buildinglistmenu.bin`, `allbuildingsmenu.bin`):**
+        each `189×263` spiral notepad docks flush left of its dropdown column (`(365, 49)` Staff, `(414, 49)`
+        Students, `(463, 49)` Buildings), with `up`/`down`/`close`/`label` at `origin + dst`, `highlight` at
+        `origin + (37, 42)` (`+17 px`/row), and `allstudentsmenu` `AveragePersonality` bars at
+        `x = 518, y = 90 + 38 × i`.
+      - **Graphs & Finances (`graphsmenu.bin`, `graphsdialog.bin`, `financesmenu.bin`):**
+        dropdown at `x = 702` (7 buttons, `y = 49..295`, cap `(700, 336)`); all `350×218` summary/history/rating
+        graph panels dock flush left at `(352, 49)` with `close` at `(671, 55)`.
+      - **In-game Options (`INGAMEUI/OPTIONSMENU/optionsmenu.bin`):** `save (751, 49)`, `exit (751, 90)`,
+        `nub (749, 131)` (`settings` is unused in-game).
+    - **Right-edge stats panels (`staffstats.bin`, `buildingstats.bin`, `studentstats.bin`, `decorationstats.bin`):**
+      all four (`189×308`) dock flush above `bg_right_bot` at `(611, 141)`, with tabs at `x = 645, 696, 747, y = 141`,
+      `tabstrip (624, 176)`, buttons at `(611, 141) + dst`, and `BarGraphFull` (`82×18`) meters at `x = 715`
+      (`38 px` vertical pitch: staff `y = 227/265/303`; building & decoration condition `y = 303`; student tab 1
+      `y = 227/284/322/360` and tab 2 `y = 227..417`). `CommandStudentMenu.bin` opens beside StudentStats at
+      `(440, 203)` with 4 command buttons at `x = 582, y = 234/255/276/297`.
+    - **Centered modal dialogs:** centered on 800×600 at `(floor((800 − W)/2), floor((600 − H)/2))` —
+      `bankrupcywarning.bin (252, 184)`, `EventDescription.bin (252, 193)`, `AreYouSureScreen.bin (252, 236)`,
+      `objectives.bin` challenge `(252, 187)` and Instant Action `(252, 212)` (plus HUD toggle button `(472, 567)`),
+      `BannerHistoryMenu.bin (225, 88)` (plus `nub (549, 136)` and HUD toggle button `(530, 567)`),
+      `NewspaperMenu.bin (59, 12)` (`Images (304, 111)`, 4 `EventButton`s at `(149/468, 455/498)`), and all
       child buttons at `origin + dst`.
+    - **Runtime-only widgets (`position_source = "bin_relative"`):** only 6 of 638 widgets have no fixed
+      800×600 origin: `global/mousecursor.bin:mousecursor` (tracks OS cursor; `dst` is hotspot offset),
+      `ingameui/emoticons/emoticons.bin` (`happy`, `learning`, `training`, `behaving` — 3D-to-2D billboards
+      drawn above people in world space), and `shell/challenge/challenge.bin:Check` (placed beside completed
+      challenge rows at run time). Unused cut/alt-res widgets in retail `.bin` files are tagged `"unused"`.
+    - **Dynamic text fields (`UiLayout.TEXT_FIELDS` → `layout.json` `"texts"`):** all runtime dynamic UI text
+      across all 208 reference screenshots (HUD cash/ticker/day/students/report card/pause subtitle/tooltips,
+      build cards, hire stats, stats panels, list rows, finances/graphs, newspaper, events, objectives, history,
+      save/load/challenge/instant-action/credits/loading-hint/tutorial) uses `ComixHeavy_1.cdf`
+      (`fonts/comixheavy_1.res`, sans-serif with distinct lowercase); decorative headlines and buttons are baked
+      into `.bin` bitmaps rather than drawn with `ComixHeavy.cdf`. Every screen's `layout.json` emits its
+      measured `"texts": [{name, rect, font, size, color, align}]`.
 
 **Image** (all little-endian, 33-byte header):
 
