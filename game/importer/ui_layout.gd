@@ -712,7 +712,7 @@ const TEXT_FIELDS := {
 	"ingameui/hud": [
 		# Top-centre cash box, bottom ticker/day/students, report card (5 rows, 16 px step),
 		# pause subtitle, and cursor-attached tooltip / placement hint (origin [0, 0] = cursor-relative).
-		{"name": "money", "rect": [331, 7, 136, 24], "font": FONT_UI, "size": 16, "color": "#2d1b8a", "align": "center"},
+		{"name": "money", "rect": [331, 7, 136, 24], "font": FONT_UI, "size": 16, "color": "#2d1b8a", "bold": true, "align": "center"},
 		{"name": "ticker", "rect": [153, 540, 444, 20], "font": FONT_UI, "size": 18, "color": "#f1f6a9", "bold": true, "align": "left"},
 		{"name": "day", "rect": [308, 572, 64, 20], "font": FONT_UI, "size": 16, "color": "#f1f6a9", "bold": true, "align": "left"},
 		{"name": "students", "rect": [386, 572, 80, 20], "font": FONT_UI, "size": 16, "color": "#f1f6a9", "bold": true, "align": "left"},
