@@ -20,8 +20,8 @@ plan in `docs/plans/` first. Last updated 2026-12-11, during M6.
 - Repo `~/Projects/ST-Neo` (private GitHub `TheDWz/ST-Neo`), branch `main`, push after each merged piece.
 - Godot: `G="$HOME/.local/share/Steam/steamapps/common/Godot Engine/godot.x11.opt.tools.64"`.
 - Tests: `"$G" --headless --path game -s res://tests/run.gd`, then again with game data:
-  `ST_DATA=$S/g3 ST_IMPORT=$S/imp_v9` where `S=/tmp/claude-1000/s/171785500815/scratchpad` (the extracted
-  disc and a full import; the scratchpad can be wiped by a reboot: re-extract with `tools/` per the README and
+  `ST_DATA=$S/g3 ST_IMPORT=$S/imp_v9` where `S=/home/dw/.local/share/st-neo-data` (the extracted
+  disc, a full import and the original's reference shots `uiref/`; kept outside any repo. If lost: re-extract with `tools/` per the README and
   re-import with `"$G" --headless --path game -s res://importer/import_cli.gd -- <disc dir> <out dir>`, ~40 s).
   Both runs must print `0 failed`. At handover: 144 passed without data; ~210 with.
 - **After merges or new `class_name`s run `"$G" --headless --path game --import`**, or tests fail with
@@ -68,12 +68,14 @@ instant action with map choice into the world view, our credits; Settings, Chall
 shown but disabled. Neither has been looked at in a real window yet: render both at 1920x1080 and fix what's off.
 
 In progress at handover:
-- `wk/menus2` (Sol, batch 2: stats panels, lists, command student): WIP commit `229aac9`, stopped at Sol's usage
-  limit before its tests; it also edits sim files (`school_sim`, `crowd`, `nav_grid`, `build_session`, for moving
-  buildings). Finish it with tests (ticket `$S/tickets/menus2.md`), review the sim edits closely, then merge.
-- `wk/news` (DS: newspaper, hide the debug level picker, report card Facilities row).
-- `wk/dialogs` (Neon: bankruptcy warning, are-you-sure, banner history; ticket `$S/tickets/dialogs.md`).
-Batch 1 (build menu, hire) is merged.
+- M6 phase D screens are all merged (HUD, build, hire, stats, dialogs, newspaper, finances/graphs, objects/
+  landscape/paths, save/options, objectives, full-screen viewport, emoticon bubbles).
+- Work is dispatched through the owner's Paperclip board (project ST-Neo): Opus reviewer, two Sonnet builders, a
+  Haiku worker, each ticket in its own worktree under `~/Projects/st-neo-board/`. Agents leave changes
+  uncommitted; the lead reviews, commits, merges and pushes.
+- Next: phase E (banners, ticker, hints in the original's wording and timing; a study of when the original shows
+  each banner is in progress), moving HUD-specific code out of `ui_screen.gd`, wider bottom bars on wide windows,
+  phase F side-by-side checks.
 
 Next, in order:
 1. Review batch 1; look at the HUD and shell in a window. Use the original's wider bottom bars
