@@ -96,13 +96,40 @@ days; janitors, landscapers, nurses and food staff only wander (their jobs come 
 injuries and cafeterias in M5.5); repairs don't raise the sale price; support-staff salaries rest on one
 sample; panels are functional layouts (M6). Details: `docs/plans/m5-people.md`.
 
-## M5.5 — Interiors and events
+## M5.5 — Interiors and events ✅
 The parts of the original beyond the overhead map, seen in gameplay videos (`docs/reference-video.md`):
 3D interior views of buildings with students in them (classrooms, cafeteria, gym, labs, arcade, diner and
 more), rides such as the roller coaster, and disasters and events (tornado, fire, food poisoning).
 
 **Done when** every building with an interior opens it, and each disaster or event plays out and affects
 the school the way it does in the original.
+
+**Done.** Every building with an interior opens it (all 48 and the outdoor rides), from the map or the
+info panel's live preview, through the original's own baked cameras (mesh node type 107). Occupants sit,
+teach, train, eat and ride at the action points, with the academics and athletics icons rising in class.
+Measured in the original and replayed by tests:
+- **Disasters** from the Create Havoc menu: earthquake and hurricane damage (0.022/s for 20 s), the
+  tornado's short wandering path, shown with the original's models and particles. Maintenance repairs
+  damage; a wrench floats over damaged buildings.
+- **Fire** mostly takes worn-out buildings (about 4% a day at the 0.33 floor, 0.7% above it); the building
+  burns to nothing and is gone the next day.
+- **Illness** from the save's per-student code: injuries, flu and lice that spread, food poisoning that
+  sends a cafeteria's eaters home, cured only by a nurse's office.
+- **Students:** detention restores obedience; Entertainment buildings add happiness at break (the arcade
+  +5 a day); happiness in class refitted (fun counts a quarter of M5's figure, the room's condition counts,
+  strictness doesn't; random −10 bad days, the M5 "12-point drops").
+- **Janitors and landscapers** restore worn paths and plants (cosmetic in the original, plus advice).
+- **School events:** the newspaper's five coupons (Staff Meeting, Teacher Conference, Pep Rally, Science
+  Fair, School Dance), with the original's offer rules, prices, ×1.3 escalation and effects, including its
+  two quirks (the Staff Meeting raises everyone; student events divide by staff).
+- The `.sts` save format is mapped end to end in `docs/formats.md`.
+
+Accepted gaps: no tornado was ever seen hitting a building, so its damage is the INI's TornadoDamage,
+unmeasured; fire, illness and food-poisoning rates rest on few events and their triggers are inferred; the
+bad days' cause is unknown; the landscaper is modelled on the janitor (never hired in a recorded run);
+detention counts and expulsion aren't modelled; entertainment ignores building capacity; the teacher
+comments, advice messages and newspaper layout are M6, building unlocks M7. Details:
+`docs/plans/m55-interiors-events.md`.
 
 ## M6 — UI and text
 Main menu, options and in-game panels rebuilt from the `.bin` layouts, strings from `.eng`.
