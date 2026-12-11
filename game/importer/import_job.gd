@@ -201,6 +201,10 @@ func run() -> Dictionary:
 		var task1 := WorkerThreadPool.add_group_task(_worker_run, _worker_count)
 		WorkerThreadPool.wait_for_group_task_completion(task1)
 
+	if not _is_cancelled():
+		if UiLayout.emit_all(_resolved_out_dir) < 0:
+			_record_error("ui", "UiLayout.emit_all failed")
+
 	if not pass2.is_empty() and not _is_cancelled():
 		_run_mesh_pass(pass2)
 
@@ -577,12 +581,16 @@ func _import_ui_bin(orig_path: String, bytes: PackedByteArray, out_dir: String) 
 
 		if cached["ok"]:
 			png_writes.append({"index": i, "png": cached["png"]})
-			index_rows.append({
+			var idx_row := {
 				"index": i,
 				"name": img_name,
 				"width": cached["width"],
 				"height": cached["height"],
-			})
+			}
+			var bounds := UiBin.image_bounds(blob)
+			if bounds.size() == 4:
+				idx_row["bounds"] = [bounds[0], bounds[1], bounds[2] - bounds[0] + 1, bounds[3] - bounds[1] + 1]
+			index_rows.append(idx_row)
 		else:
 			var reason: String = cached["unsupported"]
 			index_rows.append({
