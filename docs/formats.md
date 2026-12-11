@@ -422,6 +422,30 @@ Preceded in `[STUDENT_LIST]` by a `u32` student-type tag (`1, 2, 4, 5, 6, 7, 8, 
 - `lstr "[PATH]"`, `u32 n_wp`, then `n_wp` × 20-byte waypoints `(f32 x, f32 y, f32 z, u32 node_type, i32 target_struct_id)` stored in **goal-first (reverse) order**: `wp[0]` is the final destination (e.g. `(8.5, 6.0, 0.1)` for campus exit, or inside target structure `target_struct_id` when heading to a building), and `wp[n_wp - 1]` is the student's current position. Followed by `lstr "[/PATH]"`.
 - **17-byte tail** after `"[/PATH]\0"`: `u32` (always `1`), `u32` (always `2`), **`u32 detention_count`** (`+0x08`, range `0..3`), `u32` (always `1`), `u8` (always `0`). Confirmed: `detention_count` starts at `0` for every student before `DetentionCenterSmall` exists (Days 15–18), never decreases, increments exclusively on detention visits (when `obedience` jumps to ~100 or the student is inside `DetentionCenterSmall`), and caps at `3`; both observed `"Expelled"` departures (`events/saves/` Day 21 `Lori Davis`, Day 26 `Adam Grant`) occurred on students with `detention_count == 3`.
 
+#### `[STRUCTURE_ENTRY]`
+
+Verified across 1160 structure records in 307 saves (all 27 challenge saves + all autosave series) with zero leftover bytes. Offsets are from the byte after `"[STRUCTURE_ENTRY]\0"`:
+
+| Offset | Type | Meaning & evidence |
+|---|---|---|
+| `0x00` | `u32` | Always `1` (1160/1160). |
+| `0x04` | `u32` | Always `2` (1160/1160). |
+| `0x08` | `f32` | Building age in seconds since placed (`+100.0` per day). |
+| `0x0C` | `12 × f32` | 3×4 row-vector world transform matrix; translation `(x, y, z)` at `0x30..0x3B`. |
+| `0x3C` | `u32` | Unique `obj_id` (referenced by students' `aa+0x71` and `[PATH]` waypoints). |
+| `0x40` | `u32` | Always `1` (1160/1160). |
+| `0x44` | `u32` | Record version (always `5`). |
+| `0x48` | `f32` | **Burn-down health / progress (`1.0 → 0.0`)**: `1.0` in all 1145 non-burning records (`u4c ∈ {1, 2}`); drops below `1.0` exclusively when `u4c == 3` (on fire) right before the building vanishes — e.g. `events/saves/` Day 32 `MathSmall` (`0.4314`, gone Day 33), Day 60 `CandyMachineB` (`0.9110`, gone Day 61), `saves3/` Day 19 `SodaMachineA` (`0.3619`, gone Day 20). |
+| `0x4C` | `u32` | **Condition / fire state**: `1` = normal (`cond > 0.33`, 686/686 records, min `0.3307`), `2` = worn or disaster-damaged (`0.0 ≤ cond ≤ 0.33`, 459/459 records), `3` = **on fire / burning down** (`cond == 0.0` in 15/15 records; every `u4c == 3` building in a multi-day series vanishes by the next day's save). Multi-day `cond == 0.0` survival occurs with `u4c == 2`, not `3`: tornado on Day 53 drops `Classic` and `GenericGym` to `cond = 0.0, u4c = 2` (Days 54–55/56) until fire later sets `u4c = 3` (Days 56/57), and hurricane in `havoc3/hu_before → hu_after → hu_after2` drops `MathSmall` to `cond = 0.0, u4c = 2` without burning. |
+| `0x50` | `u32` | **Resale value** in dollars: `floor(cost × 0.5 × cond / 10) × 10` (`0` when `cond == 0.0`; confirmed across all buildings in `events/saves/` and `arcade/`, e.g. `MathSmall` cost `$1500`, `cond=0.9775 → $730`, `cond=0.33 → $240`; `Classic` cost `$4000`, `cond=0.973 → $1940`). In the two oldest challenge saves (`h003.sts`, `m006.sts`, which also have 26 action-point buckets and v7 students), this slot stores an `f32` instead (e.g. `150.0`, `400.0`, `2000.0`). |
+| `0x54` | `u32` | Always `0` (1160/1160). |
+| `0x58` | `u8` | Always `0` (1160/1160). |
+| `0x59` | `f32` | **Condition** (`0.0..1.0`; decays at `0.05/day` down to a `0.33` floor unless pushed to `0.0` by disaster or fire; three challenge saves have values slightly above `1.0`, up to `1.693`). |
+| `0x5D` | `lstr` | Building `UniqueName` (e.g. `MathSmall`, `Classic`, `Port_o_potty`, `JantitorSmall`). |
+| next | `lstr` + table | `lstr "[ActionPoints]"`, `u32 n_buckets` (`27`, or `26` in `h003.sts`/`m006.sts`), then `n_buckets` × (`u32 count`, `count × u32 action_point_obj_id`). The bucket table is static for the lifetime of the building (0 changes across all 103 days of `events/saves/`); action-point ids occupy the gap between consecutive structure `obj_id`s and are referenced by students' `aa+0x02`/`aa+0x0F`. |
+
+**Not in `[STRUCTURE_ENTRY]`:** neither building dirt/filth nor current occupant lists appear in `[STRUCTURE_ENTRY]` (all 1160 records end immediately after `[ActionPoints]`, and `0x54`/`0x58` remain `0` even with no janitor after Day 61 and on `Classic` during food poisoning Days 28–30). Occupancy is stored on each person's record (`aa+0x6D`/`aa+0x71`/`aa+0x75`).
+
 ## Executable `SchoolTycoon.exe`
 
 - 32-bit PE, MSVC. Imports `d3d8`, `DDRAW`, `ole32` (DirectSound/DirectMusic via COM), `WINMM`,
