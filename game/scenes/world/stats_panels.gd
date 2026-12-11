@@ -21,7 +21,7 @@ var _occupant_scroll := 0
 
 func setup(load_screen: Callable, import_dir: String, building_name: Callable) -> void:
 	_building_name = building_name
-	_text = StringTable.load_from(import_dir, ["ui/random_dialog_pupup_text.json"])
+	_text = StringTable.load_from(import_dir, ["ui/random_dialog_pupup_text.json", "ui/staff_comments_text.json"])
 	for key: String in _SCREENS:
 		var screen: UiScreen = load_screen.call("ingameui/" + key)
 		if screen != null:
@@ -184,11 +184,20 @@ func _refresh_staff() -> void:
 	var overview := _tab == 0
 	_screen.set_text("name", person.name if overview else "")
 	_screen.set_text("salary", Ledger.format_money(person.salary) if overview else "")
+	_screen.set_text("comments", "" if overview else _comment_history())
 	_screen.widget("fire").visible = overview
 	_screen.widget("pickUp").visible = overview
 	var attributes := [person.strictness, person.fun, person.skill]
 	for i in attributes.size():
 		_set_bar(i, overview and background == "background", attributes[i] / 10.0)
+
+
+# The five newest remarks, newest first, one per line; blank when there are none (docs/staff_comments.md).
+func _comment_history() -> String:
+	var lines := PackedStringArray()
+	for entry: Dictionary in person.history.slice(-5):
+		lines.insert(0, _text.lookup(SchoolComments.entry_key(entry)))
+	return "\n".join(lines)
 
 
 func _refresh_student() -> void:

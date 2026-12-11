@@ -160,3 +160,31 @@ func _load_world() -> Control:
 		view.free()
 		return null
 	return view
+
+
+func test_staff_comment_history_tab() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var sim: SchoolSim = view.call("get_school_sim")
+	var teacher := sim.candidates("Teacher", 1)[0]
+	check(sim.hire(teacher), "Teacher hired")
+	for i in 130:
+		view.call("step", 1.0)
+	check(teacher.history.size() >= 2, "an unemployed teacher complains about 2 game-minutes in")
+	var stats := _screen(view, "staffstats")
+	if stats != null:
+		check(view.call("select_person", teacher), "teacher selected")
+		stats.widget("tab2").pressed.emit()
+		var first := sim.banners.comments.entry_key(teacher.history[0])
+		var strings := StringTable.load_from(OS.get_environment("ST_IMPORT"), ["ui/staff_comments_text.json"])
+		check(not strings.lookup(first).is_empty() and strings.lookup(first) != first, "the remark has text")
+		check_eq(stats.text_label("comments").text.get_slice("\n", 0),
+				strings.lookup(SchoolComments.entry_key(teacher.history[-1])), "newest remark on top")
+		for i in 6:
+			sim.banners.comments.remark_staff(teacher, SchoolComments.TEACH_TOO_BUSY)
+		view.call("step", 0.1)
+		check_eq(stats.text_label("comments").text.count("\n"), 4, "five newest shown")
+		stats.widget("tab1").pressed.emit()
+		check(stats.text_label("comments").text.is_empty(), "overview tab shows no history")
+	view.free()

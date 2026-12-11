@@ -48,6 +48,28 @@ const DECORATION_CHANCE := 0.1
 const GOOD_CONDITION := 0.66
 const BAD_CONDITION := 0.33
 
+## Staff remarks (docs/staff_comments.md). The kind is the original's text id; the wording 1-3 is appended to it.
+const TEACH_ROWDY := "TeachRowdyStudents"
+const TEACH_TOO_BUSY := "TeachTooBusy"
+const TEACH_NO_STUDENTS := "TeachNoStudents"
+const TEACH_NO_WORK := "TeachNoWork"
+const SERVICE_NO_WORK := "ServiceNoWork"
+const SERVICE_TOO_BUSY := "ServiceTooBusy"
+const PRINC_NICE := "PrincNiceSchool"
+const PRINC_BAD := "PrincBadSchool"
+## Game seconds a person waits after being created, and after each remark.
+const STAFF_FIRST_WAIT := 30.0
+const STAFF_REMARK_WAIT := 60.0
+## Students whose mean obedience is at most this are rowdy.
+const ROWDY_OBEDIENCE := 30.0
+## Maintenance and grounds: the live value against the mean of the last 4 days (0..1).
+const TREND_LIMIT := 0.05
+## A janitor's lifetime path average: at least this says NoWork, at most the second says TooBusy.
+const JANITOR_TIDY := 0.95
+const JANITOR_MESSY := 0.70
+## The principal's score trend (scores are 0-100 sums).
+const PRINCIPAL_LIMIT := 5.0
+
 ## Returns Person -> Vector2 (world x, z) of the students out on the lot, not inside a building. The world
 ## view sets it; without it nobody is near a decoration.
 var outdoor_positions := Callable()
@@ -58,6 +80,8 @@ var _sim: SchoolSim
 var _posted_today: Dictionary = {}  # category -> true
 var _decoration_wait := DECORATION_EVERY
 var _rng := RandomNumberGenerator.new()
+# One entry per day change: maintenance and grounds as 0-100, then the report card's four stats (0-100).
+var _days: Array[Dictionary] = []
 
 
 func setup(sim: SchoolSim) -> void:
@@ -68,6 +92,9 @@ func setup(sim: SchoolSim) -> void:
 ## Day change: every comment may be posted again.
 func new_day() -> void:
 	_posted_today.clear()
+	var card := _sim.report_card()
+	_days.append({"maintenance": 100.0 * _maintenance(), "grounds": 100.0 * _grounds(),
+			"scores": [float(card["academics"]), float(card["athletics"]), float(card["happiness"]), float(card["obedience"])]})
 
 
 ## Student `s` makes a remark of `category` now. A student counts once per category, so only the latest time is kept.
@@ -78,6 +105,7 @@ func remark(s: Person, category: int) -> void:
 ## Advances game time by `dt` and the decoration pass with it.
 func advance(dt: float) -> void:
 	now += dt
+	_step_staff(dt)
 	_decoration_wait -= dt
 	if _decoration_wait <= 0.0:
 		_decoration_wait = DECORATION_EVERY + _rng.randf()
@@ -175,3 +203,204 @@ func _decorations() -> void:
 				remark(s, DECORATIONS)
 			elif condition < BAD_CONDITION:
 				remark(s, MAINTENANCE)
+
+
+# --- Staff remarks (docs/staff_comments.md) ---
+
+## Appends a remark of `kind` to `p`'s history with a random wording, and restarts their cooldown.
+## The wording roll uses this class's own seeded generator so it doesn't shift the sim's dice.
+func remark_staff(p: Person, kind: String) -> void:
+	p.history.append({"kind": kind, "wording": _rng.randi() % 3 + 1, "time": now})
+	p.remark_wait = STAFF_REMARK_WAIT
+
+
+## The string-table key of a history entry, e.g. "TeachNoStudents2".
+static func entry_key(entry: Dictionary) -> String:
+	return "%s%d" % [entry["kind"], entry["wording"]]
+
+
+func _step_staff(dt: float) -> void:
+	for p in _sim.staff:
+		if p.type == null:
+			continue
+		p.remark_wait -= dt
+		match p.type.type:
+			"Teacher", "Coach", "Food", "Nurse":
+				if p.remark_wait <= 0.0:
+					_teacher_check(p)
+			"Maintainance":
+				if p.remark_wait <= 0.0:
+					_trend_check(p, _maintenance() - _past(_series("maintenance"), 5) / 100.0)
+			"Landscaper":
+				if p.remark_wait <= 0.0:
+					_trend_check(p, _grounds() - _past(_series("grounds"), 5) / 100.0)
+			"Janitor":
+				if _sample_path(p) and p.remark_wait <= 0.0:
+					var average := p.path_sum / p.path_count
+					if average >= JANITOR_TIDY:
+						remark_staff(p, SERVICE_NO_WORK)
+					elif average <= JANITOR_MESSY:
+						remark_staff(p, SERVICE_TOO_BUSY)
+			"Principal":
+				if p.remark_wait <= 0.0:
+					_principal_check(p)
+
+
+# The sim has no walking staff, so the action point is inferred from the class/break phase: a teacher teaches in
+# class and idles at break, a coach trains in class and has no point at break (nothing said), cooks and nurses
+# stay at their post. No classroom, gym, food building or nurse's office means no point at all (NoWork).
+func _teacher_check(p: Person) -> void:
+	var room := _room_of(p)
+	if room == 0:
+		remark_staff(p, TEACH_NO_WORK)
+		return
+	var teaching := _sim.session.clock.phase() == "class"
+	var role := p.type.type
+	if role == "Coach" and not teaching:
+		return
+	_teacher_remarks(p, role == "Teacher" and not teaching, _sim.students_in(room), _seats_of(role, room))
+
+
+# The tests at a room with `students` in it and `seats` places; `idle` (a teacher at break) runs NoStudents only.
+func _teacher_remarks(p: Person, idle: bool, students: Array[Person], seats: int) -> void:
+	var present := students.size() + 1  # the staff member counts
+	var full := false
+	if not idle:
+		if present > 1:
+			var total := 0.0
+			for s in students:
+				total += s.obedience
+			if total / (present - 1) <= ROWDY_OBEDIENCE:
+				remark_staff(p, TEACH_ROWDY)
+		if seats > 0 and present >= seats + 1:
+			remark_staff(p, TEACH_TOO_BUSY)
+			full = true
+	if not full and present <= 1:
+		remark_staff(p, TEACH_NO_STUDENTS)
+
+
+# The building a Teacher/Coach/Food/Nurse works in: the n-th working room of their kind, as the sim assigns teachers.
+func _room_of(p: Person) -> int:
+	match p.type.type:
+		"Teacher", "Coach":
+			return _sim.classroom_of(p)
+		"Food":
+			return _nth_building(p, "food", "")
+		"Nurse":
+			return _nth_building(p, "", "NursesOffice")
+	return 0
+
+
+func _nth_building(p: Person, group: String, prefix: String) -> int:
+	var rooms: Array[int] = []
+	for id: int in _sim.session.placed_ids():
+		var def := _sim.session.def_of(id)
+		if (def.group == group if prefix.is_empty() else def.unique_name.begins_with(prefix)) \
+				and _sim.condition(id) > Ledger.WORN_OUT:
+			rooms.append(id)
+	var same: Array[Person] = []
+	for m in _sim.staff:
+		if m.type != null and m.type.type == p.type.type:
+			same.append(m)
+	var i := same.find(p)
+	return rooms[i] if i >= 0 and i < rooms.size() else 0
+
+
+func _seats_of(role: String, room: int) -> int:
+	var def := _sim.session.def_of(room)
+	match role:
+		"Food":
+			return _sim.points_of_kind(def, ActionPointDef.Kind.EAT)
+		"Nurse":
+			return _sim.points_of_kind(def, ActionPointDef.Kind.HEAL)
+	return _sim.seats(def)
+
+
+func _trend_check(p: Person, trend: float) -> void:
+	if trend > TREND_LIMIT:
+		remark_staff(p, SERVICE_NO_WORK)
+	elif trend < -TREND_LIMIT:
+		remark_staff(p, SERVICE_TOO_BUSY)
+
+
+# Samples the tile condition under the janitor into his lifetime average; false when there is none.
+# shortcut: staff don't walk, so a sweeping janitor samples the tile he is sweeping and an idle one the mean of all
+# path tiles; the original samples the tile under his feet.
+func _sample_path(p: Person) -> bool:
+	var job := _sim.grounds.job_of(p)
+	var condition := _sim.grounds.mean_path_condition()
+	if job.get("kind", "") == "sweep":
+		condition = _sim.grounds.path_condition(job["cell"])
+	elif _sim.grounds.path_conditions().is_empty():
+		return false
+	p.path_sum += condition
+	p.path_count += 1
+	return true
+
+
+# The principal compares the latest day's score with the days before it. The latest weighs 0.25 and the past 0.2
+# (the original's quirk, kept): flat stats read as "nice" and the maintenance term (0-1) is all but ignored.
+func _principal_check(p: Person) -> void:
+	if _days.is_empty():
+		return
+	var past: Array = []
+	for day in _days.slice(0, _days.size() - 1):
+		past.append(0.2 * _day_total(day))
+	var trend := 0.25 * _day_total(_days[-1]) - _past(past, 4)
+	if trend > PRINCIPAL_LIMIT:
+		remark_staff(p, PRINC_NICE)
+	elif trend < -PRINCIPAL_LIMIT:
+		remark_staff(p, PRINC_BAD)
+
+
+static func _day_total(day: Dictionary) -> float:
+	var total: float = day["maintenance"] / 100.0
+	for v: float in day["scores"]:
+		total += v
+	return total
+
+
+func _series(key: String) -> Array:
+	var out: Array = []
+	for day in _days:
+		out.append(day[key])
+	return out
+
+
+# The "last 4 days" mean as the original computes it: with fewer than `full` values it adds up all of them but
+# divides by one fewer (so a one-value past is 0 and a short past reads too high).
+# shortcut: kept as measured; a plain mean would be saner, but TooBusy in the first days is the original's.
+static func _past(values: Array, full: int) -> float:
+	if values.size() >= full:
+		var total := 0.0
+		for v: float in values.slice(-4):
+			total += v
+		return total / 4.0
+	if values.size() <= 1:
+		return 0.0
+	var total := 0.0
+	for v: float in values:
+		total += v
+	return total / (values.size() - 1)
+
+
+# Square root of the mean condition of the buildings (0..1); 1 with none.
+func _maintenance() -> float:
+	var total := 0.0
+	var n := 0
+	for id: int in _sim.session.placed_ids():
+		if not _sim.session.def_of(id).is_decoration:
+			total += minf(_sim.condition(id), 1.0)
+			n += 1
+	return 1.0 if n == 0 else sqrt(total / n)
+
+
+# Mean condition of the decorations that wear (0..1); 1 with none.
+func _grounds() -> float:
+	var total := 0.0
+	var n := 0
+	for id: int in _sim.grounds.decoration_ids():
+		if GroundsKeeping.wears(_sim.session.def_of(id)):
+			total += _sim.grounds.decoration_condition(id)
+			n += 1
+	return 1.0 if n == 0 else total / n

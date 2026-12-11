@@ -73,6 +73,7 @@ var students: Array[Person] = []
 var staff: Array[Person] = []
 var _next_id := 1
 var _seats := {}  # def id -> student seats in its interior
+var _kind_points := {}  # "def id:kind" -> points of that kind in its interior
 var _ap_cache: Dictionary = {}  # action point path -> ActionPointDef
 var _last_phase := ""
 var _repaired_at: Dictionary = {}  # building id -> its age when last repaired
@@ -218,6 +219,7 @@ func office_slots(staff_type: String) -> int:
 func fire(p: Person) -> void:
 	if staff.has(p):
 		staff.erase(p)
+		p.history.clear()
 		fired.emit(p)
 
 
@@ -245,6 +247,7 @@ func _enrol(student: Person) -> void:
 func expel(s: Person) -> void:
 	if students.has(s):
 		students.erase(s)
+		s.history.clear()
 		left.emit(s)
 
 
@@ -329,6 +332,36 @@ func capacity() -> int:
 ## Teachers, one per working classroom in order; classrooms past the last teacher go untaught.
 func teachers_of_classes() -> Array[Person]:
 	return _staff_of("Teacher").slice(0, classrooms().size())
+
+
+## The students at their room `room` now: in a taught seat of it during class, on an errand to it otherwise.
+func students_in(room: int) -> Array[Person]:
+	var out: Array[Person] = []
+	if session.clock.phase() == "class":
+		var rooms := _room_of_seats()
+		for i in mini(rooms.size(), students.size()):
+			if rooms[i] == room:
+				out.append(students[i])
+	else:
+		for s in students:
+			if s.goal_building == room:
+				out.append(s)
+	return out
+
+
+## How many action points of `kind` (ActionPointDef.Kind) the building's interior has.
+func points_of_kind(def: BuildingDef, kind: int) -> int:
+	var key := "%s:%d" % [def.id, kind]
+	if not _kind_points.has(key):
+		var n := 0
+		if not String(def.mesh_interior).is_empty():
+			var glb := BuildingCatalog.glb_path(session.import_dir, def.mesh_interior)
+			for p: Dictionary in ActionPointDef.points_in(glb.get_basename() + ".nodes.json"):
+				var ap: ActionPointDef = _action_points().get(String(p["def_path"]))
+				if ap != null and ap.kind == kind:
+					n += 1
+		_kind_points[key] = n
+	return _kind_points[key]
 
 
 ## Building id of `p`'s assigned classroom, or 0 if none (same placing order as teaching/seats).

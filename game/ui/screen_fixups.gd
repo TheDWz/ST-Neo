@@ -198,6 +198,9 @@ static func style_text(key: String, field: String, label: Label) -> void:
 		# The original wraps long thoughts onto a second line at a tighter pitch.
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_text_row_pitch(label, 13)
+	if key == "ingameui/staffstats" and field == "comments":
+		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if key == "ingameui/commandstudentmenu" and field == "command_rows":
 		_text_row_pitch(label, 21)
 	if key == "ingameui/financesmenu" and (field.ends_with("_labels") or field.ends_with("_values")):
