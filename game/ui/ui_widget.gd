@@ -118,6 +118,9 @@ func _draw() -> void:
 
 
 func _process(delta: float) -> void:
+	# Godot re-enables processing on ready for any script with _process, so check kind here.
+	if kind != "animation":
+		return
 	var ms := _frame_ms[frame] if frame < _frame_ms.size() else 0.0
 	if ms <= 0.0:
 		return

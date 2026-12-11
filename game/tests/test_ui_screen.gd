@@ -134,3 +134,18 @@ func test_text_fields_show_set_values() -> void:
 	check_eq(label.position, Vector2(960 + (331 - 400) * 1.8, 7 * 1.8), "anchored like the top-centre bar")
 	check(not s.set_text("nope", "x"), "unknown field")
 	s.free()
+
+
+# Variants with frame durations (the HUD's star tray) hold their frame; only animations cycle.
+func test_variants_hold_their_frame() -> void:
+	var entry := {"name": "Tray", "kind": "variants", "rect": [0, 0, 4, 4], "frames": [
+		_view("a", 0, 0).merged({"ms": 10.0}), _view("b", 0, 0).merged({"ms": 10.0})]}
+	var tray := UiWidget.new()
+	tray.setup(entry, _textures, Vector2.ZERO)
+	tray.frame = 1
+	tray._process(1.0)
+	check_eq(tray.frame, 1, "variants keep the chosen frame")
+	tray.kind = "animation"
+	tray._process(0.015)
+	check_eq(tray.frame, 0, "animations advance")
+	tray.free()
