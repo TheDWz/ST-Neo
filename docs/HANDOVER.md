@@ -30,6 +30,11 @@ plan in `docs/plans/` first. Last updated 2026-12-11, during M6.
 - Workers get a git worktree each: `git worktree add -q ../ST-Neo-wk-<slug> -b wk/<slug>`, then `--import`
   in it. Review the full diff, run both test suites yourself, rebase on main, fast-forward merge, remove the
   worktree. Never loosen a worker's permissions.
+- Talking to the lead from a phone: the Codex remote-control daemon runs as **DW-pc**
+  (`cd ~/Projects && codex remote-control start`; `~/.codex/config.toml` has `sandbox_mode = "workspace-write"`,
+  so its sessions start in `~/Projects` and can write there). Sessions started from the phone, or locally with
+  `codex exec --remote unix:///home/dw/.codex/app-server-control/app-server-control.sock "<prompt>"`, show up on
+  the owner's phone. Attached runs take no sandbox or `-C` flags; `cd` into the worktree in the prompt.
 - Delegates: Neon (`agy`, always with `--remote-control`), Sol (`codex exec -s workspace-write`; it cannot write
   git metadata from a worktree, so have it leave changes uncommitted and commit them yourself), DeepSeek via
   `opencode run` (small, well-specified tickets; it misjudges visual density, review renders).
