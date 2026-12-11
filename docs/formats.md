@@ -270,7 +270,40 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
     `AreYouSureScreen.bin`, and `hud.bin` bottom-bar/report-card children): child widgets store
     **panel-relative** coordinates in `frame.rect` and `layer.dst`, while the top-level panel/bar screen
     origins and dynamically positioned grids (build/staff/objects dropdowns, icon rows, HUD corner anchors,
-    `_hiredialog.bin` `faces` and `hire`) live in the executable and must be measured from screenshots.
+    `_hiredialog.bin` `faces` and `hire`) live in the executable and were measured on 800×600 oracle
+    screenshots via masked template matching (90%–100% opaque pixels within RGB555 rounding `≤ 8`):
+    - **HUD (`hud.bin`, `nav_box.bin`; `ent1.png`, `pots.png`, `tt_pause.png`, `ev10.png`):**
+      top bars `bg_left (0, 0)`, `bg_center (323, 0)` (centered), `bg_right (545, 0)`; top-left 5 buttons
+      (`40×40` at `y = 5`) at `x = 7, 56, 105, 155, 204`; top-right 5 buttons (`40×40` at `y = 5`) at
+      `x = 556, 605, 654, 704, 753`; `startray`/`stars` at `(346, 39)`; bottom corners
+      `bg_left_bot`/`nav_box (0, 487)`, `bg_center_bot (137, 528)`, `bg_right_bot (611, 449)`;
+      speed radio circles (`13×13`, inner `9×9` at `dst=(2, 2)`) at `(147, 580)` (1×), `(163, 580)` (2×),
+      `(179, 580)` (4×) and `pause` at `(198, 567)` (`ff0`–`ff2` are unused in the retail bar);
+      `bg_center_bot` children (`newspaper`, `ObjectivesButton`, `HistoryButton`, `Focus*`) sit at
+      `(137, 528) + dst`; `bg_right_bot` children sit at `(611, 449) + dst` (`reportcard (623, 464)`,
+      `expand (780, 580)`, `ReportCardGreen`/`Red` at `x = 697`); `trash (698, 347)`.
+    - **Top-bar dropdown menus (`ent1.png`, `b3.png`, `g2.png`, `r1.png`, `f3.png`, `p1.png`, `ev1.png`):**
+      every dropdown column hangs at `x = parent_button_x − 2` (`5, 54, 103, 153, 202, 751`), stacking
+      `42×41` buttons at `y = 49 + 41 × row` with a `46×5` bottom cap at `(col_x − 2, 49 + 41 × n)`.
+      Build-menu slideout icons (`42×35`) run horizontally at `x = 46 + 42 × col, y = row_y + 3` with
+      `slidetab` at `(46 + 42 × n, row_y)` (Academic row `y = 52`, 10 icons; Athletic `y = 134`, 6 icons;
+      Entertainment `y = 175`, 5 icons); size dropdown (`_builddrop.bin`) drops at
+      `(icon_x, row_y + 42 + 36 × i)`; `_builddialog.bin` opens at `(icon_x + 43, row_y + 41)` beside the
+      size dropdown (`(131, 90)` on `b3.png`) or `(icon_x, row_y + 41)` directly below single-size icons
+      (`(46, 172)` on `g2.png`). Staff menu (`_hiremenu.bin`) drops at `x = 202` (8 buttons, `y = 49..336`),
+      `_hiredialog.bin` opens at `(243, 90)` with `faces` at `(261, 121)` (`+18, +31`), `hire` at
+      `(294, 331)` (`+51, +241`), and `close`/`scroll_*`/`bar_back` at `(243, 90) + dst`;
+      `HavokSlideOutMenu.bin` slides right from `Havok_Button` at `x = 245, 287, 329, y = 338` (`hv1.png`).
+      Objects slideout icons run at `x = 97 + 42 × col, y = 51` (`f3.png`); `_pathsmenu.bin`
+      `PathBackground` opens at `(195, 49)` with child controls at `(195, 49) + dst` (`p1.png`).
+    - **Right-edge stats panels (`b3.png`, `ab_hire.png`):** `staffstats.bin` and `buildingstats.bin`
+      (`189×308`) dock flush above `bg_right_bot` at `(611, 141)`, with `tab1 (645, 141)`, `tab2 (696, 141)`,
+      and buttons at `(611, 141) + dst`.
+    - **Centered modal dialogs (`q1.png`, `ev107.png`, `ev108.png`):** centered on 800×600 at
+      `(floor((800 − W)/2), floor((600 − H)/2))` — `bankrupcywarning.bin` at `(252, 184)`,
+      `EventDescription.bin` at `(252, 193)`, `NewspaperMenu.bin` at `(59, 12)` (with `Images` at
+      `(304, 111)` and 4 coupon `EventButton`s at `(149, 455), (468, 455), (149, 498), (468, 498)`), and all
+      child buttons at `origin + dst`.
 
 **Image** (all little-endian, 33-byte header):
 
