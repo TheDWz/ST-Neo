@@ -74,6 +74,7 @@ func test_facilities_wear_down_on_farmland() -> void:
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	sim.events.fire_chance_per_day = 0.0
+	sim.health.disable()
 	var math := session.catalog.by_unique_name("MathSmall")
 	check(session.place(math, session.grid.size / 2, 0) > 0, "portable classroom placed")
 	check_eq(sim.facilities(), 100, "a new building scores 100")
@@ -95,6 +96,7 @@ func test_school_day_on_farmland() -> void:
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	sim.events.fire_chance_per_day = 0.0
+	sim.health.disable()
 	var math := session.catalog.by_unique_name("MathSmall")
 	check(session.place(math, session.grid.size / 2, 0) > 0, "portable classroom placed")
 	check_eq(sim.capacity(), 10, "Portable Math seats 10, as the original's info panel says")
@@ -140,6 +142,7 @@ func test_break_errands_on_farmland() -> void:
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 3)
 	sim.events.fire_chance_per_day = 0.0
+	sim.health.disable()
 	var mid := session.grid.size / 2
 	check(session.place(session.catalog.by_unique_name("MathSmall"), mid, 0) > 0, "classroom")
 	var potty := session.place(session.catalog.by_unique_name("Port_o_potty"), mid + Vector2i(20, 0), 0)
@@ -209,6 +212,7 @@ func test_gym_repairs_and_offices_on_farmland() -> void:
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 5)
 	sim.events.fire_chance_per_day = 0.0
+	sim.health.disable()
 	var mid := session.grid.size / 2
 	var room := session.place(session.catalog.by_unique_name("MathSmall"), mid, 0)
 	var gym := session.place(session.catalog.by_unique_name("GenericGym"), mid + Vector2i(25, 0), 0)
@@ -302,6 +306,7 @@ func test_disasters_on_farmland() -> void:
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 9)
 	sim.events.fire_chance_per_day = 0.0
+	sim.health.disable()
 	var room := session.place(session.catalog.by_unique_name("MathSmall"), session.grid.size / 2, 0)
 	var teacher := Person.new()
 	teacher.type = sim.people.staff_of_type("Teacher")[0]
@@ -349,6 +354,7 @@ func test_tornado_wrecks_what_it_passes() -> void:
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
 	sim.events.fire_chance_per_day = 0.0
+	sim.health.disable()
 	var room := session.place(session.catalog.by_unique_name("MathSmall"), session.grid.size / 2, 0)
 	check(sim.events.start("tornado"), "tornado starts")
 	var node := session.node_of(room)

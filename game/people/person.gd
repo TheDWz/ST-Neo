@@ -21,6 +21,8 @@ var happiness := 0.0
 ## Needs, 0 (none) to 1, rising every second (BaseNeedToEat/WeeTickFactor).
 var hunger := 0.0
 var bladder := 0.0
+## Illness as the original's saves code it: 0 healthy, 1 injured, 2 flu, 3 lice, 4 food poisoning.
+var illness := 0
 ## This break's errand: a building id to visit and why ("eat" or "wee"); 0 and "" when none.
 var goal_building := 0
 var goal_kind := ""

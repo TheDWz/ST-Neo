@@ -59,6 +59,8 @@ var _repaired_at: Dictionary = {}  # building id -> its age when last repaired
 var _damage: Dictionary = {}  # building id -> condition lost to disasters since its last repair
 ## Disasters under way (Create Havoc).
 var events := SchoolEvents.new()
+## Illnesses, rolled at each day end and break end.
+var health := SchoolHealth.new()
 ## Detention chance scale; tests set it high to make the roll certain.
 var detention_rate := DETENTION_RATE
 var _repair_clock := 0.0
@@ -71,6 +73,7 @@ func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int
 	rng.seed = seed_value
 	session.clock.day_ended.connect(_on_day_ended)
 	events.setup(self)
+	health.setup(self)
 
 
 ## Advances the school by `dt` game seconds (call it alongside SchoolClock.advance).
@@ -94,12 +97,13 @@ func advance(dt: float) -> void:
 	var teacher_of := _teacher_of_seats()
 	var in_class := phase == "class"
 	for i in students.size():
-		step_student(students[i], teacher_of[i] if in_class and i < teacher_of.size() else null,
+		var taught: Person = teacher_of[i] if in_class and i < teacher_of.size() else null
+		# Sick students skip their stat gains in class (they still decay).
+		step_student(students[i], null if students[i].illness != 0 else taught,
 				teacher_of.is_empty(), rules, dt)
 	for s: Person in students.duplicate():
 		if s.wants_to_leave():
-			students.erase(s)
-			left.emit(s)
+			expel(s)
 
 
 ## One student's stats over `dt` game seconds: the INI decay always; in class with `teacher`, the
@@ -166,6 +170,13 @@ func fire(p: Person) -> void:
 	if staff.has(p):
 		staff.erase(p)
 		fired.emit(p)
+
+
+## Removes student `s` from the school and reports it left, as a dropout does.
+func expel(s: Person) -> void:
+	if students.has(s):
+		students.erase(s)
+		left.emit(s)
 
 
 ## Working classrooms (placed academic buildings that haven't worn out), in placing order.
@@ -340,6 +351,7 @@ func _send_on_errands() -> void:
 
 # Break ends: errands are done.
 func _finish_errands() -> void:
+	health.after_meals()
 	for s in students:
 		if s.goal_kind == "wee":
 			s.bladder = 0.0

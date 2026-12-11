@@ -156,6 +156,7 @@ func test_fire_emitters_ticker_and_day_end_removal() -> void:
 
 	# Prevent random fires on other buildings at day end.
 	sim.events.fire_chance_per_day = 0.0
+	sim.health.disable()
 	check(sim.events.start_fire(bid), "start_fire returns true")
 	check_eq(status_label.text, "Fire!!", "ticker reads Fire!! on fire_started")
 
@@ -235,6 +236,7 @@ func test_damage_wrench_threshold_and_repair() -> void:
 
 	# Hire a maintenance worker and step until the building is repaired.
 	sim.events.fire_chance_per_day = 0.0
+	sim.health.disable()
 	var cands := sim.candidates("Maintainance", 1)
 	check(not cands.is_empty(), "maintenance candidate rolled")
 	if not cands.is_empty():
