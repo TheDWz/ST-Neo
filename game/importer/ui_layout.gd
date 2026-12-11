@@ -33,9 +33,69 @@ const _FULLSCREEN_SCREENS := {
 ##   [x, y] — measured top-left position on the 800x600 canvas (replaces (0, 0) origin).
 ##   {"parent": name} — widget's .bin dst/rect is relative to that sibling's measured origin.
 ##   {"instances": [[x, y], ...]} — widget instanced at several measured 800x600 positions.
+##   {"unused": true} — present in the .bin container but not drawn on the 800x600 retail UI
+##       (cut features, higher-resolution alt strips, or legacy panels).
+##   {"runtime": true} — genuinely positioned at run time (world-space, cursor, or dynamic rows).
 const MEASURED_POSITIONS := {
+	"shell/challenge": {
+		# Verified on uiref/shell/challenge.png, challenge_tab_9-16_item3.png, challenge_tab_17-24.png.
+		# hilite steps +36 px/row from (399, 154) in .bin.
+		"nub": [773, 212],
+		"Check": {"runtime": true},
+	},
+	"shell/loadgame": {
+		# Verified on uiref/shell/loadgame.png, loadgame_uiref_selected.png.
+		# hilite steps +36 px/row from (399, 154) in .bin.
+		"nub": [773, 212],
+	},
+	"shell/optionsmenu": {
+		# Verified on uiref/shell/optionsmenu_settings.png, optionsmenu_done_hover.png,
+		# optionsmenu_radio_hover_low.png.
+		# 10 radio buttons: Detail (LOW/MED/HIGH), Color (HIGH/TRUE), Res (800/1024/1280),
+		# Shadows (Vertex/Shadow Maps).
+		"radial": {"instances": [
+			[36, 108], [123, 108], [208, 108],
+			[589, 108], [702, 108],
+			[387, 201], [387, 295], [387, 388],
+			[645, 326], [645, 424],
+		]},
+		"soundeffectfill": [35, 299],
+		"musicfill": [35, 370],
+		"ambientfill": [35, 441],
+		"soundeffectsnub": [237, 291],
+		"musicnub": [130, 362],
+		"ambientnub": [173, 432],
+		"nub": {"unused": true},
+	},
+	"shell/loadprogress": {
+		# Verified on uiref/shell/loadprogress_loading.png, loadprogress_loading_mid.png.
+		# Hint banner (500x85) centered horizontally near the bottom.
+		"hint": [150, 486],
+		"LOADING_PROGRESS_1024": {"unused": true},
+		"LOADING_PROGRESS_1280": {"unused": true},
+	},
+	"shell/splash": {
+		# Verified on uiref/shell/splash_4_publisher_logo_gs.png, splash_5_developer_logo_catdaddy.png.
+		# Centered on 800x600: globalsplash 302x255 -> (249, 172), catsplash 800x341 -> (0, 129),
+		# RPSplash 396x186 -> (202, 207).
+		"globalsplash.bin:Opening": [249, 172],
+		"catsplash.bin:Background": [0, 129],
+		"catsplash.bin:Opening": [0, 129],
+		"rpsplash.bin:Opening": [202, 207],
+	},
+	"shell/tutorial": {
+		# Verified on uiref/shell/tutorial_first.png, tutorial_step2..5.png + Tutorial.ini.
+		# Dialog default origin (stages [000]..[057]); arrow/hint move per stage via Tutorial.ini.
+		"dialog": [253, 358],
+		"next": {"parent": "dialog"},
+		"prev": {"parent": "dialog"},
+		"quit": {"parent": "dialog"},
+		"arrow": [26, 99],
+		"hint": [523, 346],
+	},
 	"ingameui/hud": {
-		# Measured on ent1.png, pots.png, tt_pause.png, tt_s2.png, ev10.png (800x600).
+		# Measured on ent1.png, pots.png, tt_pause.png, tt_s2.png, ev10.png,
+		# and uiref/ingame/hud_paused_reportcard_ticker.png (800x600).
 		"_container_origins": {
 			"nav_box/nav_box.bin": [0, 487],
 		},
@@ -57,9 +117,15 @@ const MEASURED_POSITIONS := {
 		"star_popup_region": [346, 39],
 		"bg_left_bot": [0, 487],
 		"bg_center_bot": [137, 528],
+		"bg_center_bot2": {"unused": true},
+		"bg_center_bot3": {"unused": true},
 		"bg_right_bot": [611, 449],
 		"radial": {"instances": [[147, 580], [163, 580], [179, 580]]},
 		"pause": [198, 567],
+		"pause_overlay": [256, 238],
+		"ff0": {"unused": true},
+		"ff1": {"unused": true},
+		"ff2": {"unused": true},
 		"newspaper": {"parent": "bg_center_bot"},
 		"NewspaperNormal": {"parent": "bg_center_bot"},
 		"NewspaperHighlight": {"parent": "bg_center_bot"},
@@ -77,7 +143,9 @@ const MEASURED_POSITIONS := {
 		"trash": [698, 347],
 	},
 	"ingameui/buildmenu": {
-		# Measured on ent1.png, b3.png, g2.png (800x600).
+		# Measured on ent1.png, b3.png, g2.png and uiref/ingame/buildmenu_g1..g6_*.png (800x600).
+		# Group row y = 49 + 41*g; icon col x = 46 + 42*c, y = row_y + 3;
+		# card opens at (icon_x + 43, row_y + 41) when multi-size, or (icon_x, row_y + 41) when single-size.
 		"_container_origins": {
 			"_builddialog.bin": [131, 90],
 		},
@@ -88,12 +156,17 @@ const MEASURED_POSITIONS := {
 		"food_button": [5, 213],
 		"toilet_button": [5, 254],
 		"tabup": [3, 295],
-		"slidebutton": [46, 172],
-		"slidetab": [256, 172],
+		"slidebutton": [45, 49],
+		"slidetab": {"instances": [[466, 49], [298, 90], [298, 131], [256, 172], [256, 213], [172, 254]]},
 		"build_small": [88, 91],
 		"build_med": [88, 127],
 		"build_large": [88, 163],
+		"dropbutton_top": [87, 90],
+		"dropbutton": [87, 126],
+		"dropbutton_bottom": [87, 162],
 		"_builddrop.bin:locked": [88, 163],
+		"_buildslideout.bin:locked": [88, 163],
+		# Academic row (y=52, 10 icons)
 		"Acad_English": [46, 52],
 		"Acad_Math": [88, 52],
 		"Acad_Social": [130, 52],
@@ -104,20 +177,118 @@ const MEASURED_POSITIONS := {
 		"Acad_WoodShop": [340, 52],
 		"Acad_Art": [382, 52],
 		"Acad_Music": [424, 52],
+		# Administrative row (y=93, 6 icons)
+		"Admin_Janitor": [46, 93],
+		"Admin_Maintenance": [88, 93],
+		"Admin_Landscape": [130, 93],
+		"Admin_Detention": [172, 93],
+		"Admin_Nurse": [214, 93],
+		"Admin_TeachLounge": [256, 93],
+		# Athletic row (y=134, 6 icons)
 		"Athletic_Gym": [46, 134],
 		"Athletic_Grass": [88, 134],
 		"Athletic_Tennis": [130, 134],
 		"Athletic_Basketball": [172, 134],
 		"Athletic_Baseball": [214, 134],
 		"Athletic_Football": [256, 134],
+		# Entertainment row (y=175, 5 icons)
 		"Fun_Arcade": [46, 175],
 		"Fun_HalfPipe": [88, 175],
 		"Fun_MiniGolf": [130, 175],
 		"Fun_GoCart": [172, 175],
 		"Fun_Coaster": [214, 175],
+		# Food row (y=216, 5 icons)
+		"Food_Candy": [46, 216],
+		"Food_Soda": [88, 216],
+		"Food_Caffeteria": [130, 216],
+		"Food_Pizza": [172, 216],
+		"Food_Burger": [214, 216],
+		# Restrooms row (y=257, 3 icons)
+		"Rest_Small": [46, 257],
+		"Rest_Med": [88, 257],
+		"Rest_Large": [130, 257],
+		# Cut / unused build icons
+		"Admin_Principal": {"unused": true},
+		"Food_Vending": {"unused": true},
+		"Athletic_SmallPool": {"unused": true},
+		"Athletic_LargePool": {"unused": true},
+		"Athletic_Blacktop": {"unused": true},
+		"Athletic_Pool": {"unused": true},
+		"blank_button": {"unused": true},
+		# Build dialog cards (_builddialog.bin), per group row & icon column
+		"English_Portable": [89, 90],
+		"English_Small": [89, 90],
+		"English_Large": [89, 90],
+		"Math_Portable": [131, 90],
+		"Math_Small": [131, 90],
+		"Math_Large": [131, 90],
+		"SocialStudies_Portable": [173, 90],
+		"SocialStudies_Small": [173, 90],
+		"SocialStudies_Large": [173, 90],
+		"Library_Portable": [215, 90],
+		"Library_Small": [215, 90],
+		"Library_Large": [215, 90],
+		"Biology_Portable": [257, 90],
+		"Biology_Small": [257, 90],
+		"Biology_Large": [257, 90],
+		"Chemistry_Portable": [299, 90],
+		"Chemistry_Small": [299, 90],
+		"Chemistry_Large": [299, 90],
+		"Computer_Portable": [341, 90],
+		"Computer_Small": [341, 90],
+		"Computer_Large": [341, 90],
+		"WoodShop_Portable": [383, 90],
+		"WoodShop_Small": [383, 90],
+		"WoodShop_Large": [383, 90],
+		"Art_Portable": [425, 90],
+		"Art_Small": [425, 90],
+		"Art_Large": [425, 90],
+		"Music_Portable": [467, 90],
+		"Music_Small": [467, 90],
+		"Music_Large": [467, 90],
+		"Janitor_Portable": [89, 131],
+		"Janitor_Small": [89, 131],
+		"Janitor_Large": [89, 131],
+		"Maintenance_Small": [131, 131],
+		"Maintainence": [131, 131],
+		"Landscaper": [130, 131],
+		"Detention_Portable": [215, 131],
+		"Detention_Small": [215, 131],
+		"Detention_Large": [215, 131],
+		"Nurse_Portable": [257, 131],
+		"Nurse_Small": [257, 131],
+		"Nurse_Large": [257, 131],
+		"Teachers_Lounge_Small": [299, 131],
+		"Teachers_Lounge": [299, 131],
+		"Gym": [46, 172],
+		"Field": [88, 172],
+		"Tennis_Small": [173, 172],
+		"Tennis_Large": [173, 172],
+		"Basketball": [172, 172],
+		"Baseball": [214, 172],
+		"Football": [256, 172],
+		"Arcade": [46, 213],
+		"SkatePark_Small": [131, 213],
+		"SkatePark_Large": [131, 213],
+		"MiniGolf": [130, 213],
+		"GoCart": [172, 213],
+		"RollerCoaster": [214, 213],
+		"CandyA": [89, 254],
+		"CandyB": [89, 254],
+		"SodaA": [131, 254],
+		"SodaB": [131, 254],
+		"Cafe": [130, 254],
+		"Pizza": [172, 254],
+		"BurgerJoint": [214, 254],
+		"Bathroom_Portable": [46, 295],
+		"Bathroom_Small": [88, 295],
+		"Bathroom_Large": [130, 295],
+		"Principals": {"unused": true},
+		"Pool": {"unused": true},
+		"FoodBooth": {"unused": true},
 	},
 	"ingameui/hiremenu": {
-		# Measured on r1.png, r2.png, hire2.png (800x600).
+		# Measured on r1.png, r2.png, hire2.png and uiref/ingame/hiremenu_*.png (800x600).
 		"_container_origins": {
 			"_hiredialog.bin": [243, 90],
 		},
@@ -129,6 +300,7 @@ const MEASURED_POSITIONS := {
 		"landscaper_button": [202, 254],
 		"createStudent_button": [202, 295],
 		"Havok_Button": [202, 336],
+		"principal_button": {"unused": true},
 		"_hiremenu.bin:nub": [200, 377],
 		"faces": [261, 121],
 		"hire": [294, 331],
@@ -139,30 +311,44 @@ const MEASURED_POSITIONS := {
 		"_panel_origin": [252, 184],
 	},
 	"ingameui/newspapermenu": {
-		# Measured on ev107.png (800x600); centered modal dialog.
+		# Measured on ev107.png and uiref/ingame/newspapermenu.png (800x600); centered modal dialog.
 		"_panel_origin": [59, 12],
 		"Images": [304, 111],
 		"EventButton": {"instances": [[149, 455], [468, 455], [149, 498], [468, 498]]},
 	},
 	"ingameui/eventdescription": {
-		# Measured on ev108.png (800x600); centered modal dialog.
+		# Measured on ev108.png and uiref/ingame/eventdescription_*.png (800x600); centered modal dialog.
 		"_panel_origin": [252, 193],
 	},
 	"ingameui/havokmenu": {
-		# Measured on hv1.png (800x600).
+		# Measured on hv1.png and uiref/ingame/havokmenu_submenu.png (800x600).
+		"button_caddy": {"instances": [[244, 336], [286, 336], [328, 336]]},
 		"tornado": [245, 338],
 		"earthquake": [287, 338],
 		"hurricane": [329, 338],
 		"nubright": [370, 336],
+		"nubleft": {"unused": true},
 	},
 	"ingameui/objectsmenu": {
-		# Measured on f3.png (800x600).
+		# Measured on f3.png and uiref/ingame/objectsmenu_g1..g5_*.png, landscapemenu_g1..g2_*.png (800x600).
+		# Objects dropdown column (x=54) + Landscape dropdown column (x=103) share objectsmenu.bin.
 		"fences": [54, 49],
 		"fountains": [54, 90],
 		"statues": [54, 131],
 		"objects": [54, 172],
 		"editSigns": [54, 213],
-		"objectsmenu.bin:nub": [52, 254],
+		"trees": [103, 49],
+		"bushes": [103, 90],
+		"flowers": {"unused": true},
+		"objectsmenu.bin:nub": {"instances": [[52, 254], [101, 131]]},
+		# Objects slideout (_objectsslideout.bin): x = 97 + 42*c, y = 51 + 41*g
+		"_objectsslideout.bin:button_caddy": [96, 49],
+		"_objectsslideout.bin:nubright": {"instances": [[432, 49], [348, 90], [348, 131], [516, 172], [222, 213]]},
+		"_objectsslideout.bin:nubleft": {"unused": true},
+		"_objectsslideout.bin:dropbutton_top": {"unused": true},
+		"_objectsslideout.bin:dropbutton": {"unused": true},
+		"_objectsslideout.bin:dropbutton_bottom": {"unused": true},
+		# Group 1: Fences (y=51)
 		"FenceA": [97, 51],
 		"FenceB": [139, 51],
 		"FenceC": [181, 51],
@@ -171,34 +357,142 @@ const MEASURED_POSITIONS := {
 		"Wall_A": [307, 51],
 		"Wall_B": [349, 51],
 		"Wall_C": [391, 51],
-		"_objectsslideout.bin:nubright": [432, 49],
+		# Group 2: Fountains (y=92)
+		"Fountain_one": [97, 92],
+		"Fountain_Six": [139, 92],
+		"Fountain_Five": [181, 92],
+		"Fountain_Two": [223, 92],
+		"Fountain_Three": [265, 92],
+		"Fountain_Four": [307, 92],
+		# Group 3: Statues (y=133)
+		"StatueA": [97, 133],
+		"StatueB": [139, 133],
+		"StatueF": [181, 133],
+		"StatueC": [223, 133],
+		"StatueE": [265, 133],
+		"StatueD": [307, 133],
+		# Group 4: Other objects (y=174)
+		"SchoolMap": [97, 174],
+		"Lamp": [139, 174],
+		"TrashB": [181, 174],
+		"TrashA": [223, 174],
+		"TableC": [265, 174],
+		"TableB": [307, 174],
+		"TableABlue": [349, 174],
+		"TableA": [391, 174],
+		"BenchA": [433, 174],
+		"BenchB": [475, 174],
+		# Group 5: Editable Signs (y=215)
+		"SignSmall": [97, 215],
+		"SignMedium": [139, 215],
+		"SignLarge": [181, 215],
+		# Unused objects
+		"CandyMachine": {"unused": true},
+		"LampB": {"unused": true},
+		"Wall_A_corner": {"unused": true},
+		"Wall_B_corner": {"unused": true},
+		# Landscape slideout (_plantsslideout.bin): Trees row (y=51, x=146+42*c) + Bushes row (y=92, x=146+42*c),
+		# with size/variant dropdowns dropping below each column at y = row_y + 42 + 36*k.
+		"_plantsslideout.bin:button_caddy": [145, 49],
+		"_plantsslideout.bin:nubright": {"instances": [[523, 49], [397, 90]]},
+		"_plantsslideout.bin:dropbutton_top": [145, 90],
+		"_plantsslideout.bin:dropbutton": [145, 126],
+		"_plantsslideout.bin:dropbutton_bottom": [145, 234],
+		"_plantsslideout.bin:nubleft": {"unused": true},
+		"lame_button": {"unused": true},
+		# Trees row + dropdown variants (9 columns: x=146..482)
+		"OakGreenMed": [146, 51],
+		"OakGreenLrg": [146, 91],
+		"OakGreenSmall": [146, 199],
+		"MapleRedMed": [188, 51],
+		"MapleRedLrg": [188, 91],
+		"MapleRedSmall": [188, 199],
+		"OakYellowMed": [230, 51],
+		"OakYellowLrg": [230, 91],
+		"OakYellowSmall": [230, 199],
+		"OakOrangeMed": [272, 51],
+		"OakOrangeLrg": [272, 91],
+		"OakOrangeSmall": [272, 199],
+		"PineGreenMed": [314, 51],
+		"PineGreenLrg": [314, 91],
+		"PineGreenSmall": [314, 199],
+		"PineBlueGrnMed": [356, 51],
+		"PineBlueGrnLrg": [356, 91],
+		"PineBlueGrnSmall": [356, 199],
+		"AspenYellowMed": [398, 51],
+		"AspenYellowLrg": [398, 91],
+		"AspenYellowSmall": [398, 163],
+		"AspenRedMed": [440, 51],
+		"AspenRedLrg": [440, 91],
+		"AspenRedSmall": [440, 163],
+		"PalmMedium": [482, 51],
+		"PalmLarge": [482, 91],
+		"PalmSmall": [482, 163],
+		# Bushes row + dropdown variants (6 columns: x=146..356)
+		"FlowerShrubOrangeLrg": [146, 92],
+		"FlowerBushOrange": [146, 132],
+		"FlowerShrubOrangeSmall": [146, 204],
+		"FlowerBedRed": [188, 92],
+		"FlowerBedOrange": [188, 132],
+		"FlowerBedPurple": [188, 168],
+		"FlowerBedYellow": [188, 240],
+		"FlowerShrubPurpleLrg": [230, 92],
+		"FlowerBushPurple": [230, 132],
+		"FlowerShrubPurpSmall": [230, 204],
+		"FlowerShrubRedLrg": [272, 92],
+		"FlowerBushRed": [272, 132],
+		"FlowerShrubRedSmall": [272, 204],
+		"FlowerShrubYellowLrg": [314, 92],
+		"FlowerBushYellow": [314, 132],
+		"FlowerShrubYellowSmall": [314, 204],
+		"PlanterA": [356, 92],
+		"PlanterB": [356, 168],
+		"PlanterC": [356, 204],
+		"PlanterD": [356, 240],
+		# Unused PurpYellow flower variants
+		"FlowerBedPurpYellow": {"unused": true},
+		"FlowerBushPurpYellow": {"unused": true},
+		"FlowerShrubPurpYellowLrg": {"unused": true},
+		"FlowerShrubPurpYellowSmall": {"unused": true},
 	},
 	"ingameui/pathsmenu": {
-		# Measured on p1.png (800x600).
+		# Measured on p1.png and uiref/ingame/pathsmenu_paths_panel.png, pathsmenu_terrain_panel.png (800x600).
+		# Paths panel opens at (195, 49); Lawns/Terrain panel opens at (195, 85).
 		"_panel_origin": [195, 49],
 		"paths": [153, 49],
 		"terrain": [153, 90],
 		"dozer": [153, 131],
 		"nub": [151, 172],
-		"Path1": [208, 82],
+		"LawnBackground": [195, 85],
+		"Path1": {"instances": [
+			[208, 82], [246, 82], [284, 82], [322, 82],
+			[208, 120], [246, 120], [284, 120], [322, 120],
+			[208, 158], [246, 158], [284, 158], [322, 158],
+			[208, 196], [246, 196], [284, 196], [322, 196],
+		]},
 	},
 	"ingameui/staffstats": {
-		# Measured on b3.png (800x600); docked above bottom-right report card.
+		# Measured on b3.png and uiref/ingame/staffstats_from_list_with_pip_viewport.png (800x600);
+		# docked above bottom-right report card.
 		"_panel_origin": [611, 141],
 		"tab1": [645, 141],
 		"tab2": [696, 141],
+		"graph": {"instances": [[715, 227], [715, 265], [715, 303]]},
 	},
 	"ingameui/buildingstats": {
-		# Measured on ab_hire.png (800x600); docked above bottom-right report card.
+		# Measured on ab_hire.png and uiref/ingame/buildingstats_from_list.png (800x600);
+		# docked above bottom-right report card.
 		"_panel_origin": [611, 141],
 		"tab1": [645, 141],
 		"tab2": [696, 141],
+		"graph": [715, 303],
 	},
 	"ingameui/optionsmenu": {
-		# Measured on ev1.png (800x600).
+		# Measured on ev1.png and uiref/ingame/optionsmenu_dropdown.png (800x600).
 		"save": [751, 49],
 		"exit": [751, 90],
 		"nub": [749, 131],
+		"settings": {"unused": true},
 	},
 }
 
@@ -409,6 +703,10 @@ static func _resolve_origin(
 			return {"x": int(arr[0]), "y": int(arr[1]), "source": "measured", "instances": []}
 		if typeof(spec) == TYPE_DICTIONARY:
 			var d: Dictionary = spec
+			if d.get("unused", false):
+				return {"x": 0, "y": 0, "source": "unused", "instances": []}
+			if d.get("runtime", false):
+				return {"x": 0, "y": 0, "source": "bin_relative", "instances": []}
 			if d.has("parent"):
 				var parent_name := String(d["parent"])
 				var ppos: Array = measured_screen.get(parent_name, [0, 0])
