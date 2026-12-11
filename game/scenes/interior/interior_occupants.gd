@@ -9,6 +9,7 @@ const _DEFAULT_WALK_SPEED := 1.6
 const _STAFF_IDLE_MIN := 2.5
 const _STAFF_IDLE_MAX := 5.0
 const _ARRIVE_EPS := 0.08
+const _ILLNESS_HEAD_CLEARANCE := 0.2
 
 var _import_dir := ""
 var _sim: SchoolSim = null
@@ -17,6 +18,7 @@ var _building_id := 0
 var _def: BuildingDef = null
 var _root: Node3D = null
 var _rng := RandomNumberGenerator.new()
+var _illness_rng := RandomNumberGenerator.new()
 
 var _ap_defs: Dictionary = {}  # lower-case ini path -> ActionPointDef
 var _local_templates: Dictionary = {}  # glb path -> Node3D (used only when Crowd is null)
@@ -36,6 +38,7 @@ var _piss_points: Array[Dictionary] = []
 
 var _occupants: Dictionary = {}  # Person -> Dictionary (live state)
 var _ordered_people: Array[Person] = []
+var _illness_emitters: Dictionary = {}  # Person -> PsysEmitter above the head
 
 
 func _notification(what: int) -> void:
@@ -55,6 +58,7 @@ func setup(import_dir: String, sim: SchoolSim, building_id: int, def: BuildingDe
 	_def = def
 	_root = root
 	_rng.seed = seed_value if seed_value != 0 else (building_id * 1103 + 17)
+	_illness_rng.seed = _rng.seed + 1
 	_load_ap_defs()
 	_index_points(raw_points, named_points)
 
@@ -68,6 +72,7 @@ func clear_occupants() -> void:
 			if node.get_parent() != null:
 				node.get_parent().remove_child(node)
 			node.free()
+	_illness_emitters.clear()  # freed with their occupant nodes
 	_occupants.clear()
 	_ordered_people.clear()
 
@@ -143,6 +148,7 @@ func sync(game_dt: float = 0.0) -> void:
 				state["waypoints"] = waypoints
 
 	_ordered_people = new_order
+	_sync_illness_emitters(game_dt)
 
 	if game_dt > 0.0:
 		for p in _ordered_people:
@@ -173,6 +179,56 @@ func get_entries() -> Array[Dictionary]:
 ## Returns the number of live occupants currently in the room.
 func get_count() -> int:
 	return _ordered_people.size()
+
+
+# Keeps one illness particle above each sick occupant's head, in step with Person.illness (which
+# changes at day and break ends without a per-student signal), and advances the emitters.
+func _sync_illness_emitters(game_dt: float) -> void:
+	for person: Person in _illness_emitters.keys():
+		if not _occupants.has(person):
+			_remove_illness_emitter(person)
+	if _import_dir.is_empty():
+		return
+	for p in _ordered_people:
+		if not _occupants.has(p):
+			continue
+		var stem := PersonView.illness_stem(p.illness) if not p.is_staff else ""
+		var em := _illness_emitters.get(p) as PsysEmitter
+		if stem.is_empty():
+			if em != null:
+				_remove_illness_emitter(p)
+			continue
+		if em == null or not is_instance_valid(em) or em.name != stem:
+			_remove_illness_emitter(p)
+			_add_illness_emitter(p, stem)
+			em = _illness_emitters.get(p) as PsysEmitter
+		if em != null and is_instance_valid(em) and game_dt > 0.0:
+			em.step(game_dt)
+
+
+func _add_illness_emitter(person: Person, stem: String) -> void:
+	var state: Dictionary = _occupants.get(person, {})
+	var node := state.get("node") as Node3D
+	if node == null or not is_instance_valid(node):
+		return
+	var em := Psys.create_emitter(_import_dir, stem, {}, false, _illness_rng)
+	if em == null:
+		return
+	# Same head clearance as the stat icons InteriorView puts above students.
+	em.position = Vector3(0.0, InteriorView._occupant_height(node) + _ILLNESS_HEAD_CLEARANCE, 0.0)
+	node.add_child(em)
+	_illness_emitters[person] = em
+
+
+func _remove_illness_emitter(person: Person) -> void:
+	var em_var: Variant = _illness_emitters.get(person)
+	_illness_emitters.erase(person)
+	if not em_var is PsysEmitter or not is_instance_valid(em_var):
+		return
+	var em := em_var as PsysEmitter
+	if em.get_parent() != null:
+		em.get_parent().remove_child(em)
+	em.free()
 
 
 ## Reads all named point nodes (non-actionpoint entries such as Seat1_sit) from a .nodes.json.
@@ -547,6 +603,7 @@ func _remove_person(person: Person) -> void:
 		return
 	var state := _occupants[person] as Dictionary
 	_occupants.erase(person)
+	_illness_emitters.erase(person)  # freed with the occupant node
 	var node := state.get("node") as Node3D
 	if node != null and is_instance_valid(node):
 		if node.get_parent() != null:

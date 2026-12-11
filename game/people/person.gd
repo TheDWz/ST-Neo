@@ -74,3 +74,17 @@ static func roll_staff(staff_type: PersonType, rng: RandomNumberGenerator) -> Pe
 ## True once any stat has fallen to 0: the student drops out.
 func wants_to_leave() -> bool:
 	return not is_staff and minf(minf(obedience, academics), minf(athletics, happiness)) <= 0.0
+
+
+## The ticker's reason for this student leaving, or "" when no stat has hit 0.
+# shortcut: the original expels after 3 detentions, which is not modelled.
+static func leave_reason(student: Person) -> String:
+	if student.obedience <= 0.0:
+		return "Expelled"
+	if student.academics <= 0.0:
+		return "Low academics"
+	if student.athletics <= 0.0:
+		return "Low athletics"
+	if student.happiness <= 0.0:
+		return "Unhappy"
+	return ""

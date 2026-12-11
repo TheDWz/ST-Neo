@@ -19,8 +19,16 @@ enum State {
 const DEFAULT_WALK_SPEED := 1.8
 const BASE_WALK_CLIP_SPEED := 1.8
 const UNHAPPY_THRESHOLD := 25.0
+## Illness particle stems by Person.illness (the original's save codes); 0 healthy has none.
+const ILLNESS_STEMS: Dictionary = {
+	1: "injured",
+	2: "flu",
+	3: "lice",
+	4: "poisoned",
+}
 
 const _BUBBLE_HEIGHT := 2.25
+const _ILLNESS_HEIGHT := 2.25  # same head clearance as the thought bubble
 const _BUBBLE_PIXEL_SIZE := 0.0085
 const _WAYPOINT_EPS := 0.05
 
@@ -40,6 +48,8 @@ var _idle_clip := ""
 var _action_clip := ""
 var _active_clip := ""
 var _bubble: Node3D = null
+var _illness_emitter: PsysEmitter = null
+var _illness_stem := ""
 var _path := PackedVector2Array()
 var _path_idx := 0
 var _moving := false
@@ -187,6 +197,44 @@ func get_animation_player() -> AnimationPlayer:
 ## Returns the student's thought bubble node (Sprite3D or Label3D), or null for staff.
 func get_thought_bubble() -> Node3D:
 	return _bubble
+
+
+## Returns the illness particle emitter above the head, or null while healthy.
+func get_illness_emitter() -> PsysEmitter:
+	return _illness_emitter
+
+
+## Particle stem of an illness code (0 healthy -> ""), or "" for a code without a system.
+static func illness_stem(illness: int) -> String:
+	return String(ILLNESS_STEMS.get(illness, ""))
+
+
+## Reconciles the illness particle emitter above the head with person.illness, then advances it by
+## `game_dt`. Days and breaks change illnesses without a per-student signal, so call it every step:
+## it is a single int comparison while the illness does not change.
+func sync_illness(import_dir: String, rng: RandomNumberGenerator, game_dt: float) -> void:
+	var stem := illness_stem(person.illness) if person != null and not person.is_staff else ""
+	if stem != _illness_stem:
+		clear_illness_emitter()
+		_illness_stem = stem
+		if not stem.is_empty() and not import_dir.is_empty():
+			var em := Psys.create_emitter(import_dir, stem, {}, false, rng)
+			if em != null:
+				em.position = Vector3(0.0, _ILLNESS_HEIGHT, 0.0)
+				add_child(em)
+				_illness_emitter = em
+	if _illness_emitter != null and game_dt > 0.0:
+		_illness_emitter.step(game_dt)
+
+
+## Removes the illness emitter, if any, and forgets its stem so the next illness makes a new one.
+func clear_illness_emitter() -> void:
+	_illness_stem = ""
+	if _illness_emitter != null and is_instance_valid(_illness_emitter):
+		if _illness_emitter.get_parent() != null:
+			_illness_emitter.get_parent().remove_child(_illness_emitter)
+		_illness_emitter.free()
+	_illness_emitter = null
 
 
 ## Advances movement, wait timers, animation, and thought bubble by `game_dt` game seconds.

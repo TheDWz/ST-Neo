@@ -832,6 +832,8 @@ func _load_level_at(index: int) -> bool:
 	_sim.grounds.advice_triggered.connect(_on_grounds_advice)
 	_sim.enrolled.connect(_on_people_changed)
 	_sim.left.connect(_on_people_changed)
+	_sim.left.connect(_on_student_left)
+	_sim.health.food_poisoning.connect(_on_food_poisoning)
 	_sim.hired.connect(_on_staff_changed)
 	_sim.fired.connect(_on_staff_changed)
 
@@ -898,6 +900,10 @@ func _clear_session() -> void:
 			_sim.enrolled.disconnect(_on_people_changed)
 		if _sim.left.is_connected(_on_people_changed):
 			_sim.left.disconnect(_on_people_changed)
+		if _sim.left.is_connected(_on_student_left):
+			_sim.left.disconnect(_on_student_left)
+		if _sim.health.food_poisoning.is_connected(_on_food_poisoning):
+			_sim.health.food_poisoning.disconnect(_on_food_poisoning)
 		if _sim.hired.is_connected(_on_staff_changed):
 			_sim.hired.disconnect(_on_staff_changed)
 		if _sim.fired.is_connected(_on_staff_changed):
@@ -1190,6 +1196,20 @@ func _on_people_changed(_student: Person) -> void:
 	elif is_preview_interior_active():
 		_building_preview_interior.sync_occupants(0.0)
 	_refresh_hud(true)
+
+
+## Ticker line for a student who drops out, in the original's words. Students who leave sick get none.
+func _on_student_left(student: Person) -> void:
+	if student.illness != 0:
+		return
+	var reason := Person.leave_reason(student)
+	if reason.is_empty():
+		return
+	_status_label.text = "Student leaves school: %s." % reason
+
+
+func _on_food_poisoning(_building_id: int) -> void:
+	_status_label.text = "Food poisoning in the cafeteria!"
 
 
 func _on_staff_changed(_member: Person) -> void:

@@ -30,6 +30,7 @@ var _session: BuildSession = null
 var _sim: SchoolSim = null
 var _nav: NavGrid = null
 var _rng := RandomNumberGenerator.new()
+var _illness_rng := RandomNumberGenerator.new()
 
 var _templates: Dictionary = {}  # glb path -> Node3D (cached, not in tree)
 var _sad_icon: Texture2D = null
@@ -61,6 +62,7 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 	_sim = sim
 	_nav = nav
 	_rng.seed = seed_value
+	_illness_rng.seed = seed_value + 1
 	_sad_icon = _load_sad_icon(_import_dir)
 	var ap_root := _resolve_path(_import_dir).path_join("buildings").path_join("actionpoints")
 	if not _import_dir.is_empty() and DirAccess.dir_exists_absolute(ap_root):
@@ -166,6 +168,7 @@ func advance(game_dt: float) -> void:
 			var em := _worker_fx[view] as PsysEmitter
 			if is_instance_valid(em) and game_dt > 0.0:
 				em.step(game_dt)
+		view.sync_illness(_import_dir, _illness_rng, game_dt)
 
 	for i in range(_leaving.size() - 1, -1, -1):
 		var view := _leaving[i]
@@ -266,6 +269,7 @@ func _on_left(student: Person) -> void:
 	_views.erase(student)
 	if not is_instance_valid(view):
 		return
+	view.clear_illness_emitter()
 	_release_errand(view, true)
 	if view.state == PersonView.State.IN_CLASS:
 		view.set_inside(false)
