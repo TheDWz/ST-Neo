@@ -16,6 +16,7 @@ const _StatsPanels := preload("res://scenes/world/stats_panels.gd")
 const _StatsLists := preload("res://scenes/world/stats_lists.gd")
 const _INTERIOR_SCENE := preload("res://scenes/interior/interior_view.tscn")
 const _REPORT_FIELDS := ["reportcard_percents", "reportcard_grades", "reportcard_total_grade"]
+const _BannerHistoryDialog := preload("res://scenes/world/banner_history_dialog.gd")
 const _AreYouSureDialog := preload("res://scenes/world/are_you_sure_dialog.gd")
 const _BankruptcyDialog := preload("res://scenes/world/bankruptcy_dialog.gd")
 const _HUD_SPEEDS: Array[int] = [1, 2, 4]
@@ -82,6 +83,7 @@ var _hud: UiScreen = null
 var _hud_text: StringTable = null
 var _build_screen: UiScreen
 var _hire_screen: UiScreen
+var _banner_history_screen: UiScreen
 var _are_you_sure_screen: UiScreen
 var _bankruptcy_screen: UiScreen
 var _build_menu: _BuildMenu
@@ -92,8 +94,10 @@ var _stats_preview: InteriorView
 var _stats_preview_room := 0
 var _follow_viewport: SubViewport
 var _follow_camera: Camera3D
+var _banner_history_dialog: _BannerHistoryDialog
 var _are_you_sure_dialog: _AreYouSureDialog
 var _bankruptcy_dialog: _BankruptcyDialog
+var _ticker_history := PackedStringArray()
 var _hud_hover: UiWidget = null
 var _hud_hover_seconds := 0.0
 var _hud_report_card: Dictionary = {}
@@ -230,6 +234,10 @@ func handle_key_input(event: InputEvent) -> bool:
 		if _are_you_sure_dialog != null and _are_you_sure_dialog.is_open():
 			_are_you_sure_dialog.close()
 			return true
+		if _banner_history_dialog != null and _banner_history_dialog.is_open():
+			_banner_history_dialog.set_open(false)
+			_sync_hud_menu_buttons()
+			return true
 		if is_interior_open():
 			close_interior()
 			return true
@@ -256,6 +264,12 @@ func handle_key_input(event: InputEvent) -> bool:
 		if _stats_lists != null and _stats_lists.close():
 			return true
 		return false
+	if ke.pressed and not ke.echo and (ke.keycode == KEY_H or ke.physical_keycode == KEY_H) \
+			and _hud != null and _hud.visible and _banner_history_dialog != null \
+			and (_are_you_sure_dialog == null or not _are_you_sure_dialog.is_open()):
+		_banner_history_dialog.set_open(not _banner_history_dialog.is_open())
+		_sync_hud_menu_buttons()
+		return true
 	if is_interior_open():
 		if ke.pressed and not ke.echo:
 			if ke.keycode == KEY_Q or ke.physical_keycode == KEY_Q:
@@ -552,6 +566,11 @@ func create_havoc(kind: String) -> bool:
 	return ok
 
 
+## Returns the recorded ticker banner messages, newest first.
+func get_ticker_history() -> PackedStringArray:
+	return _ticker_history.duplicate()
+
+
 ## Buys the coupon in `slot` for its price. On success the ticker names the event and the ledger's
 ## change signal refreshes the HUD money; a refused purchase (not enough money) leaves the coupon and
 ## says so. False for an empty slot or when nothing was bought.
@@ -566,9 +585,9 @@ func buy_event(slot: int) -> bool:
 	var ok := _sim.offers.buy(slot)
 	_refresh_events_menu()
 	if not ok:
-		_status_label.text = "Not enough money."
+		_set_ticker("Not enough money.")
 		return false
-	_status_label.text = "%s!" % String(EVENT_NAMES[event_id])
+	_set_ticker("%s!" % String(EVENT_NAMES[event_id]))
 	return true
 
 
@@ -645,10 +664,10 @@ func confirm_hire_at(p: Vector3) -> bool:
 	_crowd.set_next_hire_position(centre)
 	_clear_hire_ghost()
 	if not _sim.hire(candidate):
-		_status_label.text = "Build more offices to hire more staff"
+		_set_ticker("Build more offices to hire more staff")
 		return false
 	var label_name := candidate.name if not candidate.name.is_empty() else (candidate.type.type if candidate.type != null else "Staff")
-	_status_label.text = "Hired %s" % label_name
+	_set_ticker("Hired %s" % label_name)
 	return true
 
 
@@ -666,7 +685,7 @@ func fire_staff(member: Person) -> bool:
 		return false
 	var label_name := member.name if not member.name.is_empty() else (member.type.type if member.type != null else "Staff")
 	_sim.fire(member)
-	_status_label.text = "Fired %s" % label_name
+	_set_ticker("Fired %s" % label_name)
 	return true
 
 
@@ -841,7 +860,7 @@ func _sell_building(building_id: int) -> int:
 		return -1
 	var refund := _session.remove(building_id)
 	if refund >= 0:
-		_status_label.text = "Sold for $%d" % refund
+		_set_ticker("Sold for $%d" % refund)
 	return refund
 
 
@@ -983,15 +1002,17 @@ func _load_imported_hud() -> void:
 	_stats_preview = null
 	_follow_viewport = null
 	_follow_camera = null
-	for screen: UiScreen in [_build_screen, _hire_screen, _are_you_sure_screen, _bankruptcy_screen]:
+	for screen: UiScreen in [_build_screen, _hire_screen, _banner_history_screen, _are_you_sure_screen, _bankruptcy_screen]:
 		if screen != null:
 			screen.free()
 	_build_screen = null
 	_hire_screen = null
+	_banner_history_screen = null
 	_are_you_sure_screen = null
 	_bankruptcy_screen = null
 	_build_menu = null
 	_hire_menu = null
+	_banner_history_dialog = null
 	_are_you_sure_dialog = null
 	_bankruptcy_dialog = null
 	_hud_zoom_level = -1
@@ -1048,6 +1069,8 @@ func _sync_hud_visibility() -> void:
 		_hud.visible = show_hud
 		if not show_hud:
 			_close_imported_menus()
+			if _banner_history_dialog != null:
+				_banner_history_dialog.set_open(false)
 			if _are_you_sure_dialog != null:
 				_are_you_sure_dialog.close()
 			_hud_hover = null
@@ -1082,6 +1105,13 @@ func _load_imported_menus() -> void:
 		_hire_menu.hire_requested.connect(_on_menu_hire_requested)
 		_hire_menu.havoc_requested.connect(_on_menu_havoc_requested)
 		_hire_menu.havoc_fallback_requested.connect(_on_havoc_pressed)
+	_banner_history_screen = _load_world_screen("ingameui/bannerhistorymenu")
+	if _banner_history_screen != null:
+		_banner_history_dialog = _BannerHistoryDialog.new()
+		_banner_history_screen.add_child(_banner_history_dialog)
+		_banner_history_dialog.setup(_banner_history_screen)
+		_banner_history_dialog.set_messages(_ticker_history)
+		_banner_history_dialog.closed.connect(_sync_hud_menu_buttons)
 	_are_you_sure_screen = _load_world_screen("ingameui/areyousurescreen")
 	if _are_you_sure_screen != null:
 		_are_you_sure_dialog = _AreYouSureDialog.new()
@@ -1111,6 +1141,10 @@ func _sync_hud_menu_buttons() -> void:
 		return
 	_hud.widget("StucturesButton").selected = _build_screen.visible if _build_screen != null else _build_panel.visible
 	_hud.widget("HireStaffButton").selected = _hire_screen.visible if _hire_screen != null else _staff_panel.visible
+	var history_open := _banner_history_dialog != null and _banner_history_dialog.is_open()
+	var history_btn := _hud.widget("HistoryButton")
+	history_btn.selected = history_open
+	history_btn.popup_text = _hud_text.lookup("Hide Banner History" if history_open else "View Banner History")
 
 
 func _on_menu_build_requested(def_id: String) -> void:
@@ -1183,6 +1217,10 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 		"reportcard":
 			if _hud.widget("reportcard").content_texture == null:
 				set_report_card_visible(not _report_card_panel.visible)
+		"HistoryButton":
+			if _banner_history_dialog != null:
+				_banner_history_dialog.set_open(not _banner_history_dialog.is_open())
+				_sync_hud_menu_buttons()
 		"trash":
 			cancel_placement()
 		"zoom_in_z0", "zoom_in_z1", "zoom_in_z2":
@@ -1319,6 +1357,10 @@ func _clear_session() -> void:
 		_build_menu.set_session(null)
 	if _hire_menu != null:
 		_hire_menu.set_sim(null)
+	_ticker_history.clear()
+	if _banner_history_dialog != null:
+		_banner_history_dialog.set_messages(_ticker_history)
+		_banner_history_dialog.set_open(false)
 	if _are_you_sure_dialog != null:
 		_are_you_sure_dialog.close()
 	if _bankruptcy_dialog != null:
@@ -1849,6 +1891,16 @@ func _on_people_changed(_student: Person) -> void:
 	_refresh_hud(true)
 
 
+func _set_ticker(message: String) -> void:
+	_status_label.text = message
+	if _hud != null:
+		_hud.set_text("ticker", message)
+	if not message.is_empty():
+		_ticker_history.insert(0, message)
+		if _banner_history_dialog != null:
+			_banner_history_dialog.set_messages(_ticker_history)
+
+
 ## Ticker line for a student who drops out, in the original's words. Students who leave sick get none.
 func _on_student_left(student: Person) -> void:
 	if student.illness != 0:
@@ -1856,11 +1908,11 @@ func _on_student_left(student: Person) -> void:
 	var reason := Person.leave_reason(student)
 	if reason.is_empty():
 		return
-	_status_label.text = "Student leaves school: %s." % reason
+	_set_ticker("Student leaves school: %s." % reason)
 
 
 func _on_food_poisoning(_building_id: int) -> void:
-	_status_label.text = "Food poisoning in the cafeteria!"
+	_set_ticker("Food poisoning in the cafeteria!")
 
 
 func _on_staff_changed(_member: Person) -> void:
@@ -1911,11 +1963,11 @@ func _on_events_menu_id_pressed(item_id: int) -> void:
 
 ## The original's banner wording for a coupon that has just been offered.
 func _on_event_offered(event_id: int) -> void:
-	_status_label.text = "%s Available." % String(EVENT_NAMES[event_id])
+	_set_ticker("%s Available." % String(EVENT_NAMES[event_id]))
 
 
 func _on_disaster_started(kind: String) -> void:
-	_status_label.text = "%s!!!" % kind.to_upper()
+	_set_ticker("%s!!!" % kind.to_upper())
 	_refresh_havoc_menu()
 
 
@@ -1926,18 +1978,21 @@ func _on_disaster_ended(_kind: String) -> void:
 
 
 func _on_fire_started(_id: int) -> void:
-	_status_label.text = "Fire!!"
+	_set_ticker("Fire!!")
 
 
 func _on_grounds_advice(message: String) -> void:
-	_status_label.text = message
+	_set_ticker(message)
 
 
 func _on_bankruptcy_changed(days_left: int) -> void:
 	var banner := _hud_text.lookup("You have gone bankrupt!!") if _hud_text != null else "You have gone bankrupt!!"
 	if _bankruptcy_dialog != null:
-		_status_label.text = banner
+		_set_ticker(banner)
 		_close_imported_menus()
+		if _banner_history_dialog != null:
+			_banner_history_dialog.set_open(false)
+			_sync_hud_menu_buttons()
 		if _are_you_sure_dialog != null:
 			_are_you_sure_dialog.close()
 		_select_speed(0)
@@ -1945,9 +2000,9 @@ func _on_bankruptcy_changed(days_left: int) -> void:
 	else:
 		if days_left <= 0:
 			_select_speed(0)
-			_status_label.text = banner
+			_set_ticker(banner)
 		else:
-			_status_label.text = "Bankrupt! %d days left" % days_left
+			_set_ticker("Bankrupt! %d days left" % days_left)
 
 
 func _on_bankruptcy_continued() -> void:

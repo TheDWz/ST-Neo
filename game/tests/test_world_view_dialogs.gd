@@ -135,6 +135,49 @@ func test_are_you_sure_for_sell_and_fire() -> void:
 	view.free()
 
 
+func test_banner_history_lists_messages_newest_first_and_scrolls() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var hud := view.find_child("ingameui_hud", true, false) as UiScreen
+	var dialog := view.find_child("ingameui_bannerhistorymenu", true, false) as UiScreen
+	var sim: SchoolSim = view.call("get_school_sim")
+	check(hud != null and dialog != null, "imported HUD and banner history dialog are loaded")
+	if hud == null or dialog == null:
+		view.free()
+		return
+	check(not dialog.visible, "banner history starts hidden")
+	check(not dialog.widget("HistoryButton").visible, "duplicate history button inside dialog stays hidden")
+
+	sim.health.food_poisoning.emit(1)
+	sim.events.fire_started.emit(1)
+	hud.widget("HistoryButton").pressed.emit()
+	check(dialog.visible, "HistoryButton opens banner history")
+	check(hud.widget("HistoryButton").selected, "HUD HistoryButton stays selected while open")
+	var lines := dialog.text_label("messages").text.split("\n")
+	check_eq(lines, PackedStringArray(["Fire!!", "Food poisoning in the cafeteria!"]),
+			"banner history lists the two ticker messages newest first")
+	check(dialog.widget("scrollUp").disabled, "scrollUp disabled at top")
+	check(dialog.widget("scrollDown").disabled, "scrollDown disabled when all messages fit")
+
+	for i in 30:
+		sim.grounds.advice_triggered.emit("Notice %d" % i)
+	check(not dialog.widget("scrollDown").disabled, "scrollDown enables when history overflows the list")
+	check_eq(dialog.text_label("messages").text.split("\n")[0], "Notice 29", "newest message sits at the top")
+	dialog.widget("scrollDown").pressed.emit()
+	check_eq(dialog.text_label("messages").text.split("\n")[0], "Notice 28", "scrollDown advances the list by one row")
+	check(not dialog.widget("scrollUp").disabled, "scrollUp enables after scrolling down")
+	check(dialog.widget("nub").canvas_offset.y > 0.0, "scroll nub moves down along the track")
+	dialog.widget("scrollUp").pressed.emit()
+	check_eq(dialog.text_label("messages").text.split("\n")[0], "Notice 29", "scrollUp returns to the newest message")
+	check(dialog.widget("scrollUp").disabled, "scrollUp disables again at the top")
+
+	dialog.widget("close").pressed.emit()
+	check(not dialog.visible, "close button hides banner history")
+	check(not hud.widget("HistoryButton").selected, "HUD HistoryButton deselects when closed")
+	view.free()
+
+
 func _load_world() -> Control:
 	var import_dir := OS.get_environment("ST_IMPORT")
 	if import_dir.is_empty():
