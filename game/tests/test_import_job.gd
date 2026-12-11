@@ -38,6 +38,7 @@ func test_fake_install_import() -> void:
 	check(_write_file(src_dir.path_join("Data/y.sts"), "save".to_utf8_buffer()), "write Data/y.sts")
 
 	check(not ImportJob.is_current(src_dir, out_dir), "not current before import")
+	check(not ImportJob.has_current_import(out_dir), "missing import cannot start the shell")
 
 	var job := ImportJob.new(src_dir, out_dir)
 	var report := job.run()
@@ -70,6 +71,7 @@ func test_fake_install_import() -> void:
 	check(FileAccess.file_exists(out_dir.path_join("report.json")), "report.json written")
 	check(FileAccess.file_exists(out_dir.path_join("manifest.json")), "manifest.json written")
 	check(ImportJob.is_current(src_dir, out_dir), "is_current() true after import")
+	check(ImportJob.has_current_import(out_dir), "current import can start without a source")
 
 	# Second run must return immediately from the stored report without re-importing.
 	var sentinel := "UNCHANGED".to_utf8_buffer()
@@ -89,6 +91,7 @@ func test_fake_install_import() -> void:
 	manifest["importer_version"] = 1
 	check(_write_file(manifest_path, JSON.stringify(manifest, "\t", true).to_utf8_buffer()), "write v1 manifest")
 	check(not ImportJob.is_current(src_dir, out_dir), "importer_version 1 manifest is not current")
+	check(not ImportJob.has_current_import(out_dir), "old imports cannot start the shell")
 
 	# Verify running via WorkerThreadPool.add_task (as the UI does) works cleanly.
 	ImportJob.remove_dir_recursive(out_dir)

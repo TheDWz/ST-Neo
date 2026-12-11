@@ -12,12 +12,14 @@ developer or publisher. "School Tycoon" is used only to say which game's files S
 
 ## Status
 
-The asset pipeline (M1), asset viewer (M2) and the three maps (M3) work. Nothing is playable yet. See [ROADMAP.md](ROADMAP.md).
+Instant Action opens Farmland, Beach or City from the main menu. See [ROADMAP.md](ROADMAP.md) for the
+current state of the simulation.
 
 - **In Godot:** open `game/` and run it. The first screen imports your disc (drive, `.iso`, `.bin`/`.cue`
   or an installed copy) into `user://import/`: models as `.glb`, textures and UI images as PNG, sounds and music as
-  WAV, and game rules and text as JSON. A full import takes about 40 seconds.
-- **Asset viewer:** once your disc is imported, click **Open Viewer** on the importer screen (or launch it directly):
+  WAV, and game rules and text as JSON. A full import takes about 40 seconds. The main menu opens when
+  the import finishes and opens directly on later launches while the import is current.
+- **Asset viewer:** once your disc is imported, launch the viewer directly:
   ```
   godot --path game res://scenes/viewer/viewer.tscn
   godot --path game res://scenes/viewer/viewer.tscn -- --import-dir=/path/to/import

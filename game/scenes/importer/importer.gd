@@ -3,6 +3,7 @@ extends Control
 ## and runs ImportJob on a background WorkerThreadPool task.
 
 const _OUT_DIR := "user://import"
+const _SHELL_SCENE := "res://scenes/shell/shell.tscn"
 const _MAX_SHOWN_ERRORS := 20
 
 @onready var _choose_folder_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ChooseFolderButton
@@ -38,6 +39,12 @@ func _ready() -> void:
 	_cancel_button.pressed.connect(_on_cancel_pressed)
 	_folder_dialog.dir_selected.connect(_on_source_selected)
 	_image_dialog.file_selected.connect(_on_source_selected)
+	_open_shell_if_current.call_deferred()
+
+
+func _open_shell_if_current() -> void:
+	if ImportJob.has_current_import(_OUT_DIR) and FileAccess.file_exists(_OUT_DIR.path_join("ui/shell/main/layout.json")):
+		get_tree().change_scene_to_file(_SHELL_SCENE)
 
 
 func _exit_tree() -> void:
@@ -200,6 +207,7 @@ func _on_import_finished(report: Dictionary) -> void:
 	_refresh_source_status()
 	if errors_count == 0 and not bool(report.get("cancelled", false)):
 		_open_viewer_button.visible = true
+		_open_shell_if_current()
 
 
 func _on_open_viewer_pressed() -> void:

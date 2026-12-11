@@ -265,11 +265,14 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
     `FULLSCREENVIEWPORT/viewport.bin`): `frame.rect` and `layer.dst` are **exact 800×600 screen coordinates**
     for static chrome and buttons (confirmed pixel-for-pixel across all 208 800×600 reference screenshots).
     Sub-widgets stored at `(0, 0)` in those containers are placed in code and measured in `UiLayout.MEASURED_POSITIONS`:
+    - `InstantAction.bin`: reuses the `hilite` frame at (399, 154) for the three map rows, 36 px apart.
     - `Challenge.bin` / `LoadGame.bin`: scrollbar `nub` at `(773, 212)`; `hilite` steps `+36 px`/row from `(399, 154)`; `Challenge.bin:Check` is placed beside completed rows at run time.
     - `SHELL/OPTIONSMENU/optionsmenu.bin`: 10 `radial` radio circles at `(36, 108), (123, 108), (208, 108)` (Detail), `(589, 108), (702, 108)` (Colour depth), `(387, 201), (387, 295), (387, 388)` (Resolution), `(645, 326), (645, 424)` (Shadows); alpha-blended volume fills (`SoundColorSlide`, `alpha = 164`) at `x = 35, y = 299 / 370 / 441` and handles at `y = 291 / 362 / 432`.
     - `progress.bin`: `hint` (`500×85`) centered at `(150, 486)`; `LOADING_PROGRESS` dots at `(574/596/617/638, 326)`.
     - `SPLASH/*.bin`: logos centered on 800×600 — `globalsplash` `(249, 172)`, `catsplash` `(0, 129)`, `RPSplash` `(202, 207)`.
-    - `tutorial.bin`: `dialog` placed per stage from `Tutorial.ini` (default `(253, 358)` with `next`/`prev`/`quit` at `dialog + dst`); `arrow` and `hint` also move per stage via `Tutorial.ini` (stage `[002]` arrow `(26, 99)`, stage `[005]` hint `(523, 346)`).
+    - `tutorial.bin`: the initial menu backdrop is frame 2 of `background` (zero-based). `Tutorial.ini`
+      places `dialog` per stage (default `(253, 358)` with `next`/`prev`/`quit` at `dialog + dst`) and
+      also positions `arrow` and `hint` (stage `[002]` arrow `(26, 99)`, stage `[005]` hint `(523, 346)`).
     - `SaveDialog.bin`: `nub` at `(773, 232)`, `cursor` starts at `(401, 118)`, `hilite` steps `+36 px`/row from `(399, 190)`.
     - `viewport.bin` (`FULLSCREENVIEWPORT`): `800x600` frame at `(0, 0)`, `camera` toggle at `(6, 543)`, `expand` shrink button at `(780, 580)`.
   - **Floating dialogs and HUD sub-panels** (`bankrupcywarning.bin`, `_hiredialog.bin`, `_builddialog.bin`,

@@ -36,7 +36,7 @@ func _initialize() -> void:
 				continue
 			var suite: TestCase = script.new()
 			before = errors.count
-			suite.call(name)
+			await suite.call(name)
 			if errors.count - before != suite.expected_errors:
 				suite.failures.append("%d engine/script error(s), expected %d; see log above" % [errors.count - before, suite.expected_errors])
 			var label := "%s::%s" % [file, name]

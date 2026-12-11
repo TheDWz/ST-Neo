@@ -11,6 +11,7 @@ extends Control
 signal widget_pressed(widget_name: String, instance: int)
 
 const CANVAS := Vector2(800, 600)
+const _SHELL_ROW_HEIGHT := 36
 ## Anchored screens and where their pieces split into left, centre and right (canvas x of the centre
 ## piece's left and right edges, for the top and the bottom half). From the HUD's measured bars.
 const ANCHOR_BANDS := {
@@ -66,6 +67,8 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 		var wname := String(e.get("name", ""))
 		if screen_key == "ingameui/hud":
 			e = _hud_entry(e, wname)
+		elif screen_key == "shell/instantaction" and wname == "hilite":
+			e = _instant_action_highlights(e)
 		var r: Array = e.get("rect", [0, 0, 0, 0])
 		var offsets: Array[Vector2] = [Vector2.ZERO]
 		if e.has("instances"):
@@ -84,6 +87,8 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 		_widgets[wname] = list
 	if screen_key == "ingameui/hud" and widget("stars") != null and widget("startray") != null:
 		move_child(widget("startray"), widget("stars").get_index())
+	if screen_key.begins_with("shell/"):
+		_order_shell_art()
 	for t in layout.get("texts", []):
 		_add_text(t, fonts)
 	relayout()
@@ -121,6 +126,35 @@ static func _hud_entry(entry: Dictionary, wname: String) -> Dictionary:
 			for layer: Dictionary in entry["states"][states[i]]["layers"]:
 				layer["image"] = String(layer["image"]).get_base_dir().path_join("%d.png" % images[i])
 	return entry
+
+
+# The import has one highlight frame. The Instant Action notebook repeats it on three
+# selectable rows, which have a 36 px pitch on the 800x600 canvas.
+static func _instant_action_highlights(entry: Dictionary) -> Dictionary:
+	var button := entry.duplicate()
+	var rect: Array = entry["rect"]
+	button["kind"] = "toggle"
+	button["hit_rect"] = rect
+	button["frames"] = [{}, entry["frames"][0]]
+	var rows: Array = []
+	for i in 3:
+		rows.append([rect[0], int(rect[1]) + i * _SHELL_ROW_HEIGHT, rect[2], rect[3]])
+	button["instances"] = rows
+	return button
+
+
+func _order_shell_art() -> void:
+	var background := widget("Background")
+	if background == null:
+		background = widget("background")
+	if background != null:
+		move_child(background, 0)
+		background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if screen_key == "shell/tutorial":
+		var dialog := widget("dialog")
+		if dialog != null:
+			move_child(dialog, 1)
+			dialog.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 ## The widget named in the layout (instance `i` of a repeated one), or null.
@@ -161,6 +195,13 @@ func _add_text(t: Dictionary, fonts: Callable) -> void:
 		var font: Font = fonts.call(String(t.get("font", "")))
 		if font != null:
 			label.add_theme_font_override("font", font)
+	if screen_key == "shell/instantaction" and field == "map_list_rows":
+		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		var font_height := label.get_theme_font("font").get_height(label.get_theme_font_size("font_size"))
+		label.add_theme_constant_override("line_spacing", _SHELL_ROW_HEIGHT - roundi(font_height))
+	if screen_key == "shell/creditsscreen" and field == "credits_scroll":
+		label.add_theme_color_override("font_outline_color", Color("#87432a"))
+		label.add_theme_constant_override("outline_size", 3)
 	if screen_key == "ingameui/hud" and field in ["reportcard_percents", "reportcard_grades"]:
 		label.add_theme_constant_override("line_spacing", 16 - roundi(label.get_theme_font("font").get_height(16)))
 	if screen_key == "ingameui/hud" and field == "tooltip":

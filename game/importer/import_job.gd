@@ -72,25 +72,15 @@ func get_progress() -> Dictionary:
 ## Returns true when out_dir/manifest.json exists, has the current importer_version, and lists
 ## the exact same Data/ paths and byte sizes as source.
 static func is_current(source: String, out_dir: String = "user://import") -> bool:
-	var resolved_out := _resolve_path(out_dir)
-	var manifest_path := resolved_out.path_join("manifest.json")
-	if not FileAccess.file_exists(manifest_path):
-		return false
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return false
-	var manifest: Dictionary = parsed
-	if int(manifest.get("importer_version", 0)) != IMPORTER_VERSION:
-		return false
-	var manifest_files: Variant = manifest.get("files")
-	if typeof(manifest_files) != TYPE_DICTIONARY:
+	var manifest := _current_manifest(out_dir)
+	if manifest.is_empty():
 		return false
 	var resolved_src := _resolve_path(source)
 	var info := _inspect_source(resolved_src)
 	if info.is_empty():
 		return false
 	var src_files: Dictionary = info["files"]
-	var mf_dict: Dictionary = manifest_files
+	var mf_dict: Dictionary = manifest["files"]
 	if mf_dict.size() != src_files.size():
 		return false
 	for key: String in src_files:
@@ -102,6 +92,24 @@ static func is_current(source: String, out_dir: String = "user://import") -> boo
 		if int(val) != int(src_files[key]):
 			return false
 	return true
+
+
+## Checks for a completed import from this importer version without requiring the disc again.
+static func has_current_import(out_dir: String = "user://import") -> bool:
+	return not _current_manifest(out_dir).is_empty()
+
+
+static func _current_manifest(out_dir: String) -> Dictionary:
+	var path := _resolve_path(out_dir).path_join("manifest.json")
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not parsed is Dictionary:
+		return {}
+	var manifest: Dictionary = parsed
+	if int(manifest.get("importer_version", 0)) != IMPORTER_VERSION or not manifest.get("files") is Dictionary:
+		return {}
+	return manifest
 
 
 ## Recursively removes a directory and all its contents if it exists.
