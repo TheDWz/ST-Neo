@@ -58,7 +58,10 @@ func test_options_save_objectives_and_exit() -> void:
 	objectives.widget("close").pressed.emit()
 	check(not objectives.visible and not hud.widget("ObjectivesButton").selected, "close hides objectives")
 
-	# Options dropdown -> Save Game: a dialog with a name and a disabled SAVE.
+	# Options dropdown -> Save Game: a dialog with a name, the saved games and SAVE.
+	var saves := TestCase.tmp_dir().path_join("saves_screens")
+	ImportJob.remove_dir_recursive(saves)
+	SaveGame.dir = saves
 	hud.widget("SaveButton").pressed.emit()
 	check(options.visible, "the Options button drops down Save Game and Exit Game")
 	hud.widget("StucturesButton").pressed.emit()
@@ -70,10 +73,46 @@ func test_options_save_objectives_and_exit() -> void:
 	check(save.visible and not options.visible, "Save Game opens the save dialog and closes the dropdown")
 	check_eq(save.text_label("save_name").text, "NewSave", "the name field starts with the original's default")
 	check_eq(save.text_label("save_info").vertical_alignment, VERTICAL_ALIGNMENT_TOP, "the info box text starts at its top")
-	check(save.widget("save").disabled, "SAVE is disabled until saving exists (M7)")
-	check_eq(view.call("get_ticker_history").has("Saving games is not available yet."), false, "a not-yet note is no banner")
+	check(not save.widget("save").disabled, "SAVE is enabled with a name in the field")
+	check_eq(save.text_label("save_info").text, "Saved Game Info:", "the info box starts with its heading")
+	check(not save.widget("hilite", 0).visible, "no saves, no highlight rows")
+	save.widget("save").pressed.emit()
+	check(not save.visible, "SAVE closes the dialog with no confirmation")
+	check_eq(SaveGame.list().size(), 1, "and wrote the save")
+	check_eq(SaveGame.list()[0]["name"], "NewSave", "under the typed name")
+	hud.widget("SaveButton").pressed.emit()
+	options.widget("save").pressed.emit()
+	check_eq(save.text_label("save_list_rows").text, "NewSave", "the list shows it")
+	check(save.widget("hilite", 0).visible and not save.widget("hilite", 0).selected, "one row, not selected")
+	check(not save.widget("hilite", 1).visible, "no second row")
+	save.widget("hilite", 0).pressed.emit()
+	check(save.widget("hilite", 0).selected, "a clicked row is highlighted")
+	check(save.text_label("save_info").text.begins_with("Saved Game Info:\n"), "its info shows under the heading")
+	check(save.text_label("save_info").text.contains("Day 0") and save.text_label("save_info").text.contains("$8,000"),
+			"with its day and money")
+	check_eq(save.text_label("save_name").text, "NewSave", "and its name fills the field")
+	var money_before: int = view.call("get_build_session").ledger.money
+	view.call("get_build_session").ledger.earn(500, "test")
+	save.widget("save").pressed.emit()
+	check_eq(SaveGame.list().size(), 1, "saving under the same name overwrites")
+	check_eq(int(SaveGame.list()[0]["money"]), money_before + 500, "with the newer state")
+	# A longer list scrolls.
+	for i in 9:
+		SaveGame.save("extra %d" % i, "Farmland", 1, 1, 1, {})
+	hud.widget("SaveButton").pressed.emit()
+	options.widget("save").pressed.emit()
+	check(save.widget("hilite", 6).visible, "seven rows show")
+	check(save.widget("scrollUp").disabled and not save.widget("scrollDown").disabled, "scrolling starts at the top")
+	save.widget("scrollDown").pressed.emit()
+	check_eq(save.text_label("save_list_rows").text.split("\n")[0], "extra 1", "scrolling moves the rows up")
+	save.widget("scrollDown").pressed.emit()
+	save.widget("scrollDown").pressed.emit()
+	check(save.widget("scrollDown").disabled, "the list ends")
+	check_eq(save.text_label("save_list_rows").text.split("\n")[-1], "NewSave", "with the last name")
 	save.widget("back").pressed.emit()
 	check(not save.visible, "BACK closes the save dialog")
+	ImportJob.remove_dir_recursive(saves)
+	SaveGame.dir = "user://saves"
 
 	# Exit Game asks first; No stays, Yes quits to the shell.
 	var quits: Array[int] = []

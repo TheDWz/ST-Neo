@@ -58,6 +58,17 @@ func setup(sim: SchoolSim) -> void:
 	_sim.hired.connect(_on_hired)
 
 
+func to_dict() -> Dictionary:
+	return {"slots": Array(slots), "rates": Array(rates), "last_purchase": Array(last_purchase)}
+
+
+func from_dict(d: Dictionary) -> void:
+	for pair: Array in [[slots, d["slots"]], [rates, d["rates"]], [last_purchase, d["last_purchase"]]]:
+		(pair[0] as Array).clear()
+		for v: Variant in pair[1]:
+			(pair[0] as Array).append(int(v))
+
+
 ## What buying `event_id` costs now, in dollars. 0 for an unknown event.
 func price(event_id: int) -> int:
 	match event_id:

@@ -47,6 +47,43 @@ var skill := 0
 var salary := 0
 
 
+## Every field as plain values. The type is saved by its section id.
+func to_dict() -> Dictionary:
+	var marks := {}
+	for category: int in remarks:
+		marks[str(category)] = remarks[category]
+	return {"id": id, "type": type.id if type != null else "", "name": name, "is_staff": is_staff,
+			"appearance": appearance, "traits": Array(traits), "obedience": obedience, "academics": academics,
+			"athletics": athletics, "happiness": happiness, "hunger": hunger, "bladder": bladder,
+			"illness": illness, "goal_building": goal_building, "goal_kind": goal_kind, "remarks": marks,
+			"staff_wait": staff_wait, "need_wait": need_wait, "history": history.duplicate(true),
+			"remark_wait": remark_wait, "path_sum": path_sum, "path_count": path_count, "fun": fun,
+			"strictness": strictness, "skill": skill, "salary": salary}
+
+
+## The person `d` describes; `catalog` (may be null) turns the saved type id back into its PersonType.
+static func from_dict(d: Dictionary, catalog: PeopleCatalog) -> Person:
+	var p := Person.new()
+	p.id = int(d["id"])
+	p.type = catalog.get_type(String(d["type"])) if catalog != null else null
+	p.name = String(d["name"])
+	p.is_staff = bool(d["is_staff"])
+	p.appearance = int(d["appearance"])
+	for i in TRAITS.size():
+		p.traits[i] = int(d["traits"][i])
+	for stat: String in ["obedience", "academics", "athletics", "happiness", "hunger", "bladder", "staff_wait",
+			"need_wait", "remark_wait", "path_sum"]:
+		p.set(stat, float(d[stat]))
+	for stat: String in ["illness", "goal_building", "path_count", "fun", "strictness", "skill", "salary"]:
+		p.set(stat, int(d[stat]))
+	p.goal_kind = String(d["goal_kind"])
+	for key: String in d["remarks"]:
+		p.remarks[int(key)] = float(d["remarks"][key])
+	for h: Dictionary in d["history"]:
+		p.history.append({"kind": String(h["kind"]), "wording": int(h["wording"]), "time": float(h["time"])})
+	return p
+
+
 ## A new student of `student_type`, with traits rolled in its ranges and stats as the original's
 ## arrivals have them (fitted from 30 arrivals in saves: see docs/plans/m5-people.md).
 static func roll_student(student_type: PersonType, rng: RandomNumberGenerator,

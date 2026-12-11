@@ -77,6 +77,30 @@ func setup(sim: SchoolSim) -> void:
 	comments.setup(sim)
 
 
+func to_dict() -> Dictionary:
+	return {"ticker": ticker.to_dict(), "comments": comments.to_dict(), "classroom_wait": _classroom_wait,
+			"staff_wait": _staff_wait, "comment_wait": _comment_wait, "full_wait": _full_wait,
+			"full_capacity": _full_capacity, "broken": _broken.keys(), "unlocked": _unlocked.keys(),
+			"rng": SaveGame.rng_to_dict(_rng)}
+
+
+func from_dict(d: Dictionary) -> void:
+	comments.from_dict(d["comments"])
+	_classroom_wait = float(d["classroom_wait"])
+	_staff_wait = float(d["staff_wait"])
+	_comment_wait = float(d["comment_wait"])
+	_full_wait = float(d["full_wait"])
+	_full_capacity = int(d["full_capacity"])
+	_broken.clear()
+	for id: Variant in d["broken"]:
+		_broken[int(id)] = true
+	_unlocked.clear()
+	for id: Variant in d["unlocked"]:
+		_unlocked[String(id)] = true
+	SaveGame.rng_from_dict(_rng, d["rng"])
+	ticker.from_dict(d["ticker"])
+
+
 ## Every new game and load: the welcome, then the newspaper. Call once the level is up and `texts` is set.
 func begin() -> void:
 	_refresh_unlocks()  # what the school's preset buildings already unlock, before the welcome

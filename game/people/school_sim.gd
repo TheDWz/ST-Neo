@@ -115,6 +115,55 @@ func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int
 	news.setup(self)
 
 
+## The school as plain values: every person, the clocks and dice, and each part's own state.
+func to_dict() -> Dictionary:
+	var repaired := {}
+	for id: int in _repaired_at:
+		repaired[str(id)] = _repaired_at[id]
+	var damaged := {}
+	for id: int in _damage:
+		damaged[str(id)] = _damage[id]
+	var people_dicts := func(list: Array[Person]) -> Array:
+		return list.map(func(p: Person) -> Dictionary: return p.to_dict())
+	return {"students": people_dicts.call(students), "staff": people_dicts.call(staff), "next_id": _next_id,
+			"last_phase": _last_phase, "repaired_at": repaired, "damage": damaged,
+			"bankruptcy_days_left": bankruptcy_days_left, "bankrupt": bankrupt, "repair_clock": _repair_clock,
+			"rng": SaveGame.rng_to_dict(rng), "events": events.to_dict(), "health": health.to_dict(),
+			"offers": offers.to_dict(), "grounds": grounds.to_dict(), "banners": banners.to_dict(),
+			"news": news.to_dict()}
+
+
+## Loads what to_dict() saved into this freshly set-up sim (after its BuildSession). Emits no signals:
+## the caller rebuilds the views (crowd, panels) from the restored people.
+func from_dict(d: Dictionary) -> void:
+	students.clear()
+	staff.clear()
+	var by_id := {}
+	for pair: Array in [[students, d["students"]], [staff, d["staff"]]]:
+		for saved: Dictionary in pair[1]:
+			var p := Person.from_dict(saved, people)
+			(pair[0] as Array).append(p)
+			by_id[p.id] = p
+	_next_id = int(d["next_id"])
+	_last_phase = String(d["last_phase"])
+	_repaired_at.clear()
+	for key: String in d["repaired_at"]:
+		_repaired_at[int(key)] = float(d["repaired_at"][key])
+	_damage.clear()
+	for key: String in d["damage"]:
+		_damage[int(key)] = float(d["damage"][key])
+	bankruptcy_days_left = int(d["bankruptcy_days_left"])
+	bankrupt = bool(d["bankrupt"])
+	_repair_clock = float(d["repair_clock"])
+	SaveGame.rng_from_dict(rng, d["rng"])
+	events.from_dict(d["events"])
+	health.from_dict(d["health"])
+	offers.from_dict(d["offers"])
+	grounds.from_dict(d["grounds"], by_id)
+	banners.from_dict(d["banners"])
+	news.from_dict(d["news"])
+
+
 ## Advances the school by `dt` game seconds (call it alongside SchoolClock.advance).
 func advance(dt: float) -> void:
 	if dt <= 0.0:

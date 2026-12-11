@@ -12,6 +12,17 @@ var money := INSTANT_ACTION_CASH
 var entries: Array[Dictionary] = []  # {"amount": int, "kind": String, "note": String}
 
 
+func to_dict() -> Dictionary:
+	return {"money": money, "entries": entries.duplicate(true)}
+
+
+func from_dict(d: Dictionary) -> void:
+	money = int(d["money"])
+	entries.clear()
+	for e: Dictionary in d["entries"]:
+		entries.append({"amount": int(e["amount"]), "kind": String(e["kind"]), "note": String(e["note"])})
+
+
 func can_afford(amount: int) -> bool:
 	return amount <= money
 

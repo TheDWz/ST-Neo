@@ -58,6 +58,20 @@ func setup(sim: SchoolSim) -> void:
 	_sim.events.started.connect(_on_event_started)
 
 
+func to_dict() -> Dictionary:
+	var rolled := {}
+	for id: int in _poison_rolled:
+		rolled[str(id)] = _poison_rolled[id]
+	return {"quake": _quake, "poison_rolled": rolled}
+
+
+func from_dict(d: Dictionary) -> void:
+	_quake = bool(d["quake"])
+	_poison_rolled.clear()
+	for key: String in d["poison_rolled"]:
+		_poison_rolled[int(key)] = int(d["poison_rolled"][key])
+
+
 ## Switches every rate off, so a test about something else keeps its students as they are.
 func disable() -> void:
 	lice_base = 0.0

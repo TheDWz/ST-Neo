@@ -92,6 +92,26 @@ func setup(sim: SchoolSim) -> void:
 	sim.session.clock.day_ended.connect(_on_day_ended)
 
 
+## The pending stories and counters. The issue archive is not saved: it restarts at each load (docs/newspaper.md).
+func to_dict() -> Dictionary:
+	return {"queue": Array(queue), "students_left": students_left, "staff_fired": staff_fired,
+			"graph": _graph.duplicate(true)}
+
+
+func from_dict(d: Dictionary) -> void:
+	queue.clear()
+	for type: Variant in d["queue"]:
+		queue.append(int(type))
+	students_left = int(d["students_left"])
+	staff_fired = int(d["staff_fired"])
+	_graph.clear()
+	for sample: Array in d["graph"]:
+		var ints: Array = []
+		for v: Variant in sample:
+			ints.append(int(v))
+		_graph.append(ints)
+
+
 ## A school starts or loads: its first issue leads with the new school.
 func begin() -> void:
 	add(NEW_SCHOOL)

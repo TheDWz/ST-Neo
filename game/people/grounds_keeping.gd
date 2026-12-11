@@ -52,6 +52,45 @@ func setup(sim: SchoolSim) -> void:
 		_on_placed(int(id_var))
 
 
+func to_dict() -> Dictionary:
+	var paths := []
+	for cell: Vector2i in _path_cond:
+		paths.append([cell.x, cell.y, _path_cond[cell]])
+	var decos := {}
+	for id: int in _deco_cond:
+		decos[str(id)] = _deco_cond[id]
+	var jobs := []
+	for worker: Person in active_jobs:
+		var job: Dictionary = (active_jobs[worker] as Dictionary).duplicate()
+		if job.has("cell"):
+			job["cell"] = [job["cell"].x, job["cell"].y]
+		job["worker"] = worker.id
+		jobs.append(job)
+	return {"paths": paths, "decorations": decos, "jobs": jobs, "step_accum": _step_accum}
+
+
+## `by_id` maps person ids to the restored staff, for the workers of the saved jobs.
+func from_dict(d: Dictionary, by_id: Dictionary) -> void:
+	_path_cond.clear()
+	for c: Array in d["paths"]:
+		_path_cond[Vector2i(int(c[0]), int(c[1]))] = float(c[2])
+	_deco_cond.clear()
+	for key: String in d["decorations"]:
+		_deco_cond[int(key)] = float(d["decorations"][key])
+	active_jobs.clear()
+	for saved: Dictionary in d["jobs"]:
+		var worker: Person = by_id.get(int(saved["worker"]))
+		if worker == null:
+			continue
+		var job := {"kind": String(saved["kind"]), "time_left": float(saved["time_left"])}
+		if saved.has("cell"):
+			job["cell"] = Vector2i(int(saved["cell"][0]), int(saved["cell"][1]))
+		else:
+			job["building_id"] = int(saved["building_id"])
+		active_jobs[worker] = job
+	_step_accum = float(d["step_accum"])
+
+
 ## Disables wear and restoration (for deterministic tests).
 func disable() -> void:
 	enabled = false

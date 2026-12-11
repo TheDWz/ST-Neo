@@ -36,6 +36,35 @@ static func for_world(world: World) -> LotGrid:
 	return g
 
 
+## The held cells by object id. The map's own blocked cells come from the scenario, not from here.
+func to_dict() -> Dictionary:
+	var held := {}
+	for id: int in _held:
+		held[str(id)] = Array(_held[id] as PackedInt32Array)
+	return {"size": [size.x, size.y], "next_id": _next_id, "held": held}
+
+
+## Loads what to_dict() saved into a grid of the same size, replacing whatever objects it held.
+## False (and nothing changed) if the size differs or a cell index is off the grid.
+func from_dict(d: Dictionary) -> bool:
+	if Vector2i(int(d["size"][0]), int(d["size"][1])) != size:
+		return false
+	for cells: Array in (d["held"] as Dictionary).values():
+		for i: Variant in cells:
+			if int(i) < 0 or int(i) >= _cells.size():
+				return false
+	for id: int in _held.keys():
+		release(id)
+	_next_id = int(d["next_id"])
+	for key: String in d["held"]:
+		var idx := PackedInt32Array()
+		for i: Variant in d["held"][key]:
+			idx.append(int(i))
+			_cells[int(i)] = int(key)
+		_held[int(key)] = idx
+	return true
+
+
 func cell_at(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x - origin.x), floori(p.y - origin.y))
 

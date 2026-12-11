@@ -39,6 +39,17 @@ func advance(dt: float) -> void:
 		changed.emit(current)
 
 
+func to_dict() -> Dictionary:
+	return {"current": current, "history": Array(history), "left": _left}
+
+
+func from_dict(d: Dictionary) -> void:
+	current = String(d["current"])
+	history = PackedStringArray(d["history"])
+	_left = float(d["left"])
+	changed.emit(current)
+
+
 ## Empties the ticker and the history (a new session).
 func reset() -> void:
 	current = ""

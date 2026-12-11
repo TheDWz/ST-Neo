@@ -89,6 +89,26 @@ func setup(sim: SchoolSim) -> void:
 	_rng.seed = 1
 
 
+func to_dict() -> Dictionary:
+	return {"now": now, "posted_today": _posted_today.keys(), "decoration_wait": _decoration_wait,
+			"rng": SaveGame.rng_to_dict(_rng), "days": _days.duplicate(true)}
+
+
+func from_dict(d: Dictionary) -> void:
+	now = float(d["now"])
+	_posted_today.clear()
+	for category: Variant in d["posted_today"]:
+		_posted_today[int(category)] = true
+	_decoration_wait = float(d["decoration_wait"])
+	SaveGame.rng_from_dict(_rng, d["rng"])
+	_days.clear()
+	for day: Dictionary in d["days"]:
+		var scores: Array = []
+		for v: Variant in day["scores"]:
+			scores.append(float(v))
+		_days.append({"maintenance": float(day["maintenance"]), "grounds": float(day["grounds"]), "scores": scores})
+
+
 ## Day change: every comment may be posted again.
 func new_day() -> void:
 	_posted_today.clear()

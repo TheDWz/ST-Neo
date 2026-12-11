@@ -56,6 +56,26 @@ func set_tile(cell: Vector2i, kind: String, style: int = 0) -> bool:
 	return true
 
 
+func to_dict() -> Dictionary:
+	var tiles := []
+	for cell: Vector2i in _tiles:
+		tiles.append([cell.x, cell.y, _tiles[cell]["kind"], _tiles[cell]["style"]])
+	var conds := []
+	for cell: Vector2i in _path_conds:
+		conds.append([cell.x, cell.y, _path_conds[cell]])
+	return {"tiles": tiles, "conds": conds}
+
+
+func from_dict(d: Dictionary) -> void:
+	_tiles.clear()
+	_path_conds.clear()
+	for t: Array in d["tiles"]:
+		_tiles[Vector2i(int(t[0]), int(t[1]))] = {"kind": String(t[2]), "style": int(t[3])}
+	for c: Array in d["conds"]:
+		_path_conds[Vector2i(int(c[0]), int(c[1]))] = float(c[2])
+	_mark_dirty()
+
+
 ## Rebuilds the rendering now if a tile change is still pending (a drag stroke batches its tiles).
 func flush() -> void:
 	if _dirty:

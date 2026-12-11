@@ -18,6 +18,19 @@ var time_of_day := 0.0  # game seconds into the current day
 var total_seconds := 0.0  # game seconds since the clock started
 
 
+func to_dict() -> Dictionary:
+	return {"day": day, "time_of_day": time_of_day, "total_seconds": total_seconds, "speed": speed,
+			"started": started}
+
+
+func from_dict(d: Dictionary) -> void:
+	day = int(d["day"])
+	time_of_day = float(d["time_of_day"])
+	total_seconds = float(d["total_seconds"])
+	speed = int(d["speed"])
+	started = bool(d["started"])
+
+
 ## Starts the calendar (the first build does this). Does nothing if already running.
 func start() -> void:
 	started = true

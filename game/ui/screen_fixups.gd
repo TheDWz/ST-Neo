@@ -8,6 +8,8 @@ extends RefCounted
 enum Anchor { LETTERBOX, TOP_LEFT, TOP_RIGHT, BOTTOM_RIGHT, BANDS }
 
 const _SHELL_ROW_HEIGHT := 36
+## Selectable rows of each notebook list: Instant Action's three maps, and the saved games that fit.
+const _HIGHLIGHT_ROWS := {"shell/instantaction": 3, "shell/loadgame": 8, "ingameui/savedialog": 7}
 const STATS_LIST_ROWS := 10
 const _STATS_ROW_HEIGHT := 17
 const _STATS_LIST_SCREENS := [
@@ -96,8 +98,8 @@ static func letterboxed(name: String) -> bool:
 static func fix_entry(key: String, wname: String, e: Dictionary, widgets: Array) -> Dictionary:
 	if key == "ingameui/hud":
 		return _hud_entry(e, wname)
-	if key == "shell/instantaction" and wname == "hilite":
-		return _instant_action_highlights(e)
+	if wname == "hilite" and key in _HIGHLIGHT_ROWS:
+		return _list_highlights(e, _HIGHLIGHT_ROWS[key])
 	if key == "ingameui/buildmenu":
 		if wname == "slidebutton":
 			return _build_slideout(e, widgets)
@@ -180,7 +182,7 @@ static func _newspaper_text(t: Dictionary) -> Array[Dictionary]:
 
 ## Per-field label styling, once the label has its font.
 static func style_text(key: String, field: String, label: Label) -> void:
-	if key == "shell/instantaction" and field == "map_list_rows":
+	if field == "save_list_rows" or (key == "shell/instantaction" and field == "map_list_rows"):
 		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		var font_height := label.get_theme_font("font").get_height(label.get_theme_font_size("font_size"))
 		label.add_theme_constant_override("line_spacing", _SHELL_ROW_HEIGHT - roundi(font_height))
@@ -285,16 +287,16 @@ static func _hud_entry(entry: Dictionary, wname: String) -> Dictionary:
 	return entry
 
 
-# The import has one highlight frame. The Instant Action notebook repeats it on three
-# selectable rows, which have a 36 px pitch on the 800x600 canvas.
-static func _instant_action_highlights(entry: Dictionary) -> Dictionary:
+# The import has one highlight frame. The notebook lists repeat it on selectable rows, which have a 36 px
+# pitch on the 800x600 canvas.
+static func _list_highlights(entry: Dictionary, count: int) -> Dictionary:
 	var button := entry.duplicate()
 	var rect: Array = entry["rect"]
 	button["kind"] = "toggle"
 	button["hit_rect"] = rect
 	button["frames"] = [{}, entry["frames"][0]]
 	var rows: Array = []
-	for i in 3:
+	for i in count:
 		rows.append([rect[0], int(rect[1]) + i * _SHELL_ROW_HEIGHT, rect[2], rect[3]])
 	button["instances"] = rows
 	return button

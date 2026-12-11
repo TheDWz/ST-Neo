@@ -42,6 +42,21 @@ func setup(sim: SchoolSim) -> void:
 	_sim.session.clock.day_ended.connect(_on_day_ended)
 
 
+func to_dict() -> Dictionary:
+	return {"kind": kind, "time_left": time_left, "tornado_xz": [tornado_xz.x, tornado_xz.y],
+			"tornado_dir": [tornado_dir.x, tornado_dir.y], "burning": burning.keys()}
+
+
+func from_dict(d: Dictionary) -> void:
+	kind = String(d["kind"])
+	time_left = float(d["time_left"])
+	tornado_xz = Vector2(float(d["tornado_xz"][0]), float(d["tornado_xz"][1]))
+	tornado_dir = Vector2(float(d["tornado_dir"][0]), float(d["tornado_dir"][1]))
+	burning.clear()
+	for id: Variant in d["burning"]:
+		burning[int(id)] = true
+
+
 ## Starts a fire in building `id` now. False for an unknown id or one already burning.
 func start_fire(id: int) -> bool:
 	if _sim.session.def_of(id) == null or burning.has(id):

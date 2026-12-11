@@ -22,7 +22,7 @@ var sales_scalar := 0.5
 var import_dir := ""
 var _root: Node3D
 var _footprints := {}  # def id -> Footprint
-var _placed := {}  # grid id -> {"def": BuildingDef, "node": Node3D, "built_at": float}
+var _placed := {}  # grid id -> {"def": BuildingDef, "node": Node3D, "built_at": float, "cell": Vector2i, "rot": int}
 
 
 ## Sets up a session on a World that has a scenario loaded.
@@ -58,6 +58,50 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	clock.advance(delta)
+
+
+## Everything the session holds as plain values: money, the calendar, the lot's cells, the ground and
+## each placed building (its def, cell, turn and age).
+func to_dict() -> Dictionary:
+	var items := []
+	for id: int in _placed:
+		var e: Dictionary = _placed[id]
+		var cell: Vector2i = e["cell"]
+		items.append({"id": id, "def": (e["def"] as BuildingDef).id, "cell": [cell.x, cell.y],
+				"rot": e["rot"], "built_at": e["built_at"]})
+	return {"ledger": ledger.to_dict(), "clock": clock.to_dict(), "sales_scalar": sales_scalar,
+			"grid": grid.to_dict(), "ground": ground.to_dict(), "placed": items}
+
+
+## Loads what to_dict() saved into this freshly set-up session (the same level). Rebuilds the building
+## nodes and emits `placed` for each so the views and the nav grid follow; nothing is charged.
+## False if the save doesn't fit the lot or names a building this import lacks.
+func from_dict(d: Dictionary) -> bool:
+	assert(_placed.is_empty(), "BuildSession.from_dict wants a fresh session")
+	for item: Dictionary in d["placed"]:
+		if catalog.get_def(String(item["def"])) == null:
+			push_warning("BuildSession: the save has a building this import lacks: %s" % item["def"])
+			return false
+	if not grid.from_dict(d["grid"]):
+		return false
+	ledger.from_dict(d["ledger"])
+	clock.from_dict(d["clock"])
+	sales_scalar = float(d["sales_scalar"])
+	ground.from_dict(d["ground"])
+	for item: Dictionary in d["placed"]:
+		var def := catalog.get_def(String(item["def"]))
+		var cell := Vector2i(int(item["cell"][0]), int(item["cell"][1]))
+		var rot := int(item["rot"])
+		var node := _instance(def)
+		if node != null:
+			node.transform = plan(def, cell, rot)["transform"]
+			_root.add_child(node)
+			world.add_shadow_pass(node)
+		_placed[int(item["id"])] = {"def": def, "node": node, "built_at": float(item["built_at"]), "rot": rot,
+				"cell": cell}
+	for id: int in _placed:
+		placed.emit(id)
+	return true
 
 
 func footprint(def: BuildingDef) -> Footprint:
@@ -137,7 +181,7 @@ func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
 		node.transform = p["transform"]
 		_root.add_child(node)
 		world.add_shadow_pass(node)
-	_placed[id] = {"def": def, "node": node, "built_at": clock.total_seconds, "rot": rot}
+	_placed[id] = {"def": def, "node": node, "built_at": clock.total_seconds, "rot": rot, "cell": cell}
 	placed.emit(id)
 	return id
 
@@ -154,6 +198,7 @@ func relocate(id: int, cell: Vector2i, rot: int) -> bool:
 	if node != null:
 		node.transform = placement["transform"]
 	_placed[id]["rot"] = rot
+	_placed[id]["cell"] = cell
 	relocated.emit(id)
 	return true
 

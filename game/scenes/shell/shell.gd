@@ -34,6 +34,7 @@ var _strings: StringTable
 var _hints: StringTable
 var _map_index := 0
 var _shadows := true
+var _saves: SaveList
 
 
 func _ready() -> void:
@@ -97,9 +98,12 @@ func _show_screen(key: String) -> bool:
 			_screen.widget("hilite").hide()
 			_set_wrapped_text("description", "Challenge play is planned for M7.")
 		"loadgame":
-			_disable_widgets(["Start", "scrollUp", "scrollDown", "scrollBknd", "nub"])
-			_screen.widget("hilite").hide()
-			_set_wrapped_text("save_info", "Save loading is planned for M7.")
+			_screen.widget("Start").disabled = true
+			_saves = SaveList.new()
+			_saves.setup(_screen, 8)
+			_saves.selection_changed.connect(_on_save_selected)
+			_set_wrapped_text("save_info", "")
+			_saves.refresh()
 		"tutorial":
 			for widget_name: String in _screen.widget_names():
 				_screen.widget(widget_name).visible = widget_name in ["background", "dialog", "next", "quit"]
@@ -164,13 +168,39 @@ func _on_widget_pressed(widget_name: String, instance: int) -> void:
 				_select_map(instance)
 			elif widget_name == "Start":
 				_start_world(String(_levels[_map_index]["unique_name"]))
+		"shell/loadgame":
+			if widget_name == "Start":
+				_start_saved_world()
 		"shell/optionsmenu":
 			if widget_name == "radial":
 				_shadows = instance == _SHADOW_MAPS
 				_refresh_shadows()
 
 
-func _start_world(level_name: String) -> void:
+func _on_save_selected(info: Dictionary) -> void:
+	_screen.widget("Start").disabled = info.is_empty()
+	var heading := _strings.lookup("Load Game Info:", "Load Game Info:")
+	if info.is_empty():
+		_set_wrapped_text("save_info", heading)
+		return
+	var level := String(info["level"])
+	for lvl in _levels:
+		if String(lvl["unique_name"]) == level:
+			level = _strings.lookup(String(lvl["name"]))
+	_set_wrapped_text("save_info", SaveGame.info_text(heading, info) + "\n" + level)
+
+
+func _start_saved_world() -> void:
+	var info := _saves.selected()
+	var save := SaveGame.load_save(String(info["name"])) if not info.is_empty() else {}
+	if save.is_empty():
+		_set_wrapped_text("save_info", "Could not read that save.")
+		return
+	_start_world(String(info["level"]), save)
+
+
+# With `save` (a SaveGame.load_save() result) the saved school is put back into the level.
+func _start_world(level_name: String, save := {}) -> void:
 	var showing_progress := _show_screen("loadprogress")
 	if showing_progress:
 		# Synchronous world setup can block the next draw. Give the loading screen one frame first.
@@ -180,10 +210,12 @@ func _start_world(level_name: String) -> void:
 	var view := _WORLD_SCENE.instantiate()
 	view.set_import_dir(import_dir)
 	view.get_world().shadows = _shadows
-	if not view.select_level(level_name):
+	if not (view.load_game(save) if not save.is_empty() else view.select_level(level_name)):
 		view.free()
-		if _show_screen("instantaction"):
+		if save.is_empty() and _show_screen("instantaction"):
 			_set_wrapped_text("description", "Could not open %s." % level_name)
+		elif not save.is_empty() and _show_screen("loadgame"):
+			_set_wrapped_text("save_info", "Could not open that save.")
 		return
 	_close_screen()
 	view.quit_requested.connect(_on_world_quit.bind(view))

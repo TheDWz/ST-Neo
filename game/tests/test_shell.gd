@@ -94,6 +94,49 @@ func test_future_modes_open_with_actions_disabled() -> void:
 	shell.free()
 
 
+func test_load_game_lists_saves_and_starts_the_saved_school() -> void:
+	var shell: Control = await _open_shell()
+	if shell == null:
+		return
+	var saves := tmp_dir().path_join("saves_shell")
+	ImportJob.remove_dir_recursive(saves)
+	SaveGame.dir = saves
+	# Two saves of the same Farmland school, the second with more money.
+	var maker: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	maker.call("set_import_dir", OS.get_environment("ST_IMPORT"))
+	check(bool(maker.call("select_level", "Farmland")), "Farmland loads to be saved")
+	var session: BuildSession = maker.call("get_build_session")
+	check_eq(maker.call("save_game", "Older"), OK, "first save")
+	session.ledger.earn(4321, "test")
+	check_eq(maker.call("save_game", "Newer"), OK, "second save")
+	var money: int = session.ledger.money
+	maker.free()
+
+	_press(shell, "main", "Play")
+	_press(shell, "playselect", "LoadGame")
+	var load_screen := _screen(shell, "loadgame")
+	if load_screen != null:
+		check_eq(load_screen.text_label("save_list_rows").text, "Newer\nOlder", "the saves are listed by name")
+		check(load_screen.widget("Start").disabled, "Start waits for a pick")
+		check_eq(load_screen.text_label("save_info").text, "Load Game Info:", "the info box holds its heading")
+		load_screen.widget("hilite", 0).pressed.emit()
+		check(load_screen.widget("hilite", 0).selected and not load_screen.widget("Start").disabled,
+				"picking a row highlights it and enables Start")
+		var info := load_screen.text_label("save_info").text
+		check(info.begins_with("Load Game Info:\n") and info.contains("$12,321") and info.contains("Farmland"),
+				"the info box shows the save's date, day, money and level")
+		load_screen.widget("Start").pressed.emit()
+	for frame in 3:
+		await shell.get_tree().process_frame
+	var view := shell.get_node_or_null("WorldView")
+	check(view != null, "Start opens the world view")
+	if view != null:
+		check_eq(int(view.call("get_build_session").ledger.money), money, "with the saved school's money")
+	shell.free()
+	ImportJob.remove_dir_recursive(saves)
+	SaveGame.dir = "user://saves"
+
+
 func test_original_intro_plays_first_when_enabled() -> void:
 	var import_dir := OS.get_environment("ST_IMPORT")
 	if import_dir.is_empty():

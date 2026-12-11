@@ -171,6 +171,7 @@ var _last_students := -1
 var _last_stars_text := ""
 var _selected_building_id := 0
 var _interior_building_id := 0
+var _level_name := ""  # unique name of the loaded level, which a save records
 
 
 func _ready() -> void:
@@ -377,6 +378,42 @@ func select_level(unique_name: String) -> bool:
 			_level_select.select(i)
 			return _load_level_at(i)
 	return false
+
+
+## Saves the school as `save_name` (SaveGame.dir). Returns OK or the error.
+func save_game(save_name: String) -> Error:
+	if _session == null or _sim == null or _crowd == null:
+		return ERR_UNCONFIGURED
+	var state := {"session": _session.to_dict(), "sim": _sim.to_dict(), "crowd": _crowd.to_dict()}
+	return SaveGame.save(save_name, _level_name, _session.clock.day, _session.ledger.money,
+			_sim.students.size(), state)
+
+
+## Starts the level `save` (a SaveGame.load_save() result) was made on and puts the saved school back in it.
+## False if the level or a building is missing from this import (a fresh level may then be showing).
+func load_game(save: Dictionary) -> bool:
+	if not select_level(String(save["info"]["level"])):
+		return false
+	var state: Dictionary = save["state"]
+	if not _session.from_dict(state["session"]):
+		return false
+	_nav.refresh()
+	_sim.from_dict(state["sim"])
+	_crowd.from_dict(state["crowd"])
+	# The archive restarts at every load (docs/newspaper.md): its one issue is dated to the loaded day.
+	for issue in _sim.news.issues:
+		issue["day"] = maxi(_session.clock.day, 1)
+	_session.ground.flush()
+	_grounds_view.sync_all()
+	_on_money_changed(_session.ledger.money)
+	_select_speed(_session.clock.speed)
+	_on_staff_changed(null)
+	_on_people_changed(null)
+	_refresh_havoc_menu()
+	_refresh_events_menu()
+	if _sim.bankrupt:
+		_on_bankruptcy_changed(0)
+	return true
 
 
 ## Returns the World node inside the SubViewport.
@@ -1327,6 +1364,7 @@ func _load_imported_menus() -> void:
 		_save_screen.add_child(_save_dialog)
 		_save_dialog.setup(_save_screen, StringTable.load_from(_resolved_import_dir, ["ui/shell_text.json"]))
 		_save_dialog.closed.connect(_sync_hud_menu_buttons)
+		_save_dialog.save_requested.connect(_on_save_chosen)
 	_objectives_screen = _load_world_screen("ingameui/objectives")
 	if _objectives_screen != null:
 		_objectives_dialog = _ObjectivesDialog.new()
@@ -1535,7 +1573,15 @@ func _toggle_objectives() -> void:
 
 func _on_save_requested() -> void:
 	_save_dialog.set_open(true)
-	_set_status("Saving games is not available yet.")
+	_sync_hud_menu_buttons()
+
+
+func _on_save_chosen(save_name: String) -> void:
+	var err := save_game(save_name)
+	if err != OK:
+		_set_status("Could not save: %s" % error_string(err))
+		return
+	_save_dialog.set_open(false)
 	_sync_hud_menu_buttons()
 
 
@@ -1585,6 +1631,7 @@ func _load_level_at(index: int) -> bool:
 	_clear_session()
 	var lvl := _levels[index]
 	var unique_name := String(lvl["unique_name"])
+	_level_name = unique_name
 	if not _world.load_scenario(_resolved_import_dir, unique_name):
 		_status_label.text = "Failed to load %s" % unique_name
 		return false

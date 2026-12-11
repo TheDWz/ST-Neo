@@ -134,7 +134,7 @@ func clear() -> void:
 				view.get_parent().remove_child(view)
 			view.free()
 	_leaving.clear()
-	for em: PsysEmitter in _worker_fx.values():
+	for em: Variant in _worker_fx.values():  # untyped: freeing the views above may have freed their emitters
 		if is_instance_valid(em):
 			if em.get_parent() != null:
 				em.get_parent().remove_child(em)
@@ -196,6 +196,58 @@ func advance(game_dt: float) -> void:
 			if view.get_parent() != null:
 				view.get_parent().remove_child(view)
 			view.free()
+
+
+## Each person's place and doing, and the dice. Walking paths, queues and animations are not saved:
+## from_dict() rebuilds them from the place and the school's state.
+func to_dict() -> Dictionary:
+	var people: Array = []
+	for p: Person in _views:
+		var view := _views[p] as PersonView
+		var xz := view.current_xz()
+		people.append({"id": p.id, "x": xz.x, "z": xz.y, "state": int(view.state),
+				"room": view.target_room_id, "wait": view.wait_time})
+	return {"rng": SaveGame.rng_to_dict(_rng), "illness_rng": SaveGame.rng_to_dict(_illness_rng), "people": people}
+
+
+## Puts every student and staff member of the (already restored) sim on the lot where `d` had them.
+func from_dict(d: Dictionary) -> void:
+	SaveGame.rng_from_dict(_rng, d["rng"])
+	SaveGame.rng_from_dict(_illness_rng, d["illness_rng"])
+	var saved := {}
+	for e: Dictionary in d["people"]:
+		saved[int(e["id"])] = e
+	var phase := _session.clock.phase()
+	_last_phase = phase  # the clock was restored after setup(); don't mistake that for a phase change
+	for p: Person in _sim.students + _sim.staff:
+		if _views.has(p):
+			continue
+		var e: Dictionary = saved.get(p.id, {})
+		var view := _spawn_view(p, Vector2(float(e["x"]), float(e["z"])) if not e.is_empty() else _spawn_xz())
+		_restore_view(view, e, phase)
+
+
+# What a person was doing, redone from where they stand: a grounds job, class, an errand, or idling.
+func _restore_view(view: PersonView, e: Dictionary, phase: String) -> void:
+	var p := view.person
+	var state := int(e.get("state", PersonView.State.IDLE))
+	var room := int(e.get("room", 0))
+	var job := _sim.grounds.job_of(p) if p.is_staff else {}
+	if not job.is_empty():
+		_start_grounds_job(view, job)
+	elif state == PersonView.State.IN_CLASS and phase == "class" and room > 0 and _sim.classroom_of(p) == room:
+		view.state = PersonView.State.IN_CLASS
+		view.target_room_id = room
+		view.set_inside(true)
+	elif state in [PersonView.State.WALKING_TO_ERRAND, PersonView.State.QUEUING_ERRAND,
+			PersonView.State.USING_ERRAND, PersonView.State.IN_ERRAND] and phase == "break" \
+			and p.goal_building > 0 and not p.goal_kind.is_empty() and _session.def_of(p.goal_building) != null:
+		_start_errand(view, p.goal_building, p.goal_kind, 0.0)
+	elif state == PersonView.State.IDLE and not e.is_empty():
+		view.state = PersonView.State.IDLE
+		view.wait_time = float(e["wait"])
+	else:
+		_resume_after_errand(view, phase)
 
 
 ## Returns the PersonView for `p`, or null if absent.
