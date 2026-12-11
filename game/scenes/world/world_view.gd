@@ -6,6 +6,16 @@ const _IMPORT_DIR_ARG := "--import-dir="
 const _GHOST_OK_COLOR := Color(0.2, 1.0, 0.2, 0.45)
 const _GHOST_BAD_COLOR := Color(1.0, 0.2, 0.2, 0.45)
 const _ERASE_KIND := "erase"
+## Coupons the Events menu lists: one item per SchoolOffers.slots entry.
+const _EVENT_SLOT_COUNT := 4
+## The five school events' names, by SchoolOffers event id, as the ticker and menu show them.
+const EVENT_NAMES := {
+	SchoolOffers.STAFF_MEETING: "Staff Meeting",
+	SchoolOffers.TEACHER_CONFERENCE: "Teacher Conference",
+	SchoolOffers.PEP_RALLY: "Pep Rally",
+	SchoolOffers.SCIENCE_FAIR: "Science Fair",
+	SchoolOffers.SCHOOL_DANCE: "School Dance",
+}
 
 ## Import directory holding terrain/ and scenario/; overridden by --import-dir=PATH when standalone.
 var import_dir: String = "user://import"
@@ -24,6 +34,8 @@ var _staff_button: Button = null
 var _report_card_button: Button = null
 var _havoc_button: Button = null
 var _havoc_menu: PopupMenu = null
+var _events_button: Button = null
+var _events_menu: PopupMenu = null
 var _speed_buttons: Dictionary = {}  # speed (int) -> Button
 var _speed_group: ButtonGroup = null
 var _build_panel: BuildPanel = null
@@ -425,6 +437,26 @@ func create_havoc(kind: String) -> bool:
 	return ok
 
 
+## Buys the coupon in `slot` for its price. On success the ticker names the event and the ledger's
+## change signal refreshes the HUD money; a refused purchase (not enough money) leaves the coupon and
+## says so. False for an empty slot or when nothing was bought.
+func buy_event(slot: int) -> bool:
+	_bind()
+	if _sim == null or slot < 0 or slot >= _sim.offers.slots.size():
+		return false
+	var event_id := _sim.offers.slots[slot]
+	if event_id == 0:
+		_refresh_events_menu()
+		return false
+	var ok := _sim.offers.buy(slot)
+	_refresh_events_menu()
+	if not ok:
+		_status_label.text = "Not enough money."
+		return false
+	_status_label.text = "%s!" % String(EVENT_NAMES[event_id])
+	return true
+
+
 ## Enters drop-to-hire mode for `candidate`, adding a translucent ghost under the World.
 func begin_hire(candidate: Person) -> bool:
 	_bind()
@@ -721,6 +753,10 @@ func _bind() -> void:
 	_havoc_menu = $MarginContainer/VBoxContainer/HudBar/HavocMenu
 	for kind: String in SchoolEvents.KINDS:
 		_havoc_menu.add_item("Create %s" % kind.capitalize())
+	_events_button = $MarginContainer/VBoxContainer/HudBar/EventsButton
+	_events_menu = $MarginContainer/VBoxContainer/HudBar/EventsMenu
+	for _i in _EVENT_SLOT_COUNT:
+		_events_menu.add_item("No Coupon Available.")
 	_speed_group = ButtonGroup.new()
 	var speed_nodes: Dictionary = {
 		0: $MarginContainer/VBoxContainer/HudBar/SpeedPauseButton,
@@ -764,6 +800,8 @@ func _bind() -> void:
 	_report_card_button.toggled.connect(set_report_card_visible)
 	_havoc_button.pressed.connect(_on_havoc_pressed)
 	_havoc_menu.id_pressed.connect(_on_havoc_menu_id_pressed)
+	_events_button.pressed.connect(_on_events_pressed)
+	_events_menu.id_pressed.connect(_on_events_menu_id_pressed)
 	_build_panel.building_selected.connect(_on_build_panel_selected)
 	_build_panel.paint_selected.connect(_on_build_panel_paint_selected)
 	_build_panel.bulldoze_toggled.connect(_on_build_panel_bulldoze_toggled)
@@ -836,6 +874,7 @@ func _load_level_at(index: int) -> bool:
 	_sim.health.food_poisoning.connect(_on_food_poisoning)
 	_sim.hired.connect(_on_staff_changed)
 	_sim.fired.connect(_on_staff_changed)
+	_sim.offers.offered.connect(_on_event_offered)
 
 	_crowd = Crowd.new()
 	_crowd.name = "People"
@@ -861,6 +900,7 @@ func _load_level_at(index: int) -> bool:
 	_staff_panel.setup(_resolved_import_dir, _sim)
 	_refresh_hud(true)
 	_refresh_havoc_menu()
+	_refresh_events_menu()
 
 	var desc := String(lvl["description"])
 	_status_label.text = desc if not desc.is_empty() else String(lvl["name"])
@@ -916,6 +956,8 @@ func _clear_session() -> void:
 			_sim.events.fire_started.disconnect(_on_fire_started)
 		if _sim.grounds.advice_triggered.is_connected(_on_grounds_advice):
 			_sim.grounds.advice_triggered.disconnect(_on_grounds_advice)
+		if _sim.offers.offered.is_connected(_on_event_offered):
+			_sim.offers.offered.disconnect(_on_event_offered)
 		_sim = null
 	_nav = null
 	if _session != null:
@@ -940,6 +982,7 @@ func _clear_session() -> void:
 	_staff_panel.clear()
 	_report_card_panel.clear()
 	_refresh_havoc_menu()
+	_refresh_events_menu()
 
 
 func _clear_hire_ghost() -> void:
@@ -1234,6 +1277,22 @@ func _on_havoc_menu_id_pressed(item_id: int) -> void:
 	create_havoc(String(SchoolEvents.KINDS[item_id]))
 
 
+func _on_events_pressed() -> void:
+	_refresh_events_menu()
+	var at := _events_button.get_screen_position() + Vector2(0.0, _events_button.size.y)
+	_events_menu.position = Vector2i(at)
+	_events_menu.popup()
+
+
+func _on_events_menu_id_pressed(item_id: int) -> void:
+	buy_event(item_id)
+
+
+## The original's banner wording for a coupon that has just been offered.
+func _on_event_offered(event_id: int) -> void:
+	_status_label.text = "%s Available." % String(EVENT_NAMES[event_id])
+
+
 func _on_disaster_started(kind: String) -> void:
 	_status_label.text = "%s!!!" % kind.to_upper()
 	_refresh_havoc_menu()
@@ -1292,6 +1351,22 @@ func _refresh_havoc_menu() -> void:
 	var busy := _sim != null and not _sim.events.kind.is_empty()
 	for i in _havoc_menu.item_count:
 		_havoc_menu.set_item_disabled(i, _sim == null or busy)
+
+
+func _refresh_events_menu() -> void:
+	if _events_menu == null:
+		return
+	for i in _events_menu.item_count:
+		var event_id := 0
+		if _sim != null and i < _sim.offers.slots.size():
+			event_id = _sim.offers.slots[i]
+		if event_id == 0:
+			_events_menu.set_item_text(i, "No Coupon Available.")
+			_events_menu.set_item_disabled(i, true)
+		else:
+			_events_menu.set_item_text(i, "%s = $%d" % [String(EVENT_NAMES[event_id]),
+					_sim.offers.price(event_id)])
+			_events_menu.set_item_disabled(i, false)
 
 
 func _refresh_hud(force_card: bool = false) -> void:
