@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends TestCase
+
+
+func test_imported_hud_follows_world_state() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var scene := preload("res://scenes/world/world_view.tscn")
+	var view: Control = scene.instantiate()
+	view.call("set_import_dir", import_dir)
+	var hud := view.find_child("ingameui_hud", true, false) as UiScreen
+	var placeholder := view.get_node("MarginContainer/VBoxContainer/HudBar") as Control
+	check(hud != null, "world view loads the imported HUD")
+	check(not placeholder.visible, "the imported HUD replaces the placeholder")
+	var loaded := bool(view.call("select_level", "Farmland"))
+	check(loaded, "load Farmland")
+	if hud == null or not loaded:
+		view.free()
+		return
+	check(hud.visible, "HUD is visible when the map is loaded")
+	var session: BuildSession = view.call("get_build_session")
+	check_eq(session.ledger.money, 8000, "Farmland starts with $8,000")
+	check_eq(hud.text_label("money").text, "$8,000", "cash text matches the ledger")
+	session.ledger.earn(1234, "test")
+	check_eq(hud.text_label("money").text, "$9,234", "cash text follows a ledger change")
+	check_eq(hud.text_label("day").text, "Day 0", "day format")
+	check_eq(hud.text_label("students").text, "0 Students", "student count format")
+	check_eq(hud.text_label("reportcard_grades").text.split("\n").size(), 5, "five report card rows")
+
+	var speed := hud.widget("radial", 2)
+	speed.pressed.emit()
+	check_eq(session.clock.speed, 4, "third radial selects 4x")
+	check(speed.selected, "4x lamp is selected")
+	var overlay := hud.widget("pause_overlay")
+	check(not overlay.visible, "pause overlay starts hidden")
+	hud.widget("pause").pressed.emit()
+	check_eq(session.clock.speed, 0, "pause button stops the clock")
+	check(overlay.visible and hud.text_label("pause_subtitle").visible, "paused HUD shows overlay and subtitle")
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	space.pressed = true
+	check(bool(view.call("handle_key_input", space)), "Space is handled")
+	check_eq(session.clock.speed, 4, "Space resumes the selected speed")
+	check(not overlay.visible, "resuming hides the overlay")
+
+	var build_panel := view.get_node("MarginContainer/VBoxContainer/Content/BuildPanel") as Control
+	check(not build_panel.visible, "build panel starts closed with the imported HUD")
+	hud.widget("StucturesButton").pressed.emit()
+	check(build_panel.visible, "Buildings opens the build panel")
+	hud.widget("StucturesButton").pressed.emit()
+	check(not build_panel.visible, "Buildings closes the build panel")
+	var card_panel := view.get_node("MarginContainer/VBoxContainer/Content/RightPanel/ReportCardPanel") as Control
+	hud.widget("reportcard").pressed.emit()
+	check(card_panel.visible, "report card opens its panel")
+
+	var camera: GameCamera = view.call("get_camera")
+	var level := hud.widget("background").frame
+	var zoom := camera.zoom_fov
+	hud.widget("zoom_in_z%d" % level).pressed.emit()
+	check(camera.zoom_fov < zoom, "nav box zooms the game camera")
+	view.call("step", 0.0)
+	level = hud.widget("background").frame
+	for i in 3:
+		check_eq(hud.widget("zoom_in_z%d" % i).visible, i == level, "only active zoom art is used")
+		check_eq(hud.widget("rotate_left_z%d_over" % i).visible, i == level, "only active rotate target is used")
+
+	var stars := hud.widget("stars")
+	check(not stars.visible, "an unrated school shows the empty tray")
+	var sim: SchoolSim = view.call("get_school_sim")
+	sim.students.append(Person.new())
+	sim.rules.points_for_one_star = 0.0001
+	check_eq(sim.star_rating(), 5.0, "test rating reaches five stars")
+	view.call("step", 0.0)
+	check(stars.visible, "HUD shows a positive rating")
+	check_eq(stars.frame, 9, "five stars fill the tray")
+	check_eq(hud.text_label("students").text, "1 Students", "student count follows the sim")
+	view.free()

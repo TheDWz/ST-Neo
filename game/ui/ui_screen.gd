@@ -21,6 +21,10 @@ const ANCHORED_SCREENS := [
 	"ingameui/pathsmenu", "ingameui/havokmenu", "ingameui/buildingstats", "ingameui/staffstats",
 	"ingameui/studentstats", "ingameui/decorationstats",
 ]
+const _HUD_ZOOM_IMAGES := {
+	"zoom_in_z1": [9, 10], "zoom_in_z2": [7, 8],
+	"zoom_out_z0": [0, 6], "zoom_out_z1": [4, 5],
+}
 
 var screen_key := ""
 var anchored := false
@@ -60,6 +64,8 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 		if String(e.get("position_source", "")) == "unused":
 			continue  # art the retail game never shows (or only at other resolutions)
 		var wname := String(e.get("name", ""))
+		if screen_key == "ingameui/hud":
+			e = _hud_entry(e, wname)
 		var r: Array = e.get("rect", [0, 0, 0, 0])
 		var offsets: Array[Vector2] = [Vector2.ZERO]
 		if e.has("instances"):
@@ -76,9 +82,45 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 			add_child(w)
 			list.append(w)
 		_widgets[wname] = list
+	if screen_key == "ingameui/hud" and widget("stars") != null and widget("startray") != null:
+		move_child(widget("startray"), widget("stars").get_index())
 	for t in layout.get("texts", []):
 		_add_text(t, fonts)
 	relayout()
+
+
+# Importer 9 supplies alternating highlight/normal trays, each with all or no stars filled.
+# Derive ten half-star fill levels from the normal gold tray over the empty tray.
+static func _hud_entry(entry: Dictionary, wname: String) -> Dictionary:
+	if wname == "stars" and entry.get("frames", []).size() == 10:
+		var fill: Dictionary = entry["frames"][1]
+		var frames: Array[Dictionary] = []
+		for i in 10:
+			var frame: Dictionary = fill.duplicate(true)
+			for layer: Dictionary in frame["layers"]:
+				for field in ["rect", "src"]:
+					layer[field][2] = roundi(float(layer[field][2]) * (i + 1) / 10.0)
+			frames.append(frame)
+		entry = entry.duplicate()
+		entry["frames"] = frames
+	elif wname == "background":
+		entry = entry.duplicate()
+		entry["kind"] = "variants"
+	elif wname == "reportcard":
+		entry = entry.duplicate()
+		entry["kind"] = "button"  # The card itself is the alpha-tested hit area.
+		entry.erase("states")
+	elif wname.begins_with("rotate_") and wname.ends_with("_over"):
+		entry = entry.duplicate(true)
+		entry["states"]["normal"] = {}  # All three source frames are highlights.
+	elif _HUD_ZOOM_IMAGES.has(wname):
+		entry = entry.duplicate(true)
+		var images: Array = _HUD_ZOOM_IMAGES[wname]
+		var states := ["hover", "pressed"]
+		for i in states.size():
+			for layer: Dictionary in entry["states"][states[i]]["layers"]:
+				layer["image"] = String(layer["image"]).get_base_dir().path_join("%d.png" % images[i])
+	return entry
 
 
 ## The widget named in the layout (instance `i` of a repeated one), or null.
@@ -114,14 +156,20 @@ func _add_text(t: Dictionary, fonts: Callable) -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_color_override("font_color", Color.from_string(String(t.get("color", "#ffffff")), Color.WHITE))
 	label.add_theme_font_size_override("font_size", int(t.get("size", 16)))
+	var field := String(t["name"])
 	if fonts.is_valid():
 		var font: Font = fonts.call(String(t.get("font", "")))
 		if font != null:
 			label.add_theme_font_override("font", font)
+	if screen_key == "ingameui/hud" and field in ["reportcard_percents", "reportcard_grades"]:
+		label.add_theme_constant_override("line_spacing", 16 - roundi(label.get_theme_font("font").get_height(16)))
+	if screen_key == "ingameui/hud" and field == "tooltip":
+		label.add_theme_color_override("font_outline_color", Color.BLACK)
+		label.add_theme_constant_override("outline_size", 2)
 	label.visible = false
 	add_child(label)
-	_texts[String(t["name"])] = label
-	_text_rects[String(t["name"])] = Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+	_texts[field] = label
+	_text_rects[field] = Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
 
 
 ## Every widget name of this screen.
@@ -161,15 +209,17 @@ func _notification(what: int) -> void:
 ## Places every widget for the current size (call after resizing outside the scene tree).
 func relayout() -> void:
 	var s := _scale()
+	var centered_offset := (size - CANVAS * s) * 0.5
 	for list in _widgets.values():
-		for w in list:
-			(w as UiWidget).scale = Vector2(s, s)
-			(w as UiWidget).position = to_screen(w.canvas_origin, Rect2(w.canvas_origin, w.size))
+		for w: UiWidget in list:
+			w.scale = Vector2(s, s)
+			w.position = centered_offset + w.canvas_origin * s if w.name == &"pause_overlay" \
+					else to_screen(w.canvas_origin, Rect2(w.canvas_origin, w.size))
 	for field in _texts:
 		var label: Label = _texts[field]
 		var r: Rect2 = _text_rects[field]
 		label.scale = Vector2(s, s)
-		label.position = to_screen(r.position, r)
+		label.position = centered_offset + r.position * s if field == "pause_subtitle" else to_screen(r.position, r)
 
 
 func _load_texture(rel: String) -> Texture2D:

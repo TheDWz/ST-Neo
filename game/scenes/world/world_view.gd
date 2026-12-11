@@ -1,11 +1,24 @@
 extends Control
 ## World browser tab: lets the user pick a scenario level, renders its terrain, sky, and fog
-## inside a SubViewport with a GameCamera, and provides build mode, bulldozer, and a HUD strip.
+## inside a SubViewport with a GameCamera, and provides build mode, bulldozer, and a HUD.
 
 const _IMPORT_DIR_ARG := "--import-dir="
 const _GHOST_OK_COLOR := Color(0.2, 1.0, 0.2, 0.45)
 const _GHOST_BAD_COLOR := Color(1.0, 0.2, 0.2, 0.45)
 const _ERASE_KIND := "erase"
+const _HUD_SCREEN := "ingameui/hud"
+const _HUD_SPEEDS: Array[int] = [1, 2, 4]
+const _HUD_POPUP_KEYS := {
+	"StucturesButton": "Buildings", "ObjectsButton": "Objects", "LandscapeButton": "Landscape",
+	"PathsButton": "Paths", "HireStaffButton": "Hire Staff", "StaffStatsButton": "Staff List",
+	"StudentStatsButton": "Student List", "StructureStatsButton": "Building List", "GraphsButton": "Graphs",
+	"SaveButton": "Options", "pause": "Pause Game", "newspaper": "Newspaper", "expand": "Full Screen",
+	"ObjectivesButton": "View Objectives", "HistoryButton": "View Banner History",
+}
+const _HUD_HIDDEN_ART := [
+	"FocusNormal", "FocusHighlight", "FocusDown", "NewspaperNormal", "NewspaperHighlight", "NewspaperDown",
+	"ReportCardGreen", "ReportCardRed",
+]
 ## Coupons the Events menu lists: one item per SchoolOffers.slots entry.
 const _EVENT_SLOT_COUNT := 4
 ## The five school events' names, by SchoolOffers event id, as the ticker and menu show them.
@@ -54,6 +67,14 @@ var _viewport: SubViewport = null
 var _world: World = null
 var _camera: GameCamera = null
 var _interior_view: InteriorView = null
+var _hud: UiScreen = null
+var _hud_text: StringTable = null
+var _hud_tooltips: Dictionary = {}  # UiWidget -> imported text
+var _hud_hover: UiWidget = null
+var _hud_hover_seconds := 0.0
+var _hud_report_card: Dictionary = {}
+var _resume_speed := 1
+var _hud_zoom_level := -1
 
 var _bound := false
 var _dir_set := false
@@ -123,6 +144,8 @@ func _process(delta: float) -> void:
 	if _camera != null:
 		_camera.pan_input_active = not is_interior_open() and is_visible_in_tree() and _is_view_hovered() and not _is_text_focused()
 	step(delta)
+	if _hud != null and _hud.is_visible_in_tree():
+		_update_hud_tooltip(delta)
 
 
 ## Advances the clock, SchoolSim, Crowd, and HUD by `real_delta` real seconds (scaled by speed).
@@ -156,11 +179,22 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Handles world/interior shortcut keys (Escape, Q/E). Returns true if the event was consumed.
+func _input(event: InputEvent) -> void:
+	# Take Space before a focused panel button can treat it as ui_accept.
+	if event is InputEventKey and _is_space(event) and is_visible_in_tree() and not _is_text_focused():
+		if handle_key_input(event):
+			get_viewport().set_input_as_handled()
+
+
+## Handles world/interior shortcut keys (Escape, Space, Q/E). Returns true if consumed.
 func handle_key_input(event: InputEvent) -> bool:
 	if not event is InputEventKey:
 		return false
 	var ke := event as InputEventKey
+	if _is_space(ke) and _session != null:
+		if ke.pressed and not ke.echo:
+			_toggle_pause()
+		return true
 	if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
 		if is_interior_open():
 			close_interior()
@@ -196,6 +230,10 @@ func handle_key_input(event: InputEvent) -> bool:
 	return false
 
 
+static func _is_space(key: InputEventKey) -> bool:
+	return key.keycode == KEY_SPACE or key.physical_keycode == KEY_SPACE
+
+
 ## Rescans <path>/terrain/levels.json and repopulates the level selector.
 func set_import_dir(path: String) -> void:
 	_bind()
@@ -204,6 +242,7 @@ func set_import_dir(path: String) -> void:
 	_resolved_import_dir = _resolve_path(path)
 	_clear_session()
 	_world.clear_scenario()
+	_load_imported_hud()
 	_levels = Scenario.levels(_resolved_import_dir)
 	_rebuild_level_select()
 
@@ -391,6 +430,7 @@ func open_interior(building_id: int) -> bool:
 	_build_panel.visible = false
 	_viewport_container.visible = false
 	_interior_view.visible = true
+	_sync_hud_visibility()
 	if _camera != null:
 		_camera.pan_input_active = false
 	return true
@@ -406,6 +446,7 @@ func close_interior() -> void:
 	_interior_view.visible = false
 	_viewport_container.visible = true
 	_build_panel.visible = true
+	_sync_hud_visibility()
 
 
 ## Shows or hides the Staff hiring/management panel and syncs its HUD toggle button.
@@ -413,6 +454,8 @@ func set_staff_panel_visible(show_panel: bool) -> void:
 	_bind()
 	_staff_panel.visible = show_panel
 	_staff_button.set_pressed_no_signal(show_panel)
+	if _hud != null:
+		_hud.widget("HireStaffButton").selected = show_panel
 	_sync_right_panel()
 
 
@@ -816,6 +859,95 @@ func _bind() -> void:
 	_interior_view.closed.connect(close_interior)
 
 
+func _load_imported_hud() -> void:
+	_hud_hover = null
+	_hud_tooltips.clear()
+	_hud_text = null
+	_hud_zoom_level = -1
+	if _hud != null:
+		_hud.free()
+		_hud = null
+	if FileAccess.file_exists(_resolved_import_dir.path_join("ui/" + _HUD_SCREEN + "/layout.json")):
+		_hud = UiScreen.load_screen(_resolved_import_dir, _HUD_SCREEN)
+	if _hud != null:
+		_viewport_container.add_child(_hud)
+		_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_hud.widget_pressed.connect(_on_hud_widget_pressed)
+		for widget_name: String in _HUD_HIDDEN_ART:
+			_hud.widget(widget_name).visible = false
+		_hud.widget("startray").frame = 1
+		_hud_text = StringTable.load_from(_resolved_import_dir, ["ui/random_text.json", "ui/slidedownmenu_popup_text.json"])
+		for widget_name: String in _HUD_POPUP_KEYS:
+			_hud_tooltips[_hud.widget(widget_name)] = _hud_text.lookup(_HUD_POPUP_KEYS[widget_name])
+		for i in _HUD_SPEEDS.size():
+			var key := "Game Speed %d (%d)" % [i + 1, i + 1]
+			_hud_tooltips[_hud.widget("radial", i)] = _hud_text.lookup(key)
+	$MarginContainer/VBoxContainer/HudBar.visible = _hud == null
+	_build_panel.visible = _hud == null
+	_sync_hud_visibility()
+
+
+func _sync_hud_visibility() -> void:
+	var show_hud := _hud != null and _session != null and not is_interior_open()
+	if _hud != null:
+		_hud.visible = show_hud
+		_hud.widget("StucturesButton").selected = _build_panel.visible
+		_hud.widget("HireStaffButton").selected = _staff_panel.visible
+		if not show_hud:
+			_hud_hover = null
+			_hud.set_text("tooltip", "")
+	for control: Control in [_zoom_in_button, _zoom_out_button, _rotate_left_button, _rotate_right_button, _status_label]:
+		control.visible = not show_hud
+
+
+func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
+	if _session == null:
+		return
+	match widget_name:
+		"radial":
+			_select_speed(_HUD_SPEEDS[instance])
+		"pause":
+			_toggle_pause()
+		"StucturesButton":
+			_build_panel.visible = not _build_panel.visible
+			_hud.widget(widget_name).selected = _build_panel.visible
+		"HireStaffButton":
+			set_staff_panel_visible(not _staff_panel.visible)
+		"newspaper":
+			_on_events_pressed(_hud.widget(widget_name))
+		"reportcard":
+			set_report_card_visible(not _report_card_panel.visible)
+		"trash":
+			cancel_placement()
+		"zoom_in_z0", "zoom_in_z1", "zoom_in_z2":
+			_on_zoom_in_pressed()
+		"zoom_out_z0", "zoom_out_z1", "zoom_out_z2":
+			_on_zoom_out_pressed()
+		"rotate_left_z0_over", "rotate_left_z1_over", "rotate_left_z2_over":
+			_on_rotate_left_pressed()
+		"rotate_right_z0_over", "rotate_right_z1_over", "rotate_right_z2_over":
+			_on_rotate_right_pressed()
+
+
+func _update_hud_tooltip(delta: float) -> void:
+	var hovered := get_viewport().gui_get_hovered_control() as UiWidget
+	if hovered != _hud_hover:
+		_hud_hover = hovered
+		_hud_hover_seconds = 0.0
+		_hud.set_text("tooltip", "")
+	if hovered == null:
+		return
+	_hud_hover_seconds += delta
+	if _hud_hover_seconds < 1.5:
+		return
+	var tip: String = _hud_tooltips.get(hovered, "")
+	if hovered == _hud.widget("star_popup_region"):
+		tip = "%.2f / 5.00" % _sim.star_rating()
+	if _hud.set_text("tooltip", tip) and not tip.is_empty():
+		var label := _hud.text_label("tooltip")
+		label.position = _hud.get_local_mouse_position() + Vector2(3, -14) * label.scale
+
+
 func _rebuild_level_select() -> void:
 	_level_select.clear()
 	for i in _levels.size():
@@ -898,12 +1030,12 @@ func _load_level_at(index: int) -> bool:
 	_select_speed(1)
 	_build_panel.setup(_resolved_import_dir, _session.catalog, _session.rules)
 	_staff_panel.setup(_resolved_import_dir, _sim)
+	var desc := String(lvl["description"])
+	_status_label.text = desc if not desc.is_empty() else String(lvl["name"])
+	_sync_hud_visibility()
 	_refresh_hud(true)
 	_refresh_havoc_menu()
 	_refresh_events_menu()
-
-	var desc := String(lvl["description"])
-	_status_label.text = desc if not desc.is_empty() else String(lvl["name"])
 	return true
 
 
@@ -974,13 +1106,16 @@ func _clear_session() -> void:
 	_last_day = -1
 	_last_students = -1
 	_last_stars_text = ""
+	_hud_report_card.clear()
 	_money_label.text = "$0"
 	_day_label.text = "Day 0"
 	_students_label.text = "Students: 0"
 	_stars_label.text = "Stars 0.00"
 	_build_panel.clear()
+	_build_panel.visible = _hud == null
 	_staff_panel.clear()
 	_report_card_panel.clear()
+	_sync_hud_visibility()
 	_refresh_havoc_menu()
 	_refresh_events_menu()
 
@@ -1083,7 +1218,30 @@ func _select_speed(speed: int) -> void:
 	if _speed_buttons.has(speed):
 		(_speed_buttons[speed] as Button).set_pressed_no_signal(true)
 	if _session != null:
+		if speed == 0 and _session.clock.speed > 0:
+			_resume_speed = _session.clock.speed
 		_session.clock.speed = speed
+		_refresh_hud_speed(speed)
+
+
+func _toggle_pause() -> void:
+	_select_speed(_resume_speed if _session.clock.speed == 0 else 0)
+
+
+func _refresh_hud_speed(speed: int) -> void:
+	if _hud == null:
+		return
+	for i in _HUD_SPEEDS.size():
+		var radial := _hud.widget("radial", i)
+		var selected := speed == _HUD_SPEEDS[i]
+		if radial.selected != selected:
+			radial.selected = selected
+	var paused := speed == 0
+	var pause := _hud.widget("pause")
+	if pause.selected != paused:
+		pause.selected = paused
+	_hud.widget("pause_overlay").visible = paused
+	_hud.set_text("pause_subtitle", _hud_text.lookup("press SPACEBAR to continue") if paused else "")
 
 
 func _ground_point_at(vp_pos: Vector2) -> Variant:
@@ -1185,6 +1343,10 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 
 
 func _is_view_hovered() -> bool:
+	if _hud != null and _hud.is_visible_in_tree():
+		var hovered := get_viewport().gui_get_hovered_control() as UiWidget
+		if hovered != null and hovered.get_parent() == _hud:
+			return false
 	if _hovered:
 		return true
 	if _viewport_container == null or not _viewport_container.is_visible_in_tree():
@@ -1203,11 +1365,12 @@ func _is_text_focused() -> bool:
 
 func _on_money_changed(money: int) -> void:
 	_money_label.text = _format_money(money)
+	if _hud != null:
+		_hud.set_text("money", _money_label.text)
 
 
 func _on_speed_pressed(speed: int) -> void:
-	if _session != null:
-		_session.clock.speed = speed
+	_select_speed(speed)
 
 
 func _on_build_panel_selected(def_id: String) -> void:
@@ -1277,9 +1440,12 @@ func _on_havoc_menu_id_pressed(item_id: int) -> void:
 	create_havoc(String(SchoolEvents.KINDS[item_id]))
 
 
-func _on_events_pressed() -> void:
+func _on_events_pressed(anchor: Control = null) -> void:
 	_refresh_events_menu()
 	var at := _events_button.get_screen_position() + Vector2(0.0, _events_button.size.y)
+	if anchor != null:
+		at = anchor.get_screen_position()
+		at.y -= _events_menu.get_contents_minimum_size().y
 	_events_menu.position = Vector2i(at)
 	_events_menu.popup()
 
@@ -1375,17 +1541,70 @@ func _refresh_hud(force_card: bool = false) -> void:
 	if _session.clock.day != _last_day:
 		_last_day = _session.clock.day
 		_day_label.text = "Day %d" % _last_day
+		if _hud != null:
+			var day_format := _hud_text.lookup("Day %i")
+			_hud.set_text("day", day_format.replace("%i", "%d") % _last_day)
 	var count := _sim.students.size() if _sim != null else 0
 	if count != _last_students:
 		_last_students = count
 		_students_label.text = "Students: %d" % count
+		if _hud != null:
+			var student_format := _hud_text.lookup("%i Students")
+			_hud.set_text("students", student_format.replace("%i", "%d") % count)
 	var stars := _sim.star_rating() if _sim != null else 0.0
 	var stars_text := "Stars %.2f" % stars
 	if stars_text != _last_stars_text:
 		_last_stars_text = stars_text
 		_stars_label.text = stars_text
-	if _sim != null and (_report_card_panel.visible or force_card):
-		_report_card_panel.update_from_sim(_sim)
+	if _hud != null:
+		var fill := _hud.widget("stars")
+		var half_stars := floori(stars * 2.0)
+		fill.visible = half_stars > 0
+		if fill.frame != maxi(0, half_stars - 1):
+			fill.frame = half_stars - 1
+		_hud.widget("trash").visible = _ghost != null or _hire_ghost != null
+		_hud.set_text("ticker", _status_label.text)
+		_refresh_hud_speed(_session.clock.speed)
+		_refresh_hud_nav()
+	if _sim != null and (_hud != null or _report_card_panel.visible or force_card):
+		var card := _sim.report_card()
+		if _report_card_panel.visible or force_card:
+			_report_card_panel.update_card(card)
+		if _hud != null and card != _hud_report_card:
+			_hud_report_card = card
+			_set_hud_report_card(card)
+
+
+func _set_hud_report_card(card: Dictionary) -> void:
+	var percents := PackedStringArray()
+	var grades := PackedStringArray()
+	var total := 0
+	for stat: String in ReportCardPanel.STATS:
+		var percent := int(card[stat])
+		percents.append(str(percent))
+		grades.append(ReportCardPanel.grade_for(percent))
+		total += percent
+	_hud.set_text("reportcard_percents", "\n".join(percents))
+	_hud.set_text("reportcard_grades", "\n".join(grades))
+	_hud.set_text("reportcard_total_grade", ReportCardPanel.grade_for(roundi(float(total) / percents.size())))
+
+
+func _refresh_hud_nav() -> void:
+	# The camera steps multiplicatively, so use the nearest of three levels in log FOV.
+	var level := 0
+	if _camera.max_fov > _camera.min_fov:
+		level = roundi(2.0 * log(_camera.zoom_fov / _camera.min_fov) / log(_camera.max_fov / _camera.min_fov))
+	if level == _hud_zoom_level:
+		return
+	_hud_zoom_level = level
+	_hud.widget("background").frame = level
+	for i in 3:
+		_hud.widget("zoom_in_z%d" % i).visible = i == level
+		_hud.widget("zoom_out_z%d" % i).visible = i == level
+		for dir in ["left", "right"]:
+			_hud.widget("rotate_%s_z%d_over" % [dir, i]).visible = i == level
+			_hud.widget("rotate_%s_z%d_normal" % [dir, i]).visible = false
+			_hud.widget("rotate_%s_z%d_select" % [dir, i]).visible = false
 
 
 static func _pose_ghost_idle(root: Node) -> void:

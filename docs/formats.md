@@ -291,6 +291,13 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
       `bg_center_bot` children (`newspaper`, `ObjectivesButton`, `HistoryButton`, `Focus*`) sit at
       `(137, 528) + dst`; `bg_right_bot` children sit at `(611, 449) + dst` (`reportcard (623, 464)`,
       `expand (780, 580)`, `ReportCardGreen`/`Red` at `x = 697`); `trash (698, 347)`.
+      The `stars` and `startray` sequences alternate highlighted red and normal pale artwork. Each
+      `stars` frame has five gold stars, while each `startray` frame has five empty stars. The runtime
+      layers the normal trays and crops the gold layer to the rating in half-star steps. The nav-box
+      `background` frames are idle globe art for zoom levels 0–2, from largest to smallest. The
+      `rotate_*_over` frames are highlights, and the zoom hover and press art uses the matching
+      `ZoomIn` or `ZoomOut` image family at each level. HUD button tooltips use the imported
+      `slidedownmenu_popup_text.json` table with a 1.5-second delay.
     - **Top-bar dropdown menus (all 10 buttons):**
       every dropdown column hangs at `x = parent_button_x − 2` (`5, 54, 103, 153, 202, 554, 603, 652, 702, 751`),
       stacking `42×41` buttons at `y = 49 + 41 × row` with a `46×5` bottom cap at `(col_x − 2, 49 + 41 × n)`.
