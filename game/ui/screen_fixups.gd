@@ -174,8 +174,12 @@ static func style_text(key: String, field: String, label: Label) -> void:
 	if key == "ingameui/hud" and field == "tooltip":
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
 		label.add_theme_constant_override("outline_size", 2)
-	if key in _STATS_LIST_SCREENS and field in ["list_rows", "thoughts_rows"]:
+	if key in _STATS_LIST_SCREENS and field == "list_rows":
 		_text_row_pitch(label, _STATS_ROW_HEIGHT)
+	if key in _STATS_LIST_SCREENS and field == "thoughts_rows":
+		# The original wraps long thoughts onto a second line at a tighter pitch.
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_text_row_pitch(label, 13)
 	if key == "ingameui/commandstudentmenu" and field == "command_rows":
 		_text_row_pitch(label, 21)
 	if key == "ingameui/financesmenu" and (field.ends_with("_labels") or field.ends_with("_values")):
