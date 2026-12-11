@@ -304,6 +304,16 @@ func test_synthetic_import_job_emits_layout_json() -> void:
 			_check_rect_near(quit.get("rect", []), [256, 381, 51, 31], "bankrupcywarning Quit")
 			check_eq(quit.get("position_source", ""), "measured_panel+bin", "Quit combines panel origin + bin offset")
 			check_eq(((quit["states"] as Dictionary)["hover"] as Dictionary)["image"], "bankrupcywarning.bin/1.png", "Quit hover PNG path")
+			var texts: Array = layout.get("texts", [])
+			check_eq(texts.size(), 1, "bankrupcywarning emits 1 text field")
+			if texts.size() == 1:
+				var tf: Dictionary = texts[0]
+				check_eq(tf.get("name", ""), "message", "bankrupcywarning text name")
+				_check_rect_near(tf.get("rect", []), [269, 222, 262, 146], "bankrupcywarning text rect")
+				check_eq(tf.get("font", ""), "fonts/comixheavy_1.res", "bankrupcywarning text font")
+				check_eq(int(tf.get("size", 0)), 14, "bankrupcywarning text size")
+				check_eq(tf.get("color", ""), "#000000", "bankrupcywarning text color")
+				check_eq(tf.get("align", ""), "left", "bankrupcywarning text align")
 
 	ImportJob.remove_dir_recursive(src_dir)
 	ImportJob.remove_dir_recursive(out_dir)
@@ -432,3 +442,173 @@ func test_main_menu_and_hud_match_screenshots() -> void:
 	_check_rect_near(_widget_by_name(bank_layout, "Background0")["rect"], [252, 184, 296, 232], "Bankruptcy Background0")
 	_check_rect_near(_widget_by_name(bank_layout, "Quit")["rect"], [256, 381, 51, 31], "Bankruptcy Quit")
 	_check_rect_near(_widget_by_name(bank_layout, "Continue")["rect"], [446, 382, 97, 29], "Bankruptcy Continue")
+
+
+func _text_by_name(layout: Dictionary, tname: String) -> Dictionary:
+	for t_var in layout.get("texts", []) as Array:
+		var t: Dictionary = t_var
+		if String(t.get("name", "")) == tname:
+			return t
+	return {}
+
+
+static func _scan_ui_bins(base: String, rel_prefix: String, screens: Dictionary) -> void:
+	var d := DirAccess.open(base)
+	if d == null:
+		return
+	for fn in d.get_files():
+		if String(fn).to_lower().ends_with(".bin"):
+			var rel := (String(fn) if rel_prefix.is_empty() else rel_prefix + "/" + String(fn)).to_lower()
+			var parts := rel.split("/")
+			var scr := parts[0] if parts[0] == "global" else ("%s/%s" % [parts[0], parts[1]])
+			var rel_bin := "/".join(parts.slice(1 if parts[0] == "global" else 2))
+			if not screens.has(scr):
+				screens[scr] = {}
+			(screens[scr] as Dictionary)[rel_bin] = FileAccess.get_file_as_bytes(base.path_join(fn))
+	for sub in d.get_directories():
+		var next_rel := String(sub) if rel_prefix.is_empty() else rel_prefix + "/" + String(sub)
+		_scan_ui_bins(base.path_join(sub), next_rel, screens)
+
+
+func test_all_screens_match_screenshots_and_coverage() -> void:
+	var root := TestCase.st_data()
+	if root.is_empty():
+		skip("ST_DATA is not set")
+		return
+
+	var screens := {}
+	_scan_ui_bins(root.path_join("Data/UI"), "", screens)
+	check_eq(screens.size(), 40, "all 40 UI screen folders discovered")
+
+	var layouts := {}
+	var total_widgets := 0
+	var placed_widgets := 0
+	var unused_widgets := 0
+	var runtime_found: Array[String] = []
+	var total_texts := 0
+
+	var screen_keys := screens.keys()
+	screen_keys.sort()
+	for scr: String in screen_keys:
+		var layout := UiLayout.build_from_bytes(scr, screens[scr])
+		layouts[scr] = layout
+		for w_var in layout.get("widgets", []) as Array:
+			var w: Dictionary = w_var
+			total_widgets += 1
+			var src := String(w.get("position_source", ""))
+			if src == "bin_relative":
+				runtime_found.append("%s/%s:%s" % [scr, String(w["container"]), String(w["name"])])
+			elif src == "unused":
+				unused_widgets += 1
+			else:
+				placed_widgets += 1
+		for t_var in layout.get("texts", []) as Array:
+			var t: Dictionary = t_var
+			total_texts += 1
+			check(not String(t.get("name", "")).is_empty(), "%s text has name" % scr)
+			check_eq((t.get("rect", []) as Array).size(), 4, "%s text %s has 4-element rect" % [scr, String(t.get("name", ""))])
+			var fpath := String(t.get("font", ""))
+			check(fpath == "fonts/comixheavy.res" or fpath == "fonts/comixheavy_1.res", "%s text font valid: %s" % [scr, fpath])
+			check(int(t.get("size", 0)) >= 8, "%s text size >= 8" % scr)
+			var col := String(t.get("color", ""))
+			check(col.begins_with("#") and col.length() == 7, "%s text color #rrggbb: %s" % [scr, col])
+			var al := String(t.get("align", ""))
+			check(al in ["left", "center", "right"], "%s text align valid: %s" % [scr, al])
+
+	# Only genuinely runtime-positioned widgets may remain "bin_relative":
+	#   - global/mousecursor.bin:mousecursor (tracks OS cursor)
+	#   - ingameui/emoticons/emoticons.bin:* (world-projected above people)
+	#   - shell/challenge/challenge.bin:Check (placed beside completed challenge rows)
+	runtime_found.sort()
+	var expected_runtime: Array[String] = [
+		"global/mousecursor.bin:mousecursor",
+		"ingameui/emoticons/emoticons.bin:behaving",
+		"ingameui/emoticons/emoticons.bin:happy",
+		"ingameui/emoticons/emoticons.bin:learning",
+		"ingameui/emoticons/emoticons.bin:training",
+		"shell/challenge/challenge.bin:Check",
+	]
+	check_eq(runtime_found, expected_runtime, "only documented runtime widgets remain bin_relative")
+	check_eq(total_widgets, 638, "all 638 UI widgets accounted for")
+	check(placed_widgets > 550 and unused_widgets > 0, "placed=%d unused=%d" % [placed_widgets, unused_widgets])
+	check(total_texts >= 60, "at least 60 dynamic text fields measured (%d)" % total_texts)
+
+	# Spot-check every newly measured screen against 800x600 reference screenshots (tolerance 0 px).
+	# 1. Shell screens: options, challenge, loadprogress, splash, tutorial.
+	var opt: Dictionary = layouts["shell/optionsmenu"]
+	check_eq((_widget_by_name(opt, "radial")["instances"] as Array).size(), 10, "Shell options 10 radial buttons")
+	_check_rect_near(_widget_by_name(opt, "soundeffectfill")["rect"], [35, 299, 216, 22], "Shell options SFX fill")
+	_check_rect_near(_widget_by_name(opt, "musicnub")["rect"], [130, 362, 21, 36], "Shell options Music nub")
+	_check_rect_near(_widget_by_name(layouts["shell/challenge"], "nub")["rect"], [773, 212, 15, 15], "Challenge scrollbar nub")
+	_check_rect_near(_widget_by_name(layouts["shell/loadprogress"], "hint")["rect"], [150, 486, 500, 85], "LoadProgress hint banner")
+	_check_rect_near(_widget_by_name(layouts["shell/splash"], "Opening", "globalsplash.bin")["rect"], [249, 172, 302, 255], "Splash GlobalStar centered")
+	_check_rect_near(_widget_by_name(layouts["shell/splash"], "Background", "catsplash.bin")["rect"], [0, 129, 800, 341], "Splash CatDaddy centered")
+	_check_rect_near(_widget_by_name(layouts["shell/tutorial"], "dialog")["rect"], [253, 358, 242, 170], "Tutorial dialog")
+	_check_rect_near(_widget_by_name(layouts["shell/tutorial"], "next")["rect"], [413, 504, 52, 19], "Tutorial next button")
+
+	# 2. HUD pause overlay + Build menu remaining rows & all 6 group cards + Objects/Landscape + Paths.
+	_check_rect_near(_widget_by_name(layouts["ingameui/hud"], "pause_overlay")["rect"], [256, 238, 287, 123], "HUD pause_overlay")
+	var build: Dictionary = layouts["ingameui/buildmenu"]
+	_check_rect_near(_widget_by_name(build, "Admin_Janitor", "icons/icons.bin")["rect"], [46, 93, 42, 35], "Build Admin_Janitor")
+	_check_rect_near(_widget_by_name(build, "Food_Candy", "icons/icons.bin")["rect"], [46, 216, 42, 35], "Build Food_Candy")
+	_check_rect_near(_widget_by_name(build, "Rest_Large", "icons/icons.bin")["rect"], [130, 257, 42, 35], "Build Rest_Large")
+	_check_rect_near(_widget_by_name(build, "English_Portable", "_builddialog.bin")["rect"], [89, 90, 296, 153], "Build card English_Portable")
+	_check_rect_near(_widget_by_name(build, "Janitor_Portable", "_builddialog.bin")["rect"], [89, 131, 296, 153], "Build card Janitor_Portable")
+	_check_rect_near(_widget_by_name(build, "Gym", "_builddialog.bin")["rect"], [46, 172, 296, 153], "Build card Gym")
+	_check_rect_near(_widget_by_name(build, "Arcade", "_builddialog.bin")["rect"], [46, 213, 296, 153], "Build card Arcade")
+	_check_rect_near(_widget_by_name(build, "CandyA", "_builddialog.bin")["rect"], [89, 254, 296, 153], "Build card CandyA")
+	_check_rect_near(_widget_by_name(build, "Bathroom_Portable", "_builddialog.bin")["rect"], [46, 295, 296, 153], "Build card Bathroom_Portable")
+	var objs: Dictionary = layouts["ingameui/objectsmenu"]
+	_check_rect_near(_widget_by_name(objs, "Fountain_Four", "_objectsslideout.bin")["rect"], [307, 92, 42, 35], "Objects Fountain_Four")
+	_check_rect_near(_widget_by_name(objs, "StatueA", "_objectsslideout.bin")["rect"], [97, 133, 42, 35], "Objects StatueA")
+	_check_rect_near(_widget_by_name(objs, "BenchB", "_objectsslideout.bin")["rect"], [475, 174, 42, 35], "Objects BenchB")
+	_check_rect_near(_widget_by_name(objs, "SignLarge", "_objectsslideout.bin")["rect"], [181, 215, 42, 35], "Objects SignLarge")
+	_check_rect_near(_widget_by_name(objs, "trees", "objectsmenu.bin")["rect"], [103, 49, 42, 41], "Landscape trees")
+	_check_rect_near(_widget_by_name(objs, "OakGreenMed", "_plantsslideout.bin")["rect"], [146, 51, 42, 35], "Landscape OakGreenMed")
+	_check_rect_near(_widget_by_name(objs, "FlowerShrubOrangeLrg", "_plantsslideout.bin")["rect"], [146, 92, 42, 35], "Landscape FlowerShrubOrangeLrg")
+	_check_rect_near(_widget_by_name(layouts["ingameui/pathsmenu"], "LawnBackground")["rect"], [195, 85, 171, 152], "Paths LawnBackground")
+
+	# 3. List menus, stats panels, student commands, create-student.
+	_check_rect_near(_widget_by_name(layouts["ingameui/allstaffmenu"], "list_box")["rect"], [365, 49, 189, 263], "AllStaffMenu list_box")
+	_check_rect_near(_widget_by_name(layouts["ingameui/allstaffmenu"], "landscapers")["rect"], [554, 336, 42, 41], "AllStaffMenu landscapers")
+	_check_rect_near(_widget_by_name(layouts["ingameui/allstaffmenu"], "highlight")["rect"], [402, 91, 143, 17], "AllStaffMenu highlight row 0")
+	_check_rect_near(_widget_by_name(layouts["ingameui/allstudentsmenu"], "dialog_background")["rect"], [414, 49, 189, 263], "AllStudentsMenu panel")
+	check_eq((_widget_by_name(layouts["ingameui/allstudentsmenu"], "graph")["instances"] as Array).size(), 6, "AllStudentsMenu 6 personality bars")
+	_check_rect_near(_widget_by_name(layouts["ingameui/buildinglistmenu"], "full_list")["rect"], [652, 49, 42, 41], "BuildingListMenu full_list")
+	_check_rect_near(_widget_by_name(layouts["ingameui/allbuildingsmenu"], "label", "allbuildingsmenu.bin")["rect"], [494, 50, 158, 21], "AllBuildingsMenu label")
+	_check_rect_near(_widget_by_name(layouts["ingameui/studentstats"], "tab3")["rect"], [747, 141, 49, 45], "StudentStats tab3")
+	_check_rect_near(_widget_by_name(layouts["ingameui/studentstats"], "command")["rect"], [643, 418, 100, 29], "StudentStats command button")
+	_check_rect_near(_widget_by_name(layouts["ingameui/decorationstats"], "graph")["rect"], [715, 303, 82, 18], "DecorationStats condition bar")
+	var cmd: Dictionary = layouts["ingameui/commandstudentmenu"]
+	_check_rect_near(_widget_by_name(cmd, "background")["rect"], [440, 203, 171, 123], "CommandStudentMenu background")
+	check_eq(_widget_by_name(cmd, "selectable")["instances"], [[582, 234, 18, 17], [582, 255, 18, 17], [582, 276, 18, 17], [582, 297, 18, 17]], "CommandStudentMenu 4 buttons")
+	var spawn: Dictionary = layouts["ingameui/spawnstudentmenu"]
+	_check_rect_near(_widget_by_name(spawn, "Background")["rect"], [243, 90, 189, 273], "SpawnStudentMenu Background")
+	_check_rect_near(_widget_by_name(spawn, "faces")["rect"], [281, 153, 141, 133], "SpawnStudentMenu faces")
+	_check_rect_near(_widget_by_name(spawn, "ClumsyFill")["rect"], [353, 330, 67, 12], "SpawnStudentMenu ClumsyFill")
+
+	# 4. Graphs, finances, history, objectives, modal dialogs, save dialog, fullscreen viewport.
+	_check_rect_near(_widget_by_name(layouts["ingameui/graphsmenu"], "Summary")["rect"], [702, 49, 42, 41], "GraphsMenu Summary button")
+	_check_rect_near(_widget_by_name(layouts["ingameui/graphsmenu"], "Summary_Close")["rect"], [671, 55, 22, 20], "GraphsMenu Summary_Close")
+	_check_rect_near(_widget_by_name(layouts["ingameui/graphsdialog"], "Academic")["rect"], [352, 49, 350, 218], "GraphsDialog Academic")
+	_check_rect_near(_widget_by_name(layouts["ingameui/financesmenu"], "summary_background")["rect"], [352, 49, 350, 218], "FinancesMenu summary_background")
+	_check_rect_near(_widget_by_name(layouts["ingameui/bannerhistorymenu"], "background")["rect"], [225, 88, 350, 423], "BannerHistoryMenu background")
+	_check_rect_near(_widget_by_name(layouts["ingameui/bannerhistorymenu"], "nub")["rect"], [549, 136, 15, 15], "BannerHistoryMenu nub")
+	_check_rect_near(_widget_by_name(layouts["ingameui/objectives"], "backgroundInGame")["rect"], [252, 187, 296, 225], "Objectives challenge")
+	_check_rect_near(_widget_by_name(layouts["ingameui/objectives"], "backgroundInstantAction")["rect"], [252, 212, 296, 176], "Objectives Instant Action")
+	_check_rect_near(_widget_by_name(layouts["ingameui/areyousurescreen"], "AreYouSure")["rect"], [252, 236, 295, 40], "AreYouSure title")
+	_check_rect_near(_widget_by_name(layouts["ingameui/areyousurescreen"], "Yes")["rect"], [282, 315, 112, 53], "AreYouSure Yes")
+	_check_rect_near(_widget_by_name(layouts["ingameui/areyousurescreen"], "No")["rect"], [407, 315, 85, 52], "AreYouSure No")
+	_check_rect_near(_widget_by_name(layouts["ingameui/savedialog"], "nub")["rect"], [773, 232, 15, 15], "SaveDialog nub")
+	_check_rect_near(_widget_by_name(layouts["ingameui/savedialog"], "cursor")["rect"], [401, 118, 3, 26], "SaveDialog cursor")
+	_check_rect_near(_widget_by_name(layouts["ingameui/eventdescription"], "Purchase")["rect"], [254, 374, 103, 31], "EventDescription Purchase")
+	_check_rect_near(_widget_by_name(layouts["ingameui/fullscreenviewport"], "camera")["rect"], [6, 543, 63, 53], "FullscreenViewport camera")
+	_check_rect_near(_widget_by_name(layouts["ingameui/fullscreenviewport"], "expand")["rect"], [780, 580, 18, 18], "FullscreenViewport expand")
+
+	# 5. Dynamic text fields spot checks.
+	var hud_money := _text_by_name(layouts["ingameui/hud"], "money")
+	_check_rect_near(hud_money.get("rect", []), [331, 7, 136, 24], "HUD money text rect")
+	check_eq(hud_money.get("align", ""), "center", "HUD money text align")
+	check_eq(_text_by_name(layouts["ingameui/hud"], "day").get("align", ""), "left", "HUD day text align")
+	check_eq(_text_by_name(layouts["ingameui/hiremenu"], "candidate_stats").get("size", 0), 14, "HireDialog stats 14 px")
+	check_eq(_text_by_name(layouts["shell/creditsscreen"], "credits_scroll").get("align", ""), "center", "Credits scroll centered")
