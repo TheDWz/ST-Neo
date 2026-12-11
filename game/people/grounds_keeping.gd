@@ -7,7 +7,6 @@ signal paths_updated()
 signal decoration_changed(id: int, condition: float)
 signal job_started(worker: Person, job: Dictionary)
 signal job_finished(worker: Person, job: Dictionary)
-signal advice_triggered(message: String)
 ## A decoration that wears has just reached the 0.33 condition where the original asks for upkeep.
 signal decoration_worn(id: int)
 
@@ -27,12 +26,6 @@ const FILTHY_THRESHOLD := 0.33
 const TRASH_START_CONDITION := 0.85
 ## Below this condition a tile or decoration counts as needing upkeep.
 const WORN_EPS := 0.999
-## Thresholds for daily advice messages (Day 32 of events/saves fired "Your school needs a landscaper."
-## when worn < 0.5 path tiles jumped from 30 to 76 with 0 landscapers hired).
-const ADVICE_WORN_PATH_COUNT := 20
-const ADVICE_PATH_CONDITION := 0.5
-const ADVICE_COOLDOWN_DAYS := 3
-
 const _PLANT_GROUPS := ["decorative/trees", "decorative/bushes"]
 ## Never lose condition in the original, whatever Decay their files give (measured, docs/banners.md).
 const _NEVER_WEARS := ["decorative/fences", "decorative/fountains"]
@@ -48,13 +41,10 @@ var _sim: SchoolSim
 var _path_cond: Dictionary = {}  # Vector2i -> float (0.0..1.0)
 var _deco_cond: Dictionary = {}  # placed id (int) -> float (0.0..1.0)
 var _step_accum := 0.0
-var _last_janitor_advice_day := -100
-var _last_landscaper_advice_day := -100
 
 
 func setup(sim: SchoolSim) -> void:
 	_sim = sim
-	_sim.session.clock.day_ended.connect(_on_day_ended)
 	_sim.session.placed.connect(_on_placed)
 	_sim.session.removed.connect(_on_removed)
 	_sim.fired.connect(_on_fired)
@@ -62,7 +52,7 @@ func setup(sim: SchoolSim) -> void:
 		_on_placed(int(id_var))
 
 
-## Disables wear, restoration, and advice checks (for deterministic tests).
+## Disables wear and restoration (for deterministic tests).
 func disable() -> void:
 	enabled = false
 
@@ -75,6 +65,11 @@ static func is_plant(def: BuildingDef) -> bool:
 ## True if `def` is a non-plant decoration tended by a Janitor (bucket 17 CLEAN_POINT).
 static func is_janitor_deco(def: BuildingDef) -> bool:
 	return def != null and def.is_decoration and not _PLANT_GROUPS.has(def.group)
+
+
+## Whether `def` loses condition over time (statues, trees, bushes and objects; fences and fountains never do).
+static func wears(def: BuildingDef) -> bool:
+	return def != null and def.decay > 0.0 and not _NEVER_WEARS.has(def.group)
 
 
 ## Condition tier for visuals: "clean", "dirty", or "filthy".
@@ -240,7 +235,7 @@ func _wear_decorations(dt: float) -> void:
 	for id_var: Variant in _deco_cond.keys():
 		var id := int(id_var)
 		var def := _sim.session.def_of(id)
-		if def == null or def.decay <= 0.0 or _NEVER_WEARS.has(def.group):
+		if not wears(def):
 			continue
 		var prev := float(_deco_cond[id])
 		if prev <= 0.0:
@@ -398,21 +393,3 @@ func _on_removed(id: int, _refund: int) -> void:
 
 func _on_fired(member: Person) -> void:
 	active_jobs.erase(member)
-
-
-func _on_day_ended(day: int) -> void:
-	if not enabled or _sim == null:
-		return
-	_sync_paths()
-	var dirty_paths := worn_paths(ADVICE_PATH_CONDITION).size()
-	var dirty_plants := worn_decorations(true, DIRTY_THRESHOLD).size()
-
-	if _workers_of("Landscaper").is_empty() and day - _last_landscaper_advice_day >= ADVICE_COOLDOWN_DAYS:
-		if dirty_plants > 0 or dirty_paths >= ADVICE_WORN_PATH_COUNT:
-			_last_landscaper_advice_day = day
-			advice_triggered.emit("Your school needs a landscaper.")
-
-	if _workers_of("Janitor").is_empty() and day - _last_janitor_advice_day >= ADVICE_COOLDOWN_DAYS:
-		if dirty_paths >= ADVICE_WORN_PATH_COUNT:
-			_last_janitor_advice_day = day
-			advice_triggered.emit("These paths are filthy.")

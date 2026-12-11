@@ -162,7 +162,7 @@ func test_banner_history_lists_messages_newest_first_and_scrolls() -> void:
 	check(dialog.widget("scrollDown").disabled, "scrollDown disabled when all messages fit")
 
 	for i in 30:
-		sim.grounds.advice_triggered.emit("Notice %d" % i)
+		sim.banners.post("Notice %d" % i)
 	check(not dialog.widget("scrollDown").disabled, "scrollDown enables when history overflows the list")
 	check_eq(dialog.text_label("messages").text.split("\n")[0], "Notice 29", "newest message sits at the top")
 	dialog.widget("scrollDown").pressed.emit()

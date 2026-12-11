@@ -80,6 +80,7 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 	_session.placed.connect(_on_building_placed)
 	_session.removed.connect(_on_building_removed)
 	_session.relocated.connect(_on_building_relocated)
+	_sim.banners.comments.outdoor_positions = _outdoor_positions
 
 	for s in _sim.students:
 		_on_enrolled(s)
@@ -87,9 +88,20 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 		_on_hired(m)
 
 
+# Where the students out on the lot are (not inside a building): Person -> Vector2, for the school's comments.
+func _outdoor_positions() -> Dictionary:
+	var out := {}
+	for p: Person in _views:
+		var view: PersonView = _views[p]
+		if not p.is_staff and view.visible:
+			out[p] = view.current_xz()
+	return out
+
+
 ## Disconnects signals, removes all character nodes, and frees cached mesh templates.
 func clear() -> void:
 	if _sim != null:
+		_sim.banners.comments.outdoor_positions = Callable()
 		if _sim.enrolled.is_connected(_on_enrolled):
 			_sim.enrolled.disconnect(_on_enrolled)
 		if _sim.left.is_connected(_on_left):

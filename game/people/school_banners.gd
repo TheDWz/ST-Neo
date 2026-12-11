@@ -43,12 +43,15 @@ const MILLIONAIRE_MONEY := 1000000
 const _BROKEN_AT := Ledger.WORN_OUT + 1e-6
 
 var ticker := BannerTicker.new()
+## The remarks behind the comment lines.
+var comments := SchoolComments.new()
 ## The import's banner and building-name strings; null shows the keys themselves.
 var texts: StringTable = null
 
 var _sim: SchoolSim
 var _classroom_wait := CLASSROOM_EVERY
 var _staff_wait := STAFF_CHECK_EVERY
+var _comment_wait := SchoolComments.CHECK_EVERY
 var _full_wait := -1.0  # game seconds until "school full" is attempted, -1 when none is due
 var _full_capacity := -1  # the capacity that last filled the school
 var _broken: Dictionary = {}  # building id -> true while its maintenance message is used up
@@ -71,7 +74,7 @@ func setup(sim: SchoolSim) -> void:
 	sim.fired.connect(func(_member: Person) -> void: post(EMPLOYEE_FIRED))
 	sim.left.connect(_on_student_left)
 	sim.grounds.decoration_worn.connect(_on_decoration_worn)
-	sim.grounds.advice_triggered.connect(comment)
+	comments.setup(sim)
 
 
 ## Every new game and load: the welcome, then the newspaper. Call once the level is up and `texts` is set.
@@ -88,13 +91,6 @@ func post(key: String, forced := true, suffix := "") -> bool:
 	return ticker.show(_text(key) + suffix, forced)
 
 
-## Hook for the comment lines ("You have good teachers.", ...): forced, about every 10 game-seconds in
-## the original. How a comment is chosen isn't known yet, so nothing calls this on a schedule; only the
-## older grounds advice does, with its own wording.
-func comment(text: String) -> bool:
-	return ticker.show(text, true)
-
-
 ## The daily intake finished with `count` students against `capacity` seats: a full school that hasn't
 ## said so at this capacity says so 10 game-seconds later.
 func intake_done(count: int, capacity: int) -> void:
@@ -108,12 +104,14 @@ func intake_done(count: int, capacity: int) -> void:
 func advance(dt: float) -> void:
 	var left := dt
 	while left > 0.0:
-		var step := minf(left, minf(_classroom_wait, _staff_wait))
+		var step := minf(left, minf(_classroom_wait, minf(_staff_wait, _comment_wait)))
 		if _full_wait >= 0.0:
 			step = minf(step, _full_wait)
 		left -= step
 		ticker.advance(step)
+		comments.advance(step)
 		_classroom_wait -= step
+		_comment_wait -= step
 		_staff_wait -= step
 		if _classroom_wait <= 0.0:
 			_classroom_wait += CLASSROOM_EVERY
@@ -122,6 +120,11 @@ func advance(dt: float) -> void:
 		if _staff_wait <= 0.0:
 			_staff_wait += STAFF_CHECK_EVERY
 			_check_staff()
+		if _comment_wait <= 0.0:
+			_comment_wait += SchoolComments.CHECK_EVERY
+			var category := comments.check()
+			if category >= 0:
+				post(SchoolComments.KEYS[category])
 		if _full_wait >= 0.0:
 			_full_wait -= step
 			if _full_wait <= 0.0:
@@ -146,7 +149,7 @@ func _check_staff() -> void:
 	if _sim.students.is_empty():
 		return
 	if _sim.teachers_of_classes().size() < _sim.classrooms().size() \
-			and _sim.students.size() > _taught_seats() and post(NEED_TEACHER, false):
+			and _sim.students.size() > _sim.taught_seats() and post(NEED_TEACHER, false):
 		return
 	if _sim.coaches_of_gyms().size() < _sim.gyms().size() and post(NEED_COACH, false):
 		return
@@ -158,15 +161,6 @@ func _check_staff() -> void:
 		if s.goal_kind == "eat" and cooks < _food_buildings():
 			post(NEED_COOK, false)
 			return
-
-
-# Seats in the classrooms that have a teacher.
-func _taught_seats() -> int:
-	var n := 0
-	var rooms := _sim.classrooms()
-	for i in _sim.teachers_of_classes().size():
-		n += _sim.seats(_sim.session.def_of(rooms[i]))
-	return n
 
 
 func _food_buildings() -> int:
@@ -209,6 +203,7 @@ func _on_student_left(student: Person) -> void:
 # Day change: the newspaper every third day from day 4, then the money messages and a failed
 # detention trip.
 func _on_day_ended(day: int) -> void:
+	comments.new_day()
 	if day > 1 and day % 3 == 1:
 		post(NEWSPAPER)
 	var money := _sim.session.ledger.money

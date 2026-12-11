@@ -1614,7 +1614,8 @@ func _load_level_at(index: int) -> bool:
 	_sim.fired.connect(_on_staff_changed)
 	_sim.bankruptcy_changed.connect(_on_bankruptcy_changed)
 	_sim.banners.texts = StringTable.load_from(_resolved_import_dir,
-			["ui/banner_messages_text.json", "ui/building_friendly_name_text.json"])
+			["ui/banner_messages_text.json", "ui/building_friendly_name_text.json",
+			"ui/general_comments_text.json"])
 	_sim.banners.ticker.changed.connect(_on_ticker_changed)
 
 	_crowd = Crowd.new()

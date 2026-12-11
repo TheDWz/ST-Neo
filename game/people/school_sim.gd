@@ -129,6 +129,7 @@ func advance(dt: float) -> void:
 	if fun > 0.0:
 		for s in students:
 			s.happiness = minf(100.0, s.happiness + fun)
+	banners.comments.step_students(students, teacher_of, in_class, dt)
 	for i in students.size():
 		var taught: Person = teacher_of[i] if in_class and i < teacher_of.size() else null
 		# Sick students skip their stat gains in class (they still decay).
@@ -293,6 +294,11 @@ func seats(def: BuildingDef) -> int:
 	return _seats[def.id]
 
 
+## Seats that have a teacher or coach: the students past them sit untaught.
+func taught_seats() -> int:
+	return _teacher_of_seats().size()
+
+
 ## Seats across working classrooms and coached gyms: the most students the school takes.
 # shortcut: a gym without a coach adds no seats; not checked in the original.
 func capacity() -> int:
@@ -388,9 +394,19 @@ func _send_on_errands() -> void:
 		match session.def_of(id).group:
 			"food": food.append(id)
 			"restrooms": restrooms.append(id)
+	var nurse := health.has_nurse()
 	for s in students:
 		s.goal_building = 0
 		s.goal_kind = ""
+		# A need with no building to meet it makes the student remark on it (docs/comments.md).
+		# shortcut: the original also cuts happiness by 10 and may send the student away; not modelled.
+		if s.bladder >= NEED_THRESHOLD and restrooms.is_empty():
+			banners.comments.remark(s, SchoolComments.BATHROOMS)
+		if s.hunger >= NEED_THRESHOLD and food.is_empty():
+			banners.comments.remark(s, SchoolComments.LUNCH)
+		if s.illness != 0 and not nurse:
+			banners.comments.remark(s, SchoolComments.UNHEALTHY)
+			banners.post(SchoolBanners.NEED_NURSE, false)
 		if s.bladder >= NEED_THRESHOLD and s.bladder >= s.hunger and not restrooms.is_empty():
 			s.goal_building = restrooms[rng.randi_range(0, restrooms.size() - 1)]
 			s.goal_kind = "wee"

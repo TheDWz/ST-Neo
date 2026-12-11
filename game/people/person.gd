@@ -28,6 +28,11 @@ var illness := 0
 ## This break's errand: a building id to visit and why ("eat" or "wee"); 0 and "" when none.
 var goal_building := 0
 var goal_kind := ""
+## Comment remarks (SchoolComments): category -> game time of the latest one. Only the latest counts.
+var remarks: Dictionary = {}
+## Game seconds until the next teacher rating and the next gym/entertainment remark (SchoolComments).
+var staff_wait := 10.0
+var need_wait := 10.0
 ## Staff attributes (0-10) and daily salary.
 var fun := 0
 var strictness := 0

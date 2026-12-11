@@ -135,18 +135,6 @@ func test_wear_rates_replay_oracle_and_no_school_penalty() -> void:
 	check_eq(sim.facilities(), fac_before, "dirty paths do not change facilities()")
 	check(absf(sim.star_rating() - stars_before) < 1e-6, "dirty paths do not change star_rating()")
 
-	# Verify advice triggers when paths/plants are dirty with no landscaper/janitor.
-	var advice_log: Array[String] = []
-	sim.grounds.advice_triggered.connect(func(msg: String) -> void: advice_log.append(msg))
-	sim.grounds.set_decoration_condition(tree_id, 0.2)
-	for _t in 100:
-		session.clock.advance(1.0)
-		sim.advance(1.0)
-	check(advice_log.has("Your school needs a landscaper."),
-			"landscaper advice emitted (got %s)" % [advice_log])
-	check(advice_log.has("These paths are filthy."),
-			"janitor path advice emitted (got %s)" % [advice_log])
-
 	# Verify disable() freezes both paths and decorations.
 	sim.grounds.disable()
 	sim.grounds.set_path_condition(path_cells[0], 0.8)

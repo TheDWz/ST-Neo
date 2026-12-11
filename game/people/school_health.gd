@@ -132,8 +132,6 @@ func _catch(s: Person, quake: bool, lice: int, flu: int) -> void:
 		s.illness = FLU
 	elif _sim.rng.randf() < lice_base * r.health_scalar + lice_spread * lice * r.health_spread_scalar:
 		s.illness = LICE
-	if s.illness != 0 and not _nurse():
-		_sim.banners.post(SchoolBanners.NEED_NURSE, false)
 
 
 func _sick(kind: int) -> int:

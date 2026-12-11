@@ -19,10 +19,9 @@ game-second is a real second; the fastest speed lamp (labelled 4x) runs at about
    - Droppable: build a classroom, school full, bankrupt, teacher/coach/cook needed, nurse/detention needed,
      janitor/landscaper needed, maintenance needed.
    - Forced: everything else, including the comment lines below.
-3. **Comment lines.** About every 10 game-seconds the school may post a forced comment ("You have good
-   teachers.", "There are not enough gym classes." and so on, from the comment text tables). In a running
-   school these keep the ticker busy most of the time, so advice is often dropped. How a comment is chosen
-   has not been studied yet.
+3. **Comment lines.** Every 10 game-seconds the school checks whether to post a forced comment ("You have good
+   teachers.", "There are not enough gym classes." and so on). Each comment comes at most once a day, so a school
+   gets only a few a day; how they are chosen is in [comments.md](comments.md).
 4. **Message History.** Lists every banner that was shown, newest first, for this session only. Loading a
    save starts an empty list. Dropped messages never appear.
 5. **Focus.** Teacher, coach and cook messages point at their building (the Focus arrow lights). The others
@@ -58,7 +57,6 @@ game-second is a real second; the fastest speed lamp (labelled 4x) runs at about
 
 ## Not yet known
 
-- How comment lines are chosen.
 - Whether bushes and "other" objects wear.
 - Challenge mode wasn't played. Nothing suggests "Unlocked" is limited to it.
 
@@ -77,4 +75,7 @@ by key in the import's table. Where the sim has no counterpart, these stand in:
 - "Too sick" is posted for a student who leaves ill (not food poisoning) with no nurse's office. No bathroom,
   no food and no detention center leavers don't exist in the sim.
 - The food-poisoning event doesn't break the cafeteria yet, so it has no covered maintenance message.
-- Comment lines: `SchoolBanners.comment()` is the hook; only the older grounds advice calls it.
+- Comment lines: `SchoolComments` (`people/school_comments.gd`, owned by `SchoolBanners`); see "How ST-Neo does it" in
+  [comments.md](comments.md). The old made-up grounds advice ("These paths are filthy.") is gone.
+- The nurse message is attempted when a sick student has no nurse's office to go to (at break start, with the
+  student's "unhealthy" remark), not when the illness starts.

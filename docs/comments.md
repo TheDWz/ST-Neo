@@ -98,3 +98,24 @@ Consequences a remake should keep:
   function that was not traced.
 - Which terrain tile ids are groups 0-15 and 16-23.
 - Seen in play: 5 and 6 (many times) and 10 (gym, once, IA1 Day 7). The other categories are code-only.
+
+## How ST-Neo does it
+`SchoolComments` (`people/school_comments.gd`, owned by `SchoolBanners`, which times the 10 s check and posts the
+text through the ticker as a forced banner). A student keeps only the time of their latest remark per category
+(`Person.remarks`), which is all the 75% count needs. Posted-today flags clear at each day change; a new or loaded
+school starts with no remarks. Where the sim stands in for the original:
+
+- Teachers (5-8): a student in a taught seat during class (teacher or coach) rates the three stats on the
+  10 s / then every 30 s timer. Cooks don't count: nobody eats in the cafeteria in the sim.
+- Gym (10) / entertainment (9): same timer, students in a taught seat or on a break errand, up to two random picks.
+  A pick that passes records the remark (timer 30 s); with none passing the timer restarts at 10 s.
+- Lunch (11), bathrooms (12), unhealthy (13): checked once per break start, when the errands are handed out, for
+  each student whose need is 0.5 or more (or who is ill) with no building of that kind placed. Not modelled: the
+  initial 0-29 s delay and 30 s cooldown (the sim looks once per break), the happiness cut of 10, and the chance
+  of leaving ("No bathroom", "No food", "Too sick"). The sim's own daily leave chance for sick students stays.
+- Decorations (0) / maintenance (3): every 2-3 s each decoration with a range affects the students out on the lot
+  within it (the world view's students that aren't inside a building), 10% each. Only the remark is made, not the
+  happiness change. In practice 3 never happens: a decoration that wears counts as good whatever its condition,
+  and one that doesn't never drops below 0.33.
+- Lawns (2) / landscaper (4): not implemented. They need the ground tile groups (grass vs path), which are unmapped.
+- Classrooms (1): never.
