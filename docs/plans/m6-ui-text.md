@@ -35,6 +35,8 @@ corners so widescreen shows more of the world, not stretched panels.
 **C. Shell screens.** Splash and intro (the M1 leftovers: the intro cartoon's playback speed, the developer
 logo), main menu, play select, instant action, challenge list, load game, options, credits, tutorial, load
 progress. Wired to what exists; challenge starts come with M7.
+Our credits screen lists ST-Neo's own contributors and the README's Credits (AlphaYellow first), not the
+original's staff.
 
 **D. In-game screens.** The HUD (money, stars, day, students, speed, report card, nav box), build menus, hire
 and staff screens, stats panels for students, staff, buildings and decorations, the newspaper with its
