@@ -69,7 +69,11 @@ func test_hired_staff_list_opens_staff_panel_and_fires() -> void:
 		check(stats.visible, "staff row opens their stats")
 		check_eq(stats.text_label("salary").text, Ledger.format_money(teacher.salary), "staff salary")
 		stats.widget("fire").pressed.emit()
-		check(not sim.staff.has(teacher), "Fire removes the hire")
+		check(sim.staff.has(teacher), "Fire asks before firing")
+		var confirm := _screen(view, "areyousurescreen")
+		if confirm != null:
+			confirm.widget("Yes").pressed.emit()
+		check(not sim.staff.has(teacher), "Yes fires the hire")
 		check(not stats.visible and list.text_label("list_rows").text.is_empty(), "panel and list reflect firing")
 	view.free()
 

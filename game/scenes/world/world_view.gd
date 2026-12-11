@@ -1740,9 +1740,9 @@ func _on_stats_action(action: String) -> void:
 		"tab":
 			_sync_stats_preview()
 		"fire":
-			fire_staff(_stats_panels.person)
+			request_fire_staff(_stats_panels.person)
 		"sell":
-			_sell_building(_selected_building_id)
+			request_sell_building(_selected_building_id)
 		"move":
 			var id := _selected_building_id
 			var node := _session.node_of(id)
