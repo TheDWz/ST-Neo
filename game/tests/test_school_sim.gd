@@ -514,3 +514,72 @@ func test_teacher_fun_and_room_condition_drive_happiness() -> void:
 			SchoolSim.step_student(s, t if k < 70 else null, false, r, 1.0, c[2])
 		check(absf(s.happiness - 50.0 - c[3]) < 0.6, "fun %d strictness %d: %.2f a day, original %.2f"
 				% [c[0], c[1], s.happiness - 50.0, c[3]])
+
+
+func _name_set() -> Array:
+	var names: Array = []
+	for i in SchoolSim.MALE_FIRST_NAMES:
+		names.append("M%d" % i)
+	for i in SchoolSim.FEMALE_FIRST_NAMES:
+		names.append("F%d" % i)
+	for i in SchoolSim.SURNAMES:
+		names.append("S%d" % i)
+	return names
+
+
+## Checks "<first> <surname>": the first name from `prefix` ("M"/"F"), the surname from the trailing group.
+func _check_named(s: Person, prefix: String) -> void:
+	var parts: PackedStringArray = s.name.split(" ")
+	check(parts.size() == 2 and parts[0].begins_with(prefix) and parts[1].begins_with("S"),
+			"name '%s' is %s first name + surname" % [s.name, prefix])
+
+
+func test_enrolled_students_get_names() -> void:
+	var session := BuildSession.new()
+	session.rules = SimRules.new()
+	var sim := SchoolSim.new()
+	sim.setup(session, null, 1)
+	sim.student_names = _name_set()
+	sim.create_student(PersonType.new(), "Chosen", PackedInt32Array(), 0)
+	check_eq(sim.students[0].name, "Chosen", "a chosen name is kept")
+	var female := PersonType.new()
+	female.gender = "Female"
+	var male := PersonType.new()
+	male.gender = "Male"
+	for i in 20:
+		var m := Person.new()
+		m.type = male
+		sim._enrol(m)
+		var f := Person.new()
+		f.type = female
+		sim._enrol(f)
+		_check_named(m, "M")
+		_check_named(f, "F")
+
+
+func test_imported_students_are_named() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var session := BuildSession.new()
+	session.rules = SimRules.new()
+	session.import_dir = import_dir
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	check_eq(sim.student_names.size(), 31, "the table loads in file order")
+	# File order: first names, then surnames (Chuck first, Ellen the last first name, Clark the first surname).
+	check_eq(sim.student_names[0], "Chuck", "first entry")
+	check_eq(sim.student_names[20], "Ellen", "last first name")
+	check_eq(sim.student_names[21], "Clark", "first surname")
+	var male: Array = sim.student_names.slice(0, SchoolSim.MALE_FIRST_NAMES)
+	var female: Array = sim.student_names.slice(SchoolSim.MALE_FIRST_NAMES, 21)
+	var surnames: Array = sim.student_names.slice(21)
+	for t in sim.people.students().size():
+		for i in 5:
+			sim._enrol(Person.roll_student(sim.people.students()[t], sim.rng))
+	for s in sim.students:
+		var parts: PackedStringArray = s.name.split(" ")
+		var is_female := s.type.gender.to_lower() == "female"
+		check(parts.size() == 2 and parts[0] in (female if is_female else male) and parts[1] in surnames,
+				"'%s' is <first> <surname> from the right groups" % s.name)

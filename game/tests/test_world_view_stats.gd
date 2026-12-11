@@ -116,6 +116,31 @@ func test_student_stats_and_commands() -> void:
 	view.free()
 
 
+func test_student_thoughts_page() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var sim: SchoolSim = view.call("get_school_sim")
+	var comments := sim.banners.comments
+	for i in 4:
+		sim._enrol(Person.roll_student(sim.people.students()[0], sim.rng))
+	for i in 3:
+		comments.remark(sim.students[i], SchoolComments.GOOD_TEACHERS)
+	comments.remark(sim.students[0], SchoolComments.LUNCH)
+	var hud := _screen(view, "hud")
+	var list := _screen(view, "allstudentsmenu")
+	if hud != null and list != null:
+		hud.widget("StudentStatsButton").pressed.emit()
+		list.widget("thoughts").pressed.emit()
+		var good := sim.banners.texts.lookup(SchoolComments.KEYS[SchoolComments.GOOD_TEACHERS])
+		var lunch := sim.banners.texts.lookup(SchoolComments.KEYS[SchoolComments.LUNCH])
+		check_eq(list.text_label("thoughts_rows").text, "%s (3)\n%s (1)" % [good, lunch],
+				"one line per remarked category with its count, in category order")
+		list.widget("list").pressed.emit()
+		check(list.text_label("thoughts_rows").text.is_empty(), "the list page has no thoughts")
+	view.free()
+
+
 func _screen(view: Control, key: String) -> UiScreen:
 	var screen := view.find_child("ingameui_" + key, true, false) as UiScreen
 	check(screen != null, "imported screen available: " + key)

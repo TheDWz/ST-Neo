@@ -177,3 +177,13 @@ func test_students_remark_on_decorations_in_range() -> void:
 	check(far.remarks.is_empty(), "one out of range doesn't")
 	node.free()
 	sim.session.free()
+
+
+func test_count_is_students_within_the_window() -> void:
+	var sim := _sim()
+	_school(sim, 5, 3, SchoolComments.LUNCH)
+	check_eq(sim.banners.comments.count(SchoolComments.LUNCH), 3, "three made the remark")
+	check_eq(sim.banners.comments.count(SchoolComments.GYM), 0, "nobody made another")
+	sim.banners.comments.now += SchoolComments.WINDOW + 1.0
+	check_eq(sim.banners.comments.count(SchoolComments.LUNCH), 0, "old remarks drop out after 100 s")
+	sim.session.free()

@@ -62,6 +62,13 @@ var session: BuildSession
 var people: PeopleCatalog
 var rules: SimRules
 var rng := RandomNumberGenerator.new()
+## Student_Names_Text.eng in file order: 11 male first names, 10 female first names, then 10 surnames.
+## Nothing in the file marks the groups, so the split is by these counts.
+const MALE_FIRST_NAMES := 11
+const FEMALE_FIRST_NAMES := 10
+const SURNAMES := 10
+## The import's student names (ui/student_names_text.json), in that order.
+var student_names: Array = []
 var students: Array[Person] = []
 var staff: Array[Person] = []
 var _next_id := 1
@@ -93,6 +100,8 @@ func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int
 	people = the_people
 	rules = session.rules
 	rng.seed = seed_value
+	if not session.import_dir.is_empty():
+		student_names = StringTable.load_from(session.import_dir, ["ui/student_names_text.json"]).keys()
 	session.clock.day_ended.connect(_on_day_ended)
 	session.ledger.changed.connect(_on_ledger_changed)
 	events.setup(self)
@@ -218,6 +227,12 @@ func create_student(type: PersonType, student_name: String, traits: PackedInt32A
 
 
 func _enrol(student: Person) -> void:
+	if student.name.is_empty() and student_names.size() == MALE_FIRST_NAMES + FEMALE_FIRST_NAMES + SURNAMES:
+		var female := student.type != null and student.type.gender.to_lower() == "female"
+		var first := rng.randi_range(0, FEMALE_FIRST_NAMES - 1) + MALE_FIRST_NAMES if female \
+				else rng.randi_range(0, MALE_FIRST_NAMES - 1)
+		var last := student_names.size() - SURNAMES + rng.randi_range(0, SURNAMES - 1)
+		student.name = "%s %s" % [student_names[first], student_names[last]]
 	student.id = _take_id()
 	students.append(student)
 	enrolled.emit(student)

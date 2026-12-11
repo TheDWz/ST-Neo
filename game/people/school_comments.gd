@@ -84,6 +84,15 @@ func advance(dt: float) -> void:
 		_decorations()
 
 
+## How many students made a remark of `category` within the window.
+func count(category: int) -> int:
+	var n := 0
+	for s: Person in _sim.students:
+		if s.remarks.has(category) and now - float(s.remarks[category]) <= WINDOW:
+			n += 1
+	return n
+
+
 ## The category of the comment the school posts now, or -1. Marks it posted today.
 func check() -> int:
 	var n := _sim.students.size()
@@ -92,11 +101,7 @@ func check() -> int:
 	for category in KEYS.size():
 		if _posted_today.has(category):
 			continue
-		var count := 0
-		for s: Person in _sim.students:
-			if s.remarks.has(category) and now - float(s.remarks[category]) <= WINDOW:
-				count += 1
-		if float(count) / n > SHARE:
+		if float(count(category)) / n > SHARE:
 			_posted_today[category] = true
 			return category
 	return -1

@@ -37,7 +37,7 @@ func size() -> int:
 	return _strings.size()
 
 
-## Returns every key, in no particular order.
+## Returns every key, in the table's file order.
 func keys() -> Array:
 	return _strings.keys()
 

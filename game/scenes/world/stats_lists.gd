@@ -111,6 +111,8 @@ func refresh() -> void:
 				_items.assign(_sim.students)
 			elif _page == "averages":
 				_draw_averages()
+			else:
+				_draw_thoughts()
 		"buildinglistmenu":
 			var group: String = _BUILDING_FILTERS[_page]
 			for id: int in _sim.session.placed_ids():
@@ -156,6 +158,7 @@ func _update_visibility() -> void:
 		for i in ScreenFixups.STATS_LIST_ROWS:
 			screen.widget("highlight", i).hide()
 		screen.set_text("list_rows", "")
+		screen.set_text("thoughts_rows", "")
 
 
 func _draw_rows() -> void:
@@ -179,6 +182,19 @@ func _draw_rows() -> void:
 	screen.set_text("list_rows", "\n".join(names))
 	screen.widget("up").disabled = _scroll == 0
 	screen.widget("down").disabled = _scroll == last_row
+
+
+## One line per remark category somebody made lately: "text (count)", in category order.
+func _draw_thoughts() -> void:
+	var lines := PackedStringArray()
+	var comments := _sim.banners.comments
+	for category in SchoolComments.KEYS.size():
+		var n := comments.count(category)
+		if n > 0:
+			var key: String = SchoolComments.KEYS[category]
+			var texts := _sim.banners.texts
+			lines.append("%s (%d)" % [texts.lookup(key) if texts != null else key, n])
+	_notebook().set_text("thoughts_rows", "\n".join(lines))
 
 
 func _draw_averages() -> void:
