@@ -67,8 +67,13 @@ inference not checked against the original), and the shell (`game/scenes/shell/`
 instant action with map choice into the world view, our credits; Settings, Challenge, Load Game and Tutorial are
 shown but disabled. Neither has been looked at in a real window yet: render both at 1920x1080 and fix what's off.
 
-In progress at handover: Sol on phase D batch 1, the build menu and hire screens (`wk/menus1`, ticket
-`$S/tickets/menus1.md`, run visible on the phone).
+In progress at handover:
+- `wk/menus2` (Sol, batch 2: stats panels, lists, command student): WIP commit `229aac9`, stopped at Sol's usage
+  limit before its tests; it also edits sim files (`school_sim`, `crowd`, `nav_grid`, `build_session`, for moving
+  buildings). Finish it with tests (ticket `$S/tickets/menus2.md`), review the sim edits closely, then merge.
+- `wk/news` (DS: newspaper, hide the debug level picker, report card Facilities row).
+- `wk/dialogs` (Neon: bankruptcy warning, are-you-sure, banner history; ticket `$S/tickets/dialogs.md`).
+Batch 1 (build menu, hire) is merged.
 
 Next, in order:
 1. Review batch 1; look at the HUD and shell in a window. Use the original's wider bottom bars
