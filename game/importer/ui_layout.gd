@@ -477,6 +477,7 @@ const MEASURED_POSITIONS := {
 		"_panel_origin": [611, 141],
 		"tab1": [645, 141],
 		"tab2": [696, 141],
+		"tabstrip": [624, 176],
 		"graph": {"instances": [[715, 227], [715, 265], [715, 303]]},
 	},
 	"ingameui/buildingstats": {
@@ -485,7 +486,105 @@ const MEASURED_POSITIONS := {
 		"_panel_origin": [611, 141],
 		"tab1": [645, 141],
 		"tab2": [696, 141],
+		"tabstrip": [624, 176],
 		"graph": [715, 303],
+	},
+	"ingameui/studentstats": {
+		# Measured on uiref/ingame/studentstats_from_list.png, studentstats_tab2.png, studentstats_tab3.png (800x600);
+		# docked above bottom-right report card.
+		# Tab 1 bars: Academics (227), Fitness (284), Obedience (322), Happiness (360);
+		# Tab 2 bars: Athletics (227), IQ (265), Friendly (303), Looks (341), Rowdy (379), Clumsy (417).
+		"_panel_origin": [611, 141],
+		"tab1": [645, 141],
+		"tab2": [696, 141],
+		"tab3": [747, 141],
+		"tabstrip": [624, 176],
+		"graph": {"instances": [[715, 227], [715, 284], [715, 322], [715, 360]]},
+	},
+	"ingameui/decorationstats": {
+		# Measured on uiref/ingame/decorationstats_fountain.png (800x600); docked above bottom-right report card.
+		"_panel_origin": [611, 141],
+		"graph": [715, 303],
+	},
+	"ingameui/allstaffmenu": {
+		# Measured on uiref/ingame/allstaffmenu_column_open.png, allstaffmenu_allstaff_list.png,
+		# staffstats_from_list_with_pip_viewport.png (800x600).
+		# Notepad panel docks flush left of dropdown at (365, 49); highlight is row 0 (+17 px/row).
+		"_panel_origin": [365, 49],
+		"list": [554, 49],
+		"principals": [554, 90],
+		"teachers": [554, 131],
+		"coaches": [554, 172],
+		"janitors": [554, 213],
+		"cafeteria": [554, 254],
+		"maintainence": [554, 295],
+		"landscapers": [554, 336],
+		"nub": [552, 377],
+		"highlight": [402, 91],
+	},
+	"ingameui/allstudentsmenu": {
+		# Measured on uiref/ingame/allstudentsmenu_open.png, allstudentsmenu_list1.png,
+		# allstudentsmenu_recent_thoughts.png, allstudentsmenu_personalities.png, studentstats_from_list.png (800x600).
+		# Notepad panel docks flush left of dropdown at (414, 49); highlight is row 0 (+17 px/row).
+		"_panel_origin": [414, 49],
+		"list": [603, 49],
+		"thoughts": [603, 90],
+		"averages": [603, 131],
+		"nub": [601, 172],
+		"highlight": [451, 91],
+		"graph": {"instances": [
+			[518, 90], [518, 128], [518, 166], [518, 204], [518, 242], [518, 280],
+		]},
+	},
+	"ingameui/buildinglistmenu": {
+		# Measured on uiref/ingame/buildinglistmenu_open.png, allbuildingsmenu_list.png,
+		# buildinglistmenu_academic.png (800x600).
+		"full_list": [652, 49],
+		"academic_list": [652, 90],
+		"athletic_list": [652, 131],
+		"entertainment_list": [652, 172],
+		"other_list": [652, 213],
+		"nub": [650, 254],
+	},
+	"ingameui/allbuildingsmenu": {
+		# Measured on uiref/ingame/allbuildingsmenu_list.png, buildinglistmenu_academic.png,
+		# buildingstats_from_list.png (800x600).
+		# Notepad panel docks flush left of buildinglistmenu at (463, 49); highlight is row 0 (+17 px/row).
+		# Note: ALLBUILDINGSMENU/ also ships an unused duplicate allstudentsmenu.bin.
+		"_container_origins": {
+			"allbuildingsmenu.bin": [463, 49],
+		},
+		"allbuildingsmenu.bin:nub": {"unused": true},
+		"allbuildingsmenu.bin:highlight": [500, 91],
+		"allstudentsmenu.bin:nub": {"unused": true},
+		"allstudentsmenu.bin:thoughts": {"unused": true},
+		"allstudentsmenu.bin:list": {"unused": true},
+		"allstudentsmenu.bin:averages": {"unused": true},
+		"allstudentsmenu.bin:dialog_background": {"unused": true},
+		"allstudentsmenu.bin:graph": {"unused": true},
+		"allstudentsmenu.bin:up": {"unused": true},
+		"allstudentsmenu.bin:down": {"unused": true},
+		"allstudentsmenu.bin:close": {"unused": true},
+		"allstudentsmenu.bin:highlight": {"unused": true},
+	},
+	"ingameui/commandstudentmenu": {
+		# Measured on uiref/ingame/commandstudentmenu.png (800x600).
+		# Four command rows at y = 234, 255, 276, 297 (selectable/unSelectable have dst=[142, 32]).
+		"_panel_origin": [440, 203],
+		"selectable": {"instances": [[440, 202], [440, 223], [440, 244], [440, 265]]},
+		"unSelectable": {"instances": [[440, 202], [440, 223], [440, 244], [440, 265]]},
+	},
+	"ingameui/spawnstudentmenu": {
+		# Measured on uiref/ingame/spawnstudentmenu.png, spawnstudentmenu_bodytype_next.png,
+		# spawnstudentmenu_page2.png (800x600).
+		"_panel_origin": [243, 90],
+		"faces": [281, 153],
+		"AthleticsFill": [353, 140],
+		"IQFill": [353, 178],
+		"FriendlyFill": [353, 216],
+		"LooksFill": [353, 254],
+		"RowdyFill": [353, 292],
+		"ClumsyFill": [353, 330],
 	},
 	"ingameui/optionsmenu": {
 		# Measured on ev1.png and uiref/ingame/optionsmenu_dropdown.png (800x600).
@@ -589,10 +688,12 @@ static func build_screen(screen_id: String, container_specs: Array[Dictionary]) 
 			if not hit_rect.is_empty():
 				entry["hit_rect"] = hit_rect
 			if not instances_raw.is_empty():
+				var dx := int(widget_rect[0]) - ox
+				var dy := int(widget_rect[1]) - oy
 				var inst_rects: Array = []
 				for pt in instances_raw:
-					var px: int = int(pt[0])
-					var py: int = int(pt[1])
+					var px: int = int(pt[0]) + dx
+					var py: int = int(pt[1]) + dy
 					inst_rects.append([px, py, widget_rect[2], widget_rect[3]])
 				entry["instances"] = inst_rects
 			out_widgets.append(entry)
