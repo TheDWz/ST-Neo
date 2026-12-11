@@ -3,7 +3,7 @@ extends RefCounted
 ## Imports School Tycoon assets from a disc image, disc folder, or installed copy into user://import/.
 ## Runs synchronously in run() using WorkerThreadPool for parallel conversion.
 
-const IMPORTER_VERSION := 7
+const IMPORTER_VERSION := 8
 ## The original shows terrain textures at no more than 256 px: gameplay videos of Farmland show its
 ## 1024 px field texture without the 2 px crop rows, matching a 256 px downscale and not a 512 one.
 # shortcut: capped for terrain only (the only evidence); extend to buildings/people if videos show it.
@@ -16,7 +16,6 @@ const _SKIP_REASONS := {
 	"spt": "DirectMusic script (M8)",
 	"aud": "DirectMusic audiopath (M8)",
 	"nvo": "NVIDIA shader fragments",
-	"cdf": "fonts (M6)",
 	"dat": "terrain paths (M5)",
 	"dll": "Windows DLL",
 }
@@ -169,6 +168,8 @@ func run() -> Dictionary:
 			pass1.append(item)
 		elif ext == "mesh":
 			pass2.append(item)
+		elif ext == "cdf" and rel.begins_with("fonts/"):
+			pass1.append(item)
 		elif ext == "bin":
 			if rel.begins_with("ui/") or rel == "main.bin":
 				pass1.append(item)
@@ -416,6 +417,16 @@ func _process_file(gf: GameFiles, orig_path: String, rel: String, ext: String) -
 
 	if ext == "sgt":
 		return _import_sgt(bytes, _resolved_out_dir.path_join(rel))
+
+	if ext == "cdf":
+		var font := CdfFont.decode(bytes)
+		if font == null:
+			return "CdfFont failed"
+		var out_path := _resolved_out_dir.path_join(_replace_ext(rel, "res"))
+		if _ensure_dir(out_path.get_base_dir()) != OK:
+			return "Failed to create directory"
+		var err := ResourceSaver.save(font, out_path, ResourceSaver.FLAG_COMPRESS)
+		return "" if err == OK else "Failed to save font: %s" % error_string(err)
 
 	if ext == "bin":
 		if rel == "ui/shell/splash/tmovie.bin":

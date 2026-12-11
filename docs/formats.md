@@ -265,6 +265,53 @@ HUD icons, cursors with soft alpha edges, intro frames, build-menu renders). Con
 Other `.bin` files: `CatCore/DX8/compiled_pc/VShader*.bin` (6) are compiled Direct3D vertex shaders and are not used.
 `Data/main.bin` is a UI container with the same layout.
 
+## Fonts (.cdf)
+
+Verified both of the disc's two files in `Data/FONTS`. All fields are little-endian.
+The original's loader reads a u16 version (0), a NUL-terminated face name, and
+then the following 14 bytes. Offsets here start immediately after the NUL.
+
+| Offset | Type | Field and confirmation |
+|---|---|---|
+| 0 | u32 | Windows character set. Both store 1 (`DEFAULT_CHARSET`), the value passed to `CreateFontA` when generating a cache. The shipped slot order is Windows-1252, including the euro, curly quotes and em dash at their CP1252 positions. |
+| 4, 5 | u8 each | Bold and italic request flags. The generator uses them for the GDI weight and italic arguments. Both flags are zero in both files. |
+| 6 | f32 | Raster line height. The generator stores `GetTextMetricsA`'s height from the 4× rasterization divided by four. It also supplies the denominator for the normalized horizontal metrics. |
+| 10 | f32 | Nominal raster size. This comes from the magnitude of the requested GDI height divided by four. |
+
+The records start at byte 27 in these files. There are always 256 slots, indexed
+by the unsigned byte value in the original text. Each slot has a 32-byte header
+followed immediately by its own kerning entries.
+
+| Record offset | Type | Field and confirmation |
+|---|---|---|
+| 0, 4, 8, 12 | f32 each | Left, top, right and bottom UV of the glyph's cell in the atlas. Multiplying by the atlas dimensions isolates the expected glyph for each byte. The space and control slots have zero UVs. |
+| 16, 20, 24 | f32 each | Left side bearing (A), ink width (B) and right side bearing (C), in units of line height. The generator takes these from `GetCharABCWidthsFloatA`, and the renderer positions the ink at pen + A and advances by A + B + C. Spaces advance without drawing. |
+| 28 | u32 | Number of following 8-byte kerning entries for this slot. Each entry is a u16 next byte, two padding bytes, and an f32 adjustment in units of line height. The renderer checks the next byte and adds the matching adjustment to the pen. For example, `AV` in `_1` tightens by 2.75 px at its raster line height. |
+
+The UV cell includes about one pixel of padding on each edge. For every nonempty
+cell in both files, its width in texels is B × line height + 2 and its height is
+line height + 2. All cells share a row-relative top and baseline, so descenders
+are placed by the bitmap. There is no per-glyph vertical bearing or stored
+baseline. Round the UV edges to texels when extracting integer rectangles.
+The right edge of `«` in `_1` is 512.125 and rounds to 512.
+
+The atlas starts immediately after slot 255 and ends at EOF. Both atlases use
+the standard texture blob described above, with 512×512 BGRA8 mip 0 and ten
+LZO1X-compressed mip levels. The high byte is 8-bit coverage. The RGB channels
+also carry shading in the stylized face. The texture signature, mip lengths,
+decoded byte count and visible glyphs all match the texture decoder.
+
+| File | Bytes | Atlas source name | Line height / nominal size | Kerning | Appearance |
+|---|---:|---|---|---:|---|
+| `ComixHeavy.cdf` | 317,886 | `ComixNewB.tga` | 38.25 / 33.75 px | 0 pairs | Heavy comic lettering with capital-shaped lowercase glyphs |
+| `ComixHeavy_1.cdf` | 164,088 | `ComixHeavy` | 40 / 35.75 px | 120 pairs across 23 slots | Sans serif with distinct lowercase glyphs |
+
+Both headers say `ComixHeavy`. A software render of the second atlas at
+14 px line height advances 70.35 px for the hire card's salary line, compared
+with 70 px of ink in the reference capture. Its lowercase forms also match the
+bankruptcy dialog body. The main-menu lettering and the bankruptcy headline
+have different shapes and styling from either atlas.
+
 ## Music `.sgt` / `.spt` / `.aud` — partly understood
 
 - `.sgt` are DirectMusic segments (`RIFF`/`DMSG`) whose wave tracks **embed whole RIFF WAVE files**
@@ -331,7 +378,6 @@ periodic part. Treat `P` as a sine of that period, amplitude and phase multiplyi
 |---|---|---|
 | `.sts` | 27 | Saved simulation state (challenges in `Data/CHALLENGES/GAMES`): scenario path, then `[BEGIN_SIM_SAVE]` — partly decoded below |
 | `.nvo` | 7 | Shader fragments for the NVIDIA `nvlinker.dll` (skinning) |
-| `.cdf` | 2 | Fonts (`ComixHeavy`) |
 
 ### Save files (`.sts`)
 

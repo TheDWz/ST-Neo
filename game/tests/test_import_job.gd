@@ -155,6 +155,7 @@ func test_full_import_st_data() -> void:
 		"jpg": 3,
 		"ogg": 1,
 		"bin": 54,
+		"cdf": 2,
 	}
 	var imported: Dictionary = report.get("imported", {})
 	for ext: String in expected:
@@ -171,4 +172,27 @@ func test_full_import_st_data() -> void:
 	check_eq(int(unsup_by_file.get("tutorial.bin", 0)), 1, "tutorial.bin unsupported count")
 
 	check(ImportJob.is_current(data_root, out_dir), "full import manifest is current")
+	_check_imported_fonts(out_dir)
 	ImportJob.remove_dir_recursive(out_dir)
+
+
+func _check_imported_fonts(out_dir: String) -> void:
+	var widths := {"comixheavy.res": 89.5, "comixheavy_1.res": 70.4}
+	for name: String in widths:
+		var path := out_dir.path_join("fonts").path_join(name)
+		check(FileAccess.file_exists(path), name + " was saved")
+		if not FileAccess.file_exists(path):
+			continue
+		var font := ResourceLoader.load(path, "FontFile", ResourceLoader.CACHE_MODE_IGNORE) as FontFile
+		check(font != null, name + " loads as a FontFile")
+		if font == null:
+			continue
+		for character in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789$:.,!?":
+			check(font.has_char(character.unicode_at(0)), "%s has '%s'" % [name, character])
+		var line := TextLine.new()
+		check(line.add_string("Salary: $864", font, 14), name + " shapes the salary line")
+		var width := line.get_line_width()
+		check(absf(width - float(widths[name])) < 5.0, "%s salary line width: %.2f px" % [name, width])
+		var canvas := RenderingServer.canvas_item_create()
+		line.draw(canvas, Vector2(0, line.get_line_ascent()))
+		RenderingServer.free_rid(canvas)
