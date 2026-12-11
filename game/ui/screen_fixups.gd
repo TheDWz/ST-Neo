@@ -29,6 +29,9 @@ const _BAND_SCREENS := ["ingameui/hud", "ingameui/optionsmenu"]
 const ANCHOR_BANDS := {
 	"ingameui/hud": {"top": [323, 545], "bottom": [137, 611]},
 }
+## The HUD's bottom bar art, narrowest first. The original ships the two wider ones for 1024- and
+## 1280-wide windows (they fill the gap between the side pieces exactly) but its layout never places them.
+const _BOTTOM_BARS := ["bg_center_bot", "bg_center_bot2", "bg_center_bot3"]
 const _HUD_ZOOM_IMAGES := {
 	"zoom_in_z1": [9, 10], "zoom_in_z2": [7, 8],
 	"zoom_out_z0": [0, 6], "zoom_out_z1": [4, 5],
@@ -49,6 +52,38 @@ static func anchor(key: String) -> Anchor:
 ## The [left, right] canvas x of the centre band for a BANDS screen, or [] for the even thirds.
 static func bands(key: String, bottom: bool) -> Array:
 	return ANCHOR_BANDS.get(key, {}).get("bottom" if bottom else "top", [])
+
+
+## True for layout art the retail game never places but ST-Neo still builds (UiScreen skips the rest).
+static func keep_unused(key: String, wname: String) -> bool:
+	return key == "ingameui/hud" and wname in _BOTTOM_BARS
+
+
+## The name of the widest bottom-bar art that fits the HUD's bottom centre gap in `screen`'s window ("" off the HUD).
+static func bottom_bar_art(screen) -> String:
+	var bands := bands("ingameui/hud", true)
+	if screen.screen_key != "ingameui/hud" or bands.is_empty() or screen.widget(_BOTTOM_BARS[0]) == null:
+		return ""
+	var gap: float = screen.visible_canvas_width() - UiScreen.CANVAS.x + float(bands[1]) - float(bands[0]) + 0.5
+	var chosen: String = _BOTTOM_BARS[0]  # the original bar, whatever the gap
+	for n: String in _BOTTOM_BARS:
+		var w: UiWidget = screen.widget(n)
+		if w != null and w.size.x <= gap:
+			chosen = n
+	return chosen
+
+
+## Before each placement: show the chosen bottom bar, centred on the original one (the gap's centre).
+static func before_place(screen) -> void:
+	var chosen := bottom_bar_art(screen)
+	if chosen.is_empty():
+		return
+	var ref: UiWidget = screen.widget(_BOTTOM_BARS[0])
+	for n: String in _BOTTOM_BARS:
+		var w: UiWidget = screen.widget(n)
+		if w != null:
+			w.visible = n == chosen
+			w.canvas_offset = Vector2(ref.canvas_origin.x + (ref.size.x - w.size.x) / 2.0, ref.canvas_origin.y) - w.canvas_origin
 
 
 ## True for a widget or text field that stays letterboxed on a wide, anchored screen.
@@ -160,6 +195,13 @@ static func after_build(screen) -> void:  # untyped: UiScreen refers to this cla
 				screen.move_child(screen.widget(panel), 0)
 	if key == "ingameui/hud" and screen.widget("stars") != null and screen.widget("startray") != null:
 		screen.move_child(screen.widget("startray"), screen.widget("stars").get_index())
+	if key == "ingameui/hud" and screen.widget(_BOTTOM_BARS[0]) != null:
+		# The wider bars are layout-last, so they'd cover the bar's buttons; they're background art.
+		for n: String in _BOTTOM_BARS.slice(1):
+			var bar: Control = screen.widget(n)
+			if bar != null:
+				screen.move_child(bar, screen.widget(_BOTTOM_BARS[0]).get_index() + 1)
+				bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if key.begins_with("shell/"):
 		_order_shell_art(screen)
 

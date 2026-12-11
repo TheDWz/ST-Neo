@@ -54,6 +54,35 @@ func test_anchored_screen_pins_pieces_to_edges() -> void:
 	s.free()
 
 
+func _bar(wname: String, width: int) -> Dictionary:
+	var v := {"layers": [{"image": "a", "rect": [0, 528, width, 4], "src": [0, 0, 4, 4]}]}
+	return {"name": wname, "kind": "image", "rect": [0, 528, width, 4], "frames": [v], "states": {"normal": v},
+		"position_source": "unused" if wname != "bg_center_bot" else "measured"}
+
+
+func _hud_bars(size: Vector2) -> UiScreen:
+	var s := UiScreen.new()
+	s.build({"screen": "ingameui/hud", "widgets": [
+		_bar("bg_center_bot", 474), _bar("bg_center_bot2", 698), _bar("bg_center_bot3", 954)]}, _textures)
+	s.widget("bg_center_bot").canvas_origin = Vector2(137, 528)  # the measured spot
+	s.size = size
+	s.relayout()
+	return s
+
+
+func test_hud_bottom_bar_uses_the_widest_art_that_fits() -> void:
+	for case in [[Vector2(800, 600), "bg_center_bot"], [Vector2(1920, 1080), "bg_center_bot2"],
+			[Vector2(2560, 1080), "bg_center_bot3"], [Vector2(1024, 600), "bg_center_bot2"]]:
+		var s := _hud_bars(case[0])
+		check_eq(ScreenFixups.bottom_bar_art(s), case[1], "art at %s" % case[0])
+		for n in ["bg_center_bot", "bg_center_bot2", "bg_center_bot3"]:
+			check_eq(s.widget(n).visible, n == case[1], "%s visibility at %s" % [n, case[0]])
+		var bar := s.widget(case[1])
+		var gap_mid := (137.0 * s._scale() + s.size.x - 189.0 * s._scale()) / 2.0
+		check(absf(bar.position.x + bar.size.x * s._scale() / 2.0 - gap_mid) < 0.01, "bar centred in the gap at %s" % case[0])
+		s.free()
+
+
 func test_button_states_and_press() -> void:
 	var s := _screen("shell/main", Vector2(800, 600))
 	var go := s.widget("Go")
@@ -105,6 +134,24 @@ func test_imported_screens_load() -> void:
 					drawn += 1
 			check(drawn > 0, "%s draws images (%d widgets)" % [key, drawn])
 			s.free()
+
+
+func test_imported_hud_bottom_bar_art() -> void:
+	var root := OS.get_environment("ST_IMPORT")
+	if root.is_empty() or not FileAccess.file_exists(root.path_join("ui/ingameui/hud/layout.json")):
+		skip("needs ST_IMPORT with UI layouts (importer 9)")
+		return
+	var s := UiScreen.load_screen(root, "ingameui/hud")
+	for case in [[Vector2(800, 600), "bg_center_bot"], [Vector2(1920, 1080), "bg_center_bot2"],
+			[Vector2(2560, 1080), "bg_center_bot3"]]:
+		s.size = case[0]
+		s.relayout()
+		check_eq(ScreenFixups.bottom_bar_art(s), case[1], "imported art at %s" % case[0])
+		check(s.widget(case[1]).visible, "the chosen bar shows at %s" % case[0])
+		for n in ["pause", "ObjectivesButton", "HistoryButton"]:
+			if s.widget(n) != null:
+				check(s.widget(case[1]).get_index() < s.widget(n).get_index(), "%s draws over the bar at %s" % [n, case[0]])
+	s.free()
 
 
 func test_every_imported_screen_loads() -> void:

@@ -46,9 +46,9 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for entry in layout.get("widgets", []):
 		var e: Dictionary = entry
-		if String(e.get("position_source", "")) == "unused":
-			continue  # art the retail game never shows (or only at other resolutions)
 		var wname := String(e.get("name", ""))
+		if String(e.get("position_source", "")) == "unused" and not ScreenFixups.keep_unused(screen_key, wname):
+			continue  # art the retail game never shows (or only at other resolutions)
 		e = ScreenFixups.fix_entry(screen_key, wname, e, layout["widgets"])
 		wname = String(e.get("name", wname))
 		var r: Array = e.get("rect", [0, 0, 0, 0])
@@ -165,6 +165,11 @@ func offset_text(field: String, offset: Vector2) -> void:
 	_place_text(field, _scale())
 
 
+## Width of the window in canvas units (800 at 4:3, more on a wide window).
+func visible_canvas_width() -> float:
+	return size.x / _scale()
+
+
 func _scale() -> float:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return 1.0
@@ -178,6 +183,7 @@ func _notification(what: int) -> void:
 
 ## Places every widget for the current size (call after resizing outside the scene tree).
 func relayout() -> void:
+	ScreenFixups.before_place(self)
 	var s := _scale()
 	for list in _widgets.values():
 		for w: UiWidget in list:

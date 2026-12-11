@@ -78,9 +78,9 @@ In progress at handover:
   phase F side-by-side checks.
 
 Next, in order:
-1. Review batch 1; look at the HUD and shell in a window. Use the original's wider bottom bars
-   (`bg_center_bot2/3`, 1024 and 1280 px wide, `position_source: unused`) on wide windows; their children's
-   positions at those widths are unknown and must be measured or reasoned.
+1. Review batch 1; look at the HUD and shell in a window. The HUD now swaps in the original's wider bottom bars
+   (`bg_center_bot2/3`, 1024 and 1280 px wide; `ScreenFixups.bottom_bar_art`), centred in the gap; the bar's
+   buttons stay put (their positions at those widths are unknown, so not yet checked in a window).
 2. Shell screens (phase C): splash/intro, main menu, play select, instant action, challenge list, load game,
    options, credits (ours), tutorial, load progress; the main scene should become the shell instead of the
    importer once the import is done.
