@@ -56,6 +56,20 @@ tutorial text.
 **F. Close-out.** Each screen beside an oracle screenshot of the same screen; tests that every screen opens and
 every button does something; docs; roadmap tick.
 
+## Status and remaining work (1 PM, 2026-12-11)
+Phases A–E are merged; phase F's side-by-side pass compared 41 screen states with about 75 of the original's
+reference shots (12 matched, 12 cosmetic, 6 fixed, findings outside the repo). The work it turned up, all on the
+Paperclip board:
+- **Newspaper stories** (blank after Day 0): a study of how the original picks stories and photos is running;
+  then a build ticket.
+- **THE-117** students get names; Student Thoughts page.
+- **THE-118** text weight (the original's small text is bold) and sizes.
+- **THE-119** the loading screen's HINT bar; a test-exit leak warning.
+- **THE-116** the optional original intro (owner's decision above).
+Then a last side-by-side on the fixed screens, the roadmap tick and the notification.
+Known and accepted for M6: lawn/landscaper comments wait on the ground tile groups; hover/tooltip states were
+checked by tests, not by eye; small end gaps beside the widest bottom bar at 21:9.
+
 ## Delegation
 - Oracle captures of every screen and its states: a subagent driving the original.
 - Layout reverse engineering (A): Neon, with Sol as backup while Neon's quota is out.
