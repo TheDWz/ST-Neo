@@ -1,0 +1,69 @@
+extends SceneTree
+## Dev tool: renders the shell main menu and the Farmland world view (map plus HUD) at 1920x1080 and
+## saves one PNG each. Needs a window (not --headless):
+##   godot --path game -s res://tools/shot_scene.gd -- <import_dir> <out_dir>
+
+const _SIZE := Vector2i(1920, 1080)
+const _SHELL_SCENE := "res://scenes/shell/shell.tscn"
+const _WORLD_SCENE := "res://scenes/world/world_view.tscn"
+const _LEVEL := "Farmland"
+## The world builds its terrain, crowd, and HUD over its first frames; give it a second of them.
+const _WORLD_FRAMES := 60
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() < 2:
+		printerr("usage: -- <import_dir> <out_dir>")
+		quit(2)
+		return
+	DirAccess.make_dir_recursive_absolute(args[1])
+	_save(await _render_shell(args[0]), args[1].path_join("shell_main_%dx%d.png" % [_SIZE.x, _SIZE.y]))
+	_save(await _render_world(args[0]), args[1].path_join("world_farmland_%dx%d.png" % [_SIZE.x, _SIZE.y]))
+	quit(0)
+
+
+func _save(img: Image, path: String) -> void:
+	if img == null:
+		printerr("failed to render ", path)
+		return
+	img.save_png(path)
+	print("wrote ", path)
+
+
+func _viewport() -> SubViewport:
+	# An off-screen viewport renders the exact size; a real window is clamped to the monitor.
+	var vp := SubViewport.new()
+	vp.size = _SIZE
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
+	return vp
+
+
+func _render_shell(import_dir: String) -> Image:
+	var vp := _viewport()
+	var shell: Node = load(_SHELL_SCENE).instantiate()
+	# Shell._ready() globalises import_dir and opens its first screen, so set it before the tree.
+	shell.set("import_dir", import_dir)
+	vp.add_child(shell)
+	for _i in 3:
+		await process_frame
+	var img := vp.get_texture().get_image()
+	vp.queue_free()
+	await process_frame
+	return img
+
+
+func _render_world(import_dir: String) -> Image:
+	var vp := _viewport()
+	var view: Node = load(_WORLD_SCENE).instantiate()
+	vp.add_child(view)
+	view.call("set_import_dir", import_dir)
+	if not view.call("select_level", _LEVEL):
+		printerr("failed to load level ", _LEVEL)
+	for _i in _WORLD_FRAMES:
+		await process_frame
+	var img := vp.get_texture().get_image()
+	vp.queue_free()
+	await process_frame
+	return img

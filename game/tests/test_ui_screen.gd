@@ -107,6 +107,23 @@ func test_imported_screens_load() -> void:
 			s.free()
 
 
+func test_every_imported_screen_loads() -> void:
+	var root := OS.get_environment("ST_IMPORT")
+	if root.is_empty() or not FileAccess.file_exists(root.path_join("ui/shell/main/layout.json")):
+		skip("needs ST_IMPORT with UI layouts (importer 9)")
+		return
+	var ui := root.path_join("ui")
+	for area in ["shell", "ingameui"]:
+		for dir in DirAccess.get_directories_at(ui.path_join(area)):
+			if not FileAccess.file_exists(ui.path_join(area).path_join(dir).path_join("layout.json")):
+				continue
+			var key := "%s/%s" % [area, dir]
+			var screen := UiScreen.load_screen(root, key)
+			check(screen != null and not screen.widget_names().is_empty(), "%s loads with widgets" % key)
+			if screen != null:
+				screen.free()
+
+
 func test_text_fields_show_set_values() -> void:
 	var s := _screen("ingameui/hud", Vector2(1920, 1080))
 	var label := s.text_label("money")
