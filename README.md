@@ -52,6 +52,12 @@ python3 -I tools/bin2png.py extracted/Data/UI/SHELL/Main/Main.bin out/
 
 See [AGENTS.md](AGENTS.md). The rules there apply to humans too, above all: never commit game files.
 
+## Credits
+
+- **AlphaYellow**: the School Tycoon Widescreen & FOV Fix
+  ([AlphaYellowWidescreenFixes](https://github.com/alphayellow1/AlphaYellowWidescreenFixes), MIT), whose
+  source showed how the original's aspect ratio and camera field of view work at wider resolutions.
+
 ## License
 
 [GPL-3.0-or-later](LICENSE). Anyone who distributes a modified version must publish its source
