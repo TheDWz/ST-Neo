@@ -30,11 +30,11 @@ def entries(d):
 
 
 def widgets(d):
-    """-> [{"name", "frames": [{"rect": [x, y, w, h], "ms", "layers": [{"src": [x, y, w, h], "dst": [x, y],
-    "image": index}]}]}]. Only the image-placement part is decoded: a record is a 64-byte name, u32 frame
-    count and that many frame offsets; a frame is i32 x, y, w, h, f32 (66.7 = 15 fps), u32 layer count, u32 0,
-    u32 offset of its layers; a layer is i32 source x, y, w, h, i32 destination x, y, u32 file offset of its
-    image entry. The rect is -1s on most widgets (layout probably comes from elsewhere; M6)."""
+    """-> [{"name", "frames": [{"rect": [x0, y0, x1, y1], "ms", "layers": [{"src": [x0, y0, x1, y1],
+    "dst": [x, y], "image": index}]}]}]. A record is a 64-byte name, u32 frame count and that many frame
+    offsets; a frame is 28 + 4*L bytes (i32 inclusive rect x0, y0, x1, y1, f32 ms, u32 layer count L,
+    u32 0, then L * u32 layer offsets); a layer is 28 bytes (i32 inclusive source rect x0, y0, x1, y1,
+    i32 destination x, y, u32 file offset of its image entry)."""
     nimg, nrec = u32(d, 0x50), u32(d, 0x54)
     image_at = {}
     for i in range(nimg):
@@ -45,11 +45,12 @@ def widgets(d):
         frames = []
         for j in range(u32(d, o + 64)):
             f = u32(d, o + 68 + 4 * j)
-            *rect, ms, nlayers, zero, layers_at = struct.unpack_from("<4if3I", d, f)
+            *rect, ms, nlayers, zero = struct.unpack_from("<4if2I", d, f)
             assert zero == 0, "frame record"
             layers = []
             for L in range(nlayers):
-                *src, dx, dy, img = struct.unpack_from("<6iI", d, layers_at + 28 * L)
+                lo = u32(d, f + 28 + 4 * L)
+                *src, dx, dy, img = struct.unpack_from("<6iI", d, lo)
                 assert img in image_at, "layer image offset"
                 layers.append({"src": src, "dst": [dx, dy], "image": image_at[img]})
             frames.append({"rect": rect, "ms": ms, "layers": layers})

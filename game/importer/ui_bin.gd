@@ -74,9 +74,10 @@ static func entries(bytes: PackedByteArray) -> Dictionary:
 	}
 
 
-## Returns the widget records' image placements, or [] after push_error():
-## [{"name", "frames": [{"rect": [x, y, w, h], "ms": float, "layers": [{"src": [x, y, w, h],
-## "dst": [x, y], "image": image index}]}]}]. Layout: tools/bin2png.py widgets().
+## Returns the widget records' frames and layers, or [] after push_error():
+## [{"name", "frames": [{"rect": [x0, y0, x1, y1], "ms": float, "layers": [{"src": [x0, y0, x1, y1],
+## "dst": [x, y], "image": image index}]}]}]. Frame rects and layer src rects are inclusive coordinates.
+## Layout: docs/formats.md, "UI containers"; reference: tools/bin2png.py widgets().
 static func widgets(bytes: PackedByteArray) -> Array:
 	if bytes.size() < 0x58:
 		_fail("file too short for the header")
@@ -104,17 +105,19 @@ static func widgets(bytes: PackedByteArray) -> Array:
 		var frames: Array = []
 		for j in nframes:
 			var f := _u32(bytes, o + 68 + 4 * j)
-			if f + 32 > bytes.size() or _u32(bytes, f + 24) != 0:
+			if f + 28 > bytes.size() or _u32(bytes, f + 24) != 0:
 				_fail("frame record")
 				return []
 			var nlayers := _u32(bytes, f + 20)
-			var layers_at := _u32(bytes, f + 28)
-			if nlayers > 0 and layers_at + 28 * nlayers > bytes.size():  # unused offset when empty
-				_fail("layers past end of file")
+			if f + 28 + 4 * nlayers > bytes.size():
+				_fail("frame layer table past end of file")
 				return []
 			var layers: Array = []
 			for L in nlayers:
-				var lo := layers_at + 28 * L
+				var lo := _u32(bytes, f + 28 + 4 * L)
+				if lo + 28 > bytes.size():
+					_fail("layers past end of file")
+					return []
 				var img := _u32(bytes, lo + 24)
 				if not image_at.has(img):
 					_fail("layer image offset")
@@ -134,6 +137,19 @@ static func widgets(bytes: PackedByteArray) -> Array:
 			name_end += 1
 		out.append({"name": bytes.slice(o, name_end).get_string_from_ascii(), "frames": frames})
 	return out
+
+
+## Returns the tight inclusive non-transparent bounding box [x0, y0, x1, y1] stored at image header
+## offset 17..32, or [] if the blob is too short or lacks the CD magic.
+static func image_bounds(blob: PackedByteArray) -> Array[int]:
+	if blob.size() < 33 or blob[0] != 0x43 or blob[1] != 0x44:
+		return []
+	return [
+		blob.decode_s32(17),
+		blob.decode_s32(21),
+		blob.decode_s32(25),
+		blob.decode_s32(29),
+	]
 
 
 ## Decodes one image blob to RGBA8, or null. Unsupported variants set last_unsupported()
