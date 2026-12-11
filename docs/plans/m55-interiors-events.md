@@ -177,3 +177,51 @@ ticker messages ("TORNADO!!!").
   - Sick students leave at 2.5% (injured), 5% (flu) and 3% (lice) a day; their stats mostly just decay.
   - Food poisoning: one outbreak in ~45 cafeteria-days, with the Classic Cafe at condition 0.37–0.42
     and a skill-10 cook: 14 of 27 students at once, and every one of them was gone the next day.
+- **Groundskeeping — paths, decorations, janitors and landscapers** (fitted from `events/saves/`
+  Days 15–117, `saves/`, `saves2/`, `saves3/`, `saves4/`, `arcade/`, and the 27 retail challenge saves):
+  - **Path tile wear (`[PATH_DATA]`):** each step onto a path tile deducts `CharacterPathDamage = 0.002`
+    down to `0.0`, driven almost entirely by students (zero-student days average `0.3` steps/day in
+    `events/saves`, `0.0` in `saves3`). Before heavily-walked tiles saturate at `0.0`, total campus
+    path wear per student per day (100 s) is: `saves` (Days 2–14, 46 tiles) `37.0` steps/student/day
+    (median `24.2`); `saves3` (Days 2–12, 50 tiles) `23.8` (median `23.7`); `saves4` (Days 3–12,
+    142 tiles) `68.2` (median `68.4`); `arcade` (Days 2–10, 108 tiles) `80.3` (median `82.9`);
+    `events/saves` (Days 15–19, pre-janitor) `54.6` (median `55.8`). Fitted rate: **55 steps/student/day**
+    (`0.11` total path-condition loss per student per day, `0.55` steps/student/s), spread across active
+    tiles (~40–65% of tiles hit per day; fires also scorch nearby perimeter tiles).
+  - **Decoration wear (`[DECORATION_ENTRY]`):** decays linearly with age at each INI's `Decay` rate per
+    second down to `0.0` (no `0.33` wear floor). Trees (`trees.ini`, bucket 18 `LANDSCAPER_POINT`):
+    `0.0007/s` (`0.07/day`; verified in no-landscaper saves `h004.sts` `Tree5f` `age=475.8 s → cond=0.670`
+    vs `0.667`, `h007.sts` `Tree5` `age=594.5 s → 0.587` vs `0.584`). Bushes (`bushes.ini`, bucket 18)
+    and non-plant decorations (`fountains.ini`, `statues.ini`, `other.ini`, `Fences.ini`, `Signs.ini`,
+    bucket 17 `CLEAN_POINT`): `0.001/s` (`0.10/day`; verified on `e007.sts` `Fountain2` `age=12.8 s → 0.989`
+    vs `0.987`, reaching `0.0` in `e005.sts`/`h005.sts`).
+  - **Janitor restoration (`events/saves/` Days 20–72, one janitor `Mr. Cushman`):** while `JantitorSmall`
+    stood (Days 21–60, 40 days), one janitor reset **264 path tiles** back to `1.0` = **6.6 tiles/day**
+    mean (11.5 tiles/day across the 23 active days, max 27; `0` on days spent walking between lots).
+    After `JantitorSmall` burned on Day 61, the already-hired janitor stayed on staff and reset 4 more
+    tiles on Days 67 and 72 (the office slot gates hiring, not working). Challenge saves (`e002`, `e0011`,
+    `h003`) confirm janitors also clean bucket-17 (`CLEAN_POINT`) decorations (statues, fountains, trash
+    cans, benches/tables, signs, fences). Fitted rate: **1 restoration every 15 s** (~`6.67` tiles or
+    decorations/day per janitor).
+  - **Landscaper:** no landscaper was ever hired in any autosave run (`events/saves/`, `saves*`, `arcade/`,
+    `havoc*`, `tornado/`, `bankrupt/`). Challenge saves (`e002`, `e003`, `e004`, `e007`, `e0011`, `m005`)
+    confirm landscapers (`Landscaper1`, needing a `Landscaping` office slot) target bucket-18
+    (`LANDSCAPER_POINT`) plants (trees and bushes) and play `Spray_High` to restore condition to `1.0`.
+    Modelled on the janitor at **1 plant every 15 s** (~`6.67`/day; shortcut — unmeasured in live runs).
+  - **School effects (none measured — cosmetic plus advice messages):**
+    - *Student happiness:* in `saves4` (Days 3–39, constant ~22 students, buildings kept at ~`0.97` by
+      maintenance, no janitor, `path_mean` falling `0.974 → 0.670` and `0 → 36` tiles at `0.0`),
+      `r(path_mean, Δhappiness) = +0.052`, `r(tiles==0, Δhappiness) = -0.098`; median per-student
+      `Δhappiness` was `-2.88` early (Days 4–13) vs `-2.98` late (Days 20–39).
+    - *Report card Facilities:* unaffected by paths. Verified on `events/full/` screenshots for Days
+      19/20 (`83%`), 32 (`55%`), and 58 (`57%`): exact match to `round(100 * sqrt(mean_building_condition))`
+      (`83`, `55`, `57`), not including path tiles.
+    - *Star rating (`[STAR_RATING]`):* unaffected by paths. Implied star rating from daily income across
+      `saves4` Days 4–37 and `saves2` Days 3–41 stays within `±0.004` stars of `SchoolSim.stars_for()`
+      with no drift as paths wear (`saves4` early residual `+0.0004`, late `-0.0019`).
+    - *Leaving:* no dirty-path leaving reason exists across 163 leavers in `saves4` and `events/saves`.
+    - *Advice messages:* `"Your school needs a landscaper."` appeared on Day 32 of `events/saves` when
+      worn (`< 0.5`) path tiles jumped `30 → 76` and `== 0.0` tiles jumped `3 → 21` with no landscaper
+      hired (zero decorations placed). `Banner_Messages_Text.eng` / `Student_Comments_Text.eng` also hold
+      janitor/landscaper reminders (`"These paths are filthy."`, `"You need to hire a janitor to fix your
+      decorations."`, `"You need to hire a landscaper to fix your decorations."`).
