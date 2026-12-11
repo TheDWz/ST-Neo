@@ -555,6 +555,7 @@ func test_enrolled_students_get_names() -> void:
 		sim._enrol(f)
 		_check_named(m, "M")
 		_check_named(f, "F")
+	session.free()
 
 
 func test_imported_students_are_named() -> void:
@@ -583,3 +584,4 @@ func test_imported_students_are_named() -> void:
 		var is_female := s.type.gender.to_lower() == "female"
 		check(parts.size() == 2 and parts[0] in (female if is_female else male) and parts[1] in surnames,
 				"'%s' is <first> <surname> from the right groups" % s.name)
+	session.free()
