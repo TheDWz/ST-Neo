@@ -77,6 +77,7 @@ func test_paths_menu_paints_and_clears() -> void:
 	check(not menu.widget("PathBackground").visible, "the palette waits for a tool")
 	menu.widget("paths").pressed.emit()
 	check(menu.widget("PathBackground").visible and menu.widget("Path1", 15).visible, "Paths shows 16 swatches")
+	check_eq(menu.text_label("paths_title").text, "Paths, $5 each", "the palette title shows the cost as money")
 	menu.widget("Path1", 5).pressed.emit()
 	var session: BuildSession = view.call("get_build_session")
 	var cell := _free_cell(session)

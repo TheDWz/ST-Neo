@@ -95,6 +95,11 @@ func _show_tool(tool: String) -> void:
 		_screen.offset_widget(mode, bottom)
 		_screen.widget(mode).visible = paths or lawns
 	var cost := _rules.path_cost if _rules != null else 0
-	_screen.set_text("paths_title", _strings.lookup("Paths, $%i each").replace("%i", "%d") % cost if paths else "")
+	_screen.set_text("paths_title", _title("Paths, $%i each", cost) if paths else "")
 	cost = _rules.grass_cost if _rules != null else 0
-	_screen.set_text("lawns_title", _strings.lookup("Lawns, $%i each").replace("%i", "%d") % cost if lawns else "")
+	_screen.set_text("lawns_title", _title("Lawns, $%i each", cost) if lawns else "")
+
+
+# The .eng text is "Paths, %s each" with the money string ("$5"); the key, used without an import, has "$%i".
+func _title(key: String, cost: int) -> String:
+	return _strings.lookup(key).replace("$%i", "%s") % Ledger.format_money(cost)
