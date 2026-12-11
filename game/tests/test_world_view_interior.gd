@@ -6,6 +6,13 @@ extends TestCase
 const _WORLD_VIEW_SCENE_PATH := "res://scenes/world/world_view.tscn"
 
 
+class FallbackWorld extends "res://scenes/world/world_view.gd":
+	func _load_world_screen(key: String) -> UiScreen:
+		if key == "ingameui/buildingstats":
+			return null
+		return super(key)
+
+
 func test_world_view_interior_entry_exit_and_sim() -> void:
 	var imp_dir := OS.get_environment("ST_IMPORT")
 	if imp_dir.is_empty():
@@ -18,6 +25,7 @@ func test_world_view_interior_entry_exit_and_sim() -> void:
 		return
 
 	var view: Control = packed.instantiate()
+	view.set_script(FallbackWorld)
 	view.call("set_import_dir", imp_dir)
 
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
@@ -210,13 +218,13 @@ func test_interior_occupants_class_break_gym_and_live_updates() -> void:
 	check_eq(sim.students.size(), 10, "10 students enrolled for Math_Small")
 	check_eq(session.clock.phase(), "class", "clock is in class phase")
 
-	# 1. Info panel live preview holds all 11 occupants and its Full button opens the full-size view.
+	# 1. The stats preview holds all 11 occupants and the HUD button opens it full-size.
 	check(bool(view.call("select_building", math_id)), "select Math_Small")
 	check(bool(view.call("is_preview_interior_active")), "preview active for Math_Small")
 	var preview_iview: InteriorView = view.call("get_preview_interior_view")
 	check_eq(preview_iview.get_occupant_count(), 11, "preview holds 10 students + 1 teacher")
-	var expand_btn := view.get_node("MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/ExpandButton") as Button
-	expand_btn.pressed.emit()
+	var hud := view.find_child("ingameui_hud", true, false) as UiScreen
+	hud.widget("expand").pressed.emit()
 	check(bool(view.call("is_interior_open")), "Expand button opens full-size interior")
 	check_eq(int(view.call("get_interior_building_id")), math_id, "Math_Small is open full size")
 

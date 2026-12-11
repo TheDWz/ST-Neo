@@ -143,6 +143,15 @@ func _sick(kind: int) -> int:
 
 
 # True with a working nurse's office placed.
+func can_treat(student: Person) -> bool:
+	return student != null and _sim.students.has(student) and student.illness > 0 and _nurse()
+
+
+func treat(student: Person) -> void:
+	if can_treat(student):
+		student.illness = 0
+
+
 func _nurse() -> bool:
 	for id: int in _sim.session.placed_ids():
 		var def := _sim.session.def_of(id)

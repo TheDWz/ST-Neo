@@ -37,6 +37,8 @@ func setup(session: BuildSession) -> void:
 		session.removed.disconnect(_on_removed)
 	session.placed.connect(_on_placed)
 	session.removed.connect(_on_removed)
+	if not session.relocated.is_connected(_on_placed):
+		session.relocated.connect(_on_placed)
 	refresh()
 
 

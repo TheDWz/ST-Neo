@@ -447,14 +447,23 @@ func entertainment() -> float:
 	return total
 
 
+## Whether a working detention center can take students.
+func has_detention() -> bool:
+	for id: int in session.placed_ids():
+		if session.def_of(id).unique_name.begins_with("DetentionCenter") and condition(id) > Ledger.WORN_OUT:
+			return true
+	return false
+
+
+func detain(student: Person) -> void:
+	if students.has(student) and has_detention():
+		student.obedience = 100.0
+
+
 ## With a working detention building, each student may be sent, more likely the less obedient they
 ## are; detention sets obedience to 100. Returns how many went.
 func send_to_detention() -> int:
-	var has_detention := false
-	for id: int in session.placed_ids():
-		if session.def_of(id).unique_name.begins_with("DetentionCenter") and condition(id) > Ledger.WORN_OUT:
-			has_detention = true
-	if not has_detention:
+	if not has_detention():
 		return 0
 	var sent := 0
 	for st in students:

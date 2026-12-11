@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends TestCase
+
+const _WORLD := preload("res://scenes/world/world_view.tscn")
+
+
+func test_building_click_shows_name_condition_and_preview() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	tree.root.add_child(view)
+	await tree.process_frame
+	var sim: SchoolSim = view.call("get_school_sim")
+	var session := sim.session
+	var cell := session.grid.size / 2
+	var definition := session.catalog.get_def("Math_Small")
+	var id := session.place(definition, cell, 0)
+	check(id > 0, "classroom placed on Farmland")
+	if id == 0:
+		view.free()
+		return
+	var corner := session.grid.corner_of(cell)
+	var point := Vector3(corner.x + 2.5, session.world.start_point().y, corner.y + 2.5)
+	var camera: GameCamera = view.call("get_camera")
+	camera.focus(point)
+	var camera_viewport: SubViewport = view.call("get_viewport_node")
+	var viewport_container := camera_viewport.get_parent() as Control
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = camera.unproject_position(point) * viewport_container.size / Vector2(camera_viewport.size)
+	viewport_container.gui_input.emit(click)
+
+	var stats := _screen(view, "buildingstats")
+	if stats != null:
+		check(stats.visible, "map click opens the building notebook")
+		check_eq(stats.text_label("name").text, definition.friendly_name, "building name")
+		check(not view.find_child("BuildingInfoPanel", true, false).visible, "imported panel takes over")
+		sim.damage(id, 0.35)
+		view.call("step", 0.0)
+		check(is_equal_approx(stats.widget("graph").fill_fraction, sim.condition(id)), "live condition bar")
+		check(bool(view.call("is_preview_interior_active")), "first tab shows the live preview")
+		stats.widget("tab2").pressed.emit()
+		check(stats.widget("tab2").selected, "occupants tab is selected")
+		check(not bool(view.call("is_preview_interior_active")), "occupants tab restores the report card")
+		stats.widget("tab1").pressed.emit()
+		check(bool(view.call("is_preview_interior_active")), "first tab restores the live preview")
+	view.free()
+
+
+func test_hired_staff_list_opens_staff_panel_and_fires() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var sim: SchoolSim = view.call("get_school_sim")
+	var teacher := sim.candidates("Teacher", 1)[0]
+	check(sim.hire(teacher), "Teacher hired")
+	var hud := _screen(view, "hud")
+	var list := _screen(view, "allstaffmenu")
+	var stats := _screen(view, "staffstats")
+	if hud != null and list != null and stats != null:
+		hud.widget("StaffStatsButton").pressed.emit()
+		check(list.visible, "HUD opens the staff list column")
+		list.widget("list").pressed.emit()
+		check_eq(list.text_label("list_rows").text, teacher.name, "the staff list displays the hire")
+		list.widget("highlight", 0).pressed.emit()
+		check(stats.visible, "staff row opens their stats")
+		check_eq(stats.text_label("salary").text, Ledger.format_money(teacher.salary), "staff salary")
+		stats.widget("fire").pressed.emit()
+		check(not sim.staff.has(teacher), "Fire removes the hire")
+		check(not stats.visible and list.text_label("list_rows").text.is_empty(), "panel and list reflect firing")
+	view.free()
+
+
+func test_student_stats_and_commands() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var sim: SchoolSim = view.call("get_school_sim")
+	sim.create_student(sim.people.students()[0], "Test Student", PackedInt32Array([2, 3, 4, 5, 6, 7]), 0)
+	var student := sim.students[0]
+	var hud := _screen(view, "hud")
+	var list := _screen(view, "allstudentsmenu")
+	var stats := _screen(view, "studentstats")
+	var commands := _screen(view, "commandstudentmenu")
+	if hud != null and list != null and stats != null and commands != null:
+		hud.widget("StudentStatsButton").pressed.emit()
+		list.widget("list").pressed.emit()
+		list.widget("highlight", 0).pressed.emit()
+		check(stats.visible, "student row opens their stats")
+		check_eq(stats.text_label("name").text, student.name, "student name")
+		var values := [student.academics, student.athletics, student.obedience, student.happiness]
+		for i in values.size():
+			check(is_equal_approx(stats.widget("graph", i).fill_fraction, values[i] / 100.0), "student stat %d" % i)
+		stats.widget("tab2").pressed.emit()
+		check(is_equal_approx(stats.widget("graph", 4).fill_fraction, 0.3), "personality starts with athletics")
+		stats.widget("tab1").pressed.emit()
+		stats.widget("command").pressed.emit()
+		check(commands.visible, "Commands opens the popup")
+		commands.widget("selectable", 3).pressed.emit()
+		check(not sim.students.has(student), "Expel removes the student")
+		check(not commands.visible and not stats.visible, "student screens close after expulsion")
+	view.free()
+
+
+func _screen(view: Control, key: String) -> UiScreen:
+	var screen := view.find_child("ingameui_" + key, true, false) as UiScreen
+	check(screen != null, "imported screen available: " + key)
+	return screen
+
+
+func _load_world() -> Control:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT is not set")
+		return null
+	var view: Control = _WORLD.instantiate()
+	view.call("set_import_dir", import_dir)
+	var loaded := bool(view.call("select_level", "Farmland"))
+	check(loaded, "load Farmland")
+	if not loaded:
+		view.free()
+		return null
+	return view

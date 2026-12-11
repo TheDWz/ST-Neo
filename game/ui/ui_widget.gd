@@ -12,6 +12,12 @@ var canvas_origin := Vector2.ZERO
 var canvas_offset := Vector2.ZERO
 ## Optional localized text displayed by the world HUD’s tooltip.
 var popup_text := ""
+## A live texture that can replace the widget's artwork, for the HUD's picture-in-picture.
+var content_texture: Texture2D:
+	set(value):
+		if content_texture != value:
+			content_texture = value
+			queue_redraw()
 ## Fraction of the imported fill strip to draw from the left.
 var fill_fraction := 1.0:
 	set(value):
@@ -99,6 +105,9 @@ func current_layers() -> Array:
 
 
 func _draw() -> void:
+	if content_texture != null:
+		draw_texture_rect(content_texture, Rect2(Vector2.ZERO, size), false)
+		return
 	for lay in current_layers():
 		var dest: Rect2 = lay["rect"]
 		var src: Rect2 = lay["src"]

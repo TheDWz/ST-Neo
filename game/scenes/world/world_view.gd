@@ -9,6 +9,10 @@ const _ERASE_KIND := "erase"
 const _HUD_SCREEN := "ingameui/hud"
 const _BuildMenu := preload("res://scenes/world/build_menu.gd")
 const _HireMenu := preload("res://scenes/world/hire_menu.gd")
+const _StatsPanels := preload("res://scenes/world/stats_panels.gd")
+const _StatsLists := preload("res://scenes/world/stats_lists.gd")
+const _INTERIOR_SCENE := preload("res://scenes/interior/interior_view.tscn")
+const _REPORT_FIELDS := ["reportcard_percents", "reportcard_grades", "reportcard_total_grade"]
 const _HUD_SPEEDS: Array[int] = [1, 2, 4]
 const _HUD_POPUP_KEYS := {
 	"StucturesButton": "Buildings", "ObjectsButton": "Objects", "LandscapeButton": "Landscape",
@@ -75,6 +79,12 @@ var _build_screen: UiScreen
 var _hire_screen: UiScreen
 var _build_menu: _BuildMenu
 var _hire_menu: _HireMenu
+var _stats_panels: _StatsPanels
+var _stats_lists: _StatsLists
+var _stats_preview: InteriorView
+var _stats_preview_room := 0
+var _follow_viewport: SubViewport
+var _follow_camera: Camera3D
 var _hud_hover: UiWidget = null
 var _hud_hover_seconds := 0.0
 var _hud_report_card: Dictionary = {}
@@ -101,6 +111,8 @@ var _ghost_cell := Vector2i.ZERO
 var _has_ghost_point := false
 var _last_ground_point := Vector3.ZERO
 var _hiring_candidate: Person = null
+var _moving_staff: Person
+var _moving_building := 0
 var _hire_ghost: Node3D = null
 var _hire_ghost_mat: StandardMaterial3D = null
 var _bulldozing := false
@@ -135,6 +147,8 @@ func _notification(what: int) -> void:
 		_clear_hire_ghost()
 		if _building_preview_interior != null and is_instance_valid(_building_preview_interior):
 			_building_preview_interior.clear()
+		if is_instance_valid(_stats_preview):
+			_stats_preview.clear()
 		if _interior_view != null and is_instance_valid(_interior_view):
 			_interior_view.clear()
 		if _crowd != null and is_instance_valid(_crowd):
@@ -172,8 +186,9 @@ func step(real_delta: float) -> void:
 		_grounds_view.advance(game_dt)
 	if is_interior_open():
 		_interior_view.sync_occupants(game_dt)
-	elif is_preview_interior_active():
-		_building_preview_interior.sync_occupants(game_dt)
+	else:
+		_sync_stats_preview()
+		_sync_preview_occupants(game_dt)
 	_refresh_hud()
 
 
@@ -207,6 +222,9 @@ func handle_key_input(event: InputEvent) -> bool:
 		if _hiring_candidate != null:
 			cancel_hire()
 			return true
+		if _moving_staff != null or _moving_building != 0:
+			cancel_placement()
+			return true
 		if not _paint_kind.is_empty():
 			end_paint()
 			return true
@@ -216,8 +234,12 @@ func handle_key_input(event: InputEvent) -> bool:
 		if (_build_screen != null and _build_screen.visible) or (_hire_screen != null and _hire_screen.visible):
 			_close_imported_menus()
 			return true
-		if _selected_building_id > 0:
+		if _stats_panels != null and _stats_panels.close_commands():
+			return true
+		if _selected_building_id > 0 or (_stats_panels != null and _stats_panels.person != null):
 			clear_building_selection()
+			return true
+		if _stats_lists != null and _stats_lists.close():
 			return true
 		return false
 	if is_interior_open():
@@ -229,6 +251,11 @@ func handle_key_input(event: InputEvent) -> bool:
 				_interior_view.next_camera()
 				return true
 		return false
+	if ke.pressed and not ke.echo and _stats_panels != null:
+		if ke.keycode == KEY_M or ke.physical_keycode == KEY_M:
+			return _stats_panels.perform_action("move") or _stats_panels.perform_action("pickUp")
+		if ke.keycode == KEY_BACKSPACE or ke.physical_keycode == KEY_BACKSPACE:
+			return _stats_panels.perform_action("sell") or _stats_panels.perform_action("fire")
 	if _camera == null or not _is_view_hovered():
 		return false
 	if ke.pressed and not ke.echo and (ke.keycode == KEY_Q or ke.keycode == KEY_E
@@ -330,13 +357,15 @@ func get_interior_view() -> InteriorView:
 ## Returns the compact InteriorView used for the live preview inside the building info panel.
 func get_preview_interior_view() -> InteriorView:
 	_bind()
+	if _stats_panels != null and _stats_panels.wants_preview() and _stats_preview != null:
+		return _stats_preview
 	return _building_preview_interior
 
 
 ## Returns true while the building info panel's live interior preview is visible and open.
 func is_preview_interior_active() -> bool:
-	return _selected_building_id > 0 and _building_info_panel != null and _building_info_panel.visible \
-			and _building_preview_interior != null and _building_preview_interior.visible
+	return (_stats_preview != null and _stats_preview.visible) \
+			or (_building_info_panel != null and _building_info_panel.visible and _building_preview_interior.visible)
 
 
 ## Returns true while the building info panel is showing the "No peeking" card.
@@ -371,7 +400,12 @@ func select_building(building_id: int) -> bool:
 	if def == null:
 		clear_building_selection()
 		return false
+	clear_building_selection()
 	_selected_building_id = building_id
+	if _stats_panels != null and _stats_panels.select_building(building_id, def):
+		_stats_lists.set_selected(building_id)
+		_sync_stats_preview()
+		return true
 	_building_name_label.text = _building_display_name(def)
 	var can_enter := InteriorView.has_interior(_resolved_import_dir, def)
 	var preview_ok := false
@@ -410,12 +444,29 @@ func select_building_at(p: Vector3) -> int:
 func clear_building_selection() -> void:
 	_bind()
 	_selected_building_id = 0
+	if _stats_panels != null:
+		_stats_panels.clear()
+		_stats_lists.set_selected(null)
+		_sync_stats_preview()
 	_building_preview_interior.clear()
 	_building_preview_interior.visible = false
 	_building_expand_button.visible = false
 	_building_no_peeking_card.visible = false
 	_building_info_panel.visible = false
 	_sync_right_panel()
+
+
+## Selects an active member of the school when their imported stats panel is available.
+func select_person(person: Person) -> bool:
+	if person == null or _sim == null or _stats_panels == null or not _stats_panels.has_person_panel(person):
+		return false
+	if not (person in _sim.staff or person in _sim.students):
+		return false
+	clear_building_selection()
+	_stats_panels.select_person(person)
+	_stats_lists.set_selected(person)
+	_sync_stats_preview()
+	return true
 
 
 ## Switches from the map viewport to the 3D interior view of placed building `building_id`.
@@ -659,7 +710,7 @@ func set_ghost_ground_point(p: Vector3) -> void:
 	_ghost_cell = cell
 	var planned := _session.plan(_placing_def, cell, _ghost_rot)
 	_ghost.transform = planned["transform"] as Transform3D
-	var reason := _session.check(_placing_def, cell, _ghost_rot)
+	var reason := _session.check(_placing_def, cell, _ghost_rot, _moving_building)
 	if _ghost_mat != null:
 		_ghost_mat.albedo_color = _GHOST_OK_COLOR if reason.is_empty() else _GHOST_BAD_COLOR
 	_status_label.text = reason
@@ -680,10 +731,17 @@ func confirm_placement(keep_tool: bool) -> int:
 	_bind()
 	if _session == null or _placing_def == null or _ghost == null or not _has_ghost_point:
 		return 0
-	var reason := _session.check(_placing_def, _ghost_cell, _ghost_rot)
+	var reason := _session.check(_placing_def, _ghost_cell, _ghost_rot, _moving_building)
 	if not reason.is_empty():
 		_status_label.text = reason
 		return 0
+	if _moving_building != 0:
+		var moved := _moving_building
+		if not _session.relocate(moved, _ghost_cell, _ghost_rot):
+			return 0
+		cancel_placement()
+		select_building(moved)
+		return moved
 	var id := _session.place(_placing_def, _ghost_cell, _ghost_rot)
 	if id <= 0:
 		return 0
@@ -731,8 +789,10 @@ func bulldoze_at(p: Vector3) -> int:
 		return -1
 	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
 	var id := _session.building_at(cell)
-	if id <= 0:
-		return -1
+	return _sell_building(id)
+
+
+func _sell_building(id: int) -> int:
 	var refund := _session.remove(id)
 	if refund >= 0:
 		_status_label.text = "Sold for $%d" % refund
@@ -869,6 +929,14 @@ func _bind() -> void:
 func _load_imported_hud() -> void:
 	_hud_hover = null
 	_hud_text = null
+	if _stats_panels != null:
+		_stats_panels.dispose()
+		_stats_lists.dispose()
+		_stats_panels = null
+		_stats_lists = null
+	_stats_preview = null
+		_follow_viewport = null
+		_follow_camera = null
 	for screen: UiScreen in [_build_screen, _hire_screen]:
 		if screen != null:
 			screen.free()
@@ -894,6 +962,28 @@ func _load_imported_hud() -> void:
 			_hud.widget("radial", i).popup_text = _hud_text.lookup(key)
 		_hud.text_label("tooltip").z_index = 10
 		_load_imported_menus()
+		_stats_panels = _StatsPanels.new()
+		_hud.add_child(_stats_panels)
+		_stats_panels.setup(_load_world_screen, _resolved_import_dir, _building_display_name)
+		_stats_panels.action_requested.connect(_on_stats_action)
+		_stats_lists = _StatsLists.new()
+		_hud.add_child(_stats_lists)
+		_stats_lists.setup(_load_world_screen, _hud, _resolved_import_dir, _building_display_name)
+		_stats_lists.item_selected.connect(_on_stats_item_selected)
+		_stats_preview = _INTERIOR_SCENE.instantiate() as InteriorView
+		_hud.add_child(_stats_preview)
+		_stats_preview.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		_stats_preview.set_compact_mode(true)
+		_stats_preview.hide()
+		_hud.move_child(_stats_preview, _hud.widget("expand").get_index())
+		_follow_viewport = SubViewport.new()
+		_follow_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_hud.add_child(_follow_viewport)
+		_follow_camera = Camera3D.new()
+		_follow_viewport.add_child(_follow_camera)
+		_follow_camera.current = true
+		_hud.resized.connect(_layout_stats_preview)
+		_layout_stats_preview()
 	$MarginContainer/VBoxContainer/HudBar.visible = _hud == null
 	_build_panel.visible = _hud == null
 	_sync_hud_visibility()
@@ -944,6 +1034,8 @@ func _close_imported_menus() -> void:
 		_build_menu.set_open(false)
 	if _hire_menu != null:
 		_hire_menu.set_open(false)
+	if _stats_lists != null:
+		_stats_lists.close()
 	_sync_hud_menu_buttons()
 
 
@@ -1005,14 +1097,25 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 				var group: String = {"ObjectsButton": "decorative/statues", "LandscapeButton": "decorative/trees",
 						"PathsButton": BuildPanel.GROUNDS_GROUP}[widget_name]
 				_build_panel.select_group(group)
-		"StaffStatsButton":
-			if _hire_menu != null:
+		"StaffStatsButton", "StudentStatsButton", "StructureStatsButton":
+			if _stats_lists != null and _stats_lists.toggle(widget_name):
+				if _build_menu != null:
+					_build_menu.set_open(false)
+				if _hire_menu != null:
+					_hire_menu.set_open(false)
+				set_staff_panel_visible(false)
+				_sync_hud_menu_buttons()
+			elif widget_name == "StaffStatsButton":
 				_close_imported_menus()
 				set_staff_panel_visible(not _staff_panel.visible)
+		"expand":
+			if _stats_preview != null and _stats_preview.visible:
+				open_interior(_stats_preview_room)
 		"newspaper":
 			_on_events_pressed(_hud.widget(widget_name))
 		"reportcard":
-			set_report_card_visible(not _report_card_panel.visible)
+			if _hud.widget("reportcard").content_texture == null:
+				set_report_card_visible(not _report_card_panel.visible)
 		"trash":
 			cancel_placement()
 		"zoom_in_z0", "zoom_in_z1", "zoom_in_z2":
@@ -1130,6 +1233,9 @@ func _load_level_at(index: int) -> bool:
 		_build_menu.set_session(_session)
 	if _hire_menu != null:
 		_hire_menu.set_sim(_sim)
+	if _stats_panels != null:
+		_stats_panels.set_sim(_sim)
+		_stats_lists.set_sim(_sim)
 	var desc := String(lvl["description"])
 	_status_label.text = desc if not desc.is_empty() else String(lvl["name"])
 	_sync_hud_visibility()
@@ -1146,6 +1252,9 @@ func _clear_session() -> void:
 	if _hire_menu != null:
 		_hire_menu.set_sim(null)
 	clear_building_selection()
+	if _stats_panels != null:
+		_stats_panels.set_sim(null)
+		_stats_lists.set_sim(null)
 	_clear_ghost()
 	_clear_paint()
 	_clear_hire_ghost()
@@ -1225,6 +1334,7 @@ func _clear_session() -> void:
 
 
 func _clear_hire_ghost() -> void:
+	_moving_staff = null
 	if _hire_ghost != null:
 		if is_instance_valid(_hire_ghost):
 			if _hire_ghost.get_parent() != null:
@@ -1236,6 +1346,7 @@ func _clear_hire_ghost() -> void:
 
 
 func _clear_ghost() -> void:
+	_moving_building = 0
 	if _ghost != null:
 		if _ghost.get_parent() != null:
 			_ghost.get_parent().remove_child(_ghost)
@@ -1364,11 +1475,30 @@ func _ground_point_at(vp_pos: Vector2) -> Variant:
 func _on_viewport_gui_input(event: InputEvent) -> void:
 	if _session == null:
 		return
+	if _moving_staff != null and event is InputEventMouseButton:
+		var drop := event as InputEventMouseButton
+		if drop.pressed and drop.button_index == MOUSE_BUTTON_RIGHT:
+			cancel_placement()
+			_viewport_container.accept_event()
+		elif drop.pressed and drop.button_index == MOUSE_BUTTON_LEFT:
+			var ground: Variant = _ground_point_at(_viewport_pos_from_event(drop.position))
+			if ground is Vector3:
+				var cell := _session.grid.cell_at(Vector2(ground.x, ground.z))
+				var member := _moving_staff
+				if _crowd.relocate_staff(member, cell):
+					cancel_placement()
+					select_person(member)
+			_viewport_container.accept_event()
+		return
 	if _ghost == null and _hiring_candidate == null and not _bulldozing and _paint_kind.is_empty():
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
 			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-				var hit: Variant = _ground_point_at(_viewport_pos_from_event(mb.position))
+				var point := _viewport_pos_from_event(mb.position)
+				if select_person(_person_at(point)):
+					_viewport_container.accept_event()
+					return
+				var hit: Variant = _ground_point_at(point)
 				if hit is Vector3:
 					var id := select_building_at(hit as Vector3)
 					if mb.double_click and id > 0 \
@@ -1446,6 +1576,136 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 				_viewport_container.accept_event()
 
 
+func _person_at(point: Vector2) -> Person:
+	if _stats_panels == null or _crowd == null or not _camera.is_inside_tree():
+		return null
+	var nearest: Person
+	var depth := INF
+	for view: PersonView in _crowd.staff_views() + _crowd.student_views():
+		if not view.visible or not _stats_panels.has_person_panel(view.person):
+			continue
+		var feet := view.global_position
+		if _camera.is_position_behind(feet):
+			continue
+		var foot_pixel := _camera.unproject_position(feet)
+		var head_pixel := _camera.unproject_position(feet + Vector3.UP * 2.0)
+		var radius := maxf(4.0, foot_pixel.distance_to(head_pixel) * 0.23)
+		var bounds := Rect2(foot_pixel, Vector2.ZERO).expand(head_pixel).grow(radius)
+		var distance := _camera.global_position.distance_squared_to(feet)
+		if bounds.has_point(point) and distance < depth:
+			nearest = view.person
+			depth = distance
+	return nearest
+
+
+func _on_stats_item_selected(item: Variant) -> void:
+	if item is Person:
+		if select_person(item):
+			var view := _crowd.view_of(item)
+			if view != null:
+				var room := _person_preview_room(view)
+				if room != 0 and _session.node_of(room) != null:
+					_camera.focus(_session.node_of(room).position)
+				else:
+					_camera.focus(view.position)
+	elif select_building(item):
+		var building := _session.node_of(item)
+		if building != null:
+			_camera.focus(building.position)
+
+
+func _on_stats_action(action: String) -> void:
+	match action:
+		"close":
+			clear_building_selection()
+		"tab":
+			_sync_stats_preview()
+		"fire":
+			fire_staff(_stats_panels.person)
+		"sell":
+			_sell_building(_selected_building_id)
+		"move":
+			var id := _selected_building_id
+			var node := _session.node_of(id)
+			var rot := _session.rotation_of(id)
+			if node != null and begin_placement(_session.def_of(id).id):
+				_moving_building = id
+				_ghost_rot = rot
+				var plan := _session.footprint(_placing_def).placed_rects(node.transform)
+				var bounds := plan[0]
+				for rect: Rect2 in plan:
+					bounds = bounds.merge(rect)
+				var center := bounds.get_center()
+				set_ghost_ground_point(Vector3(center.x, node.position.y, center.y))
+				_close_imported_menus()
+		"pickUp":
+			var member := _stats_panels.person
+			cancel_placement()
+			clear_building_selection()
+			_close_imported_menus()
+			_moving_staff = member
+			_status_label.text = "Choose where to move %s" % member.name
+
+
+func _person_preview_room(view: PersonView) -> int:
+	if view == null:
+		return 0
+	if view.state == PersonView.State.IN_CLASS:
+		return view.target_room_id
+	if view.state == PersonView.State.IN_ERRAND:
+		return view.errand_building_id
+	return 0
+
+
+func _layout_stats_preview() -> void:
+	var card := _hud.widget("reportcard")
+	_stats_preview.position = card.position
+	_stats_preview.size = card.size * card.scale
+	_follow_viewport.size = Vector2i(_stats_preview.size).max(Vector2i(2, 2))
+
+
+func _sync_stats_preview() -> void:
+	if _stats_preview == null:
+		return
+	var room := 0
+	var follow: PersonView
+	if _stats_panels.wants_preview():
+		room = _stats_panels.building_id
+		if _stats_panels.person != null and _crowd != null:
+			follow = _crowd.view_of(_stats_panels.person)
+			room = _person_preview_room(follow)
+	if room != _stats_preview_room:
+		_stats_preview_room = room
+		_stats_preview.clear()
+		var def := _session.def_of(room) if room > 0 and _session != null else null
+		if def != null and InteriorView.has_interior(_resolved_import_dir, def) \
+				and _stats_preview.open_building(_resolved_import_dir, def, _building_display_name(def)):
+			_stats_preview.bind_sim(_resolved_import_dir, _sim, room, _crowd)
+	var inside := room > 0 and _stats_preview.get_building_def() != null
+	var outside := not inside and follow != null and follow.visible and _viewport.is_inside_tree()
+	_stats_preview.visible = inside
+	var card := _hud.widget("reportcard")
+	card.visible = not inside
+	card.content_texture = _follow_viewport.get_texture() if outside else null
+	_follow_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if outside else SubViewport.UPDATE_DISABLED
+	if outside:
+		var scene_world := _viewport.find_world_3d()
+		if _follow_viewport.world_3d != scene_world:
+			_follow_viewport.world_3d = scene_world
+		var target := follow.global_position + Vector3.UP
+		_follow_camera.look_at_from_position(target + Vector3(5.0, 5.0, 7.0), target)
+	elif _follow_viewport.world_3d != null:
+		_follow_viewport.world_3d = null
+	for field: String in _REPORT_FIELDS:
+		var label := _hud.text_label(field)
+		label.visible = not inside and not outside and not label.text.is_empty()
+
+
+func _sync_preview_occupants(delta: float) -> void:
+	if is_preview_interior_active():
+		get_preview_interior_view().sync_occupants(delta)
+
+
 func _is_view_hovered() -> bool:
 	if _hud != null and _hud.is_visible_in_tree():
 		var hovered := get_viewport().gui_get_hovered_control() as UiWidget
@@ -1501,10 +1761,14 @@ func _on_staff_fire_requested(member: Person) -> void:
 
 
 func _on_people_changed(_student: Person) -> void:
+	if _stats_panels != null:
+		if _stats_panels.person == _student and not _sim.students.has(_student):
+			clear_building_selection()
+		_stats_lists.refresh()
 	if is_interior_open():
 		_interior_view.sync_occupants(0.0)
-	elif is_preview_interior_active():
-		_building_preview_interior.sync_occupants(0.0)
+	else:
+		_sync_preview_occupants(0.0)
 	_refresh_hud(true)
 
 
@@ -1523,13 +1787,19 @@ func _on_food_poisoning(_building_id: int) -> void:
 
 
 func _on_staff_changed(_member: Person) -> void:
+	if _stats_panels != null:
+		if _stats_panels.person == _member and not _sim.staff.has(_member):
+			clear_building_selection()
+		if _moving_staff == _member and not _sim.staff.has(_member):
+			cancel_placement()
+		_stats_lists.refresh()
 	_staff_panel.refresh_hired()
 	if _hire_menu != null:
 		_hire_menu.refresh()
 	if is_interior_open():
 		_interior_view.sync_occupants(0.0)
-	elif is_preview_interior_active():
-		_building_preview_interior.sync_occupants(0.0)
+	else:
+		_sync_preview_occupants(0.0)
 	_refresh_hud(true)
 
 
@@ -1587,18 +1857,22 @@ func _on_grounds_advice(message: String) -> void:
 
 
 func _on_buildings_changed(_id: int) -> void:
+	if _stats_lists != null:
+		_stats_lists.refresh()
 	if _build_menu != null:
 		_build_menu.refresh()
 	if _hire_menu != null:
 		_hire_menu.refresh()
 	if is_interior_open():
 		_interior_view.sync_occupants(0.0)
-	elif is_preview_interior_active():
-		_building_preview_interior.sync_occupants(0.0)
+	else:
+		_sync_preview_occupants(0.0)
 	_refresh_hud(true)
 
 
 func _on_buildings_removed(id: int, _refund: int) -> void:
+	if _moving_building == id:
+		cancel_placement()
 	if _build_menu != null:
 		_build_menu.refresh()
 	if _hire_menu != null:
@@ -1607,6 +1881,8 @@ func _on_buildings_removed(id: int, _refund: int) -> void:
 		close_interior()
 	if id == _selected_building_id:
 		clear_building_selection()
+	if _stats_lists != null:
+		_stats_lists.refresh()
 	_refresh_hud(true)
 
 
@@ -1656,6 +1932,8 @@ func _refresh_events_menu() -> void:
 func _refresh_hud(force_card: bool = false) -> void:
 	if _session == null:
 		return
+	if _stats_panels != null:
+		_stats_panels.refresh()
 	if _session.clock.day != _last_day:
 		_last_day = _session.clock.day
 		_day_label.text = "Day %d" % _last_day
@@ -1691,6 +1969,7 @@ func _refresh_hud(force_card: bool = false) -> void:
 		if _hud != null and card != _hud_report_card:
 			_hud_report_card = card
 			_set_hud_report_card(card)
+			_sync_stats_preview()
 
 
 func _set_hud_report_card(card: Dictionary) -> void:

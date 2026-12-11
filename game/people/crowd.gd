@@ -78,6 +78,7 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 	_sim.grounds.job_finished.connect(_on_grounds_job_finished)
 	_session.placed.connect(_on_building_placed)
 	_session.removed.connect(_on_building_removed)
+	_session.relocated.connect(_on_building_relocated)
 
 	for s in _sim.students:
 		_on_enrolled(s)
@@ -105,6 +106,8 @@ func clear() -> void:
 			_session.placed.disconnect(_on_building_placed)
 		if _session.removed.is_connected(_on_building_removed):
 			_session.removed.disconnect(_on_building_removed)
+		if _session.relocated.is_connected(_on_building_relocated):
+			_session.relocated.disconnect(_on_building_relocated)
 
 	for view: PersonView in _views.values():
 		if is_instance_valid(view):
@@ -185,6 +188,21 @@ func advance(game_dt: float) -> void:
 ## Returns the PersonView for `p`, or null if absent.
 func view_of(p: Person) -> PersonView:
 	return _views.get(p, null) as PersonView
+
+
+## Drops a staff member on the lot and resumes their scheduled work from the drop point.
+func relocate_staff(member: Person, cell: Vector2i) -> bool:
+	var view := view_of(member)
+	if view == null or not member.is_staff or _session.grid.state(cell) != LotGrid.FREE:
+		return false
+	_release_errand(view, false)
+	view.set_inside(false)
+	view.place_at(_cell_centre(cell))
+	_resume_after_errand(view, _session.clock.phase())
+	var job := _sim.grounds.job_of(member)
+	if not job.is_empty():
+		_start_grounds_job(view, job)
+	return true
 
 
 ## Returns all active student PersonView nodes.
@@ -359,6 +377,17 @@ func _on_building_removed(id: int, _refund: int) -> void:
 		var target := _targets[key] as Dictionary
 		if int(target.get("building_id", 0)) == id:
 			_targets.erase(key)
+
+
+func _on_building_relocated(id: int) -> void:
+	# The old entrances and queued action points are invalid after a move.
+	_on_building_removed(id, 0)
+	_on_building_placed(id)
+	for member: Person in _sim.staff:
+		var job := _sim.grounds.job_of(member)
+		var view := view_of(member)
+		if view != null and int(job.get("building_id", 0)) == id:
+			_start_grounds_job(view, job)
 
 
 func _on_phase_changed(phase: String) -> void:

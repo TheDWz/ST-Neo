@@ -5,6 +5,7 @@ extends Node
 
 signal placed(id: int)
 signal removed(id: int, refund: int)
+signal relocated(id: int)
 
 var world: World
 var catalog: BuildingCatalog
@@ -69,7 +70,7 @@ func plan(def: BuildingDef, cell: Vector2i, rot: int) -> Dictionary:
 
 
 ## Why `def` can't go there ("" if it can): "money", "blocked", "path" or "no footprint".
-func check(def: BuildingDef, cell: Vector2i, rot: int) -> String:
+func check(def: BuildingDef, cell: Vector2i, rot: int, moving_id := 0) -> String:
 	if footprint(def).is_empty():
 		return "no footprint"
 	var cells: Array[Vector2i] = plan(def, cell, rot)["cells"]
@@ -77,9 +78,9 @@ func check(def: BuildingDef, cell: Vector2i, rot: int) -> String:
 		for c in cells:
 			if String(ground.tile_at(c).get("kind", "")) == GroundTiles.PATH:
 				return "path"
-	if not grid.can_take(cells):
+	if not grid.can_take(cells, moving_id):
 		return "blocked"
-	if not ledger.can_afford(def.cost):
+	if moving_id == 0 and not ledger.can_afford(def.cost):
 		return "money"
 	return ""
 
@@ -97,9 +98,29 @@ func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
 		node.transform = p["transform"]
 		_root.add_child(node)
 		world.add_shadow_pass(node)
-	_placed[id] = {"def": def, "node": node, "built_at": clock.total_seconds}
+	_placed[id] = {"def": def, "node": node, "built_at": clock.total_seconds, "rot": rot}
 	placed.emit(id)
 	return id
+
+
+## Moves the existing object without buying it again or resetting its age or condition.
+func relocate(id: int, cell: Vector2i, rot: int) -> bool:
+	var def := def_of(id)
+	if def == null or not check(def, cell, rot, id).is_empty():
+		return false
+	var placement := plan(def, cell, rot)
+	if not grid.relocate(id, placement["cells"]):
+		return false
+	var node := node_of(id)
+	if node != null:
+		node.transform = placement["transform"]
+	_placed[id]["rot"] = rot
+	relocated.emit(id)
+	return true
+
+
+func rotation_of(id: int) -> int:
+	return int(_placed[id]["rot"])
 
 
 ## Why painting `cell` as `kind` would be refused ("" if it would be painted): "blocked", "money",

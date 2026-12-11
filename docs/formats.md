@@ -336,8 +336,9 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
       - **Right-side list menus (`allstaffmenu.bin`, `allstudentsmenu.bin`, `buildinglistmenu.bin`, `allbuildingsmenu.bin`):**
         each `189×263` spiral notepad docks flush left of its dropdown column (`(365, 49)` Staff, `(414, 49)`
         Students, `(463, 49)` Buildings), with `up`/`down`/`close`/`label` at `origin + dst`, `highlight` at
-        `origin + (37, 42)` (`+17 px`/row), and `allstudentsmenu` `AveragePersonality` bars at
-        `x = 518, y = 90 + 38 × i`.
+        `origin + (37, 42)` (`+17 px` per row), and `allstudentsmenu` `AveragePersonality` bars at
+        `x = 518, y = 90 + 38 × i`. Selecting a name opens its stats notebook and focuses the map
+        camera on the item. The category column and list can stay open alongside the stats.
       - **Graphs & Finances (`graphsmenu.bin`, `graphsdialog.bin`, `financesmenu.bin`):**
         dropdown at `x = 702` (7 buttons, `y = 49..295`, cap `(700, 336)`); all `350×218` summary/history/rating
         graph panels dock flush left at `(352, 49)` with `close` at `(671, 55)`.
@@ -347,8 +348,10 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
       all four (`189×308`) dock flush above `bg_right_bot` at `(611, 141)`, with tabs at `x = 645, 696, 747, y = 141`,
       `tabstrip (624, 176)`, buttons at `(611, 141) + dst`, and `BarGraphFull` (`82×18`) meters at `x = 715`
       (`38 px` vertical pitch: staff `y = 227/265/303`; building & decoration condition `y = 303`; student tab 1
-      `y = 227/284/322/360` and tab 2 `y = 227..417`). `CommandStudentMenu.bin` opens beside StudentStats at
-      `(440, 203)` with 4 command buttons at `x = 582, y = 234/255/276/297`.
+      `y = 227/284/322/360` and tab 2 `y = 227..417`). The first tab uses the report-card space for a
+      live preview. The building's occupants tab has separate boxes for staff (with salaries) and students.
+      `CommandStudentMenu.bin` opens beside StudentStats at `(440, 203)` with four command buttons
+      at `x = 582, y = 234/255/276/297`, and separate art for available and unavailable commands.
     - **Centered modal dialogs:** centered on 800×600 at `(floor((800 − W)/2), floor((600 − H)/2))` —
       `bankrupcywarning.bin (252, 184)`, `EventDescription.bin (252, 193)`, `AreYouSureScreen.bin (252, 236)`,
       `objectives.bin` challenge `(252, 187)` and Instant Action `(252, 212)` (plus HUD toggle button `(472, 567)`),

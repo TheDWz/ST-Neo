@@ -12,6 +12,15 @@ signal widget_pressed(widget_name: String, instance: int)
 
 const CANVAS := Vector2(800, 600)
 const _SHELL_ROW_HEIGHT := 36
+const STATS_LIST_ROWS := 10
+const _STATS_ROW_HEIGHT := 17
+const _STATS_LIST_SCREENS := [
+	"ingameui/allbuildingsmenu", "ingameui/allstaffmenu", "ingameui/allstudentsmenu",
+]
+const _BOTTOM_RIGHT_SCREENS := [
+	"ingameui/buildingstats", "ingameui/decorationstats", "ingameui/staffstats",
+	"ingameui/studentstats", "ingameui/commandstudentmenu",
+]
 const _TOP_LEFT_SCREENS := [
 	"ingameui/buildmenu", "ingameui/hiremenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu",
 ]
@@ -22,9 +31,8 @@ const ANCHOR_BANDS := {
 }
 const ANCHORED_SCREENS := [
 	"ingameui/hud", "ingameui/buildmenu", "ingameui/hiremenu", "ingameui/objectsmenu",
-	"ingameui/pathsmenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu", "ingameui/buildingstats", "ingameui/staffstats",
-	"ingameui/studentstats", "ingameui/decorationstats",
-]
+	"ingameui/pathsmenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu", "ingameui/buildinglistmenu",
+] + _STATS_LIST_SCREENS + _BOTTOM_RIGHT_SCREENS
 const _HUD_ZOOM_IMAGES := {
 	"zoom_in_z1": [9, 10], "zoom_in_z2": [7, 8],
 	"zoom_out_z0": [0, 6], "zoom_out_z1": [4, 5],
@@ -94,6 +102,20 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 				e = e.duplicate()
 				wname = "candidate_nub"
 				e["name"] = wname
+		elif screen_key in _STATS_LIST_SCREENS and wname == "highlight":
+			e = _stats_list_highlights(e)
+		elif (screen_key == "ingameui/studentstats" and wname == "background") \
+				or (screen_key == "ingameui/allstudentsmenu" and wname == "dialog_background"):
+			e = e.duplicate()
+			e["kind"] = "variants"
+		elif screen_key == "ingameui/studentstats" and wname == "graph":
+			e = e.duplicate()
+			# Four stat bars followed by the six bars on the personality page.
+			var rows: Array = e["instances"].duplicate()
+			var rect: Array = e["rect"]
+			for i in 6:
+				rows.append([rect[0], int(rect[1]) + 38 * i, rect[2], rect[3]])
+			e["instances"] = rows
 		var r: Array = e.get("rect", [0, 0, 0, 0])
 		var offsets: Array[Vector2] = [Vector2.ZERO]
 		if e.has("instances"):
@@ -110,11 +132,21 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 			add_child(w)
 			list.append(w)
 		_widgets[wname] = list
+	if screen_key == "ingameui/decorationstats" and widget("background") != null:
+		move_child(widget("background"), 0)
 	if screen_key == "ingameui/hud" and widget("stars") != null and widget("startray") != null:
 		move_child(widget("startray"), widget("stars").get_index())
 	if screen_key.begins_with("shell/"):
 		_order_shell_art()
 	for t in layout.get("texts", []):
+		if screen_key == "ingameui/buildingstats" and t["name"] == "occupants":
+			var students: Dictionary = t.duplicate()
+			students["name"] = "student_occupants"
+			var rect: Array = t["rect"]
+			students["rect"] = [rect[0], int(rect[1]) + 77, rect[2], 116]
+			_add_text(students, fonts)
+			t = t.duplicate()
+			t["rect"] = [rect[0], int(rect[1]) + 11, rect[2], 54]
 		_add_text(t, fonts)
 	relayout()
 
@@ -164,6 +196,20 @@ static func _instant_action_highlights(entry: Dictionary) -> Dictionary:
 	var rows: Array = []
 	for i in 3:
 		rows.append([rect[0], int(rect[1]) + i * _SHELL_ROW_HEIGHT, rect[2], rect[3]])
+	button["instances"] = rows
+	return button
+
+
+static func _stats_list_highlights(entry: Dictionary) -> Dictionary:
+	var button := entry.duplicate()
+	var rect: Array = entry["rect"]
+	button["kind"] = "button"
+	button["hit_rect"] = rect
+	var art: Dictionary = entry["frames"][0]
+	button["states"] = {"normal": {}, "hover": art, "pressed": art}
+	var rows: Array = []
+	for i in STATS_LIST_ROWS:
+		rows.append([rect[0], int(rect[1]) + i * _STATS_ROW_HEIGHT, rect[2], rect[3]])
 	button["instances"] = rows
 	return button
 
@@ -259,10 +305,22 @@ func _add_text(t: Dictionary, fonts: Callable) -> void:
 	if screen_key == "ingameui/hud" and field == "tooltip":
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
 		label.add_theme_constant_override("outline_size", 2)
+	if screen_key in _STATS_LIST_SCREENS and field in ["list_rows", "thoughts_rows"]:
+		_text_row_pitch(label, _STATS_ROW_HEIGHT)
+	if screen_key == "ingameui/commandstudentmenu" and field == "command_rows":
+		_text_row_pitch(label, 21)
+	if field in ["occupants", "student_occupants"]:
+		_text_row_pitch(label, 16)
 	label.visible = false
 	add_child(label)
 	_texts[field] = label
 	_text_rects[field] = Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+
+
+static func _text_row_pitch(label: Label, pitch: int) -> void:
+	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var height := label.get_theme_font("font").get_height(label.get_theme_font_size("font_size"))
+	label.add_theme_constant_override("line_spacing", pitch - roundi(height))
 
 
 ## Every widget name of this screen.
@@ -278,6 +336,10 @@ func to_screen(canvas: Vector2, piece: Rect2) -> Vector2:
 		return (size - CANVAS * s) * 0.5 + canvas * s
 	if screen_key in _TOP_LEFT_SCREENS:
 		return canvas * s
+	if screen_key in _STATS_LIST_SCREENS or screen_key == "ingameui/buildinglistmenu":
+		return Vector2(size.x - (CANVAS.x - canvas.x) * s, canvas.y * s)
+	if screen_key in _BOTTOM_RIGHT_SCREENS:
+		return size - (CANVAS - canvas) * s
 	var mid := piece.get_center()
 	var bottom := mid.y >= CANVAS.y * 0.5
 	var bands: Array = ANCHOR_BANDS.get(screen_key, {}).get("bottom" if bottom else "top", [CANVAS.x / 3.0, CANVAS.x * 2.0 / 3.0])

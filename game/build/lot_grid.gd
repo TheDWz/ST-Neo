@@ -77,12 +77,13 @@ func block_rect(r: Rect2) -> void:
 			_cells[c.y * size.x + c.x] = BLOCKED
 
 
-## True if every cell is on the grid and free.
-func can_take(cells: Array[Vector2i]) -> bool:
+## True if every cell is free or already held by the object being moved.
+func can_take(cells: Array[Vector2i], moving_id := 0) -> bool:
 	if cells.is_empty():
 		return false
 	for c in cells:
-		if state(c) != FREE:
+		var occupant := state(c)
+		if occupant != FREE and occupant != moving_id:
 			return false
 	return true
 
@@ -93,13 +94,26 @@ func take(cells: Array[Vector2i]) -> int:
 		return 0
 	var id := _next_id
 	_next_id += 1
+	_hold(id, cells)
+	return id
+
+
+## Moves a footprint atomically, keeping its id. The old cells stay held if the move is blocked.
+func relocate(id: int, cells: Array[Vector2i]) -> bool:
+	if not _held.has(id) or not can_take(cells, id):
+		return false
+	release(id)
+	_hold(id, cells)
+	return true
+
+
+func _hold(id: int, cells: Array[Vector2i]) -> void:
 	var idx := PackedInt32Array()
 	for c in cells:
 		var i := c.y * size.x + c.x
 		_cells[i] = id
 		idx.append(i)
 	_held[id] = idx
-	return id
 
 
 ## Frees an object's cells. Returns false if the id is unknown.
