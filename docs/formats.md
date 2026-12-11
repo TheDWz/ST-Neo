@@ -215,26 +215,62 @@ Animated textures (clouds, crests, `WaterMoving`, the janitor's conveyor `Convie
   0 → −4.0 over 8.6 s. The later tracks (9 keys on `CrestE`, values 0–1, likely the fade) and the bytes after
   them are not decoded. Playback is deferred to the animation work in M5.
 
-## UI containers `Data/UI/**/*.bin` — images and widget placements verified, `tools/bin2png.py`
+## UI containers `Data/UI/**/*.bin` — byte-exact container layout and widget records verified, `tools/bin2png.py`
 
-3214 of 3384 images and all 638 widget records (53 UI `.bin` files) decode; checked visually (menus,
-HUD icons, cursors with soft alpha edges, intro frames, build-menu renders). Container layout:
+3214 of 3384 images and all 638 widget records (53 UI `.bin` files, plus `Data/main.bin` with 6 more)
+decode; checked visually (menus, HUD icons, cursors with soft alpha edges, intro frames, build-menu
+renders). Every byte from `0` to `EOF` is accounted for with **0 gaps and 0 overlaps** across all 53
+non-`catsplash` containers (including `Data/main.bin`), and across `catsplash.bin`'s entire
+widget/frame/layer tail (`9,830,229..9,841,345`). **No hidden layout tables, text-field IDs, tooltip IDs,
+or action IDs exist anywhere in the `.bin` files** (nor in any other file under `Data/`, except
+`Data/UI/SHELL/TUTORIAL/Tutorial.ini` for tutorial stage placement). Container layout:
 
-- **Header.** u32 version (100, or 0 in two older files), 8 bytes, 64-byte NUL-terminated name at `0x0C`, then u32 *n* images
-  at `0x50` and u32 *r* widget records at `0x54`.
-- **Offset tables.** At `0x58`: *r* × u32 record offsets, then *n* × u32 image offsets. Several entries can share
-  one offset (repeated images, and repeated frames in `tmovie.bin`).
-- **Image entry.** A 64-byte name, then an image whose own size field gives its extent.
-- **Widget records** (`tools/bin2png.py --widgets`, `UiBin.widgets`): only the image-placement part is
-  decoded.
-  - Record header: 64-byte NUL-terminated name, u32 frame count *f*, then *f* × u32 frame offsets
+- **Header (88 bytes).** `u32 version` (`100`, or `0` in `emoticons.bin` and `RPSplash.bin`), `2 × u32`
+  (always `0, 0` across all 54 files), 64-byte NUL-terminated container name at `0x0C`, `u32` (always `0`)
+  at `0x4C`, `u32 n` images at `0x50`, `u32 r` widget records at `0x54`.
+- **Offset tables.** At `0x58`: *r* × `u32` record offsets, then *n* × `u32` image offsets, followed
+  immediately by 8 zero bytes (`2 × u32 = 0, 0` in all 54 files). Several image entries can share one
+  offset (repeated images, and repeated frames in `tmovie.bin`).
+- **Section order.** Image entries, then 28-byte layers, then variable-length frames, then widget records
+  ending at `EOF`.
+- **Image entry.** A 64-byte NUL-terminated name, then an image blob whose own size field gives its extent.
+- **Widget records** (`tools/bin2png.py --widgets`, `UiBin.widgets`):
+  - Record header: 64-byte NUL-terminated name, `u32` frame count *f*, then *f* × `u32` frame offsets
     (from file start).
-  - **Frame** (32 bytes): 4 × i32 rect (`x, y, w, h`), f32 duration in ms (`66.7` = 15 fps), u32 layer
-    count *L*, u32 `0`, u32 file offset of its layers. On most widgets the rect is `(-1, -1, -1, -1)`
-    (screen layout probably comes from elsewhere; M6).
-  - **Layer** (28 bytes each, *L* back to back): 4 × i32 source rect (`x, y, w, h`), 2 × i32
-    destination (`x, y`), u32 file offset of the image entry (matches the image offset table; shared
-    offsets resolve to the first entry).
+  - **Frame** (variable length, **`28 + 4 × L` bytes**):
+    - `4 × i32 rect` (**inclusive** `(x0, y0, x1, y1)` hit/bounds box, width `x1 − x0 + 1`, height
+      `y1 − y0 + 1`; or `(-1, -1, -1, -1)` when no hit rect is set — backgrounds, strips, or dynamically
+      placed icons).
+    - `f32 duration` in ms (`66.0` / `66.67` ≈ 15 fps; `200`/`400`/`500` for blink/cursor animations;
+      `4000`/`6000` for splash holds).
+    - `u32 L` layer count (`0..17`; up to 17 composited layers in `_pathsmenu.bin` `PathBackground` and
+      up to 5 in `progress.bin` `LOADING_PROGRESS`).
+    - `u32 0` (always `0` across every frame in all 54 files).
+    - *L* × `u32` layer file offsets (absent when `L == 0`; when `L > 1`, the offsets point to consecutive
+      28-byte layer structs in all retail files).
+  - **Layer** (28 bytes): `4 × i32` **inclusive** source crop rect `(x0, y0, x1, y1)` in the image
+    (normally `(0, 0, w−1, h−1)`, occasionally a sub-rect such as `LoadGame` in `PlaySelect.bin`
+    `[0, 14, 380, 105]`, `reportcard` in `hud.bin` `[12, 15, 185, 144]`, or `CommandStudentMenu.bin`
+    slicing `StudentCommandPopup` into two vertical strips), `2 × i32` destination top-left `(x, y)`,
+    `u32` file offset of the image entry (matches the image offset table; shared offsets resolve to the
+    first entry).
+- **Widget conventions and coordinate spaces:**
+  - 3-frame buttons store `[normal, hover, pressed]` (frame 0 often has `L = 0` when the idle button art
+    is baked into the parent background). Known exceptions: `tab1`–`tab3` in `buildingstats.bin`,
+    `staffstats.bin`, `studentstats.bin` store `[down, hover, up]`; `flowers` in `objectsmenu.bin` swaps
+    frames 1 and 2.
+  - **Full-screen 800×600 shell screens** (`Main.bin`, `PlaySelect.bin`, `LoadGame.bin`, `Challenge.bin`,
+    `InstantAction.bin`, `CreditsScreen.bin`, `SHELL/OPTIONSMENU/optionsmenu.bin`, `SaveDialog.bin`):
+    `frame.rect` and `layer.dst` are **exact 800×600 screen coordinates** (confirmed pixel-for-pixel
+    against oracle screenshots `q2.png`, `play.png`, and `load.png`: 96%–100% opaque pixels match within
+    RGB555 rounding `≤ 8`, MAD `0.67–1.38`, including the `src` crop on `PlaySelect` `LoadGame`).
+  - **Floating dialogs and HUD sub-panels** (`bankrupcywarning.bin`, `_hiredialog.bin`, `_builddialog.bin`,
+    `all*menu.bin`, `*stats.bin`, `NewspaperMenu.bin`, `objectives.bin`, `EventDescription.bin`,
+    `BannerHistoryMenu.bin`, `GraphsDialog.bin`, `_pathsmenu.bin`, `SpawnStudentMenu.bin`, `nav_box.bin`,
+    `AreYouSureScreen.bin`, and `hud.bin` bottom-bar/report-card children): child widgets store
+    **panel-relative** coordinates in `frame.rect` and `layer.dst`, while the top-level panel/bar screen
+    origins and dynamically positioned grids (build/staff/objects dropdowns, icon rows, HUD corner anchors,
+    `_hiredialog.bin` `faces` and `hire`) live in the executable and must be measured from screenshots.
 
 **Image** (all little-endian, 33-byte header):
 
@@ -245,8 +281,8 @@ HUD icons, cursors with soft alpha edges, intro frames, build-menu renders). Con
 | 6 / 8 | u16 width / height |
 | 10 | 0 = unpacked, 1 = run-length rows |
 | 11 | palette entry count *p* (≤ 255) |
-| 12–16 | `00 0F ?? ?? 03` (unknown) |
-| 17 | 4 × u32 rect (x0, y0, x1, y1), usually (0, 0, w−1, h−1) |
+| 12–16 | `00 0F <delta> <pad> 03`: byte 13 is `15` (RGB555 depth); byte 14 is `1` exclusively on the 168 compressed/delta frames of `catsplash.bin` and `0` on all 3,216 other images; byte 15 varies (uninitialized pad); byte 16 is always `3` |
+| 17 | 4 × u32 tight non-transparent (`alpha > 0`) inclusive bounding box `(x0, y0, x1, y1)` — verified exact on 1,322/1,322 unique decoded images (0 mismatches) |
 | 33 | *p* × u16 RGB555 palette (bits 10–14 red, 5–9 green, 0–4 blue) |
 
 - **Unpacked:** *w*×*h* palette indices follow; the image is opaque.
