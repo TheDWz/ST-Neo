@@ -18,6 +18,13 @@ const _ROUTES := {
 }
 const _VERTEX_LIGHTING := 8
 const _SHADOW_MAPS := 9
+# The tutorial's overlay pictures (Tutorial.ini's [Tutorial] Sprites). The layout's measured origins of the
+# box, arrow and hint: a page's position moves them from these.
+const _TUTORIAL_SPRITES := ["builddropdown", "buildslideout", "builddrop2", "builddialog", "placebuilding",
+	"objects", "trees", "paths", "staffdrop", "hirestaffdialog", "placestaff"]
+const _TUTORIAL_DIALOG_AT := Vector2(253, 358)
+const _TUTORIAL_ARROW_AT := Vector2(26, 99)
+const _TUTORIAL_HINT_AT := Vector2(523, 346)
 # Keep the camera reference in sync with README.md.
 const _CREDITS := """AlphaYellow
 School Tycoon Widescreen & FOV Fix (MIT)
@@ -35,6 +42,8 @@ var _hints: StringTable
 var _map_index := 0
 var _shadows := true
 var _saves: SaveList
+var _tutorial: Array[Dictionary] = []
+var _tutorial_page := 0
 
 
 func _ready() -> void:
@@ -105,12 +114,39 @@ func _show_screen(key: String) -> bool:
 			_set_wrapped_text("save_info", "")
 			_saves.refresh()
 		"tutorial":
-			for widget_name: String in _screen.widget_names():
-				_screen.widget(widget_name).visible = widget_name in ["background", "dialog", "next", "quit"]
-			_screen.widget("background").frame = 2  # The menu backdrop before the first tutorial step.
-			_screen.widget("next").disabled = true
-			_set_wrapped_text("dialog_text", "The playable tutorial is planned for M7.")
+			_tutorial = TutorialStages.load_from(import_dir)
+			_tutorial_page = 0
+			_show_tutorial_page()
 	return true
+
+
+## Draws the current tutorial page: its background, overlays, box position and text (see docs/tutorial.md).
+func _show_tutorial_page() -> void:
+	if _tutorial.is_empty():
+		_set_wrapped_text("dialog_text", "No tutorial was found in this import.")
+		_screen.widget("next").hide()
+		_screen.widget("prev").hide()
+		return
+	var page: Dictionary = _tutorial[_tutorial_page]
+	var box_move: Vector2 = Vector2(page["dialog"]) - _TUTORIAL_DIALOG_AT
+	_screen.widget("background").frame = page["background"]
+	for sprite in _TUTORIAL_SPRITES:
+		_screen.widget(sprite).visible = sprite in page["sprites"]
+	for wname in ["dialog", "next", "prev", "quit"]:
+		_screen.offset_widget(wname, box_move)
+	_screen.offset_text("dialog_text", box_move)
+	_screen.widget("next").visible = _tutorial_page < _tutorial.size() - 1
+	_screen.widget("prev").visible = _tutorial_page > 0
+	_set_wrapped_text("dialog_text", TutorialStages.text_at(_tutorial, _tutorial_page))
+	var arrow := _screen.widget("arrow")
+	arrow.visible = page["arrow"]
+	arrow.frame = page["arrow_frame"]
+	_screen.offset_widget("arrow", Vector2(page["arrow_at"]) - _TUTORIAL_ARROW_AT)
+	var hint_move: Vector2 = Vector2(page["hint_at"]) - _TUTORIAL_HINT_AT
+	_screen.widget("hint").visible = page["hint"]
+	_screen.offset_widget("hint", hint_move)
+	_screen.offset_text("hint_text", hint_move)
+	_screen.set_text("hint_text", page["hint_text"])
 
 
 func _close_screen() -> void:
@@ -175,6 +211,10 @@ func _on_widget_pressed(widget_name: String, instance: int) -> void:
 			if widget_name == "radial":
 				_shadows = instance == _SHADOW_MAPS
 				_refresh_shadows()
+		"shell/tutorial":
+			if widget_name == "next" or widget_name == "prev":
+				_tutorial_page += 1 if widget_name == "next" else -1
+				_show_tutorial_page()
 
 
 func _on_save_selected(info: Dictionary) -> void:

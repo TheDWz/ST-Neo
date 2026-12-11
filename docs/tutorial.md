@@ -40,7 +40,7 @@ Each `[NNN]` section of Tutorial.ini is one page, shown in numeric order: 000-00
 | text | `screenNNN` from the text table. With `TextAppend=1` the page's text is **added below** the previous page's text, so a numbered list builds up line by line. Without it, the box starts fresh. |
 | `Sprites` | Which overlay pictures are shown on this page. The others are hidden. The full set is listed in `[Tutorial] Sprites`: BuildDropDown, BuildSlideOut, BuildDrop2, BuildDialog, PlaceBuilding, Objects, Trees, Paths, StaffDrop, HireStaffDialog, PlaceStaff. |
 | `ShowArrow`, `ArrowXCoord/YCoord`, `ArrowFrame` | A blue pointer arrow. The frame picks one of 8 arrow arts: down, left, right and up, each large and small. |
-| `HintXCoord/YCoord` | When non-zero, a "Hint" box at that spot holding `hintNNN` for this page. |
+| `HintXCoord/YCoord` | Where the "Hint" box sits. It shows only when `ShowHint` is 1 for that page, holding `hintNNN`. Stage 055 has coordinates but no `ShowHint` and no hint055, so no box. |
 | `DialogXCoord/YCoord` | Text box position (see above). |
 
 ## The 28 pages

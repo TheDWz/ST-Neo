@@ -153,6 +153,15 @@ static func fix_entry(key: String, wname: String, e: Dictionary, widgets: Array)
 static func fix_text(key: String, t: Dictionary) -> Array[Dictionary]:
 	if key == "ingameui/newspapermenu" and t["name"] in ["headline_col1", "headline_col3", "article_col1", "article_col3"]:
 		return _newspaper_text(t)
+	if key == "shell/tutorial" and t["name"] == "dialog_text":
+		# The Hint box's text: the layout has no field for it, so it sits in the box's green panel (measured
+		# on the Hint art, not on a reference shot).
+		var hint: Dictionary = t.duplicate()
+		hint["name"] = "hint_text"
+		hint["rect"] = [585, 370, 178, 48]
+		hint["size"] = 13
+		hint["color"] = "#0000cc"
+		return [t, hint]
 	if key != "ingameui/buildingstats" or t["name"] != "occupants":
 		return [t]
 	var students: Dictionary = t.duplicate()
@@ -247,9 +256,13 @@ static func _order_shell_art(screen) -> void:
 		screen.move_child(background, 0)
 		background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if screen.screen_key == "shell/tutorial":
+		# Moving to the end in this order keeps the layout order of the overlays (drop-downs and the
+		# building card stay above the slideout) and puts the arrow and hint above all of them.
+		for wname: String in ["arrow", "hint", "dialog", "next", "prev", "quit"]:
+			if screen.widget(wname) != null:
+				screen.move_child(screen.widget(wname), -1)
 		var dialog: Control = screen.widget("dialog")
 		if dialog != null:
-			screen.move_child(dialog, 1)
 			dialog.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 

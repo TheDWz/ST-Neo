@@ -81,7 +81,7 @@ func test_future_modes_open_with_actions_disabled() -> void:
 
 	_press(shell, "main", "Play")
 	for entry: Array in [["Challenge", "challenge", "Start", "Back"],
-			["LoadGame", "loadgame", "Start", "Back"], ["Tutorial", "tutorial", "next", "quit"]]:
+			["LoadGame", "loadgame", "Start", "Back"]]:
 		_press(shell, "playselect", entry[0])
 		var screen := _screen(shell, entry[1])
 		if screen != null:
@@ -135,6 +135,71 @@ func test_load_game_lists_saves_and_starts_the_saved_school() -> void:
 	shell.free()
 	ImportJob.remove_dir_recursive(saves)
 	SaveGame.dir = "user://saves"
+
+
+func test_tutorial_steps_through_its_pages() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var shell: Control = await _open_shell()
+	if shell == null:
+		return
+	var texts := StringTable.load_from(import_dir, ["ui/tutorial.json"])
+	var pages := TutorialStages.load_from(import_dir)
+	check_eq(pages.size(), 28, "the tutorial has 28 pages")
+	_press(shell, "main", "Play")
+	_press(shell, "playselect", "Tutorial")
+	var screen := _screen(shell, "tutorial")
+	if screen == null or pages.size() != 28:
+		shell.free()
+		return
+	check(not screen.widget("prev").visible, "the first page has no BACK")
+	check(screen.widget("next").visible, "the first page has NEXT")
+	# Overlays keep the layout's order; the arrow and hint sit above them, the box above the arrow.
+	var above := func(front: String, back: String) -> void:
+		check(screen.widget(front).get_index() > screen.widget(back).get_index(),
+			"%s is drawn above %s" % [front, back])
+	above.call("builddrop2", "buildslideout")
+	above.call("builddialog", "buildslideout")
+	above.call("arrow", "hirestaffdialog")
+	above.call("arrow", "buildslideout")
+	above.call("dialog", "arrow")
+	# Page 3 ("2. Expand...") adds a line under the earlier pages' text, as the original does.
+	var expected := ""
+	for i in pages.size():
+		var line := texts.lookup("screen" + String(pages[i]["key"])).replace("<BR>", "\n")
+		var previous := expected
+		expected = line if i == 0 or not pages[i]["append"] else expected + "\n" + line
+		check_eq(screen.text_label("dialog_text").text, expected, "page %d text" % i)
+		var box := screen.widget("dialog")
+		check_eq(box.canvas_origin + box.canvas_offset, Vector2(pages[i]["dialog"]), "page %d box position" % i)
+		check_eq(screen.widget("builddropdown").visible, "builddropdown" in pages[i]["sprites"],
+			"page %d shows only its own overlays" % i)
+		check_eq(screen.widget("background").frame, pages[i]["background"], "page %d background" % i)
+		if i == 3:
+			check(screen.widget("arrow").visible and screen.widget("arrow").frame == 6, "page 3 arrow frame 6")
+		if i == 5:
+			check(screen.widget("hint").visible and screen.text_label("hint_text").visible,
+				"page 5 shows the hint box and its text")
+		if i == 3:
+			# BACK from page 3 removes its line; NEXT adds it back.
+			_press(shell, "tutorial", "prev")
+			check_eq(screen.text_label("dialog_text").text, previous, "BACK from page 3 removes its line")
+			_press(shell, "tutorial", "next")
+		if i < 27:
+			_press(shell, "tutorial", "next")
+	check(not screen.widget("next").visible, "the last page has no NEXT")
+	check(screen.widget("prev").visible, "the last page has BACK")
+	check_eq(screen.widget("background").frame, 2, "the last page uses the menu backdrop")
+	_press(shell, "tutorial", "prev")
+	check_eq(screen.text_label("dialog_text").text, texts.lookup("screen153").replace("<BR>", "\n"),
+		"BACK from the last page shows page 153")
+	_press(shell, "tutorial", "next")
+	check(not screen.widget("next").visible, "NEXT returns to the last page")
+	_press(shell, "tutorial", "quit")
+	_screen(shell, "playselect")
+	shell.free()
 
 
 func test_original_intro_plays_first_when_enabled() -> void:
