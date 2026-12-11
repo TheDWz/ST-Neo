@@ -179,12 +179,7 @@ func test_food_poisoning_and_leaving_ticker_messages() -> void:
 	check_eq(session.clock.phase(), "break", "break started")
 	check_eq(sim.students[0].goal_kind, "eat", "the hungry one goes to the cafe")
 	var eater := sim.students[0]
-	var ticker := view.get_node("MarginContainer/VBoxContainer/TopBar/StatusLabel") as Label
-	check(ticker != null, "world view has a status label")
-	if ticker == null:
-		view.free()
-		return
-	check(ticker.text != "Food poisoning in the cafeteria!", "no outbreak message during the break")
+	check(view.call("get_ticker_text") != "Food poisoning in the cafeteria!", "no outbreak message during the break")
 
 	guard = 0
 	while session.clock.phase() == "break" and guard < 100:
@@ -192,19 +187,19 @@ func test_food_poisoning_and_leaving_ticker_messages() -> void:
 		guard += 1
 	check_eq(session.clock.phase(), "class", "the break ended")
 	check_eq(eater.illness, SchoolHealth.FOOD_POISONING, "the eater is poisoned")
-	check_eq(ticker.text, "Food poisoning in the cafeteria!", "the outbreak is on the ticker")
+	check_eq(view.call("get_ticker_text"), "Food poisoning in the cafeteria!", "the outbreak is on the ticker")
 
 	# A sick student who leaves gets no line of their own...
 	var drop := sim.students[2]
 	check_eq(drop.illness, 0, "the third student is healthy")
-	ticker.text = "unchanged"
+	var shown: int = view.call("get_ticker_history").size()
 	sim.expel(eater)
-	check_eq(ticker.text, "unchanged", "a student leaving sick gets no message")
+	check_eq(view.call("get_ticker_history").size(), shown, "a student leaving with food poisoning gets no message")
 
 	# ...a healthy dropout names the stat that hit 0.
 	drop.happiness = -5.0  # below 0: one class step of gains cannot lift it back
 	view.call("step", 0.5)
 	check(not sim.students.has(drop), "the unhappy student left")
-	check_eq(ticker.text, "Student leaves school: Unhappy.", "the dropout reason is on the ticker")
+	check_eq(view.call("get_ticker_text"), "Student leaves school:  Unhappy.", "the dropout reason is on the ticker")
 
 	view.free()

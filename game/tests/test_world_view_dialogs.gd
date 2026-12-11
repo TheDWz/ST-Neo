@@ -155,8 +155,9 @@ func test_banner_history_lists_messages_newest_first_and_scrolls() -> void:
 	check(dialog.visible, "HistoryButton opens banner history")
 	check(hud.widget("HistoryButton").selected, "HUD HistoryButton stays selected while open")
 	var lines := dialog.text_label("messages").text.split("\n")
-	check_eq(lines, PackedStringArray(["Fire!!", "Food poisoning in the cafeteria!"]),
-			"banner history lists the two ticker messages newest first")
+	check_eq(lines.slice(0, 2), PackedStringArray(["Fire!!", "Food poisoning in the cafeteria!"]),
+			"banner history lists the two ticker messages newest first, above the start's two")
+	check_eq(lines.size(), 4, "the welcome and newspaper banners of the start are in the history")
 	check(dialog.widget("scrollUp").disabled, "scrollUp disabled at top")
 	check(dialog.widget("scrollDown").disabled, "scrollDown disabled when all messages fit")
 

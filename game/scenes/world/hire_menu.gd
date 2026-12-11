@@ -3,6 +3,8 @@ extends Node
 ## Drives the imported hire column and card using the existing staff candidate pool.
 
 signal hire_requested(candidate: Person)
+## The hire button was clicked while the office it needs isn't there.
+signal hire_refused
 signal havoc_requested(kind: String)
 signal havoc_fallback_requested(anchor: UiWidget)
 
@@ -42,6 +44,7 @@ func setup(screen: UiScreen, import_dir: String, staff: StaffPanel) -> void:
 	var line_height := label.get_theme_font("font").get_height(label.get_theme_font_size("font_size"))
 	_stats_line_spacing = 19 - roundi(line_height)
 	_screen.widget_pressed.connect(_on_pressed)
+	_screen.widget("hire").disabled_pressed.connect(_on_hire_disabled_pressed)
 	_havoc = _load_submenu(import_dir, "ingameui/havokmenu")
 	if _havoc != null:
 		_havoc.widget_pressed.connect(_on_havoc_pressed)
@@ -167,6 +170,11 @@ func _on_pressed(wname: String, _instance: int) -> void:
 		"hire":
 			if not _screen.widget("hire").disabled:
 				hire_requested.emit(_staff.current_candidate())
+
+
+func _on_hire_disabled_pressed() -> void:
+	if _ROLES.has(_selected) and not _staff.hire_refusal().is_empty():
+		hire_refused.emit()
 
 
 func _on_havoc_pressed(kind: String, _instance: int) -> void:

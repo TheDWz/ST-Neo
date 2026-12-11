@@ -123,7 +123,6 @@ var _options_menu: _OptionsMenu
 var _save_dialog: _SaveDialog
 var _objectives_dialog: _ObjectivesDialog
 var _fullscreen_viewport: _FullscreenViewport
-var _ticker_history := PackedStringArray()
 var _hud_hover: UiWidget = null
 var _hud_hover_seconds := 0.0
 var _hud_report_card: Dictionary = {}
@@ -214,8 +213,12 @@ func step(real_delta: float) -> void:
 	if _session == null:
 		return
 	var prev_total := _session.clock.total_seconds
+	var waiting := not _session.clock.started
 	_session.clock.advance(real_delta)
 	var game_dt := _session.clock.total_seconds - prev_total
+	if waiting:
+		# The calendar waits for the first building, but banners and decorations still go on.
+		game_dt = maxf(real_delta, 0.0) * _session.clock.speed
 	if game_dt > 0.0:
 		if _sim != null:
 			_sim.advance(game_dt)
@@ -624,9 +627,14 @@ func create_havoc(kind: String) -> bool:
 	return ok
 
 
-## Returns the recorded ticker banner messages, newest first.
+## Returns the banners shown this session, newest first.
 func get_ticker_history() -> PackedStringArray:
-	return _ticker_history.duplicate()
+	return _sim.banners.ticker.history if _sim != null else PackedStringArray()
+
+
+## The banner on the ticker now, "" when it is blank.
+func get_ticker_text() -> String:
+	return _sim.banners.ticker.current if _sim != null else ""
 
 
 ## Buys the coupon in `slot` for its price. On success the ticker names the event and the ledger's
@@ -645,9 +653,9 @@ func buy_event(slot: int) -> bool:
 	_refresh_events_menu()
 	_refresh_newspaper()
 	if not ok:
-		_set_ticker("Not enough money.")
+		_set_status("Not enough money.")
 		return false
-	_set_ticker("%s!" % String(EVENT_NAMES[event_id]))
+	_set_status("%s!" % String(EVENT_NAMES[event_id]))
 	return true
 
 
@@ -762,10 +770,9 @@ func confirm_hire_at(p: Vector3) -> bool:
 	_crowd.set_next_hire_position(centre)
 	_clear_hire_ghost()
 	if not _sim.hire(candidate):
-		_set_ticker("Build more offices to hire more staff")
-		return false
+		return false  # the sim has put its refusal on the ticker
 	var label_name := candidate.name if not candidate.name.is_empty() else (candidate.type.type if candidate.type != null else "Staff")
-	_set_ticker("Hired %s" % label_name)
+	_set_status("Hired %s" % label_name)
 	return true
 
 
@@ -783,7 +790,7 @@ func fire_staff(member: Person) -> bool:
 		return false
 	var label_name := member.name if not member.name.is_empty() else (member.type.type if member.type != null else "Staff")
 	_sim.fire(member)
-	_set_ticker("Fired %s" % label_name)
+	_set_status("Fired %s" % label_name)
 	return true
 
 
@@ -958,7 +965,7 @@ func _sell_building(building_id: int) -> int:
 		return -1
 	var refund := _session.remove(building_id)
 	if refund >= 0:
-		_set_ticker("Sold for $%d" % refund)
+		_set_status("Sold for $%d" % refund)
 	return refund
 
 
@@ -1265,6 +1272,7 @@ func _load_imported_menus() -> void:
 		_hire_screen.add_child(_hire_menu)
 		_hire_menu.setup(_hire_screen, _resolved_import_dir, _staff_panel)
 		_hire_menu.hire_requested.connect(_on_menu_hire_requested)
+		_hire_menu.hire_refused.connect(_on_menu_hire_refused)
 		_hire_menu.havoc_requested.connect(_on_menu_havoc_requested)
 		_hire_menu.havoc_fallback_requested.connect(_on_havoc_pressed)
 	_objects_screen = _load_world_screen("ingameui/objectsmenu")
@@ -1284,7 +1292,7 @@ func _load_imported_menus() -> void:
 		_banner_history_dialog = _BannerHistoryDialog.new()
 		_banner_history_screen.add_child(_banner_history_dialog)
 		_banner_history_dialog.setup(_banner_history_screen)
-		_banner_history_dialog.set_messages(_ticker_history)
+		_banner_history_dialog.set_messages(get_ticker_history())
 		_banner_history_dialog.closed.connect(_sync_hud_menu_buttons)
 	_are_you_sure_screen = _load_world_screen("ingameui/areyousurescreen")
 	if _are_you_sure_screen != null:
@@ -1385,6 +1393,11 @@ func _on_menu_build_requested(def_id: String) -> void:
 func _on_menu_hire_requested(candidate: Person) -> void:
 	if begin_hire(candidate):
 		_close_imported_menus()
+
+
+func _on_menu_hire_refused() -> void:
+	if _sim != null:
+		_sim.banners.post(SchoolBanners.CANNOT_HIRE)
 
 
 func _on_menu_havoc_requested(kind: String) -> void:
@@ -1514,7 +1527,7 @@ func _toggle_objectives() -> void:
 
 func _on_save_requested() -> void:
 	_save_dialog.set_open(true)
-	_set_ticker("Saving games is not available yet.")
+	_set_status("Saving games is not available yet.")
 	_sync_hud_menu_buttons()
 
 
@@ -1595,16 +1608,14 @@ func _load_level_at(index: int) -> bool:
 	_sim.setup(_session, people_catalog)
 	_sim.events.started.connect(_on_disaster_started)
 	_sim.events.ended.connect(_on_disaster_ended)
-	_sim.events.fire_started.connect(_on_fire_started)
-	_sim.grounds.advice_triggered.connect(_on_grounds_advice)
 	_sim.enrolled.connect(_on_people_changed)
 	_sim.left.connect(_on_people_changed)
-	_sim.left.connect(_on_student_left)
-	_sim.health.food_poisoning.connect(_on_food_poisoning)
 	_sim.hired.connect(_on_staff_changed)
 	_sim.fired.connect(_on_staff_changed)
 	_sim.bankruptcy_changed.connect(_on_bankruptcy_changed)
-	_sim.offers.offered.connect(_on_event_offered)
+	_sim.banners.texts = StringTable.load_from(_resolved_import_dir,
+			["ui/banner_messages_text.json", "ui/building_friendly_name_text.json"])
+	_sim.banners.ticker.changed.connect(_on_ticker_changed)
 
 	_crowd = Crowd.new()
 	_crowd.name = "People"
@@ -1646,6 +1657,7 @@ func _load_level_at(index: int) -> bool:
 	_refresh_hud(true)
 	_refresh_havoc_menu()
 	_refresh_events_menu()
+	_sim.banners.begin()
 	return true
 
 
@@ -1660,9 +1672,8 @@ func _clear_session() -> void:
 		_objects_menu.set_session(null)
 	if _paths_menu != null:
 		_paths_menu.set_session(null)
-	_ticker_history.clear()
 	if _banner_history_dialog != null:
-		_banner_history_dialog.set_messages(_ticker_history)
+		_banner_history_dialog.set_messages(PackedStringArray())
 		_banner_history_dialog.set_open(false)
 	if _are_you_sure_dialog != null:
 		_are_you_sure_dialog.close()
@@ -1705,10 +1716,6 @@ func _clear_session() -> void:
 			_sim.enrolled.disconnect(_on_people_changed)
 		if _sim.left.is_connected(_on_people_changed):
 			_sim.left.disconnect(_on_people_changed)
-		if _sim.left.is_connected(_on_student_left):
-			_sim.left.disconnect(_on_student_left)
-		if _sim.health.food_poisoning.is_connected(_on_food_poisoning):
-			_sim.health.food_poisoning.disconnect(_on_food_poisoning)
 		if _sim.hired.is_connected(_on_staff_changed):
 			_sim.hired.disconnect(_on_staff_changed)
 		if _sim.fired.is_connected(_on_staff_changed):
@@ -1719,12 +1726,8 @@ func _clear_session() -> void:
 			_sim.events.started.disconnect(_on_disaster_started)
 		if _sim.events.ended.is_connected(_on_disaster_ended):
 			_sim.events.ended.disconnect(_on_disaster_ended)
-		if _sim.events.fire_started.is_connected(_on_fire_started):
-			_sim.events.fire_started.disconnect(_on_fire_started)
-		if _sim.grounds.advice_triggered.is_connected(_on_grounds_advice):
-			_sim.grounds.advice_triggered.disconnect(_on_grounds_advice)
-		if _sim.offers.offered.is_connected(_on_event_offered):
-			_sim.offers.offered.disconnect(_on_event_offered)
+		if _sim.banners.ticker.changed.is_connected(_on_ticker_changed):
+			_sim.banners.ticker.changed.disconnect(_on_ticker_changed)
 		_sim = null
 	_nav = null
 	if _session != null:
@@ -2197,28 +2200,17 @@ func _on_people_changed(_student: Person) -> void:
 	_refresh_hud(true)
 
 
-func _set_ticker(message: String) -> void:
+## A note that isn't a banner (the original shows none): the status line only.
+func _set_status(message: String) -> void:
 	_status_label.text = message
+
+
+## The ticker's banner changed: show it on the HUD and add shown banners to Message History.
+func _on_ticker_changed(text: String) -> void:
 	if _hud != null:
-		_hud.set_text("ticker", message)
-	if not message.is_empty():
-		_ticker_history.insert(0, message)
-		if _banner_history_dialog != null:
-			_banner_history_dialog.set_messages(_ticker_history)
-
-
-## Ticker line for a student who drops out, in the original's words. Students who leave sick get none.
-func _on_student_left(student: Person) -> void:
-	if student.illness != 0:
-		return
-	var reason := Person.leave_reason(student)
-	if reason.is_empty():
-		return
-	_set_ticker("Student leaves school: %s." % reason)
-
-
-func _on_food_poisoning(_building_id: int) -> void:
-	_set_ticker("Food poisoning in the cafeteria!")
+		_hud.set_text("ticker", text)
+	if _banner_history_dialog != null and _sim != null:
+		_banner_history_dialog.set_messages(_sim.banners.ticker.history)
 
 
 func _on_staff_changed(_member: Person) -> void:
@@ -2277,34 +2269,16 @@ func _refresh_newspaper() -> void:
 		_newspaper.refresh()
 
 
-## The original's banner wording for a coupon that has just been offered.
-func _on_event_offered(event_id: int) -> void:
-	_set_ticker("%s Available." % String(EVENT_NAMES[event_id]))
-
-
-func _on_disaster_started(kind: String) -> void:
-	_set_ticker("%s!!!" % kind.to_upper())
+func _on_disaster_started(_kind: String) -> void:
 	_refresh_havoc_menu()
 
 
 func _on_disaster_ended(_kind: String) -> void:
-	if _status_label.text.ends_with("!!!"):
-		_status_label.text = ""
 	_refresh_havoc_menu()
 
 
-func _on_fire_started(_id: int) -> void:
-	_set_ticker("Fire!!")
-
-
-func _on_grounds_advice(message: String) -> void:
-	_set_ticker(message)
-
-
 func _on_bankruptcy_changed(days_left: int) -> void:
-	var banner := _hud_text.lookup("You have gone bankrupt!!") if _hud_text != null else "You have gone bankrupt!!"
 	if _bankruptcy_dialog != null:
-		_set_ticker(banner)
 		_close_imported_menus()
 		if _banner_history_dialog != null:
 			_banner_history_dialog.set_open(false)
@@ -2316,9 +2290,7 @@ func _on_bankruptcy_changed(days_left: int) -> void:
 	else:
 		if days_left <= 0:
 			_select_speed(0)
-			_set_ticker(banner)
-		else:
-			_set_ticker("Bankrupt! %d days left" % days_left)
+		_set_status("Bankrupt! %d days left" % days_left)
 
 
 func _on_bankruptcy_continued() -> void:
@@ -2436,7 +2408,6 @@ func _refresh_hud(force_card: bool = false) -> void:
 		if fill.frame != maxi(0, half_stars - 1):
 			fill.frame = half_stars - 1
 		_hud.widget("trash").visible = _ghost != null or _hire_ghost != null
-		_hud.set_text("ticker", _status_label.text)
 		_refresh_hud_speed(_session.clock.speed)
 		_refresh_hud_nav()
 	if _sim != null and (_hud != null or _report_card_panel.visible or force_card):

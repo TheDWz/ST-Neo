@@ -6,6 +6,8 @@ extends Control
 ## stay pressed while `selected`; animations cycle by their frames' durations; others show `frame`.
 
 signal pressed
+## A disabled button was clicked (the hire button, whose refusal the ticker explains).
+signal disabled_pressed
 
 ## Canvas position of this widget's top-left corner (its rect before scaling).
 var canvas_origin := Vector2.ZERO
@@ -165,7 +167,11 @@ func _gui_input(event: InputEvent) -> void:
 	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT:
 		return
 	accept_event()
-	if disabled or kind not in ["button", "toggle"]:
+	if kind not in ["button", "toggle"]:
+		return
+	if disabled:
+		if not mb.pressed and _hovered:
+			disabled_pressed.emit()
 		return
 	if mb.pressed:
 		_held = true

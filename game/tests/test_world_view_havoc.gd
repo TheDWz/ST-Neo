@@ -26,7 +26,6 @@ func test_create_havoc_menu_and_ticker() -> void:
 		view.free()
 		return
 
-	var status_label := view.get_node("MarginContainer/VBoxContainer/TopBar/StatusLabel") as Label
 	var havoc_button := view.get_node("MarginContainer/VBoxContainer/HudBar/HavocButton") as Button
 	var havoc_menu := view.get_node("MarginContainer/VBoxContainer/HudBar/HavocMenu") as PopupMenu
 	check(havoc_button != null and havoc_button.text == "Havoc", "HUD has a Havoc button")
@@ -43,7 +42,7 @@ func test_create_havoc_menu_and_ticker() -> void:
 
 	check(bool(view.call("create_havoc", "earthquake")), "create_havoc(earthquake) starts it")
 	check_eq(sim.events.kind, "earthquake", "events.kind is earthquake")
-	check_eq(status_label.text, "EARTHQUAKE!!!", "ticker reads EARTHQUAKE!!!")
+	check_eq(view.call("get_ticker_text"), "EARTHQUAKE!!!", "ticker reads EARTHQUAKE!!!")
 	for i in havoc_menu.item_count:
 		check(havoc_menu.is_item_disabled(i), "menu item %d disabled while under way" % i)
 
@@ -56,7 +55,7 @@ func test_create_havoc_menu_and_ticker() -> void:
 		view.call("step", 0.5)
 
 	check_eq(sim.events.kind, "", "earthquake ended after 25 game seconds")
-	check_eq(status_label.text, "", "ticker cleared when the disaster ends")
+	check(view.call("get_ticker_text") != "EARTHQUAKE!!!", "the disaster banner is gone after its 10 s")
 	check(not havoc_menu.is_item_disabled(0), "menu items re-enabled after the disaster")
 
 	view.free()

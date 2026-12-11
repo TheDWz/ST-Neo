@@ -87,7 +87,8 @@ func test_wear_rates_replay_oracle_and_no_school_penalty() -> void:
 	var math_id := _place_near(session, session.catalog.by_unique_name("MathSmall"), center)
 	var tree_id := _place_near(session, session.catalog.get_def("Tree1"), center + Vector2i(14, 0))
 	var fountain_id := _place_near(session, session.catalog.get_def("Fountain2"), center + Vector2i(18, 0))
-	check(math_id > 0 and tree_id > 0 and fountain_id > 0, "placed classroom, tree, and fountain")
+	var statue_id := _place_near(session, session.catalog.get_def("Statue1"), center + Vector2i(22, 6))
+	check(math_id > 0 and tree_id > 0 and fountain_id > 0 and statue_id > 0, "placed classroom, tree, fountain and statue")
 
 	var path_cells := _paint_strip(session, center + Vector2i(-14, 0), 40)
 	check_eq(path_cells.size(), 40, "painted 40 path tiles")
@@ -112,8 +113,10 @@ func test_wear_rates_replay_oracle_and_no_school_penalty() -> void:
 	# Decoration decay after Day 0 (100 s): Tree1 Decay=0.0007 (-0.07/day), Fountain2 Decay=0.001 (-0.10/day).
 	check(absf(sim.grounds.decoration_condition(tree_id) - 0.93) < 0.005,
 			"Tree1 decays 0.07/day (got %.4f)" % sim.grounds.decoration_condition(tree_id))
-	check(absf(sim.grounds.decoration_condition(fountain_id) - 0.90) < 0.005,
-			"Fountain2 decays 0.10/day (got %.4f)" % sim.grounds.decoration_condition(fountain_id))
+	check(absf(sim.grounds.decoration_condition(statue_id) - 0.90) < 0.005,
+			"Statue1 decays 0.10/day (got %.4f)" % sim.grounds.decoration_condition(statue_id))
+	# Fountains and fences never wear, whatever Decay their files give (docs/banners.md).
+	check_eq(sim.grounds.decoration_condition(fountain_id), 1.0, "Fountain2 doesn't wear")
 
 	# Day 1 with 10 students: expected path wear = 10 * 55 * 0.002 = 1.10 total condition (~0.0275 mean drop).
 	var before_mean := sim.grounds.mean_path_condition()
@@ -156,11 +159,11 @@ func test_wear_rates_replay_oracle_and_no_school_penalty() -> void:
 
 	# Verify decorations decay past 0.33 all the way to 0.0 (unlike buildings' 0.33 wear floor).
 	sim.grounds.enabled = true
-	sim.grounds.set_decoration_condition(fountain_id, 0.5)
+	sim.grounds.set_decoration_condition(statue_id, 0.5)
 	for _t in 600:
 		sim.grounds.advance(1.0)
-	check(sim.grounds.decoration_condition(fountain_id) <= 0.001,
-			"decoration decays all the way to 0.0 (got %.3f)" % sim.grounds.decoration_condition(fountain_id))
+	check(sim.grounds.decoration_condition(statue_id) <= 0.001,
+			"decoration decays all the way to 0.0 (got %.3f)" % sim.grounds.decoration_condition(statue_id))
 
 	session.free()
 	world.free()

@@ -92,7 +92,8 @@ func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
 	var p := plan(def, cell, rot)
 	var id := grid.take(p["cells"])
 	ledger.spend(def.cost, "build", def.id)
-	clock.start()
+	if not def.is_decoration:
+		clock.start()  # decorations don't end Day 0
 	var node := _instance(def)
 	if node != null:
 		node.transform = p["transform"]

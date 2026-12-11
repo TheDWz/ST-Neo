@@ -61,3 +61,20 @@ game-second is a real second; the fastest speed lamp (labelled 4x) runs at about
 - How comment lines are chosen.
 - Whether bushes and "other" objects wear.
 - Challenge mode wasn't played. Nothing suggests "Unlocked" is limited to it.
+
+## How ST-Neo does it
+
+`BannerTicker` (`scenes/world/banner_ticker.gd`) is the one-banner ticker; `SchoolBanners`
+(`people/school_banners.gd`, owned by `SchoolSim`) decides when each message is attempted. Texts are looked up
+by key in the import's table. Where the sim has no counterpart, these stand in:
+
+- Teacher/coach/cook needed: one check per 12 s for the whole school (not per student). A gym with no coach
+  holds no students in the sim, so "coach needed" fires for any uncoached working gym while students exist;
+  "cook needed" for a student on a meal errand with fewer cooks than food buildings.
+- Nurse/detention needed: a student catching an illness with no nurse's office; the player's detention or
+  treat command with no building; at each day end a student who "would be sent" (the sim's detention odds,
+  rolled on a separate generator) with no detention center. Taking the stats panel's greyed buttons as clickable is not done.
+- "Too sick" is posted for a student who leaves ill (not food poisoning) with no nurse's office. No bathroom,
+  no food and no detention center leavers don't exist in the sim.
+- The food-poisoning event doesn't break the cafeteria yet, so it has no covered maintenance message.
+- Comment lines: `SchoolBanners.comment()` is the hook; only the older grounds advice calls it.

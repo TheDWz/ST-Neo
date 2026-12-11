@@ -8,6 +8,8 @@ signal decoration_changed(id: int, condition: float)
 signal job_started(worker: Person, job: Dictionary)
 signal job_finished(worker: Person, job: Dictionary)
 signal advice_triggered(message: String)
+## A decoration that wears has just reached the 0.33 condition where the original asks for upkeep.
+signal decoration_worn(id: int)
 
 ## Fitted from five no-janitor save series (saves 37, saves3 24, saves4 68, arcade 80, events 55):
 ## character steps per student per 100 s day, each deducting CharacterPathDamage (0.002).
@@ -32,6 +34,8 @@ const ADVICE_PATH_CONDITION := 0.5
 const ADVICE_COOLDOWN_DAYS := 3
 
 const _PLANT_GROUPS := ["decorative/trees", "decorative/bushes"]
+## Never lose condition in the original, whatever Decay their files give (measured, docs/banners.md).
+const _NEVER_WEARS := ["decorative/fences", "decorative/fountains"]
 
 ## Disable in tests that want path/decoration condition frozen.
 var enabled := true
@@ -236,7 +240,7 @@ func _wear_decorations(dt: float) -> void:
 	for id_var: Variant in _deco_cond.keys():
 		var id := int(id_var)
 		var def := _sim.session.def_of(id)
-		if def == null or def.decay <= 0.0:
+		if def == null or def.decay <= 0.0 or _NEVER_WEARS.has(def.group):
 			continue
 		var prev := float(_deco_cond[id])
 		if prev <= 0.0:
@@ -245,6 +249,8 @@ func _wear_decorations(dt: float) -> void:
 		if not is_equal_approx(next, prev):
 			_deco_cond[id] = next
 			decoration_changed.emit(id, next)
+			if prev > FILTHY_THRESHOLD + 1e-6 and next <= FILTHY_THRESHOLD + 1e-6:
+				decoration_worn.emit(id)
 
 
 func _step_workers(dt: float) -> bool:
@@ -400,7 +406,6 @@ func _on_day_ended(day: int) -> void:
 	_sync_paths()
 	var dirty_paths := worn_paths(ADVICE_PATH_CONDITION).size()
 	var dirty_plants := worn_decorations(true, DIRTY_THRESHOLD).size()
-	var dirty_decos := worn_decorations(false, DIRTY_THRESHOLD).size()
 
 	if _workers_of("Landscaper").is_empty() and day - _last_landscaper_advice_day >= ADVICE_COOLDOWN_DAYS:
 		if dirty_plants > 0 or dirty_paths >= ADVICE_WORN_PATH_COUNT:
@@ -411,6 +416,3 @@ func _on_day_ended(day: int) -> void:
 		if dirty_paths >= ADVICE_WORN_PATH_COUNT:
 			_last_janitor_advice_day = day
 			advice_triggered.emit("These paths are filthy.")
-		elif dirty_decos > 0:
-			_last_janitor_advice_day = day
-			advice_triggered.emit("You need to hire a janitor to fix your decorations.")

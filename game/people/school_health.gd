@@ -132,6 +132,8 @@ func _catch(s: Person, quake: bool, lice: int, flu: int) -> void:
 		s.illness = FLU
 	elif _sim.rng.randf() < lice_base * r.health_scalar + lice_spread * lice * r.health_spread_scalar:
 		s.illness = LICE
+	if s.illness != 0 and not _nurse():
+		_sim.banners.post(SchoolBanners.NEED_NURSE, false)
 
 
 func _sick(kind: int) -> int:
@@ -151,6 +153,13 @@ func can_treat(student: Person) -> bool:
 func treat(student: Person) -> void:
 	if can_treat(student):
 		student.illness = 0
+	elif student != null and _sim.students.has(student) and student.illness > 0:
+		_sim.banners.post(SchoolBanners.NEED_NURSE, false)
+
+
+## True with a working nurse's office placed.
+func has_nurse() -> bool:
+	return _nurse()
 
 
 func _nurse() -> bool:

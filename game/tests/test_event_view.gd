@@ -142,7 +142,6 @@ func test_fire_emitters_ticker_and_day_end_removal() -> void:
 	var session: BuildSession = view.call("get_build_session")
 	var sim: SchoolSim = view.call("get_school_sim")
 	var event_view: EventView = view.call("get_event_view")
-	var status_label := view.get_node("MarginContainer/VBoxContainer/TopBar/StatusLabel") as Label
 	if event_view == null or session == null or sim == null:
 		view.free()
 		return
@@ -158,7 +157,7 @@ func test_fire_emitters_ticker_and_day_end_removal() -> void:
 	sim.events.fire_chance_per_day = 0.0
 	sim.health.disable()
 	check(sim.events.start_fire(bid), "start_fire returns true")
-	check_eq(status_label.text, "Fire!!", "ticker reads Fire!! on fire_started")
+	check_eq(view.call("get_ticker_text"), "Fire!!", "ticker reads Fire!! on fire_started")
 
 	var fnode := event_view.get_fire_node(bid)
 	check(fnode != null and fnode.get_parent() == event_view, "fire node added under EventView")

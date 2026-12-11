@@ -77,6 +77,8 @@ var health := SchoolHealth.new()
 var offers := SchoolOffers.new()
 ## Path and decoration upkeep (janitors and landscapers).
 var grounds := GroundsKeeping.new()
+## What the ticker says and when (docs/banners.md); stepped with game time.
+var banners := SchoolBanners.new()
 ## Detention chance scale; tests set it high to make the roll certain.
 var detention_rate := DETENTION_RATE
 ## Days left in the bankruptcy countdown (-1 when solvent, 3..1 warning, 0 lost).
@@ -97,12 +99,14 @@ func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int
 	health.setup(self)
 	offers.setup(self)
 	grounds.setup(self)
+	banners.setup(self)
 
 
 ## Advances the school by `dt` game seconds (call it alongside SchoolClock.advance).
 func advance(dt: float) -> void:
 	if dt <= 0.0:
 		return
+	banners.advance(dt)
 	events.advance(dt)
 	grounds.advance(dt)
 	_repair(dt)
@@ -177,6 +181,7 @@ func candidates(staff_type: String, count: int = 5) -> Array[Person]:
 ## workers and landscapers need a free slot in their office buildings; false when there is none.
 func hire(p: Person) -> bool:
 	if p.type != null and OFFICE_OF.has(p.type.type) and office_slots(p.type.type) <= 0:
+		banners.post(SchoolBanners.CANNOT_HIRE)
 		return false
 	p.id = _take_id()
 	staff.append(p)
@@ -440,11 +445,11 @@ func _on_day_ended(_day: int) -> void:
 	if gym_seats > 0 and not students.is_empty():
 		var k := gym_seats % students.size()
 		students = students.slice(k) + students.slice(0, k)
-	if teachers_of_classes().is_empty():
-		return
-	var types := people.students()
-	while students.size() < capacity() and not types.is_empty():
-		_enrol(Person.roll_student(types[rng.randi_range(0, types.size() - 1)], rng))
+	if not teachers_of_classes().is_empty():
+		var types := people.students()
+		while students.size() < capacity() and not types.is_empty():
+			_enrol(Person.roll_student(types[rng.randi_range(0, types.size() - 1)], rng))
+	banners.intake_done(students.size(), capacity())
 
 
 func _check_bankruptcy() -> void:
@@ -484,8 +489,12 @@ func has_detention() -> bool:
 
 # shortcut: takes effect at once; in the original the student walks to the building first. Add the walk with the errands.
 func detain(student: Person) -> void:
-	if students.has(student) and has_detention():
+	if not students.has(student):
+		return
+	if has_detention():
 		student.obedience = 100.0
+	else:
+		banners.post(SchoolBanners.NEED_DETENTION, false)
 
 
 ## With a working detention building, each student may be sent, more likely the less obedient they

@@ -78,6 +78,6 @@ func test_events_menu_and_purchase() -> void:
 	check_eq(status_label.text, "Staff Meeting!", "ticker names the event bought")
 
 	sim.offers.offered.emit(SchoolOffers.SCHOOL_DANCE)
-	check_eq(status_label.text, "School Dance Available.", "offer banner names the event")
+	check_eq(view.call("get_ticker_text"), "School Dance Available.", "offer banner names the event")
 
 	view.free()
