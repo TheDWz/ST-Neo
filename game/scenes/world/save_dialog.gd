@@ -23,6 +23,7 @@ func setup(screen: UiScreen, texts: StringTable) -> void:
 	_screen.widget("scrollDown").disabled = true
 	_default_name = texts.lookup("NewSave", "NewSave")
 	_screen.set_text("save_info", texts.lookup("Saved Game Info:", "Saved Game Info:"))
+	_screen.text_label("save_info").vertical_alignment = VERTICAL_ALIGNMENT_TOP  # as in the original's info box
 	_screen.widget_pressed.connect(_on_pressed)
 	set_open(false)
 

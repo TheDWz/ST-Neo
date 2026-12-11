@@ -69,6 +69,7 @@ func test_options_save_objectives_and_exit() -> void:
 	options.widget("save").pressed.emit()
 	check(save.visible and not options.visible, "Save Game opens the save dialog and closes the dropdown")
 	check_eq(save.text_label("save_name").text, "NewSave", "the name field starts with the original's default")
+	check_eq(save.text_label("save_info").vertical_alignment, VERTICAL_ALIGNMENT_TOP, "the info box text starts at its top")
 	check(save.widget("save").disabled, "SAVE is disabled until saving exists (M7)")
 	check_eq(view.call("get_ticker_history").has("Saving games is not available yet."), false, "a not-yet note is no banner")
 	save.widget("back").pressed.emit()
