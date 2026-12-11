@@ -78,6 +78,63 @@ func test_bankruptcy_dialog_shows_when_money_goes_negative() -> void:
 	view.free()
 
 
+func test_are_you_sure_for_sell_and_fire() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var dialog := view.find_child("ingameui_areyousurescreen", true, false) as UiScreen
+	var session: BuildSession = view.call("get_build_session")
+	var sim: SchoolSim = view.call("get_school_sim")
+	var world: World = view.call("get_world")
+	var staff_panel := view.find_child("StaffPanel", true, false) as StaffPanel
+	check(dialog != null, "imported are-you-sure dialog is loaded")
+	if dialog == null:
+		view.free()
+		return
+	check(not dialog.visible, "are-you-sure dialog starts hidden")
+
+	# Selling a building: No keeps the building, Yes sells it.
+	var mid_2d := session.grid.corner_of(session.grid.size / 2)
+	var mid := Vector3(mid_2d.x, world.start_point().y, mid_2d.y)
+	check(bool(view.call("begin_placement", "SodaMachineA")), "begin placement SodaMachineA")
+	view.call("set_ghost_ground_point", mid)
+	var placed_id := int(view.call("confirm_placement", false))
+	check(placed_id > 0, "placed SodaMachineA")
+	var money_after_build := session.ledger.money
+
+	check(bool(view.call("request_bulldoze_at", mid)), "request_bulldoze_at opens confirmation")
+	check(dialog.visible, "are-you-sure shows before selling building")
+	check(session.def_of(placed_id) != null, "building remains placed while dialog is open")
+	dialog.widget("No").pressed.emit()
+	check(not dialog.visible, "No closes are-you-sure")
+	check(session.def_of(placed_id) != null, "No keeps the building")
+	check_eq(session.ledger.money, money_after_build, "No leaves money unchanged")
+
+	check(bool(view.call("request_bulldoze_at", mid)), "request_bulldoze_at reopens confirmation")
+	dialog.widget("Yes").pressed.emit()
+	check(not dialog.visible, "Yes closes are-you-sure")
+	check(session.def_of(placed_id) == null, "Yes sells the building")
+	check(session.ledger.money > money_after_build, "Yes refunds money")
+
+	# Firing staff: No keeps the staff member, Yes fires them.
+	var teacher := staff_panel.current_candidate()
+	check(teacher != null and sim.hire(teacher), "hired a teacher")
+	if teacher != null:
+		staff_panel.fire_requested.emit(teacher)
+		check(dialog.visible, "firing staff opens are-you-sure")
+		check(sim.staff.has(teacher), "teacher remains hired while dialog is open")
+		dialog.widget("No").pressed.emit()
+		check(not dialog.visible, "No closes are-you-sure on fire")
+		check(sim.staff.has(teacher), "No keeps the staff member")
+
+		staff_panel.fire_requested.emit(teacher)
+		dialog.widget("Yes").pressed.emit()
+		check(not dialog.visible, "Yes closes are-you-sure on fire")
+		check(not sim.staff.has(teacher), "Yes fires the staff member")
+
+	view.free()
+
+
 func _load_world() -> Control:
 	var import_dir := OS.get_environment("ST_IMPORT")
 	if import_dir.is_empty():

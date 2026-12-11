@@ -16,6 +16,7 @@ const _StatsPanels := preload("res://scenes/world/stats_panels.gd")
 const _StatsLists := preload("res://scenes/world/stats_lists.gd")
 const _INTERIOR_SCENE := preload("res://scenes/interior/interior_view.tscn")
 const _REPORT_FIELDS := ["reportcard_percents", "reportcard_grades", "reportcard_total_grade"]
+const _AreYouSureDialog := preload("res://scenes/world/are_you_sure_dialog.gd")
 const _BankruptcyDialog := preload("res://scenes/world/bankruptcy_dialog.gd")
 const _HUD_SPEEDS: Array[int] = [1, 2, 4]
 const _HUD_POPUP_KEYS := {
@@ -81,6 +82,7 @@ var _hud: UiScreen = null
 var _hud_text: StringTable = null
 var _build_screen: UiScreen
 var _hire_screen: UiScreen
+var _are_you_sure_screen: UiScreen
 var _bankruptcy_screen: UiScreen
 var _build_menu: _BuildMenu
 var _hire_menu: _HireMenu
@@ -90,6 +92,7 @@ var _stats_preview: InteriorView
 var _stats_preview_room := 0
 var _follow_viewport: SubViewport
 var _follow_camera: Camera3D
+var _are_you_sure_dialog: _AreYouSureDialog
 var _bankruptcy_dialog: _BankruptcyDialog
 var _hud_hover: UiWidget = null
 var _hud_hover_seconds := 0.0
@@ -224,6 +227,9 @@ func handle_key_input(event: InputEvent) -> bool:
 			_toggle_pause()
 		return true
 	if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
+		if _are_you_sure_dialog != null and _are_you_sure_dialog.is_open():
+			_are_you_sure_dialog.close()
+			return true
 		if is_interior_open():
 			close_interior()
 			return true
@@ -664,6 +670,17 @@ func fire_staff(member: Person) -> bool:
 	return true
 
 
+## Asks for confirmation (via the imported Are You Sure dialog when present) before firing `member`.
+func request_fire_staff(member: Person) -> bool:
+	_bind()
+	if _sim == null or member == null or not _sim.staff.has(member):
+		return false
+	if _are_you_sure_dialog != null:
+		_are_you_sure_dialog.ask(fire_staff.bind(member))
+		return true
+	return fire_staff(member)
+
+
 ## Starts placing `def_id`, adding a translucent tinted ghost under the World.
 func begin_placement(def_id: String) -> bool:
 	_bind()
@@ -796,12 +813,33 @@ func bulldoze_at(p: Vector3) -> int:
 	if _session == null:
 		return -1
 	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
-	var id := _session.building_at(cell)
-	return _sell_building(id)
+	return _sell_building(_session.building_at(cell))
 
 
-func _sell_building(id: int) -> int:
-	var refund := _session.remove(id)
+## Asks for confirmation (via the imported Are You Sure dialog when present) before selling building `building_id`.
+func request_sell_building(building_id: int) -> bool:
+	_bind()
+	if _session == null or building_id <= 0 or _session.def_of(building_id) == null:
+		return false
+	if _are_you_sure_dialog != null:
+		_are_you_sure_dialog.ask(_sell_building.bind(building_id))
+		return true
+	return _sell_building(building_id) >= 0
+
+
+## Asks for confirmation before selling whatever placed building occupies the grid cell under `p`.
+func request_bulldoze_at(p: Vector3) -> bool:
+	_bind()
+	if _session == null:
+		return false
+	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
+	return request_sell_building(_session.building_at(cell))
+
+
+func _sell_building(building_id: int) -> int:
+	if _session == null or building_id <= 0:
+		return -1
+	var refund := _session.remove(building_id)
 	if refund >= 0:
 		_status_label.text = "Sold for $%d" % refund
 	return refund
@@ -945,14 +983,16 @@ func _load_imported_hud() -> void:
 	_stats_preview = null
 	_follow_viewport = null
 	_follow_camera = null
-	for screen: UiScreen in [_build_screen, _hire_screen, _bankruptcy_screen]:
+	for screen: UiScreen in [_build_screen, _hire_screen, _are_you_sure_screen, _bankruptcy_screen]:
 		if screen != null:
 			screen.free()
 	_build_screen = null
 	_hire_screen = null
+	_are_you_sure_screen = null
 	_bankruptcy_screen = null
 	_build_menu = null
 	_hire_menu = null
+	_are_you_sure_dialog = null
 	_bankruptcy_dialog = null
 	_hud_zoom_level = -1
 	if _hud != null:
@@ -1008,6 +1048,8 @@ func _sync_hud_visibility() -> void:
 		_hud.visible = show_hud
 		if not show_hud:
 			_close_imported_menus()
+			if _are_you_sure_dialog != null:
+				_are_you_sure_dialog.close()
 			_hud_hover = null
 			_hud.set_text("tooltip", "")
 	_sync_hud_menu_buttons()
@@ -1040,6 +1082,11 @@ func _load_imported_menus() -> void:
 		_hire_menu.hire_requested.connect(_on_menu_hire_requested)
 		_hire_menu.havoc_requested.connect(_on_menu_havoc_requested)
 		_hire_menu.havoc_fallback_requested.connect(_on_havoc_pressed)
+	_are_you_sure_screen = _load_world_screen("ingameui/areyousurescreen")
+	if _are_you_sure_screen != null:
+		_are_you_sure_dialog = _AreYouSureDialog.new()
+		_are_you_sure_screen.add_child(_are_you_sure_dialog)
+		_are_you_sure_dialog.setup(_are_you_sure_screen)
 	_bankruptcy_screen = _load_world_screen("ingameui/bankrupcywarning")
 	if _bankruptcy_screen != null:
 		_bankruptcy_dialog = _BankruptcyDialog.new()
@@ -1272,6 +1319,8 @@ func _clear_session() -> void:
 		_build_menu.set_session(null)
 	if _hire_menu != null:
 		_hire_menu.set_sim(null)
+	if _are_you_sure_dialog != null:
+		_are_you_sure_dialog.close()
 	if _bankruptcy_dialog != null:
 		_bankruptcy_dialog.set_open(false)
 	clear_building_selection()
@@ -1587,7 +1636,7 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 							set_ghost_ground_point(hit as Vector3)
 						confirm_placement(mb.shift_pressed)
 					elif _bulldozing and hit is Vector3:
-						bulldoze_at(hit as Vector3)
+						request_bulldoze_at(hit as Vector3)
 			_viewport_container.accept_event()
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			if _hiring_candidate != null:
@@ -1785,7 +1834,7 @@ func _on_staff_hire_requested(candidate: Person) -> void:
 
 
 func _on_staff_fire_requested(member: Person) -> void:
-	fire_staff(member)
+	request_fire_staff(member)
 
 
 func _on_people_changed(_student: Person) -> void:
@@ -1889,6 +1938,8 @@ func _on_bankruptcy_changed(days_left: int) -> void:
 	if _bankruptcy_dialog != null:
 		_status_label.text = banner
 		_close_imported_menus()
+		if _are_you_sure_dialog != null:
+			_are_you_sure_dialog.close()
 		_select_speed(0)
 		_bankruptcy_dialog.show_warning(days_left)
 	else:
