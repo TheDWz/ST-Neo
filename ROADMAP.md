@@ -162,6 +162,13 @@ scales to fit, so on a 4K screen every piece is stretched about 3.6 times and lo
   their 800x600 coordinates; only the textures get sharper. Nothing upscaled is ever shipped.
 - A sharp/smooth filtering choice, with whole-number scaling when the sharp look is chosen.
 
+Small-text fidelity (found by M6's final side-by-side). Wherever the original's small text is bold, its
+letters also sit about 1 px further apart, so ST-Neo's fields use larger sizes to compensate and wrap at
+different words (newspaper, Student Thoughts, objectives, build card description). Fix: letter spacing on
+bold labels (a FontVariation in UiScreen) with the smaller measured sizes. Also: stats panels' name and value
+fields are bold in the original and sit about 4 px higher; finances lacks its dashed rules and its labels
+have no colons; the credits don't scroll; settings show no selected radio until there are settings behind them.
+
 **Done when** a new player with their own disc goes from download to playing in a few minutes on
 all three platforms.
 
