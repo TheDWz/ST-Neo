@@ -20,6 +20,10 @@ const _MAX_GODOT_FOV_DEG := 179.0
 ## (Farmland 0.032, Beach 0.030). City, with its wider zoom range, starts wider; see _START_FOV_BY_MAP.
 @export var start_fov := 0.032
 @export var max_fov := 0.09
+## AlphaYellow's Widescreen & FOV Fix settings (FOVFactor, ZoomFactor): widen the zoom-out limit and
+## deepen the zoom-in limit. 1.0 keeps the original's limits.
+@export var fov_factor := 1.0
+@export var zoom_factor := 1.0
 @export var zoom_step := 1.18
 @export var pan_speed := 0.9
 @export var drag_pan_sensitivity := 1.0
@@ -46,8 +50,10 @@ var _shadow_far := 0.0
 
 
 func _ready() -> void:
-	# Scenario FOVs are horizontal: a 4:3 and a 16:9 video of the same spawn view show the same width.
+	# Scenario FOVs are horizontal at 4:3; _update_transform widens them for wider screens (Hor+).
 	keep_aspect = Camera3D.KEEP_WIDTH
+	if is_inside_tree():
+		get_viewport().size_changed.connect(_update_transform)
 	near = 1.0
 	far = maxf(far, distance + 1000.0)
 	zoom_fov = clampf(zoom_fov, min_fov, max_fov)
@@ -75,6 +81,8 @@ func configure_scenario(settings: Dictionary) -> void:
 		min_fov = float(settings["min_fov"])
 	if settings.has("max_fov"):
 		max_fov = float(settings["max_fov"])
+	min_fov /= maxf(zoom_factor, 0.01)
+	max_fov *= maxf(fov_factor, 0.01)
 	if max_fov < min_fov:
 		max_fov = min_fov
 	var start := float(_START_FOV_BY_MAP.get(String(settings.get("unique_name", "")).to_lower(), start_fov))
@@ -177,8 +185,21 @@ func handle_input(event: InputEvent) -> void:
 
 ## Returns the horizontal world span visible at the look-at target for the current zoom FOV.
 func visible_width() -> float:
-	var fov_deg := clampf(zoom_fov * fov_to_degrees_scale, 0.01, _MAX_GODOT_FOV_DEG)
+	var fov_deg := clampf(_screen_fov_deg(), 0.01, _MAX_GODOT_FOV_DEG)
 	return 2.0 * distance * tan(deg_to_rad(fov_deg) * 0.5)
+
+
+## Hor+ widening from AlphaYellow's School Tycoon Widescreen & FOV Fix (MIT): the original's FOVs are
+## horizontal at 4:3, so a wider screen keeps the 4:3 height and shows more to the sides.
+static func hor_plus_fov_deg(fov_deg: float, aspect: float) -> float:
+	var scale := aspect / (4.0 / 3.0)
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov_deg) * 0.5) * scale))
+
+
+# The horizontal FOV on this screen, in degrees, before Godot's [1, 179] clamp.
+func _screen_fov_deg() -> float:
+	var vp_size := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(800, 600)
+	return hor_plus_fov_deg(zoom_fov * fov_to_degrees_scale, vp_size.x / maxf(vp_size.y, 1.0))
 
 
 func _rotate_by(delta_deg: float) -> void:
@@ -258,7 +279,7 @@ func _clamp_target() -> void:
 
 
 func _update_transform() -> void:
-	var desired_fov_deg := zoom_fov * fov_to_degrees_scale
+	var desired_fov_deg := _screen_fov_deg()
 	var clamped_fov_deg := clampf(desired_fov_deg, _MIN_GODOT_FOV_DEG, _MAX_GODOT_FOV_DEG)
 	var eff_distance := distance
 	# Godot clamps Camera3D.fov to [1, 179]; preserve exact zoom scale below 1 degree by

@@ -189,6 +189,23 @@ func test_game_camera_zoom_rotate_pan() -> void:
 	cam.free()
 
 
+func test_game_camera_hor_plus_and_zoom_factors() -> void:
+	# AlphaYellow's Widescreen & FOV Fix: 4:3 unchanged, wider screens keep the 4:3 vertical view.
+	check(_approx(GameCamera.hor_plus_fov_deg(10.0, 4.0 / 3.0), 10.0), "4:3 keeps the original FOV")
+	var wide := GameCamera.hor_plus_fov_deg(10.0, 16.0 / 9.0)
+	check(wide > 13.0 and wide < 13.4, "16:9 widens a 10-degree FOV to about 13.3 (got %.3f)" % wide)
+	var v43 := tan(deg_to_rad(10.0) * 0.5) / (4.0 / 3.0)
+	var v169 := tan(deg_to_rad(wide) * 0.5) / (16.0 / 9.0)
+	check(_approx(v43, v169), "the vertical view is the same at 4:3 and 16:9")
+	var cam := GameCamera.new()
+	cam.fov_factor = 2.0
+	cam.zoom_factor = 3.0
+	cam.configure_scenario({"min_fov": 0.009, "max_fov": 0.09})
+	check(_approx(cam.max_fov, 0.18), "FOVFactor widens the zoom-out limit")
+	check(_approx(cam.min_fov, 0.003), "ZoomFactor deepens the zoom-in limit")
+	cam.free()
+
+
 func test_game_camera_depth_slice() -> void:
 	var cam := GameCamera.new()
 	cam.min_fov = 0.009
