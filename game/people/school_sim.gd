@@ -70,6 +70,7 @@ var _damage: Dictionary = {}  # building id -> condition lost to disasters since
 var events := SchoolEvents.new()
 ## Illnesses, rolled at each day end and break end.
 var health := SchoolHealth.new()
+var offers := SchoolOffers.new()
 ## Path and decoration upkeep (janitors and landscapers).
 var grounds := GroundsKeeping.new()
 ## Detention chance scale; tests set it high to make the roll certain.
@@ -85,6 +86,7 @@ func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int
 	session.clock.day_ended.connect(_on_day_ended)
 	events.setup(self)
 	health.setup(self)
+	offers.setup(self)
 	grounds.setup(self)
 
 
