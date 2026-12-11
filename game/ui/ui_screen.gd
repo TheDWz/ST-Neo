@@ -21,6 +21,7 @@ const _BOTTOM_RIGHT_SCREENS := [
 	"ingameui/buildingstats", "ingameui/decorationstats", "ingameui/staffstats",
 	"ingameui/studentstats", "ingameui/commandstudentmenu",
 ]
+const _GRAPHS_SCREENS := ["ingameui/graphsmenu", "ingameui/financesmenu", "ingameui/graphsdialog"]
 const _TOP_LEFT_SCREENS := [
 	"ingameui/buildmenu", "ingameui/hiremenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu",
 ]
@@ -32,7 +33,7 @@ const ANCHOR_BANDS := {
 const ANCHORED_SCREENS := [
 	"ingameui/hud", "ingameui/buildmenu", "ingameui/hiremenu", "ingameui/objectsmenu",
 	"ingameui/pathsmenu", "ingameui/havokmenu", "ingameui/spawnstudentmenu", "ingameui/buildinglistmenu",
-] + _STATS_LIST_SCREENS + _BOTTOM_RIGHT_SCREENS
+] + _STATS_LIST_SCREENS + _BOTTOM_RIGHT_SCREENS + _GRAPHS_SCREENS
 const _HUD_ZOOM_IMAGES := {
 	"zoom_in_z1": [9, 10], "zoom_in_z2": [7, 8],
 	"zoom_out_z0": [0, 6], "zoom_out_z1": [4, 5],
@@ -309,6 +310,8 @@ func _add_text(t: Dictionary, fonts: Callable) -> void:
 		_text_row_pitch(label, _STATS_ROW_HEIGHT)
 	if screen_key == "ingameui/commandstudentmenu" and field == "command_rows":
 		_text_row_pitch(label, 21)
+	if screen_key == "ingameui/financesmenu" and (field.ends_with("_labels") or field.ends_with("_values")):
+		_text_row_pitch(label, 13)
 	if field in ["occupants", "student_occupants"]:
 		_text_row_pitch(label, 16)
 	label.visible = false
@@ -336,7 +339,7 @@ func to_screen(canvas: Vector2, piece: Rect2) -> Vector2:
 		return (size - CANVAS * s) * 0.5 + canvas * s
 	if screen_key in _TOP_LEFT_SCREENS:
 		return canvas * s
-	if screen_key in _STATS_LIST_SCREENS or screen_key == "ingameui/buildinglistmenu":
+	if screen_key in _STATS_LIST_SCREENS or screen_key in _GRAPHS_SCREENS or screen_key == "ingameui/buildinglistmenu":
 		return Vector2(size.x - (CANVAS.x - canvas.x) * s, canvas.y * s)
 	if screen_key in _BOTTOM_RIGHT_SCREENS:
 		return size - (CANVAS - canvas) * s

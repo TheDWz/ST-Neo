@@ -14,6 +14,7 @@ const _BuildMenu := preload("res://scenes/world/build_menu.gd")
 const _HireMenu := preload("res://scenes/world/hire_menu.gd")
 const _StatsPanels := preload("res://scenes/world/stats_panels.gd")
 const _StatsLists := preload("res://scenes/world/stats_lists.gd")
+const _GraphsMenu := preload("res://scenes/world/graphs_menu.gd")
 const _INTERIOR_SCENE := preload("res://scenes/interior/interior_view.tscn")
 const _REPORT_FIELDS := ["reportcard_percents", "reportcard_grades", "reportcard_total_grade"]
 const _BannerHistoryDialog := preload("res://scenes/world/banner_history_dialog.gd")
@@ -96,6 +97,7 @@ var _build_menu: _BuildMenu
 var _hire_menu: _HireMenu
 var _stats_panels: _StatsPanels
 var _stats_lists: _StatsLists
+var _graphs_menu: _GraphsMenu
 var _stats_preview: InteriorView
 var _stats_preview_room := 0
 var _follow_viewport: SubViewport
@@ -275,6 +277,9 @@ func handle_key_input(event: InputEvent) -> bool:
 			clear_building_selection()
 			return true
 		if _stats_lists != null and _stats_lists.close():
+			return true
+		if _graphs_menu != null and _graphs_menu.is_open():
+			_graphs_menu.set_open(false)
 			return true
 		return false
 	if ke.pressed and not ke.echo and (ke.keycode == KEY_H or ke.physical_keycode == KEY_H) \
@@ -1054,6 +1059,9 @@ func _load_imported_hud() -> void:
 		_stats_lists.dispose()
 		_stats_panels = null
 		_stats_lists = null
+	if _graphs_menu != null:
+		_graphs_menu.dispose()
+		_graphs_menu = null
 	_stats_preview = null
 	_follow_viewport = null
 	_follow_camera = null
@@ -1099,6 +1107,12 @@ func _load_imported_hud() -> void:
 		_hud.add_child(_stats_lists)
 		_stats_lists.setup(_load_world_screen, _hud, _resolved_import_dir, _building_display_name)
 		_stats_lists.item_selected.connect(_on_stats_item_selected)
+		_graphs_menu = _GraphsMenu.new()
+		_graphs_menu.name = "GraphsMenu"
+		_hud.add_child(_graphs_menu)
+		if not _graphs_menu.setup(_load_world_screen, _hud, _resolved_import_dir):
+			_graphs_menu.free()
+			_graphs_menu = null
 		_stats_preview = _INTERIOR_SCENE.instantiate() as InteriorView
 		_hud.add_child(_stats_preview)
 		_stats_preview.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
@@ -1225,6 +1239,8 @@ func _close_imported_menus() -> void:
 		_hire_menu.set_open(false)
 	if _stats_lists != null:
 		_stats_lists.close()
+	if _graphs_menu != null:
+		_graphs_menu.set_open(false)
 	_sync_hud_menu_buttons()
 
 
@@ -1292,6 +1308,8 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 				_build_panel.select_group(group)
 		"StaffStatsButton", "StudentStatsButton", "StructureStatsButton":
 			if _stats_lists != null and _stats_lists.toggle(widget_name):
+				if _graphs_menu != null:
+					_graphs_menu.set_open(false)
 				if _build_menu != null:
 					_build_menu.set_open(false)
 				if _hire_menu != null:
@@ -1301,6 +1319,12 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 			elif widget_name == "StaffStatsButton":
 				_close_imported_menus()
 				set_staff_panel_visible(not _staff_panel.visible)
+		"GraphsButton":
+			if _graphs_menu != null:
+				var open := not _graphs_menu.is_open()
+				_close_imported_menus()
+				set_staff_panel_visible(false)
+				_graphs_menu.set_open(open)
 		"expand":
 			if _stats_preview != null and _stats_preview.visible:
 				open_interior(_stats_preview_room)
@@ -1437,6 +1461,8 @@ func _load_level_at(index: int) -> bool:
 	if _stats_panels != null:
 		_stats_panels.set_sim(_sim)
 		_stats_lists.set_sim(_sim)
+	if _graphs_menu != null:
+		_graphs_menu.set_sim(_sim)
 	var desc := String(lvl["description"])
 	_status_label.text = desc if not desc.is_empty() else String(lvl["name"])
 	_sync_hud_visibility()
@@ -1465,6 +1491,8 @@ func _clear_session() -> void:
 	if _stats_panels != null:
 		_stats_panels.set_sim(null)
 		_stats_lists.set_sim(null)
+	if _graphs_menu != null:
+		_graphs_menu.set_sim(null)
 	_clear_ghost()
 	_clear_paint()
 	_clear_hire_ghost()

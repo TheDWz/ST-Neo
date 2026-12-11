@@ -341,7 +341,12 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
         camera on the item. The category column and list can stay open alongside the stats.
       - **Graphs & Finances (`graphsmenu.bin`, `graphsdialog.bin`, `financesmenu.bin`):**
         dropdown at `x = 702` (7 buttons, `y = 49..295`, cap `(700, 336)`); all `350×218` summary/history/rating
-        graph panels dock flush left at `(352, 49)` with `close` at `(671, 55)`.
+        graph panels dock flush left at `(352, 49)` with `close` at `(671, 55)`. `graphsmenu.bin` also embeds
+        finance panels (`Summary_Background`, `Time_Background`) whose art is older than the original's screen
+        (a smaller profit box at the far right); `financesmenu.bin`'s `IncomeExpense` art matches the reference,
+        with its profit figure starting at `x = 552`. The summary shows one day's figures: in the reference
+        the six staff and six building lines add up to Total Expenses, and Total Income minus that is the
+        Profit Total (`7,448 − 5,486 = 1,962` on Day 135).
       - **In-game Options (`INGAMEUI/OPTIONSMENU/optionsmenu.bin`):** `save (751, 49)`, `exit (751, 90)`,
         `nub (749, 131)` (`settings` is unused in-game).
     - **Right-edge stats panels (`staffstats.bin`, `buildingstats.bin`, `studentstats.bin`, `decorationstats.bin`):**
