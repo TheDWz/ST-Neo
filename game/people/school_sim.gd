@@ -44,6 +44,11 @@ const NEED_MET_HAPPINESS := 2.5
 ## shortcut: a daily roll weighted by disobedience; the original's trigger (SendToDetentionChance on
 ## some misbehaviour) is not known.
 const DETENTION_RATE := 0.1
+## Entertainment: a controlled run (same 8 students, a Fun 4 teacher) went from -0.9 happiness a day to
+## +4.2 once an Arcade (EntertainmentBonus 0.5) stood on the lot: +5 a day over the 30 s break.
+## Only the Entertainment group counts: a Port-O-Potty's bonus of 4.0 gave nothing.
+## shortcut: every student gains at break regardless of the building's capacity (HAVE_FUN points).
+const HAPPINESS_PER_ENTERTAINMENT := 0.33
 
 var session: BuildSession
 var people: PeopleCatalog
@@ -100,6 +105,10 @@ func advance(dt: float) -> void:
 		s.bladder = minf(1.0, s.bladder + rules.base_need_to_wee_tick_factor * dt)
 	var teacher_of := _teacher_of_seats()
 	var in_class := phase == "class"
+	var fun := entertainment() * HAPPINESS_PER_ENTERTAINMENT * dt if phase == "break" else 0.0
+	if fun > 0.0:
+		for s in students:
+			s.happiness = minf(100.0, s.happiness + fun)
 	for i in students.size():
 		var taught: Person = teacher_of[i] if in_class and i < teacher_of.size() else null
 		# Sick students skip their stat gains in class (they still decay).
@@ -406,6 +415,16 @@ func _on_day_ended(_day: int) -> void:
 		s.id = _take_id()
 		students.append(s)
 		enrolled.emit(s)
+
+
+## The summed EntertainmentBonus of working Entertainment buildings (arcade, rides, half-pipes).
+func entertainment() -> float:
+	var total := 0.0
+	for id: int in session.placed_ids():
+		var def := session.def_of(id)
+		if def.group == "entertainment" and condition(id) > Ledger.WORN_OUT:
+			total += float(def.bonuses["entertainment"])
+	return total
 
 
 ## With a working detention building, each student may be sent, more likely the less obedient they

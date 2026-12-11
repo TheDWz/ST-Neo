@@ -225,3 +225,8 @@ ticker messages ("TORNADO!!!").
       hired (zero decorations placed). `Banner_Messages_Text.eng` / `Student_Comments_Text.eng` also hold
       janitor/landscaper reminders (`"These paths are filthy."`, `"You need to hire a janitor to fix your
       decorations."`, `"You need to hire a landscaper to fix your decorations."`).
+- **Entertainment** (controlled: the same school and students, Portable Math, Port-O-Potty, a teacher
+  Fun 4 / Strictness 5; six days without, then six with an Arcade): happiness went from −0.9 a day
+  (Days 3–9) to +4.2 a day (Days 10–15), so the arcade (EntertainmentBonus 0.5) adds about +5 a day.
+  The Port-O-Potty's EntertainmentBonus of 4.0 added nothing, so only Entertainment buildings count.
+  Modelled as 0.33 × the summed bonus per second of break, for every student.

@@ -464,3 +464,39 @@ func test_detention_sets_obedience() -> void:
 	check(sent > 70 and sent < 130, "about 5%% of half-obedient students sent: %d of 2000" % sent)
 	session.free()
 	world.free()
+
+
+func test_arcade_cheers_students_at_break() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	sim.events.fire_chance_per_day = 0.0
+	sim.health.disable()
+	var mid := session.grid.size / 2
+	check(session.place(session.catalog.by_unique_name("Port_o_potty"), mid, 0) > 0, "potty placed")
+	check_eq(sim.entertainment(), 0.0, "a potty is no entertainment")
+	check(session.place(session.catalog.by_unique_name("Arcade"), mid + Vector2i(20, 0), 0) > 0, "arcade placed")
+	check(absf(sim.entertainment() - 0.5) < 1e-6, "the arcade's bonus counts")
+	var st := Person.new()
+	st.happiness = 50.0
+	st.obedience = 50.0
+	st.academics = 50.0
+	st.athletics = 50.0
+	sim.students.append(st)
+	var before := st.happiness
+	sim.advance(70.0)  # class: no teacher, only decay
+	var after_class := st.happiness
+	session.clock.advance(70.0)
+	sim.advance(30.0)  # break
+	var decay := (sim.rules.base_happiness_degradation_factor + SchoolSim.HAPPINESS_IDLE_DRAIN) * 30.0  # untaught day
+	check(absf(st.happiness - (after_class - decay + 0.5 * SchoolSim.HAPPINESS_PER_ENTERTAINMENT * 30.0)) < 1.0,
+			"a break with the arcade adds ~5 happiness (got %.2f from %.2f, start %.1f)" % [st.happiness, after_class, before])
+	session.free()
+	world.free()
