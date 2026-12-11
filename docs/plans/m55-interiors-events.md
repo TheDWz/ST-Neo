@@ -245,3 +245,18 @@ ticker messages ("TORNADO!!!").
   text tables): shown in the ticker, not advice rules with clean thresholds. One run's timeline cannot pin
   when they are chosen. Deferred to M6 (text, banners and hints) with "A new teacher is required.",
   which matched "fewer teachers than working classrooms" on all 103 days.
+- **School events** (subagent run, Days 22–113, paired saves around each purchase): coupons in the
+  newspaper (button left of the day counter; four slots). Offers are checked each day start and after a
+  hire; an event already listed isn't re-offered, a new one takes the first free slot, and an unbought
+  coupon stays.
+  - Staff Meeting: offered with 10+ non-teaching staff (the principal counts), 10 days after the last
+    one; costs $1,000 × those staff. Raises *every* staff member's skill by 1 (cap 10, salary
+    unchanged), the principal and teachers included, though its text names support staff only.
+  - Teacher Conference: 10+ teachers and coaches, 10-day cooldown; $1,000 × teachers and coaches;
+    teachers and coaches +1 skill.
+  - Both rates rise ×1.3 (truncated) with each purchase: $10,000, then $13,000 for the same staff.
+    The original keeps that in memory only, so it resets on loading a game.
+  - Pep Rally, Science Fair, School Dance: +10 happiness, academics or athletics to every student
+    (medians +9.7 to +10.0), at once; $120 × students at the moment of buying. Offered when the
+    stat's sum over students divided by the number of *staff* is below 25 (offered at 9.5–21.5, not at
+    26.5–44), 7 days after the last.
