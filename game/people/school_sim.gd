@@ -7,6 +7,10 @@ signal enrolled(student: Person)
 signal left(student: Person)
 signal hired(member: Person)
 signal fired(member: Person)
+signal bankruptcy_changed(days_left: int)
+
+## Days the player gets to recover from a negative balance before losing the school.
+const BANKRUPTCY_DAYS := 3
 
 ## Fitted per-second gains in class on top of the INI's per-point factors.
 const ACADEMICS_CLASS_BASE := 0.40
@@ -75,6 +79,10 @@ var offers := SchoolOffers.new()
 var grounds := GroundsKeeping.new()
 ## Detention chance scale; tests set it high to make the roll certain.
 var detention_rate := DETENTION_RATE
+## Days left in the bankruptcy countdown (-1 when solvent, 3..1 warning, 0 lost).
+var bankruptcy_days_left := -1
+## True once the bankruptcy countdown has reached 0 and the school is lost.
+var bankrupt := false
 var _repair_clock := 0.0
 
 
@@ -84,6 +92,7 @@ func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int
 	rules = session.rules
 	rng.seed = seed_value
 	session.clock.day_ended.connect(_on_day_ended)
+	session.ledger.changed.connect(_on_ledger_changed)
 	events.setup(self)
 	health.setup(self)
 	offers.setup(self)
@@ -421,6 +430,7 @@ func _on_day_ended(_day: int) -> void:
 	for p in staff:
 		if p.salary > 0:
 			session.ledger.charge(p.salary, "salary", p.name)
+	_check_bankruptcy()
 	send_to_detention()
 	# Students swap between classroom and gym day by day.
 	# shortcut: a whole-day rotation; the original also switched some students mid-day.
@@ -435,6 +445,23 @@ func _on_day_ended(_day: int) -> void:
 	var types := people.students()
 	while students.size() < capacity() and not types.is_empty():
 		_enrol(Person.roll_student(types[rng.randi_range(0, types.size() - 1)], rng))
+
+
+func _check_bankruptcy() -> void:
+	if bankrupt:
+		return
+	if session.ledger.money < 0:
+		bankruptcy_days_left = BANKRUPTCY_DAYS if bankruptcy_days_left < 0 else maxi(0, bankruptcy_days_left - 1)
+		if bankruptcy_days_left == 0:
+			bankrupt = true
+		bankruptcy_changed.emit(bankruptcy_days_left)
+	elif bankruptcy_days_left > 0:
+		bankruptcy_days_left = -1
+
+
+func _on_ledger_changed(money: int) -> void:
+	if money >= 0 and bankruptcy_days_left > 0 and not bankrupt:
+		bankruptcy_days_left = -1
 
 
 ## The summed EntertainmentBonus of working Entertainment buildings (arcade, rides, half-pipes).

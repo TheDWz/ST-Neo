@@ -168,4 +168,13 @@ func _start_world(level_name: String) -> void:
 			_set_wrapped_text("description", "Could not open %s." % level_name)
 		return
 	_close_screen()
+	view.quit_requested.connect(_on_world_quit.bind(view))
 	add_child(view)
+
+
+func _on_world_quit(view: Node) -> void:
+	if is_instance_valid(view):
+		if view.get_parent() == self:
+			remove_child(view)
+		view.queue_free()
+	_show_screen("main")

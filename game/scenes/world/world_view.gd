@@ -2,6 +2,9 @@ extends Control
 ## World browser tab: lets the user pick a scenario level, renders its terrain, sky, and fog
 ## inside a SubViewport with a GameCamera, and provides build mode, bulldozer, and a HUD.
 
+## Emitted when the player presses Quit in an in-game dialog (such as bankruptcy loss).
+signal quit_requested
+
 const _IMPORT_DIR_ARG := "--import-dir="
 const _GHOST_OK_COLOR := Color(0.2, 1.0, 0.2, 0.45)
 const _GHOST_BAD_COLOR := Color(1.0, 0.2, 0.2, 0.45)
@@ -13,6 +16,7 @@ const _StatsPanels := preload("res://scenes/world/stats_panels.gd")
 const _StatsLists := preload("res://scenes/world/stats_lists.gd")
 const _INTERIOR_SCENE := preload("res://scenes/interior/interior_view.tscn")
 const _REPORT_FIELDS := ["reportcard_percents", "reportcard_grades", "reportcard_total_grade"]
+const _BankruptcyDialog := preload("res://scenes/world/bankruptcy_dialog.gd")
 const _HUD_SPEEDS: Array[int] = [1, 2, 4]
 const _HUD_POPUP_KEYS := {
 	"StucturesButton": "Buildings", "ObjectsButton": "Objects", "LandscapeButton": "Landscape",
@@ -77,6 +81,7 @@ var _hud: UiScreen = null
 var _hud_text: StringTable = null
 var _build_screen: UiScreen
 var _hire_screen: UiScreen
+var _bankruptcy_screen: UiScreen
 var _build_menu: _BuildMenu
 var _hire_menu: _HireMenu
 var _stats_panels: _StatsPanels
@@ -85,6 +90,7 @@ var _stats_preview: InteriorView
 var _stats_preview_room := 0
 var _follow_viewport: SubViewport
 var _follow_camera: Camera3D
+var _bankruptcy_dialog: _BankruptcyDialog
 var _hud_hover: UiWidget = null
 var _hud_hover_seconds := 0.0
 var _hud_report_card: Dictionary = {}
@@ -210,6 +216,8 @@ func _input(event: InputEvent) -> void:
 func handle_key_input(event: InputEvent) -> bool:
 	if not event is InputEventKey:
 		return false
+	if _bankruptcy_dialog != null and _bankruptcy_dialog.is_open():
+		return true
 	var ke := event as InputEventKey
 	if _is_space(ke) and _session != null:
 		if ke.pressed and not ke.echo:
@@ -937,13 +945,15 @@ func _load_imported_hud() -> void:
 	_stats_preview = null
 	_follow_viewport = null
 	_follow_camera = null
-	for screen: UiScreen in [_build_screen, _hire_screen]:
+	for screen: UiScreen in [_build_screen, _hire_screen, _bankruptcy_screen]:
 		if screen != null:
 			screen.free()
 	_build_screen = null
 	_hire_screen = null
+	_bankruptcy_screen = null
 	_build_menu = null
 	_hire_menu = null
+	_bankruptcy_dialog = null
 	_hud_zoom_level = -1
 	if _hud != null:
 		_hud.free()
@@ -954,7 +964,10 @@ func _load_imported_hud() -> void:
 		for widget_name: String in _HUD_HIDDEN_ART:
 			_hud.widget(widget_name).visible = false
 		_hud.widget("startray").frame = 1
-		_hud_text = StringTable.load_from(_resolved_import_dir, ["ui/random_text.json", "ui/slidedownmenu_popup_text.json"])
+		_hud_text = StringTable.load_from(_resolved_import_dir, [
+			"ui/random_text.json", "ui/slidedownmenu_popup_text.json",
+			"ui/banner_messages_text.json", "ui/random_dialog_pupup_text.json",
+		])
 		for widget_name: String in _HUD_POPUP_KEYS:
 			_hud.widget(widget_name).popup_text = _hud_text.lookup(_HUD_POPUP_KEYS[widget_name])
 		for i in _HUD_SPEEDS.size():
@@ -1027,6 +1040,13 @@ func _load_imported_menus() -> void:
 		_hire_menu.hire_requested.connect(_on_menu_hire_requested)
 		_hire_menu.havoc_requested.connect(_on_menu_havoc_requested)
 		_hire_menu.havoc_fallback_requested.connect(_on_havoc_pressed)
+	_bankruptcy_screen = _load_world_screen("ingameui/bankrupcywarning")
+	if _bankruptcy_screen != null:
+		_bankruptcy_dialog = _BankruptcyDialog.new()
+		_bankruptcy_screen.add_child(_bankruptcy_dialog)
+		_bankruptcy_dialog.setup(_bankruptcy_screen, _resolved_import_dir)
+		_bankruptcy_dialog.continued.connect(_on_bankruptcy_continued)
+		_bankruptcy_dialog.quit_requested.connect(_on_bankruptcy_quit)
 
 
 func _close_imported_menus() -> void:
@@ -1205,6 +1225,7 @@ func _load_level_at(index: int) -> bool:
 	_sim.health.food_poisoning.connect(_on_food_poisoning)
 	_sim.hired.connect(_on_staff_changed)
 	_sim.fired.connect(_on_staff_changed)
+	_sim.bankruptcy_changed.connect(_on_bankruptcy_changed)
 	_sim.offers.offered.connect(_on_event_offered)
 
 	_crowd = Crowd.new()
@@ -1251,6 +1272,8 @@ func _clear_session() -> void:
 		_build_menu.set_session(null)
 	if _hire_menu != null:
 		_hire_menu.set_sim(null)
+	if _bankruptcy_dialog != null:
+		_bankruptcy_dialog.set_open(false)
 	clear_building_selection()
 	if _stats_panels != null:
 		_stats_panels.set_sim(null)
@@ -1293,6 +1316,8 @@ func _clear_session() -> void:
 			_sim.hired.disconnect(_on_staff_changed)
 		if _sim.fired.is_connected(_on_staff_changed):
 			_sim.fired.disconnect(_on_staff_changed)
+		if _sim.bankruptcy_changed.is_connected(_on_bankruptcy_changed):
+			_sim.bankruptcy_changed.disconnect(_on_bankruptcy_changed)
 		if _sim.events.started.is_connected(_on_disaster_started):
 			_sim.events.started.disconnect(_on_disaster_started)
 		if _sim.events.ended.is_connected(_on_disaster_ended):
@@ -1430,6 +1455,8 @@ func _viewport_pos_from_event(local_pos: Vector2) -> Vector2:
 
 
 func _select_speed(speed: int) -> void:
+	if speed > 0 and ((_sim != null and _sim.bankrupt) or (_bankruptcy_dialog != null and _bankruptcy_dialog.is_open())):
+		speed = 0
 	if _speed_buttons.has(speed):
 		(_speed_buttons[speed] as Button).set_pressed_no_signal(true)
 	if _session != null:
@@ -1455,8 +1482,9 @@ func _refresh_hud_speed(speed: int) -> void:
 	var pause := _hud.widget("pause")
 	if pause.selected != paused:
 		pause.selected = paused
-	_hud.widget("pause_overlay").visible = paused
-	_hud.set_text("pause_subtitle", _hud_text.lookup("press SPACEBAR to continue") if paused else "")
+	var show_pause := paused and (_bankruptcy_dialog == null or not _bankruptcy_dialog.is_open())
+	_hud.widget("pause_overlay").visible = show_pause
+	_hud.set_text("pause_subtitle", _hud_text.lookup("press SPACEBAR to continue") if show_pause else "")
 
 
 func _ground_point_at(vp_pos: Vector2) -> Variant:
@@ -1854,6 +1882,33 @@ func _on_fire_started(_id: int) -> void:
 
 func _on_grounds_advice(message: String) -> void:
 	_status_label.text = message
+
+
+func _on_bankruptcy_changed(days_left: int) -> void:
+	var banner := _hud_text.lookup("You have gone bankrupt!!") if _hud_text != null else "You have gone bankrupt!!"
+	if _bankruptcy_dialog != null:
+		_status_label.text = banner
+		_close_imported_menus()
+		_select_speed(0)
+		_bankruptcy_dialog.show_warning(days_left)
+	else:
+		if days_left <= 0:
+			_select_speed(0)
+			_status_label.text = banner
+		else:
+			_status_label.text = "Bankrupt! %d days left" % days_left
+
+
+func _on_bankruptcy_continued() -> void:
+	if _sim != null and not _sim.bankrupt:
+		_select_speed(_resume_speed)
+
+
+func _on_bankruptcy_quit() -> void:
+	var handled := not quit_requested.get_connections().is_empty()
+	quit_requested.emit()
+	if not handled:
+		_clear_session()
 
 
 func _on_buildings_changed(_id: int) -> void:
