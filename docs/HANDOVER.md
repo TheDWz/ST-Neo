@@ -31,8 +31,9 @@ plan in `docs/plans/` first. Last updated 2026-12-11, during M6.
   in it. Review the full diff, run both test suites yourself, rebase on main, fast-forward merge, remove the
   worktree. Never loosen a worker's permissions.
 - Talking to the lead from a phone: the Codex remote-control daemon runs as **DW-pc**
-  (`cd ~/Projects && codex remote-control start`; `~/.codex/config.toml` has `sandbox_mode = "workspace-write"`,
-  so its sessions start in `~/Projects` and can write there). Sessions started from the phone, or locally with
+  (`cd ~/Projects && codex remote-control start`; `~/.codex/config.toml` has `sandbox_mode = "workspace-write"` and
+  `[sandbox_workspace_write] writable_roots = ["/home/dw/Projects"]`, so sessions can write there even after the
+  daemon auto-updates and restarts in another folder). Sessions started from the phone, or locally with
   `codex exec --remote unix:///home/dw/.codex/app-server-control/app-server-control.sock "<prompt>"`, show up on
   the owner's phone. Attached runs take no sandbox or `-C` flags; `cd` into the worktree in the prompt.
 - Delegates: Neon (`agy`, always with `--remote-control`), Sol (`codex exec -s workspace-write`; it cannot write
