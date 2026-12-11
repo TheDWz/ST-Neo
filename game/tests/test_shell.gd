@@ -2,6 +2,7 @@
 extends TestCase
 
 const _SHELL := preload("res://scenes/shell/shell.tscn")
+const _SETTINGS := "user://settings.cfg"
 
 
 func test_shell_navigation_and_credits() -> void:
@@ -12,6 +13,7 @@ func test_shell_navigation_and_credits() -> void:
 	var main := _screen(shell, "main")
 	if main != null:
 		check(not main.widget("Update").visible, "updater is hidden")
+	check(shell.find_children("*", "OriginalIntro", false, false).is_empty(), "the original intro is off by default")
 	_press(shell, "main", "Play")
 	_press(shell, "playselect", "InstantAction")
 	_press(shell, "instantaction", "Back")
@@ -88,6 +90,31 @@ func test_future_modes_open_with_actions_disabled() -> void:
 	shell.free()
 
 
+func test_original_intro_plays_first_when_enabled() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	DirAccess.make_dir_recursive_absolute(tmp_dir())
+	UserSettings.path = tmp_dir().path_join("intro_on.cfg")
+	UserSettings.set_original_intro(true)
+	var shell := _SHELL.instantiate()
+	shell.import_dir = import_dir
+	tree.root.add_child(shell)
+	UserSettings.path = _SETTINGS
+	var intros := shell.find_children("*", "OriginalIntro", false, false)
+	check_eq(intros.size(), 1, "the intro plays before the menu")
+	check(shell.get_node_or_null("shell_main") == null, "the menu waits for the intro")
+	if intros.size() == 1:
+		var click := InputEventMouseButton.new()
+		click.pressed = true
+		click.button_index = MOUSE_BUTTON_LEFT
+		intros[0]._input(click)
+		_screen(shell, "main")
+	shell.free()
+
+
 func _open_shell() -> Control:
 	var import_dir := OS.get_environment("ST_IMPORT")
 	if import_dir.is_empty():
@@ -95,9 +122,11 @@ func _open_shell() -> Control:
 		return null
 	var tree := Engine.get_main_loop() as SceneTree
 	await tree.process_frame
+	UserSettings.path = tmp_dir().path_join("shell_settings.cfg")  # missing: the default, no intro
 	var shell := _SHELL.instantiate()
 	shell.import_dir = import_dir
 	tree.root.add_child(shell)
+	UserSettings.path = _SETTINGS
 	return shell
 
 

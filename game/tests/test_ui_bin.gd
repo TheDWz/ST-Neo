@@ -122,6 +122,16 @@ func test_container_and_images() -> void:
 	check_eq(UiBin.last_unsupported(), "", "no unsupported reason on success")
 
 
+func test_image_blob_reads_one_entry() -> void:
+	var plain := _unpacked_image(2, 1, _palette([0x7C00, 0x03E0]), PackedByteArray([0, 1]))
+	var rle := _rle_image(1, 1, _palette([0x7C00]), [PackedByteArray([0x81, 0x00, 0x00])])
+	var container := _container([{"name": "plain", "blob": plain}, {"name": "rle", "blob": rle}])
+	check_eq(UiBin.image_blob(container, 0), plain, "first blob")
+	check_eq(UiBin.image_blob(container, 1), rle, "second blob")
+	expected_errors = 1  # no third image
+	check(UiBin.image_blob(container, 2).is_empty(), "an index past the table fails")
+
+
 func test_truncated_container_reports_one_error() -> void:
 	var plain := _unpacked_image(2, 1, _palette([0x7C00, 0x03E0]), PackedByteArray([0, 1]))
 	var container := _container([{"name": "plain", "blob": plain}])

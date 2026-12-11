@@ -22,14 +22,18 @@ var _dir := ""
 
 
 ## Loads <import_root>/ui/<screen_key>/layout.json; null (after push_error) when it's missing or bad.
-## Give it PRESET_FULL_RECT anchors (or a size) where it's added.
-static func load_screen(import_root: String, key: String) -> UiScreen:
+## Give it PRESET_FULL_RECT anchors (or a size) where it's added. A `container` (e.g. "rpsplash.bin") keeps
+## only that container's widgets, for screens such as shell/splash that are shown one container at a time.
+static func load_screen(import_root: String, key: String, container := "") -> UiScreen:
 	var dir := import_root.path_join("ui").path_join(key)
 	var path := dir.path_join("layout.json")
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_error("UiScreen: no layout for %s (%s)" % [key, path])
 		return null
+	if not container.is_empty():
+		parsed["widgets"] = (parsed.get("widgets", []) as Array).filter(
+				func(e: Dictionary) -> bool: return String(e.get("container", "")) == container)
 	var screen := UiScreen.new()
 	screen._dir = dir
 	screen.build(parsed, screen._load_texture, func(rel: String) -> Font:

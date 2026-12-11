@@ -74,6 +74,24 @@ static func entries(bytes: PackedByteArray) -> Dictionary:
 	}
 
 
+## The blob of image `index` alone, or [] after push_error(). Unlike entries() it copies nothing else,
+## for tmovie.bin (1890 entries, about 120 MB as separate copies) decoded one frame at a time.
+static func image_blob(bytes: PackedByteArray, index: int) -> PackedByteArray:
+	if bytes.size() < 0x58:
+		_fail("file too short for the header")
+		return PackedByteArray()
+	var nimg := _u32(bytes, 0x50)
+	var table := 0x58 + 4 * _u32(bytes, 0x54)
+	if index < 0 or index >= nimg or table + 4 * nimg > bytes.size():
+		_fail("image %d is not in the table" % index)
+		return PackedByteArray()
+	var o := _u32(bytes, table + 4 * index)
+	if o + 70 > bytes.size() or o + 64 + _u32(bytes, o + 66) > bytes.size():
+		_fail("image past end of file")
+		return PackedByteArray()
+	return bytes.slice(o + 64, o + 64 + _u32(bytes, o + 66))
+
+
 ## Returns the widget records' frames and layers, or [] after push_error():
 ## [{"name", "frames": [{"rect": [x0, y0, x1, y1], "ms": float, "layers": [{"src": [x0, y0, x1, y1],
 ## "dst": [x, y], "image": image index}]}]}]. Frame rects and layer src rects are inclusive coordinates.

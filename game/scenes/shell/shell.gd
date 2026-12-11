@@ -41,6 +41,17 @@ func _ready() -> void:
 	_levels = Scenario.levels(import_dir)
 	_strings = StringTable.load_from(import_dir, ["ui/shell_text.json"])
 	_hints = StringTable.load_from(import_dir, ["ui/hints.json"])
+	if not UserSettings.original_intro():
+		_show_screen("main")
+		return
+	var intro := OriginalIntro.new()
+	intro.import_dir = import_dir
+	intro.finished.connect(_on_intro_finished.bind(intro))
+	add_child(intro)
+
+
+func _on_intro_finished(intro: OriginalIntro) -> void:
+	intro.queue_free()
 	_show_screen("main")
 
 

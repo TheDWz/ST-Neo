@@ -422,10 +422,31 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
   - `02 u16 n`: n × (index, alpha 0–31) pairs
   - `80+n`: n copies of the next index
   - `C0+n`: n literal indices
-- **Not decoded:** the 168 frames of the developer-logo animation in `SPLASH/catsplash.bin` (rows are compressed further; the row
-  table is missing), and one "Hint" image each in `progress.bin` and `tutorial.bin` (row opcode `04`).
-  `SPLASH/tmovie.bin` is the 1890-frame (557 unique) 800×600 intro cartoon: it decodes, but at
-  play time rather than import (about 1 GB as RGBA).
+- **Not decoded:** the 168 frames of the developer-logo animation in `SPLASH/catsplash.bin`, and one "Hint" image each
+  in `progress.bin` and `tutorial.bin` (row opcode `04`). What is known about the catsplash frames (header byte 14 = `1`):
+  - The header's size field at offset 2 is **not** the stored size. The stored blob ends where the next container entry
+    begins, so reading by the size field overlaps the next entry. The field is probably the size of the decoded
+    run-length image (header, palette, row table and rows): frame `intro0000` gives 3,186, about right for 19
+    non-empty rows of 71 pixels.
+  - After the palette, a `u32` gives the length in bits of the bitstream that follows. On all 168 frames the stored
+    blob is exactly `33 + 2p + 4 + ceil(bits / 8)` bytes.
+  - The bitstream is read least-significant bit first. Its output includes the ordinary row table. Row 0's offset
+    (`33 + 2p + 4h`) shows up as a plain 16-bit field after a preamble of 1,088 to 3,112 bits, longer for larger
+    palettes (probably a code table; on `intro0000` it ends in 680 zero bits). In `intro0000` each following empty-row
+    entry then takes 28 bits: its low 16 bits as they are, plus a 12-bit code that stands for the two zero high bytes.
+    That suggests an LZ-style coder with 16-bit literals. The match codes vary from frame to frame and with position.
+    The preamble and the match codes are not worked out.
+  - Without the frames the developer logo can't be shown: `Background` (800x341, decoded) is only the empty stage the
+    letters animate onto. ST-Neo's optional intro leaves this step out until the frames decode.
+- `SPLASH/tmovie.bin` is the 1890-frame (571 distinct images) 800×600 intro cartoon: it decodes, but at
+  play time rather than import (about 1 GB as RGBA). `IntroMovie` decodes each picture on a worker thread
+  just ahead of the playhead (about 80 ms a picture in GDScript; the picture changes at most every other frame).
+- **Playback rate of the splash sequences.** Every `tmovie.bin` frame stores `66.67` ms, which would make the cartoon
+  126 s long. Its soundtrack `Sounds/Other/intro_movie.ogg` lasts 63.15 s, so the frames play at **30 a second**
+  (1890 / 63.15 = 29.9). `catsplash.bin` agrees: 164 frames of `66.67` plus four `1500` ms holds take 11.47 s at
+  1/30 s a short frame, against 11.50 s for `splash_catdaddy.wav`; at the stored 66.67 ms they would take 16.9 s. ST-Neo
+  plays frames stored with the default `66.67` ms for 1/30 s and longer holds (`1500`, `4000`, `6000`) as stored
+  (`OriginalIntro.frame_ms`).
 
 Other `.bin` files: `CatCore/DX8/compiled_pc/VShader*.bin` (6) are compiled Direct3D vertex shaders and are not used.
 `Data/main.bin` is a UI container with the same layout.

@@ -40,6 +40,9 @@ progress. Wired to what exists; challenge starts come with M7.
 (off by default for now) plays the original's startup sequence from the player's disc exactly as the original
 did: publisher and developer logos, then the intro cartoon. It is presented as the original game's intro, never
 as ST-Neo branding.
+Built as `OriginalIntro` (setting `[intro] play_original` in `user://settings.cfg`). The step order still needs
+checking against the original: the reference capture (`uiref/index.md`, shell/splash) caught the cartoon *before*
+the publisher and developer logos, but it missed the first seconds after launch.
 Our credits screen lists ST-Neo's own contributors and the README's Credits (AlphaYellow first), not the
 original's staff.
 
