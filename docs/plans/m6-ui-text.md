@@ -36,6 +36,10 @@ corners so widescreen shows more of the world, not stretched panels.
 **C. Shell screens.** Splash and intro (the M1 leftovers: the intro cartoon's playback speed, the developer
 logo), main menu, play select, instant action, challenge list, load game, options, credits, tutorial, load
 progress. Wired to what exists; challenge starts come with M7.
+**Intro decision (owner, 2026-12-11):** follow OpenRCT2. ST-Neo starts at its own main menu. A setting
+(off by default for now) plays the original's startup sequence from the player's disc exactly as the original
+did: publisher and developer logos, then the intro cartoon. It is presented as the original game's intro, never
+as ST-Neo branding.
 Our credits screen lists ST-Neo's own contributors and the README's Credits (AlphaYellow first), not the
 original's staff.
 
