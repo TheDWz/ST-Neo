@@ -165,3 +165,15 @@ ticker messages ("TORNADO!!!").
   (2 days, 1 day left) while money stays negative; on the fourth it reads "BANKRUPT! Sorry, you
   failed. Sorry, you lost the game. Press Quit to return to the main menu and play again", with QUIT
   only. Recovering above 0 within the 3 days was not tried.
+- **Illness** (each student's illness code from the save, [STUDENT_ENTRY] name end + 0x33: 1 injured,
+  2 flu, 3 lice, 4 food poisoning; tallied over every series of daily saves):
+  - Lice: 2 onsets in ~530 healthy student-days with nobody infested; 5 in 111 with about 2 infested
+    (gym run), 4 in 90 (arcade run). Flu: 11 onsets in 201 healthy student-days with 4–5 sick, and
+    the odd case from nowhere. Both spread.
+  - Injuries: about 5% a day in the gym run (11 in 201); 3 of 10 students the day after an
+    earthquake. Clutz and Athletic barely differ between the injured and the rest.
+  - No cure without a nurse's office (1 in ~290 sick student-days); 6 cures in 26 sick student-days
+    with a Small Nurses Office (it needs no staff).
+  - Sick students leave at 2.5% (injured), 5% (flu) and 3% (lice) a day; their stats mostly just decay.
+  - Food poisoning: one outbreak in ~45 cafeteria-days, with the Classic Cafe at condition 0.37–0.42
+    and a skill-10 cook: 14 of 27 students at once, and every one of them was gone the next day.
