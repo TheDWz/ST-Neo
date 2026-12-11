@@ -727,7 +727,7 @@ const TEXT_FIELDS := {
 		# Anchored to default _builddialog.bin origin [131, 90] (rel offsets: title [91, 10],
 		# description [147, 31], cost [70, 128]); shift by (card_x - 131, card_y - 90) per card.
 		{"name": "card_title", "rect": [222, 100, 165, 18], "font": FONT_UI, "size": 13, "color": "#f1f6a9", "bold": true, "align": "left"},
-		{"name": "card_description", "rect": [282, 121, 134, 114], "font": FONT_UI, "size": 11, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "card_description", "rect": [278, 121, 138, 114], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
 		{"name": "card_cost", "rect": [201, 215, 66, 18], "font": FONT_UI, "size": 16, "color": "#2d1b8a", "bold": true, "align": "left"},
 	],
 	"ingameui/hiremenu": [
