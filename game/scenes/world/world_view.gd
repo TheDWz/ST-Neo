@@ -935,8 +935,8 @@ func _load_imported_hud() -> void:
 		_stats_panels = null
 		_stats_lists = null
 	_stats_preview = null
-		_follow_viewport = null
-		_follow_camera = null
+	_follow_viewport = null
+	_follow_camera = null
 	for screen: UiScreen in [_build_screen, _hire_screen]:
 		if screen != null:
 			screen.free()

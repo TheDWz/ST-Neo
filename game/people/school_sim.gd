@@ -455,6 +455,7 @@ func has_detention() -> bool:
 	return false
 
 
+# shortcut: takes effect at once; in the original the student walks to the building first. Add the walk with the errands.
 func detain(student: Person) -> void:
 	if students.has(student) and has_detention():
 		student.obedience = 100.0
