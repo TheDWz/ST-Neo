@@ -422,3 +422,39 @@ func test_certain_fire_burns_every_building() -> void:
 	check(sim.events.burning.is_empty(), "nothing is left burning")
 	session.free()
 	world.free()
+
+
+func test_detention_sets_obedience() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 1)
+	for ob: float in [20.0, 60.0, 100.0]:
+		var st := Person.new()
+		st.obedience = ob
+		st.happiness = 50.0
+		sim.students.append(st)
+	sim.detention_rate = 100.0
+	check_eq(sim.send_to_detention(), 0, "no detention building, nobody sent")
+	var det := session.catalog.by_unique_name("DetentionCenterSmall")
+	check(session.place(det, session.grid.size / 2, 0) > 0, "portable detention placed")
+	check_eq(sim.send_to_detention(), 2, "the two disobedient students were sent")
+	for st: Person in sim.students:
+		check_eq(st.obedience, 100.0, "back fully obedient")
+		check_eq(st.happiness, 50.0, "no happiness cost")
+	sim.detention_rate = SchoolSim.DETENTION_RATE
+	sim.students.clear()
+	for i in 2000:
+		var st := Person.new()
+		st.obedience = 50.0
+		sim.students.append(st)
+	var sent := sim.send_to_detention()
+	check(sent > 70 and sent < 130, "about 5%% of half-obedient students sent: %d of 2000" % sent)
+	session.free()
+	world.free()

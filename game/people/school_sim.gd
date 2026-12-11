@@ -39,6 +39,11 @@ const NEED_THRESHOLD := 0.5
 ## Happiness for each need met: food and a restroom together raised the daily trend by about 2.5,
 ## and with one break a day a student meets one need a day.
 const NEED_MET_HAPPINESS := 2.5
+## Detention: in a 26-student school with a Portable Detention, about 1.3 students a day were sent,
+## mostly low-obedience ones, and came back at obedience ~100 with no happiness cost.
+## shortcut: a daily roll weighted by disobedience; the original's trigger (SendToDetentionChance on
+## some misbehaviour) is not known.
+const DETENTION_RATE := 0.1
 
 var session: BuildSession
 var people: PeopleCatalog
@@ -54,6 +59,8 @@ var _repaired_at: Dictionary = {}  # building id -> its age when last repaired
 var _damage: Dictionary = {}  # building id -> condition lost to disasters since its last repair
 ## Disasters under way (Create Havoc).
 var events := SchoolEvents.new()
+## Detention chance scale; tests set it high to make the roll certain.
+var detention_rate := DETENTION_RATE
 var _repair_clock := 0.0
 
 
@@ -366,6 +373,7 @@ func _on_day_ended(_day: int) -> void:
 	for p in staff:
 		if p.salary > 0:
 			session.ledger.charge(p.salary, "salary", p.name)
+	send_to_detention()
 	# Students swap between classroom and gym day by day.
 	# shortcut: a whole-day rotation; the original also switched some students mid-day.
 	var gym_seats := 0
@@ -382,6 +390,23 @@ func _on_day_ended(_day: int) -> void:
 		s.id = _take_id()
 		students.append(s)
 		enrolled.emit(s)
+
+
+## With a working detention building, each student may be sent, more likely the less obedient they
+## are; detention sets obedience to 100. Returns how many went.
+func send_to_detention() -> int:
+	var has_detention := false
+	for id: int in session.placed_ids():
+		if session.def_of(id).unique_name.begins_with("DetentionCenter") and condition(id) > Ledger.WORN_OUT:
+			has_detention = true
+	if not has_detention:
+		return 0
+	var sent := 0
+	for st in students:
+		if rng.randf() < detention_rate * (1.0 - st.obedience / 100.0):
+			st.obedience = 100.0
+			sent += 1
+	return sent
 
 
 # The teacher of each taught seat, in seat order: classrooms fill in placing order, one teacher each.
