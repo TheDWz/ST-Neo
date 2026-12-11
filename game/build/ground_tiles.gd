@@ -75,6 +75,15 @@ func count() -> int:
 	return _tiles.size()
 
 
+## All currently painted path cells (kind == PATH).
+func path_cells() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for cell: Vector2i in _tiles:
+		if String((_tiles[cell] as Dictionary)["kind"]) == PATH:
+			out.append(cell)
+	return out
+
+
 ## The piece and quarter-turn for a path tile with the given neighbours (n = -z, e = +x,
 ## s = +z, w = -x). Returns {"piece": "solo"/"end"/"corner"/"full", "rot": 0..3}.
 static func path_piece(n: bool, e: bool, s: bool, w: bool) -> Dictionary:

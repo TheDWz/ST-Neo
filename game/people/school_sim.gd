@@ -61,6 +61,8 @@ var _damage: Dictionary = {}  # building id -> condition lost to disasters since
 var events := SchoolEvents.new()
 ## Illnesses, rolled at each day end and break end.
 var health := SchoolHealth.new()
+## Path and decoration upkeep (janitors and landscapers).
+var grounds := GroundsKeeping.new()
 ## Detention chance scale; tests set it high to make the roll certain.
 var detention_rate := DETENTION_RATE
 var _repair_clock := 0.0
@@ -74,6 +76,7 @@ func setup(the_session: BuildSession, the_people: PeopleCatalog, seed_value: int
 	session.clock.day_ended.connect(_on_day_ended)
 	events.setup(self)
 	health.setup(self)
+	grounds.setup(self)
 
 
 ## Advances the school by `dt` game seconds (call it alongside SchoolClock.advance).
@@ -81,6 +84,7 @@ func advance(dt: float) -> void:
 	if dt <= 0.0:
 		return
 	events.advance(dt)
+	grounds.advance(dt)
 	_repair(dt)
 	if students.is_empty():
 		return
