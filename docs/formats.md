@@ -394,7 +394,7 @@ Preceded in `[STUDENT_LIST]` by a `u32` student-type tag (`1, 2, 4, 5, 6, 7, 8, 
 | `0x00` | `u8` | Always `0`. |
 | `0x01` | `u8` | Boolean (`0`/`1`): `1` for almost all students in `MathSmall` (108/108), `Arcade` (61/61), `GenericGym` (106/110), `0` for `Classic` (85/89), `NursesOfficeSmall` (2/2), `NONE` (299/323). Guess: enrolled/attending scheduled class flag. |
 | `0x02` | `i32` | Interaction target `obj_id` (`-1` if none). Matches another student's `obj_id` during social interactions (`u14=9`, e.g. Day 49 `id=367 ↔ id=370` `Bad_Action`/`Bad_ReAction`) or a building action-point `obj_id` (e.g. `144..146` in `MathSmall`, `212..213` in `DetentionCenterSmall` with `SchoolMap`). |
-| `0x06` | `i32` | Interaction target kind: `-1` none, `0` self/idle (`Standing_Goof1`), `1` student (`u14=9`), `3` building action-point. |
+| `0x06` | `i32` | Interaction target kind: `-1` none, `0` self/idle (`Standing_Goof1`), `1` student (`u14=9`), `2` decoration/landscaper (observed once on `e003.sts` `Landscaper1`), `3` building action-point, `4` `[PATH_DATA]` tile (janitor sweeping). |
 | `0x0A` | `u8` | **Leaving school flag** (`0` = normal, `1` = leaving campus). Confirmed across all 138 occurrences in `events/saves/`: every `aa+0x0A = 1` student is walking (`u14=2`) to the campus exit (`wp[0] = (8.5, 6.0)`, `aa+0x5D = 126`) and disappears by the next day's save (e.g. 16/16 Day 30 leavers and 5/5 Day 31 leavers match `analysis.txt`). **No separate leaving-reason enum is stored**: byte-level diff across students leaving for Unhappy, Low academics, and Low athletics shows all non-kinematic/non-timer fields identical; non-food-poisoning leavers display permanent `emoticon_sad` (`u38 = 8`, `f48 = 9999.0`), while food-poisoning leavers have `u33 = 4` and `u38 = 3` (`f48 = -1.0`). |
 | `0x0B` | `f32` | Individual walk speed in m/s (`1.355..2.250`, centered on `Walkspeed = 1.8` in `Data/People/students.ini`; invariant across all days for all 121 tracked students). |
 | `0x0F` | `i32` | Secondary copy of interaction target `obj_id` (equals `aa+0x02` across all 2234 records). |
@@ -412,7 +412,7 @@ Preceded in `[STUDENT_LIST]` by a `u32` student-type tag (`1, 2, 4, 5, 6, 7, 8, 
 | `0x54` | `f32` | Emoticon scale (`0.65` normally; `0.10` for lice/food poisoning). |
 | `0x58` | `f32` | Emoticon alpha (`0.0..255.0`). |
 | `0x5C` | `u8` | Boolean (`0`/`1`), varies day-to-day (meaning not yet confirmed). |
-| `0x5D` | `i32` | Current/target navigation node id (`-1` if none; `126` for all campus-exit leavers). |
+| `0x5D` | `i32` | Target/assigned **action-point `obj_id`** (`-1` if none; matches an entry inside a structure's or decoration's `[ActionPoints]` table, or `126` for the campus-exit point on leaving students). |
 | `0x61` | `3 × f32` | Duplicate of `aa+0x24` navigation position (`0.00 m` delta on 387/387 checked records). |
 | `0x6D` | `i32` | **Building occupancy state**: `0` = none (`aa+0x71 == -1`, 617/617), `1` = entering / walking into building (9/9 have `[PATH]` waypoints into `Classic` or `DetentionCenterSmall`), `2` = inside / assigned to building (1608/1608). |
 | `0x71` | `i32` | **Building `obj_id`** the student is in or entering (`-1` if none; matches `[STRUCTURE_ENTRY]` `obj_id` for `MathSmall`, `GenericGym`, `Classic`, `Arcade`, `DetentionCenterSmall`, `NursesOfficeSmall`). Being in detention is `aa+0x71 == <DetentionCenterSmall obj_id>` (13/13 observed occurrences). |
@@ -466,6 +466,33 @@ Verified across 1160 structure records in 307 saves (all 27 challenge saves + al
 - `lstr "[ActionPoints]"`, `u32 n_buckets` (`27`, or `26` for `ver == 5`), `n_buckets` × (`u32 count`, `count × u32 action_point_obj_id`), `lstr "[/ActionPoints]"`. Bucket `17` is `CLEAN_POINT` (Janitor: fences, tables, statues, signs, trash cans `Trash1`/`Trash2`); bucket `18` is `LANDSCAPER_POINT` (`GenericLandscaperPoint.ini` `Spray_High`: all trees `Tree1..Tree5*`).
 - **`f32 condition`** (`0.0..1.0`): **plant / decoration cleanliness/health** tracked for the landscaper/janitor (e.g. `Tree1 = 0.985`, `Tree4 = 0.834`, `Tree3h = 0.787`, `Fountain4 = 0.034`, `Statue3 = 0.425`, `Trash1 = 0.763`; static walls/fences/signs store `0.0`).
 - `lstr unique_name` (e.g. `"Tree3h"`, `"Fence6"`, `"Trash1"`, `"Fountain4"`).
+
+#### `[STAFF_ENTRY]`
+
+Verified strictly across all 1,241 staff records in 307 saves (all 27 challenge saves + all autosaves). Staff inherit the same `Person` base layout as `[STUDENT_ENTRY]`, replacing student traits/needs/illness with staff stats and a role-specific post-`[/PATH]` tail:
+
+1. `u32 role_id`: `11` Principal, `12` Teacher (`Teacher`, `Teacher2..5`), `13` Coach (`Coach1..4`), `14` Janitor (`Janitor1`), `15` Lunch Lady (`Lunch Lady1..2`), `16` Maintenance (`Maintainance`), `17` Landscaper (`Landscaper1`).
+2. `lstr staff_type` (e.g. `"Principal"`, `"Janitor1"`, `"Maintainance"`, `"Landscaper1"`).
+3. Same `0x7C`-byte pre-name block as `[STUDENT_ENTRY]` (`u32 1`, `u32 2`, `f32 age`, `12 × f32` transform matrix with position at `+0x30`, `u32 obj_id` at `+0x3C`, `u32 1`, `u32 ver` ∈ `{7, 10, 11}`, `5 × u32`, `"OLDFOOD"`, `-1`, `"OLDFOOD"`, `lstr name`).
+4. **Staff post-name block** (from byte after name's NUL):
+   - `+0x00`: `u32 1`, `+0x04`: `u32 1`.
+   - `+0x08..+0x0A`: `3 × u8` (`skill`, `fun`, `strict`; `0, 0, 0` on Janitor/Maintenance/Landscaper/Lunch Lady).
+   - `+0x0B`: `f32 salary` (`0.0` on Principal).
+   - `+0x0F`: (when `ver >= 11`) `u32 1`, `u8 0`.
+   - `lstr anim1`, then (when `ver >= 10`) 16-byte anim state + `lstr anim2` (`"Walk"`).
+   - Same **post-animation block** (`aa`) as `[STUDENT_ENTRY]` (`122` bytes when `ver >= 10`; `113` bytes when `ver == 7`, omitting `aa+0x34..0x3B` and `aa+0x5C`).
+5. `[PATH]` (`u32 n_wp`, `n_wp × 20 B` goal-first waypoints, `lstr "[/PATH]"`).
+6. **Role-specific tail after `"[/PATH]\0"`** (all constants across all 1,241 records — no job state lives here):
+   - Principal (`11`): `0` bytes (307/307).
+   - Teacher (`12`), Coach (`13`): `12` bytes, always `u32 1, u32 1, u32 0` (633/633).
+   - Janitor (`14`), Lunch Lady (`15`), Maintenance (`16`), Landscaper (`17`): `8` bytes, always `u32 1, u32 1` (301/301).
+
+**How worker jobs and targets are encoded** (all inside the shared `aa` block, `anim1`, and `[PATH]`):
+- **Maintenance (`role_id = 16`)**: `aa+0x5D` holds the target building's bucket-`15` (`FIX_POINT`) action-point `obj_id`, and while walking (`anim1="Walk"`, `aa+0x14=2`), `wp[0].target_struct_id` holds the target `[STRUCTURE_ENTRY]` `obj_id`. While actively repairing, `anim1="Fix"`, `aa+0x14=5`, `n_wp=0`, and `aa+0x71` equals the building's `obj_id` (confirmed across `saves4/` Days 3–22 and challenge saves `e0010`, `e0011`, `e002`, `e004`, `h001`, `h003`, `h007`, `m001`, `m002`, `m005`; e.g. `saves4/` Day 15 `MathSmall(103)` `i5d=122`, Day 5/8 `MaintenanceSmall(164)` `i5d=170`, `e004.sts` `LibrarySmall(62)` `i5d=81`). Note that while leaving building A en route to building B, `aa+0x71` still holds A until exiting A's bounds while `aa+0x5D` and `wp[0]` already point to B (e.g. `saves4/` Day 11 `i71=164`, `i5d=161 → GenericGym(128)`).
+- **Janitor (`role_id = 14`)**: two job modes:
+  - *Sweeping a `[PATH_DATA]` tile*: `aa+0x06 = 4`, `aa+0x5D = -1`, `aa+0x71 = -1`. While walking to the tile (`events/saves/` Day 26 `i06=4`, `wp[0]=(38.5, 11.5)`), `anim1="Walk"`, `aa+0x14=2`; while sweeping (`events/saves/` Days 35–38, 43, 47–49; `m001.sts`), `anim1="Sweep"`, `aa+0x14=5`, `n_wp=0`, positioned directly on the `t=0x00` tile being reset to `1.0` (e.g. Day 35 `(39.5, 79.5)` on tile `(39, 79)` `0.988 → 1.000` by Day 36; Day 37 `(47.5, 56.5)` on `(47, 56)` `0.994 → 1.000` by Day 38).
+  - *Cleaning a decoration*: `aa+0x5D` holds the decoration's bucket-`17` (`CLEAN_POINT`) action-point `obj_id` (e.g. `e0011.sts` `i5d=814 → Statue3(799)`, `e002.sts` `i5d=1200 → Statue2(775)`, `h003.sts` `i5d=869 → Statue3(867)`).
+- **Landscaper (`role_id = 17`)**: `aa+0x5D` holds the target tree's bucket-`18` (`LANDSCAPER_POINT`) action-point `obj_id` (100% of active landscapers in `e0011`, `e002`, `e003`, `e004`, `e007`, `m005`; e.g. `m005.sts` `Tree4c(892)` `i5d=894/896`), `anim1="Walk"` (`aa+0x14=2`) en route and `anim1="Spray_High"` (`aa+0x14=5`, `n_wp=0`) while tending.
 
 ## Executable `SchoolTycoon.exe`
 
