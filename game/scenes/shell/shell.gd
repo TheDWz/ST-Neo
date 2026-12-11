@@ -31,6 +31,7 @@ TheDWz"""
 var _screen: UiScreen
 var _levels: Array[Dictionary] = []
 var _strings: StringTable
+var _hints: StringTable
 var _map_index := 0
 var _shadows := true
 
@@ -39,6 +40,7 @@ func _ready() -> void:
 	import_dir = ProjectSettings.globalize_path(import_dir)
 	_levels = Scenario.levels(import_dir)
 	_strings = StringTable.load_from(import_dir, ["ui/shell_text.json"])
+	_hints = StringTable.load_from(import_dir, ["ui/hints.json"])
 	_show_screen("main")
 
 
@@ -55,6 +57,10 @@ func _show_screen(key: String) -> bool:
 	match key:
 		"main":
 			_screen.widget("Update").hide()
+		"loadprogress":
+			# The green HINT! bar's art is not decoded yet (docs/formats.md), so only the text shows.
+			if _hints.size() > 0:
+				_set_wrapped_text("hint_text", _hints.lookup(String(_hints.keys().pick_random())))
 		"instantaction":
 			var rows := PackedStringArray()
 			for level in _levels:

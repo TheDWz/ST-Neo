@@ -37,6 +37,7 @@ func test_more_than_three_quarters_posts() -> void:
 	check_eq(sim.banners.comments.check(), -1, "6 of 8 is exactly 75%, which is not enough")
 	sim.banners.comments.remark(sim.students[6], SchoolComments.GOOD_TEACHERS)
 	check_eq(sim.banners.comments.check(), SchoolComments.GOOD_TEACHERS, "7 of 8 is over 75%")
+	sim.session.free()
 
 
 func test_no_students_posts_nothing() -> void:
@@ -45,6 +46,7 @@ func test_no_students_posts_nothing() -> void:
 	sim.banners.advance(30.0)
 	for key in SchoolComments.KEYS:
 		check(not sim.banners.ticker.history.has(key), "and the timer's checks post no comment")
+	sim.session.free()
 
 
 func test_priority_and_once_per_day() -> void:
@@ -60,6 +62,7 @@ func test_priority_and_once_per_day() -> void:
 	check_eq(c.check(), -1, "and then nothing")
 	c.new_day()
 	check_eq(c.check(), SchoolComments.GOOD_TEACHERS, "a new day lets the first one come again")
+	sim.session.free()
 
 
 func test_remarks_count_for_100_seconds() -> void:
@@ -71,6 +74,7 @@ func test_remarks_count_for_100_seconds() -> void:
 	c.new_day()
 	c.advance(0.5)
 	check_eq(c.check(), -1, "older than 100 s it does not")
+	sim.session.free()
 
 
 func test_check_posts_a_forced_banner_every_ten_seconds() -> void:
@@ -83,6 +87,7 @@ func test_check_posts_a_forced_banner_every_ten_seconds() -> void:
 	check_eq(sim.banners.ticker.current, SchoolComments.KEYS[SchoolComments.UNHEALTHY], "the comment replaced the banner")
 	sim.banners.advance(10.0)
 	check_eq(sim.banners.ticker.history.size(), 2, "the same comment doesn't come twice in a day")
+	sim.session.free()
 
 
 func test_teacher_ratings() -> void:
@@ -95,6 +100,7 @@ func test_teacher_ratings() -> void:
 	var t := Person.new()
 	c.rate_staff(t, _teacher(5, 5, 5))
 	check_eq(t.remarks.keys(), [SchoolComments.GOOD_TEACHERS], "5, 5, 5 is all good")
+	sim.session.free()
 
 
 func test_students_rate_their_teacher_on_a_timer() -> void:
@@ -111,6 +117,7 @@ func test_students_rate_their_teacher_on_a_timer() -> void:
 	var u := Person.new()
 	c.step_students([u], seats, false, 20.0)
 	check(u.remarks.is_empty(), "no teacher rated outside class")
+	sim.session.free()
 
 
 func test_low_athletics_and_happiness_ask_for_gym_and_fun() -> void:
@@ -131,6 +138,7 @@ func test_low_athletics_and_happiness_ask_for_gym_and_fun() -> void:
 	check(sad.remarks.has(SchoolComments.ENTERTAINMENT) and not sad.remarks.has(SchoolComments.GYM), "happiness under 30: entertainment")
 	check(weak.remarks.has(SchoolComments.GYM) and not weak.remarks.has(SchoolComments.ENTERTAINMENT), "athletics under 30: gym")
 	check(not fine.remarks.has(SchoolComments.GYM) and not fine.remarks.has(SchoolComments.ENTERTAINMENT), "fine students don't")
+	sim.session.free()
 
 
 func test_missing_buildings_make_remarks() -> void:
@@ -144,6 +152,7 @@ func test_missing_buildings_make_remarks() -> void:
 	for category in [SchoolComments.LUNCH, SchoolComments.BATHROOMS, SchoolComments.UNHEALTHY]:
 		check(s.remarks.has(category), "remark %d" % category)
 	check_eq(sim.banners.ticker.current, SchoolBanners.NEED_NURSE, "and the sick student asks for a nurse's office")
+	sim.session.free()
 
 
 func test_students_remark_on_decorations_in_range() -> void:
@@ -167,3 +176,4 @@ func test_students_remark_on_decorations_in_range() -> void:
 	check(near.remarks.has(SchoolComments.DECORATIONS), "a student within the range admires it")
 	check(far.remarks.is_empty(), "one out of range doesn't")
 	node.free()
+	sim.session.free()

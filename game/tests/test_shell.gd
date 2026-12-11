@@ -51,7 +51,12 @@ func test_instant_action_opens_beach() -> void:
 		var levels := Scenario.levels(OS.get_environment("ST_IMPORT"))
 		check_eq(maps.text_label("description").text, levels[1]["description"], "Beach updates the description")
 	_press(shell, "instantaction", "Start")
-	_screen(shell, "loadprogress")
+	var progress := _screen(shell, "loadprogress")
+	if progress != null:
+		var hints := StringTable.load_from(OS.get_environment("ST_IMPORT"), ["ui/hints.json"])
+		var hint := progress.text_label("hint_text").text
+		check(hints.keys().any(func(key: Variant) -> bool: return hints.lookup(String(key)) == hint),
+			"the loading screen shows a hint line from hints.json")
 	for frame in 3:
 		await shell.get_tree().process_frame
 	var view := shell.get_node_or_null("WorldView")

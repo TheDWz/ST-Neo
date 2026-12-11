@@ -37,6 +37,11 @@ func size() -> int:
 	return _strings.size()
 
 
+## Returns every key, in no particular order.
+func keys() -> Array:
+	return _strings.keys()
+
+
 static func _resolve_path(path: String) -> String:
 	var p := path
 	if p.begins_with("user://") or p.begins_with("res://"):
