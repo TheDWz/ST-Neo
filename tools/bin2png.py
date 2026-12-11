@@ -95,6 +95,17 @@ def image(b):
                     out[4 * x:4 * x + 4] = pal[p] + bytes((a * 255 // 31,))
                     x += 1
                 q += 2 + 2 * n
+            elif op == 4:  # n black pixels, one alpha 0-31 each (drop shadows)
+                n = struct.unpack_from("<H", b, q)[0]
+                for a in b[q + 2:q + 2 + n]:
+                    out[4 * x:4 * x + 4] = bytes((0, 0, 0, a * 255 // 31))
+                    x += 1
+                q += 2 + n
+            elif op == 5:  # n black pixels sharing one alpha
+                n, a = struct.unpack_from("<HB", b, q)
+                out[4 * x:4 * x + 4 * n] = bytes((0, 0, 0, a * 255 // 31)) * n
+                x += n
+                q += 3
             elif op >= 0xC0:  # n literal indices
                 for p in b[q:q + op - 0xC0]:
                     out[4 * x:4 * x + 4] = pal[p] + b"\xff"

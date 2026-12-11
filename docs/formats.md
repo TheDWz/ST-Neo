@@ -420,10 +420,17 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
   - `00`: end of row
   - `01 u16 n`: skip n pixels
   - `02 u16 n`: n × (index, alpha 0–31) pairs
+  - `04 u16 n`: n black pixels, each followed by its own alpha byte (0–31)
+  - `05 u16 n`: n black pixels sharing the one alpha byte that follows
   - `80+n`: n copies of the next index
   - `C0+n`: n literal indices
-- **Not decoded:** the 168 frames of the developer-logo animation in `SPLASH/catsplash.bin`, and one "Hint" image each
-  in `progress.bin` and `tutorial.bin` (row opcode `04`). What is known about the catsplash frames (header byte 14 = `1`):
+
+  `04` and `05` carry no colour; they are the soft drop shadow under the green "Hint" bar, the only image
+  that uses them (it is stored twice: `LOADPROGRESS/progress.bin` and `TUTORIAL/tutorial.bin`, 500×85 and
+  248×85). Their alphas run 1–11. Black is inferred: it matches the dark shadow edge under the bar in
+  `uiref/shell/loadprogress_loading.png`. With these two opcodes both images decode exactly to the end
+  of every row.
+- **Not decoded:** the 168 frames of the developer-logo animation in `SPLASH/catsplash.bin`. What is known about the catsplash frames (header byte 14 = `1`):
   - The header's size field at offset 2 is **not** the stored size. The stored blob ends where the next container entry
     begins, so reading by the size field overlaps the next entry. The field is probably the size of the decoded
     run-length image (header, palette, row table and rows): frame `intro0000` gives 3,186, about right for 19
@@ -436,6 +443,8 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
     entry then takes 28 bits: its low 16 bits as they are, plus a 12-bit code that stands for the two zero high bytes.
     That suggests an LZ-style coder with 16-bit literals. The match codes vary from frame to frame and with position.
     The preamble and the match codes are not worked out.
+  - They do not use the row opcodes directly: after the palette comes a u32 (probably the unpacked length, e.g.
+    22,155 for the 39-colour first frame), then the bitstream.
   - Without the frames the developer logo can't be shown: `Background` (800x341, decoded) is only the empty stage the
     letters animate onto. ST-Neo's optional intro leaves this step out until the frames decode.
 - `SPLASH/tmovie.bin` is the 1890-frame (571 distinct images) 800×600 intro cartoon: it decodes, but at

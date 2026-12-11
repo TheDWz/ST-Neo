@@ -266,6 +266,24 @@ static func decode(blob: PackedByteArray) -> Image:
 					rp += 2
 				x += n
 				q += 2 + 2 * n
+			elif op == 4 or op == 5:
+				# Black pixels with alpha 0-31 (drop shadows): 04 has one alpha byte per pixel, 05 one for all.
+				if q + 3 > size:
+					return _fail_image("row %d is truncated" % y)
+				var n := _u16(blob, q)
+				if op == 4 and q + 2 + n > size:
+					return _fail_image("row %d is truncated" % y)
+				var o := 4 * x
+				for i in n:
+					@warning_ignore("integer_division")
+					var a := blob[q + 2 + (i if op == 4 else 0)] * 255 / 31
+					out[o] = 0
+					out[o + 1] = 0
+					out[o + 2] = 0
+					out[o + 3] = a
+					o += 4
+				x += n
+				q += 2 + (n if op == 4 else 1)
 			elif op >= 0xC0:
 				var n := op - 0xC0
 				if q + n > size:

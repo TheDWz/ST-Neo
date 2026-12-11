@@ -59,6 +59,10 @@ func test_instant_action_opens_beach() -> void:
 		var hint := progress.text_label("hint_text").text
 		check(hints.keys().any(func(key: Variant) -> bool: return hints.lookup(String(key)) == hint),
 			"the loading screen shows a hint line from hints.json")
+		check(hint != hints.lookup("hint16"), "never the hint about the updater ST-Neo doesn't have")
+		var bar := progress.widget("hint")
+		check(bar != null and bar.visible and not bar.current_layers().is_empty(),
+			"the green HINT! bar is drawn behind the hint line")
 	for frame in 3:
 		await shell.get_tree().process_frame
 	var view := shell.get_node_or_null("WorldView")

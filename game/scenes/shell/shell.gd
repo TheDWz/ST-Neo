@@ -69,9 +69,10 @@ func _show_screen(key: String) -> bool:
 		"main":
 			_screen.widget("Update").hide()
 		"loadprogress":
-			# The green HINT! bar's art is not decoded yet (docs/formats.md), so only the text shows.
-			if _hints.size() > 0:
-				_set_wrapped_text("hint_text", _hints.lookup(String(_hints.keys().pick_random())))
+			# hint16 says to use the "run updater" button, which ST-Neo hides (there is no updater).
+			var keys := _hints.keys().filter(func(k: Variant) -> bool: return String(k) != "hint16")
+			if not keys.is_empty():
+				_set_wrapped_text("hint_text", _hints.lookup(String(keys.pick_random())))
 		"instantaction":
 			var rows := PackedStringArray()
 			for level in _levels:

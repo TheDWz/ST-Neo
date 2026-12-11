@@ -165,14 +165,14 @@ func test_full_import_st_data() -> void:
 		check_eq(int(imported.get(ext, 0)), expected[ext], "imported count for .%s" % ext)
 
 	var unsupported: Array = report.get("unsupported", [])
-	check_eq(unsupported.size(), 170, "total unsupported entries")
+	check_eq(unsupported.size(), 168, "total unsupported entries")
 	var unsup_by_file := {}
 	for entry in unsupported:
 		var fname := String((entry as Dictionary).get("path", "")).get_file().to_lower()
 		unsup_by_file[fname] = int(unsup_by_file.get(fname, 0)) + 1
 	check_eq(int(unsup_by_file.get("catsplash.bin", 0)), 168, "catsplash.bin unsupported count")
-	check_eq(int(unsup_by_file.get("progress.bin", 0)), 1, "progress.bin unsupported count")
-	check_eq(int(unsup_by_file.get("tutorial.bin", 0)), 1, "tutorial.bin unsupported count")
+	check_eq(int(unsup_by_file.get("progress.bin", 0)), 0, "progress.bin unsupported count")
+	check_eq(int(unsup_by_file.get("tutorial.bin", 0)), 0, "tutorial.bin unsupported count")
 
 	check(ImportJob.is_current(data_root, out_dir), "full import manifest is current")
 	_check_imported_fonts(out_dir)

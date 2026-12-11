@@ -147,10 +147,34 @@ func test_bad_image_magic_reports_one_error() -> void:
 	check(UiBin.decode(not_an_image) == null, "wrong magic must fail")
 
 
-func test_row_opcode_04_is_unsupported() -> void:
-	var blob := _rle_image(1, 1, _palette([0x7C00]), [PackedByteArray([0x04, 0x00])])
-	check(UiBin.decode(blob) == null, "opcode 04 must return null")
-	check_eq(UiBin.last_unsupported(), "row opcode 0x4", "unsupported reason")
+func test_shadow_opcodes_04_and_05() -> void:
+	# 04: two black pixels at alpha 31 and 10; one red literal; 05: two black pixels sharing alpha 2.
+	var row := PackedByteArray([0x04, 0x02, 0x00, 31, 10, 0xC1, 0x00, 0x05, 0x02, 0x00, 2, 0x00])
+	var image := UiBin.decode(_rle_image(5, 1, _palette([0x7C00]), [row]))
+	check(image != null, "shadow opcodes decode")
+	if image != null:
+		check_eq(image.get_data(), PackedByteArray([
+			0, 0, 0, 255, 0, 0, 0, 82, 255, 0, 0, 255, 0, 0, 0, 16, 0, 0, 0, 16,
+		]), "shadow pixels")
+
+
+func test_unknown_row_opcode_is_unsupported() -> void:
+	var blob := _rle_image(1, 1, _palette([0x7C00]), [PackedByteArray([0x06, 0x00])])
+	check(UiBin.decode(blob) == null, "opcode 06 must return null")
+	check_eq(UiBin.last_unsupported(), "row opcode 0x6", "unsupported reason")
+
+
+func test_hint_images_decode() -> void:
+	var root := TestCase.st_data()
+	if root.is_empty():
+		skip("ST_DATA is not set")
+		return
+	for rel in ["Data/UI/SHELL/LOADPROGRESS/progress.bin", "Data/UI/SHELL/TUTORIAL/tutorial.bin"]:
+		var hint: Image = null
+		for entry in UiBin.entries(FileAccess.get_file_as_bytes(root.path_join(rel))).get("images", []):
+			if entry["name"] == "Hint":
+				hint = UiBin.decode(entry["blob"])
+		check(hint != null and not hint.is_invisible(), rel + ": Hint decodes to visible art")
 
 
 func test_all_images_match_manifest() -> void:
