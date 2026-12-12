@@ -32,7 +32,7 @@ G (Glass; first drafted as "Liquid glass"), C (Chunky), E (Notebook). Boards A, 
 
 - One set of Control scenes for the modern UI; each theme is a Godot `Theme` resource (StyleBoxFlat for
   panels and controls: fill, border, corner radius, shadow) plus a few theme-specific extras:
-  - **Glass (Glass, Aero):** a panel shader that blurs and tints what is behind it (screen texture,
+  - **Glass themes (Glass, Aero):** a panel shader that blurs and tints what is behind it (screen texture,
     `blur` and `saturate` as below), plus the gradient sheen and the 1 px light rim.
   - **Aero gel buttons:** the gloss is a second layer: white fading from 75 % to 25 % over the top half, a
     hard edge at the middle, clear below.
