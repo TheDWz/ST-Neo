@@ -46,25 +46,23 @@ the product. `$O/st.sh click|rclick|key|shot`; on Wayland run `xdotool windowact
 208 labelled screenshots of every screen: `$S/uiref/` with `index.md` (click routes, button positions). Editing
 the oracle's own saves is allowed; never in the repo.
 
-## Where things stand (M7 done; M8 and M9 under way, 2026-12-12)
-M6 (UI and text) and M7 (content and saves) are done: see their paragraphs in `ROADMAP.md` and
-`docs/plans/m6-ui-text.md`, `docs/plans/m7-content-saves.md`. The UI is built from the player's import by
+## Where things stand (M7 and M8 done; M9 under way, 2026-12-12)
+M6 (UI and text), M7 (content and saves) and M8 (audio) are done: see their paragraphs in `ROADMAP.md` and
+`docs/plans/m6-ui-text.md`, `m7-content-saves.md`, `m8-audio.md`. The UI is built from the player's import by
 `game/importer/ui_layout.gd` and `game/ui/ui_screen.gd`. The importer is at version 17 (14 converts the challenge
 schools' `.sts`; 15 keeps their fences' stored condition; 16 adds `spacing` to text fields; 17 writes QOA copies of the music): any change to layouts, text tables or converted files
 needs a version bump and a re-import into a new folder (`imp_v18`, ...).
 
-**M8 (audio)**: the spec is `docs/audio.md` (studies plus a follow-up that answered most open questions in section 6).
-On main: interface sounds (`UiSounds`, THE-140) and people's `.sndt` triggers (`SoundTriggers`, THE-141). On the
-board: buses and volume/detail (THE-138), music director (THE-139), voices and building sounds (THE-142), disaster
-and fire sounds (THE-148).
+**M8 (audio)** is specified in `docs/audio.md`; the music director is the `Music` autoload
+(`game/audio/music_director.gd`), world sounds are `WorldSounds` and `SoundTriggers`, interface sounds `UiSounds`.
 
 **M9 (release 1.0)**: plan approved (phases A-F). On main: exports for Windows, Linux and macOS with
 `tools/build.sh` and CI (`.github/workflows/ci.yml`, green; artifacts and smoke runs only on tags and manual runs,
 because artifact storage is small), settings (the original's options wired plus an ST-Neo page, THE-136), and the
 modern UI foundation (four themes, Glass / Aero / Chunky / Notebook, and the in-game HUD, THE-137;
-`docs/modern_ui.md`, which also specifies the window kit for the remaining screens). On the board: small text
-(THE-133), controller support (THE-143), player docs (THE-144), modern UI screens (THE-145 kit and panels, THE-146
-reports, THE-147 settings and dialogs). Left after those: the close-out (download-to-playing on each OS, every
+`docs/modern_ui.md`, which also specifies the window kit for the remaining screens). Also on main: small text (THE-133),
+controller support (THE-143), player docs (`docs/PLAYING.md`, THE-144). On the board: modern UI screens (THE-145 kit
+and panels, THE-146 reports, THE-147 settings and dialogs). Left after those: the close-out (download-to-playing on each OS, every
 screen in both UIs at 1080p and 4K, tag `v1.0`).
 
 The importer runs its workers on threads of its own, not `WorkerThreadPool`: with a pool of 1-2 threads (2-core
