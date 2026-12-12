@@ -36,7 +36,7 @@ func test_shell_navigation_and_credits() -> void:
 			check(absf(moving.position.y - height) < 0.01, "credits start at the window's bottom edge")
 			shell.call("scroll_credits", 1.0)
 			check(absf(moving.position.y - (height - 19.5)) < 0.01, "credits move up 19.5 px in a second")
-			var loop: float = height + moving.get_content_height()
+			var loop: float = height + moving.get_line_count() * moving.get_line_height()
 			shell.call("scroll_credits", loop / 19.5 + 0.5 - 1.0)
 			check(absf(moving.position.y - (height - 9.75)) < 0.01, "credits loop after one full pass")
 	_press(shell, "creditsscreen", "Back")

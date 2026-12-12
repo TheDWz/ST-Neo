@@ -196,7 +196,7 @@ func scroll_credits(delta: float) -> void:
 		return
 	_credits_time += delta
 	var window_height: float = _credits.get_parent_control().size.y
-	var loop: float = window_height + _credits.get_content_height()
+	var loop: float = window_height + _credits.get_line_count() * _credits.get_line_height()
 	_credits.position.y = window_height - fmod(_credits_time * _CREDITS_SPEED, loop)
 
 
