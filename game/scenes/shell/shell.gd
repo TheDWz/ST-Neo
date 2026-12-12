@@ -113,6 +113,7 @@ func _show_screen(key: String) -> bool:
 			_saves.selection_changed.connect(_on_save_selected)
 			_set_wrapped_text("save_info", "")
 			_saves.refresh()
+			_add_sts_import()
 		"tutorial":
 			_tutorial = TutorialStages.load_from(import_dir)
 			_tutorial_page = 0
@@ -228,6 +229,45 @@ func _on_save_selected(info: Dictionary) -> void:
 		if String(lvl["unique_name"]) == level:
 			level = _strings.lookup(String(lvl["name"]), String(lvl["unique_name"]))
 	_set_wrapped_text("save_info", SaveGame.info_text(heading, info) + "\n" + level)
+
+
+# The original's own saves (.sts): a small button under the list opens a file dialog; the chosen save is converted
+# into user://saves and listed. The original's screen has no such button, so this one is ours.
+func _add_sts_import() -> void:
+	var button := Button.new()
+	button.name = "ImportSts"
+	button.text = "Import .sts..."
+	_screen.add_child(button)
+	button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 8)
+	var dialog := FileDialog.new()
+	dialog.name = "StsDialog"
+	dialog.title = "Import a School Tycoon save"
+	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.filters = PackedStringArray(["*.sts ; School Tycoon saves"])
+	dialog.use_native_dialog = true
+	dialog.size = Vector2i(700, 480)
+	_screen.add_child(dialog)
+	button.pressed.connect(dialog.popup_centered)
+	dialog.file_selected.connect(import_sts)
+
+
+## Converts the original's save at `path` into a save of ours named after the file (never over an existing one)
+## and lists it. False, with the reason in the info box, if it can't be read or its level isn't in this import.
+func import_sts(path: String) -> bool:
+	var sts := StsReader.read_file(path)
+	var save_name := path.get_file().get_basename()
+	var n := 2
+	while FileAccess.file_exists(SaveGame.path_of(save_name)):
+		save_name = "%s (%d)" % [path.get_file().get_basename(), n]
+		n += 1
+	var err := StsReader.save_as(sts, save_name, import_dir) if not sts.is_empty() else ERR_FILE_CORRUPT
+	if _saves != null:
+		_saves.refresh()
+	if err != OK:
+		_set_wrapped_text("save_info", "Could not import %s." % path.get_file())
+		return false
+	return true
 
 
 func _start_saved_world() -> void:

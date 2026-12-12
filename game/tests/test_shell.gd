@@ -227,6 +227,39 @@ func test_original_intro_plays_first_when_enabled() -> void:
 	shell.free()
 
 
+func test_load_game_imports_an_original_save() -> void:
+	if TestCase.st_data().is_empty():
+		skip("ST_DATA is not set")
+		return
+	var shell: Control = await _open_shell()
+	if shell == null:
+		return
+	var saves := tmp_dir().path_join("saves_sts")
+	ImportJob.remove_dir_recursive(saves)
+	SaveGame.dir = saves
+	_press(shell, "main", "Play")
+	_press(shell, "playselect", "LoadGame")
+	var load_screen := _screen(shell, "loadgame")
+	if load_screen != null:
+		check(load_screen.get_node_or_null("ImportSts") is Button, "the screen has the import button")
+		var sts := TestCase.st_data().path_join("Data/CHALLENGES/GAMES/e0010.sts")
+		check(shell.call("import_sts", sts), "an original save imports")
+		check(shell.call("import_sts", sts), "and again, beside the first")
+		check_eq(load_screen.text_label("save_list_rows").text, "e0010\ne0010 (2)", "both are listed, neither replaced")
+		load_screen.widget("hilite", 0).pressed.emit()
+		check(load_screen.text_label("save_info").text.contains("Students: 30"), "its info shows its students")
+		expected_errors = 1  # the reader's own error for the junk file
+		var junk := saves.path_join("junk.sts")
+		var f := FileAccess.open(junk, FileAccess.WRITE)
+		f.store_string("not a save")
+		f.close()
+		check(not shell.call("import_sts", junk), "a file that isn't a save is refused")
+		check(load_screen.text_label("save_info").text.contains("Could not import junk.sts"), "and says so")
+	shell.free()
+	ImportJob.remove_dir_recursive(saves)
+	SaveGame.dir = "user://saves"
+
+
 func _open_shell() -> Control:
 	var import_dir := OS.get_environment("ST_IMPORT")
 	if import_dir.is_empty():

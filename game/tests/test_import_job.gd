@@ -35,7 +35,7 @@ func test_fake_install_import() -> void:
 	var wav_bytes := PackedByteArray([0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45])
 	check(_write_file(src_dir.path_join("Data/a.ini"), "[S]\nk=v\n".to_utf8_buffer()), "write Data/a.ini")
 	check(_write_file(src_dir.path_join("Data/x.wav"), wav_bytes), "write Data/x.wav")
-	check(_write_file(src_dir.path_join("Data/y.sts"), "save".to_utf8_buffer()), "write Data/y.sts")
+	check(_write_file(src_dir.path_join("Data/y.nvo"), "shader".to_utf8_buffer()), "write Data/y.nvo")
 
 	check(not ImportJob.is_current(src_dir, out_dir), "not current before import")
 	check(not ImportJob.has_current_import(out_dir), "missing import cannot start the shell")
@@ -50,11 +50,11 @@ func test_fake_install_import() -> void:
 	check_eq(int(imported.get("wav", 0)), 1, "1 wav imported")
 
 	var skipped: Dictionary = report["skipped"]
-	check(skipped.has("sts"), "sts reported as skipped")
-	if skipped.has("sts"):
-		var sts_info: Dictionary = skipped["sts"]
-		check_eq(int(sts_info.get("count", 0)), 1, "1 sts skipped")
-		check(not String(sts_info.get("reason", "")).is_empty(), "sts skip has reason")
+	check(skipped.has("nvo"), "nvo reported as skipped")
+	if skipped.has("nvo"):
+		var nvo_info: Dictionary = skipped["nvo"]
+		check_eq(int(nvo_info.get("count", 0)), 1, "1 nvo skipped")
+		check(not String(nvo_info.get("reason", "")).is_empty(), "nvo skip has reason")
 
 	var json_path := out_dir.path_join("a.json")
 	check(FileAccess.file_exists(json_path), "a.json written")
@@ -67,7 +67,7 @@ func test_fake_install_import() -> void:
 	if FileAccess.file_exists(out_wav):
 		check_eq(FileAccess.get_file_as_bytes(out_wav), wav_bytes, "x.wav byte-identical")
 
-	check(not FileAccess.file_exists(out_dir.path_join("y.sts")), "y.sts not copied")
+	check(not FileAccess.file_exists(out_dir.path_join("y.nvo")), "y.nvo not copied")
 	check(FileAccess.file_exists(out_dir.path_join("report.json")), "report.json written")
 	check(FileAccess.file_exists(out_dir.path_join("manifest.json")), "manifest.json written")
 	check(ImportJob.is_current(src_dir, out_dir), "is_current() true after import")

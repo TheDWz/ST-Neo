@@ -571,7 +571,7 @@ periodic part. Treat `P` as a sine of that period, amplitude and phase multiplyi
 
 | Ext | Count | Notes |
 |---|---|---|
-| `.sts` | 27 | Saved simulation state (challenges in `Data/CHALLENGES/GAMES`): scenario path, then `[BEGIN_SIM_SAVE]` — partly decoded below |
+| `.sts` | 27 | Saved simulation state (challenges in `Data/CHALLENGES/GAMES`): the layout below is complete; `game/importer/sts_reader.gd` reads all 27 with no leftover bytes (save versions 7 and 8, person records 7, 10 and 11; version 9 is only in autosaves and untested there). Some fields are still unexplained. What ST-Neo keeps: `docs/saves.md`, "From .sts" |
 | `.nvo` | 7 | Shader fragments for the NVIDIA `nvlinker.dll` (skinning) |
 
 ### Save files (`.sts`)
@@ -593,7 +593,7 @@ Verified byte-exact from byte `0` to `EOF` across all 27 retail challenge saves 
 
 #### `[STUDENT_ENTRY]`
 
-Preceded in `[STUDENT_LIST]` by a `u32` student-type tag (`1, 2, 4, 5, 6, 7, 8, 9`, pairing 1-to-1 with `post+0x16` below). After `lstr "[STUDENT_ENTRY]"`:
+Preceded in `[STUDENT_LIST]` by a `u32` student-type tag (`1, 2, 4, 5, 6, 7, 8, 9`, pairing 1-to-1 with `post+0x16` below). By trait ranges over the 676 students of the 27 challenge schools, the tag is the student type: `1` MaleNormal, `2` FemaleNormal, `4` MaleNerd (Rowdy 1–3), `5` Jock (Friendly 3–7, Clutz 1–2), `6` Cheerleader (Friendly up to 10), `7` Rocker, `8` Snob (Friendly 1), `9` Bully. Tag `3` never occurs. The names agree with the models' genders except tag `5`: its students all have female first names, though `students.ini` makes the Jock male. After `lstr "[STUDENT_ENTRY]"`:
 
 **Pre-name block** (offsets from the byte after `"[STUDENT_ENTRY]\0"`):
 
@@ -696,6 +696,7 @@ Verified across 1160 structure records in 307 saves (all 27 challenge saves + al
 - Header (16 bytes): `u32` (`1`), `u32 ver` (`1` or `2`), `u32 width` (`201`), `u32 height` (`201`).
 - **v2** (15 challenge saves and all retail autosaves; `202,021` bytes total = `16 + 201 × 201 × 5`): `40,401` cells indexed by `idx = y × 201 + x` (1 m/cell matching world `(x, y)` coordinates — confirmed against Day 15 `Port_o_potty` at `(17, 46)` with cells `(18, 46), (19, 46)` and `MathSmall` at `(37, 11)` with cells `(37, 11..24)`). Each cell is `u8 tile_type` + `f32 cleanliness_or_condition`:
   - `tile_type = 0xFF`: unpainted terrain/grass (`condition = 1.0`, except 16 worn grass cells `0.93..0.996` in `e008.sts`).
+  - `tile_type` `0x00..0x0F` (all but `0x01`, `0x02`, `0x0C`, `0x0F` occur in the 27 challenge schools; `0x07` in e0010 and e0011) are the paths menu's walkway styles `walkway_00..15`; `0x10` (4,766 tiles in e002, e004, e005) is the first lawn swatch, `grass1`. The lawns follow the walkways in the menu's order, the ground groups 16–23 of `docs/comments.md`. This is inferred from that order; no other lawn type occurs.
   - `tile_type ∈ {0x00, 0x03..0x06, 0x08..0x0B, 0x0D, 0x0E, 0x10}`: painted path tiles (`0x00` is also auto-placed around buildings and cleared back to `0xFF, 1.0` when a building burns down — e.g. `events/saves/` Day 107→108 removes the last 2 tiles when `SodaMachineB` vanishes).
   - **Wear & litter (Janitor):** `condition` starts at `1.0` and drops in steps of `0.002` (`CharacterPathDamage` in `Data/simulation.ini`, e.g. `0.996, 0.994, 0.936, 0.736`) as characters walk over tiles (and drops sharply on tornadoes, e.g. `max Δ = 0.930` on Day 32). As tile `condition` falls, the game overlays trash/dirt decals (`Data/Textures/Trash_textures/trash_03..010*.tex`). **The janitor resets `[PATH_DATA]` tiles back to `1.0`**: confirmed in `events/saves/` — `0` tile increases on Days 15–20 before janitor `Mr. Cushman` is hired on Day 20, then `268` tile resets back to `1.0` across Days 21–72 while `Mr. Cushman` is on staff (e.g. Day 21→22 `(44..48, 56)` jump `0.936..0.964 → 1.0`; Day 22→23 `(45..47, 11..15)` jump `0.736..0.742 → 1.0`).
   - **Landscaper advice trigger:** on Day 32 of `events/saves/` (`"Your school needs a landscaper."`), `[DECORATIONS_LIST]` is empty (`0` plants), while worn `[PATH_DATA]` tiles jump from `3 → 21` at `0.0` (`30 → 76` below `0.5`).
@@ -704,7 +705,7 @@ Verified across 1160 structure records in 307 saves (all 27 challenge saves + al
 **`[DECORATION_ENTRY]`** (verified strictly across all 2,400 records in the 14 challenge saves that contain decorations):
 - Common prefix (72 bytes, same base header as `[STRUCTURE_ENTRY]`): `u32 1`, `u32 2`, `f32 age`, `12 × f32` transform matrix (`pos` at `+0x30`), `u32 obj_id`, `u32 1`, `u32 ver` (`6` in 2,363 records; `5` in 37 records in `h003.sts`/`m006.sts`).
 - If `ver >= 6`: `lstr display_name` (e.g. `"Wall1"`, `"small"`, `"SmallAspen"`, `"Trash1"`, `"Quad Fountain"`).
-- `lstr "[ActionPoints]"`, `u32 n_buckets` (`27`, or `26` for `ver == 5`), `n_buckets` × (`u32 count`, `count × u32 action_point_obj_id`), `lstr "[/ActionPoints]"`. Bucket `17` is `CLEAN_POINT` (Janitor: fences, tables, statues, signs, trash cans `Trash1`/`Trash2`); bucket `18` is `LANDSCAPER_POINT` (`GenericLandscaperPoint.ini` `Spray_High`: all trees `Tree1..Tree5*`).
+- `lstr "[ActionPoints]"`, `u32 n_buckets` (`27`, or `26` for `ver == 5`), `n_buckets` × (`u32 count`, `count × u32 action_point_obj_id`), `lstr "[/ActionPoints]"` (decorations only: a structure's table has no closing tag). Bucket `17` is `CLEAN_POINT` (Janitor: fences, tables, statues, signs, trash cans `Trash1`/`Trash2`); bucket `18` is `LANDSCAPER_POINT` (`GenericLandscaperPoint.ini` `Spray_High`: all trees `Tree1..Tree5*`).
 - **`f32 condition`** (`0.0..1.0`): **plant / decoration cleanliness/health** tracked for the landscaper/janitor (e.g. `Tree1 = 0.985`, `Tree4 = 0.834`, `Tree3h = 0.787`, `Fountain4 = 0.034`, `Statue3 = 0.425`, `Trash1 = 0.763`; static walls/fences/signs store `0.0`).
 - `lstr unique_name` (e.g. `"Tree3h"`, `"Fence6"`, `"Trash1"`, `"Fountain4"`).
 

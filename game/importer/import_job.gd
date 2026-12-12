@@ -3,7 +3,7 @@ extends RefCounted
 ## Imports School Tycoon assets from a disc image, disc folder, or installed copy into user://import/.
 ## Runs synchronously in run() using WorkerThreadPool for parallel conversion.
 
-const IMPORTER_VERSION := 13
+const IMPORTER_VERSION := 14
 ## The original shows terrain textures at no more than 256 px: gameplay videos of Farmland show its
 ## 1024 px field texture without the 2 px crop rows, matching a 256 px downscale and not a 512 one.
 # shortcut: capped for terrain only (the only evidence); extend to buildings/people if videos show it.
@@ -12,7 +12,6 @@ const TERRAIN_TEXTURE_MAX := 256
 const _COPY_EXTS := {"wav": true, "tga": true, "jpg": true, "ogg": true}
 const _KV_EXTS := {"ini": true, "psys": true, "sndt": true}
 const _SKIP_REASONS := {
-	"sts": "saved games (M7)",
 	"spt": "DirectMusic script (M8)",
 	"aud": "DirectMusic audiopath (M8)",
 	"nvo": "NVIDIA shader fragments",
@@ -162,6 +161,7 @@ func run() -> Dictionary:
 
 	var pass1: Array[Dictionary] = []
 	var pass2: Array[Dictionary] = []
+	var saves: Array[Dictionary] = []
 
 	for orig_path in raw_paths:
 		var norm := GameFiles.normalize_path(orig_path)
@@ -176,6 +176,8 @@ func run() -> Dictionary:
 			pass1.append(item)
 		elif ext == "mesh":
 			pass2.append(item)
+		elif ext == "sts":
+			saves.append(item)
 		elif ext == "cdf" and rel.begins_with("fonts/"):
 			pass1.append(item)
 		elif ext == "bin":
@@ -195,7 +197,7 @@ func run() -> Dictionary:
 	pass2.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["rel"]) < String(b["rel"]))
 
 	_mutex.lock()
-	total = pass1.size() + pass2.size()
+	total = pass1.size() + pass2.size() + saves.size()
 	_mutex.unlock()
 
 	_ensure_dir(_resolved_out_dir)
@@ -215,6 +217,9 @@ func run() -> Dictionary:
 
 	if not pass2.is_empty() and not _is_cancelled():
 		_run_mesh_pass(pass2)
+
+	if not saves.is_empty() and not _is_cancelled():
+		_convert_saves(saves)
 
 	_pass_files = []
 	_mesh_batch = []
@@ -277,6 +282,36 @@ func _run_mesh_pass(mesh_items: Array[Dictionary]) -> void:
 		_mesh_batch = []
 		_mesh_prep = []
 		offset = end
+
+
+# The challenges' starting schools (.sts) become our own saves beside where they lay, e.g.
+# challenges/games/e001.stsave, which Load Game's reader opens. They need terrain/levels.json from pass 1.
+func _convert_saves(items: Array[Dictionary]) -> void:
+	var gf := GameFiles.open(_resolved_source)
+	if gf == null:
+		_record_error(_source, "Failed to open source for saved games")
+		return
+	for item in items:
+		if _is_cancelled():
+			break
+		var orig_path: String = item["path"]
+		var rel: String = item["rel"]
+		_mutex.lock()
+		current = orig_path
+		_mutex.unlock()
+		var sts := StsReader.read(gf.read(orig_path))
+		if sts.is_empty():
+			_record_error(orig_path, "StsReader failed")
+		else:
+			var err := StsReader.save_as(sts, rel.get_file().get_basename(), _resolved_out_dir,
+					_resolved_out_dir.path_join(rel.get_base_dir()))
+			if err == OK:
+				_record_imported("sts")
+			else:
+				_record_error(orig_path, "Saving the converted school failed: %s" % error_string(err))
+		_mutex.lock()
+		done += 1
+		_mutex.unlock()
 
 
 func _mesh_prep_worker(worker_idx: int) -> void:

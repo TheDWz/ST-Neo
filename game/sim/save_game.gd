@@ -4,7 +4,7 @@ extends RefCounted
 ## ST-Neo's own save file: one gzip-compressed JSON file per save, `<dir>/<name>.stsave`:
 ## {"format": 1, "info": {name, saved_at, level, day, money, students}, "state": {...}}.
 ## `state` is built by the world view from each holder's to_dict(); this class only owns the file.
-## The original's .sts saves are a separate, later reader.
+## A save converted from the original's .sts holds {"sts": <StsReader.read() result>} as its state instead.
 
 const FORMAT := 1
 const EXTENSION := ".stsave"
@@ -16,19 +16,20 @@ const _FLOAT_KEY := "$float"
 static var dir := "user://saves"
 
 
-## The file a save called `save_name` lives in ("" for a name with nothing usable in it).
-static func path_of(save_name: String) -> String:
+## The file a save called `save_name` lives in, in `folder` or `dir` ("" for a name with nothing usable in it).
+static func path_of(save_name: String, folder := "") -> String:
 	var stem := save_name.strip_edges().validate_filename()
-	return "" if stem.is_empty() else dir.path_join(stem + EXTENSION)
+	return "" if stem.is_empty() else (dir if folder.is_empty() else folder).path_join(stem + EXTENSION)
 
 
 ## Writes `state` as the save `save_name` (replacing one of that name). `level` is the level's unique name;
-## `day`, `money` and `students` fill the info the Save and Load screens show.
-static func save(save_name: String, level: String, day: int, money: int, students: int, state: Dictionary) -> Error:
-	var path := path_of(save_name)
+## `day`, `money` and `students` fill the info the Save and Load screens show. `folder` replaces `dir`.
+static func save(save_name: String, level: String, day: int, money: int, students: int, state: Dictionary,
+		folder := "") -> Error:
+	var path := path_of(save_name, folder)
 	if path.is_empty():
 		return ERR_INVALID_PARAMETER
-	var made := DirAccess.make_dir_recursive_absolute(dir)
+	var made := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if made != OK:
 		return made
 	var info := {"name": save_name.strip_edges(), "saved_at": int(Time.get_unix_time_from_system()),
@@ -50,6 +51,11 @@ static func save(save_name: String, level: String, day: int, money: int, student
 ## The whole save {format, info, state}, or {} if there is no such save or the file isn't one of ours.
 static func load_save(save_name: String) -> Dictionary:
 	return _read(path_of(save_name))
+
+
+## The save in file `path` (anywhere, e.g. a challenge's school in the import), or {} as load_save().
+static func load_file(path: String) -> Dictionary:
+	return _read(path)
 
 
 ## The info of every save, sorted by name (case-insensitive): {name, saved_at, level, day, money, students}.

@@ -395,6 +395,10 @@ func load_game(save: Dictionary) -> bool:
 	if not select_level(String(save["info"]["level"])):
 		return false
 	var state: Dictionary = save["state"]
+	if state.has("sts"):  # converted from the original's .sts: its school goes onto the fresh level
+		state = StsReader.to_state(state["sts"], _session, _sim, _crowd)
+		if state.is_empty():
+			return false
 	if not _session.from_dict(state["session"]):
 		return false
 	_nav.refresh()

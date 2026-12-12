@@ -20,7 +20,7 @@ plan in `docs/plans/` first. Last updated 2026-12-11, during M6.
 - Repo `~/Projects/ST-Neo` (private GitHub `TheDWz/ST-Neo`), branch `main`, push after each merged piece.
 - Godot: `G="$HOME/.local/share/Steam/steamapps/common/Godot Engine/godot.x11.opt.tools.64"`.
 - Tests: `"$G" --headless --path game -s res://tests/run.gd`, then again with game data:
-  `ST_DATA=$S/g3 ST_IMPORT=$S/imp_v13` where `S=/home/dw/.local/share/st-neo-data` (the extracted
+  `ST_DATA=$S/g3 ST_IMPORT=$S/imp_v14` where `S=/home/dw/.local/share/st-neo-data` (the extracted
   disc, a full import and the original's reference shots `uiref/`; kept outside any repo. If lost: re-extract with `tools/` per the README and
   re-import with `"$G" --headless --path game -s res://importer/import_cli.gd -- <disc dir> <out dir>`, ~40 s).
   Both runs must print `0 failed`. At M6's close: 199 passed without data; 303 with.
@@ -50,7 +50,7 @@ the oracle's own saves is allowed; never in the repo.
 M6 (UI and text) is done: see its paragraph in `ROADMAP.md` and `docs/plans/m6-ui-text.md`. The UI is built
 from the player's import by `game/importer/ui_layout.gd` (layouts, `TEXT_FIELDS`) and `game/ui/ui_screen.gd`
 (+ `screen_fixups.gd` for per-screen fixes); `game/tools/compare_ui.gd` and `shot_scene.gd` render screens.
-The importer is at version 13: any change to layouts or text tables needs a version bump and a re-import.
+The importer is at version 14 (14 converts the challenge schools' `.sts`): any change to layouts, text tables or converted files needs a version bump and a re-import.
 
 M7 (content and saves) has an approved plan (save format, `.sts` reader, challenges, unlocks, tutorial). Its
 studies are done and in `docs/challenges.md`, `docs/unlocks.md`, `docs/tutorial.md`. Next: phase B (our own

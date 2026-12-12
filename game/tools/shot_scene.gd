@@ -5,6 +5,7 @@ extends SceneTree
 ##   godot --path game -s res://tools/shot_scene.gd -- <import_dir> <out_dir> [<screen>:<widget>[:<instance>] ...]
 ## Each optional step clicks (or, with a leading ~, hovers) a widget of a UiScreen node such as
 ## ingameui_hud:ObjectsButton before the world shot, which is then saved as world_farmland_menu_*.png.
+## With SHOT_SAVE=<a .stsave file> (e.g. <import>/challenges/games/e0010.stsave) the world shots show that save.
 
 const _SIZE := Vector2i(1920, 1080)
 const _SHELL_SCENE := "res://scenes/shell/shell.tscn"
@@ -71,7 +72,11 @@ func _render_world(import_dir: String, steps := PackedStringArray(), graphs_page
 	var view: Node = load(_WORLD_SCENE).instantiate()
 	vp.add_child(view)
 	view.call("set_import_dir", import_dir)
-	if not view.call("select_level", _LEVEL):
+	var save_path := OS.get_environment("SHOT_SAVE")
+	if not save_path.is_empty():
+		if not view.call("load_game", SaveGame.load_file(save_path)):
+			printerr("failed to load save ", save_path)
+	elif not view.call("select_level", _LEVEL):
 		printerr("failed to load level ", _LEVEL)
 	if not graphs_page.is_empty():
 		var sim: SchoolSim = view.call("get_school_sim")

@@ -47,3 +47,59 @@ A reloaded school carries on identically (`tests/test_save_game.gd` runs two sch
 `to_dict()`), with one exception: the school's remark pass beside decorations reads where students walk, and the
 rebuilt paths put them at slightly different places, so that pass can differ after a reload while decorations with a
 range stand on the lot.
+
+## From .sts
+The original's saves are read by `game/importer/sts_reader.gd` (layout: `docs/formats.md`, "Save files (.sts)").
+`StsReader.read()` walks every byte as the spec lays it out and refuses the whole file on anything unexpected; it keeps
+only the fields below. The bytes the spec leaves unexplained, and the animations, walking paths, action points and
+emoticons, are skipped.
+
+**Where they come from.** The importer (version 14) converts every `.sts` on the disc (the 27 challenge schools) into
+`<import>/challenges/games/<name>.stsave`. Load Game's **Import .sts...** button (ours, under the list) converts a
+player's own `.sts` into `user://saves/<file name>.stsave`, or `<file name> (2)` and so on beside an existing save. Such
+a save has the usual `info` (the level from the scenario path, the day, the money, the student count) but its `state`
+is `{"sts": <the reader's lists>}`. The lot's cells and the buildings' footprints only exist once a level is loaded,
+so `WorldView.load_game()` loads the level and then turns those lists into `{session, sim, crowd}` with
+`StsReader.to_state()`. Everything below that the `.sts` doesn't give keeps the value the freshly loaded level has.
+
+**The level.** The scenario path's file name (`data/Scenario/FarmLand.ini`) picks the level whose `ScenarioName` has
+the same file name.
+
+**Money and calendar.** `money` is the ledger's money (no entries). The clock's `day` is the save's day, `total_seconds`
+its sim time, `time_of_day` the sim time modulo the day length, and it is started once the day is past 0 or anything is
+built. Speed is 1. Not every retail school keeps the sim time inside its day (`docs/challenges.md`); the modulo makes
+any of them a valid time of day.
+
+**Buildings and decorations** (structures first, then decorations, in file order, taking lot ids 1, 2, ...):
+- The def is the catalog entry whose `UniqueName` is the saved name, or for decorations (which have none) whose section
+  is.
+- The quarter turn is read from the transform's heading, and the cell is the one where `BuildSession.plan()` puts the
+  model's origin nearest the saved one. Across all 27 schools that lands within 0.1 m for most objects and 0.65 m at
+  worst: our footprints round some sizes to a cell less than the original (Math_Small's 13.48 m to 13 cells).
+- Each object holds only the lot cells under it that are still free. The original sets fences and lamps on cell edges,
+  where neighbours share cells, and on Beach (m002) a lounge reaches past our lot's bounds. Those cells stay with the
+  first holder or the map, so such an object can't be picked on them.
+- `built_at` is the sim time minus the saved age. A building's saved condition becomes `repaired_at` and disaster
+  `damage`, so `SchoolSim.condition()` gives it back (conditions above 1.0 in three retail schools count as 1.0). A
+  decoration's condition goes to `GroundsKeeping`; decorations that never wear (walls, fences, signs store 0) get 1.0.
+
+**Ground.** `[PATH_DATA]` tiles 0-15 are path tiles of that style with their condition (v1 data has none: 1.0), also in
+`GroundsKeeping`'s path conditions. Tile 16 is grass and 17-23 show as flowers (we paint one flower swatch; only 16 occurs
+in the retail schools). Path tiles under an object are dropped (the original lays path under every building; ours keep
+buildings off paths). Lawns stay under trees. Tiles on cells the map blocks are dropped.
+
+**People.** Each gets our own id (1, 2, ... staff first) and stands where the save had them, idle. The crowd then sends
+them on as after any load.
+- Students: the type from the tag before the record (1 MaleNormal, 2 FemaleNormal, 4 MaleNerd, 5 Jock1,
+  6 Cheerleader1, 7 Rocker1, 8 Snob1, 9 Bully1), the name, the six traits, obedience, academics, athletics and
+  happiness, hunger, bladder and illness.
+- Staff: the type from the role (11 Principal, 12 Teacher, 13 Coach, 14 Janitor, 15 Food, 16 Maintainance,
+  17 Landscaper). The saved type's trailing number picks among several (`Teacher3`, `Lunch Lady2`). Also the name,
+  skill, fun, strictness and salary (rounded). The principal is on the staff list like the others.
+- What a freshly hired or enrolled person has (a new `Person`): appearance 0, no errand, no remarks or remark history,
+  comment timers 10 s, remark cooldown 30 s, no janitor path record. Detention counts, emoticons, what someone was
+  doing and where they were walking are not carried over.
+
+**Not carried over:** the save's object ids (ours are renumbered), the challenge objective path (`challenge_ini`, kept in
+the lists for the challenge work), ledger history, event, health, offer, banner and newspaper state, and the dice.
+These are a fresh level's.
