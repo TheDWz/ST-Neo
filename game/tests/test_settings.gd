@@ -105,6 +105,7 @@ func test_apply_sets_the_ui_scale_and_shadow_detail() -> void:
 
 
 func test_ui_scale_modes() -> void:
+	_restore()  # another test file may have left a scale mode on
 	var s := UiScreen.new()
 	s.size = Vector2(1920, 1080)
 	check_eq(s._scale(), 1.8, "scale up fits the window")

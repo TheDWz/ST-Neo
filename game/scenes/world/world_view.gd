@@ -2451,8 +2451,9 @@ func _person_preview_room(view: PersonView) -> int:
 
 func _layout_stats_preview() -> void:
 	var card := _hud.widget("reportcard")
-	_stats_preview.position = card.position
+	# Size first: a size change moves a Control whose grow direction is "both" (the interior scene's root).
 	_stats_preview.size = card.size * card.scale
+	_stats_preview.position = card.position
 	_follow_viewport.size = Vector2i(_stats_preview.size).max(Vector2i(2, 2))
 
 
