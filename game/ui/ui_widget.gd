@@ -180,6 +180,7 @@ func _gui_input(event: InputEvent) -> void:
 		_held = true
 	elif _held:
 		_held = false
-		if _hovered:
+		# A finger that long-pressed (for the tooltip) or dragged lifts without pressing.
+		if _hovered and (not TouchInput.active or TouchInput.is_tap()):
 			pressed.emit()
 	queue_redraw()

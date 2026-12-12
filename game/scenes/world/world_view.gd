@@ -149,6 +149,10 @@ var _objectives_dialog: _ObjectivesDialog
 var _fullscreen_viewport: _FullscreenViewport
 var _hud_hover: UiWidget = null
 var _hud_hover_seconds := 0.0
+var _touch_bar: TouchBuildBar = null
+var _touch_on_world := false  # the finger down began on the view, not on a HUD control
+var _touch_press: InputEventMouseButton = null  # a touch's press, acted on when the finger lifts as a tap
+var _touch_tip := false  # a long press asked for the HUD tooltip under the finger
 var _hud_report_card: Dictionary = {}
 var _newspaper: NewspaperView = null
 var _newspaper_resume_speed := 1
@@ -235,8 +239,10 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	if _camera != null:
 		_camera.pan_input_active = not is_interior_open() and is_visible_in_tree() and _is_view_hovered() and not _is_text_focused()
+		_camera.edge_pan_active = not TouchInput.active
 		_camera.pad_input_active = not is_interior_open() and is_visible_in_tree() and not _is_text_focused()
 	step(delta)
+	_sync_touch_bar()
 	if _hud != null and _hud.is_visible_in_tree():
 		_update_hud_tooltip(delta)
 
@@ -310,6 +316,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		_touch_tip = false
 	# The camera tracks pad state always and decides itself whether to act on it (pad_input_active).
 	if _camera != null and (event is InputEventJoypadMotion or event is InputEventJoypadButton):
 		_camera.handle_input(event)
@@ -1297,6 +1305,16 @@ func _bind() -> void:
 	_viewport_container.mouse_entered.connect(_on_viewport_mouse_entered)
 	_viewport_container.mouse_exited.connect(_on_viewport_mouse_exited)
 	_viewport_container.gui_input.connect(_on_viewport_gui_input)
+	_touch_bar = TouchBuildBar.new()
+	_touch_bar.rotate_pressed.connect(rotate_ghost)
+	_touch_bar.place_pressed.connect(func() -> void: confirm_placement(_touch_bar.keep_placing))
+	_touch_bar.cancel_pressed.connect(cancel_placement)
+	_viewport_container.add_child(_touch_bar)
+	TouchInput.pan.connect(_on_touch_pan)
+	TouchInput.pinch.connect(_on_touch_pinch)
+	TouchInput.twist.connect(_on_touch_twist)
+	TouchInput.long_pressed.connect(_on_touch_long_pressed)
+	TouchInput.ended.connect(_on_touch_ended)
 	_building_expand_button.pressed.connect(_on_building_inside_pressed)
 	_building_inside_button.pressed.connect(_on_building_inside_pressed)
 	_building_close_button.pressed.connect(clear_building_selection)
@@ -1776,13 +1794,15 @@ func _on_exit_requested() -> void:
 
 func _update_hud_tooltip(delta: float) -> void:
 	var hovered := get_viewport().gui_get_hovered_control() as UiWidget
+	if TouchInput.active and not _touch_tip:
+		hovered = null  # a finger leaves nothing hovering: a tooltip is for a long press
 	if hovered != _hud_hover:
 		_hud_hover = hovered
 		_hud_hover_seconds = 0.0
 		_hud.set_text("tooltip", "")
 	if hovered == null:
 		return
-	_hud_hover_seconds += delta
+	_hud_hover_seconds = 1.5 if _touch_tip else _hud_hover_seconds + delta
 	if _hud_hover_seconds < 1.5:
 		return
 	var tip := hovered.popup_text
@@ -2173,6 +2193,29 @@ func _ground_point_at(vp_pos: Vector2) -> Variant:
 func _on_viewport_gui_input(event: InputEvent) -> void:
 	if _session == null:
 		return
+	if TouchInput.active and event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var tap := event as InputEventMouseButton
+		if tap.pressed:
+			_touch_on_world = true
+		if not _paint_kind.is_empty():
+			_handle_viewport_input(event)  # painting follows the finger from the first touch
+			return
+		# A finger may be about to pan or press for long, so its click waits until it lifts: only a tap acts.
+		if tap.pressed:
+			_touch_press = tap
+			_viewport_container.accept_event()
+			return
+		var press := _touch_press
+		_touch_press = null
+		if press != null and TouchInput.is_tap():
+			_handle_viewport_input(press)
+		else:
+			_viewport_container.accept_event()
+		return
+	_handle_viewport_input(event)
+
+
+func _handle_viewport_input(event: InputEvent) -> void:
 	if _moving_staff != null and event is InputEventMouseButton:
 		var drop := event as InputEventMouseButton
 		if drop.pressed and drop.button_index == MOUSE_BUTTON_RIGHT:
@@ -2210,7 +2253,8 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
 		if not _paint_kind.is_empty():
-			if (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0:
+			if (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0 \
+					and TouchInput.fingers() < 2:  # a second finger pans instead
 				if not _painting_stroke:
 					_reset_paint_stroke()
 					_painting_stroke = true
@@ -2226,7 +2270,7 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 			var hit: Variant = _ground_point_at(_viewport_pos_from_event(mm.position))
 			if hit is Vector3:
 				set_hire_ground_point(hit as Vector3)
-		elif _ghost != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0:
+		elif _ghost != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0 and not TouchInput.active:
 			var hit: Variant = _ground_point_at(_viewport.get_mouse_position())
 			if hit is Vector3:
 				set_ghost_ground_point(hit as Vector3)
@@ -2252,11 +2296,13 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 					if hit is Vector3:
 						confirm_hire_at(hit as Vector3)
 				else:
-					var hit: Variant = _ground_point_at(_viewport.get_mouse_position())
+					var hit: Variant = _ground_point_at(_viewport_pos_from_event(mb.position) if TouchInput.active \
+							else _viewport.get_mouse_position())
 					if _ghost != null:
 						if hit is Vector3:
 							set_ghost_ground_point(hit as Vector3)
-						confirm_placement(mb.shift_pressed)
+						if not TouchInput.active:  # a finger only moves the ghost: the bar's Place button places
+							confirm_placement(mb.shift_pressed)
 					elif _bulldozing and hit is Vector3:
 						request_bulldoze_at(hit as Vector3)
 			_viewport_container.accept_event()
@@ -2273,6 +2319,47 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 				if mb.pressed:
 					rotate_ghost()
 				_viewport_container.accept_event()
+
+
+func _touch_camera() -> GameCamera:
+	return _camera if _touch_on_world and not is_interior_open() and is_visible_in_tree() else null
+
+
+func _on_touch_pan(relative: Vector2, fingers: int) -> void:
+	if _touch_camera() != null and (fingers > 1 or _paint_kind.is_empty()):  # one finger paints while painting
+		_camera.drag_pan(relative / float(maxi(1, _viewport_container.stretch_shrink)))
+
+
+func _on_touch_pinch(factor: float) -> void:
+	if _touch_camera() != null:
+		_camera.touch_pinch(factor)
+
+
+func _on_touch_twist(direction: int) -> void:
+	if _touch_camera() != null:
+		_camera.touch_twist(direction)
+
+
+func _on_touch_long_pressed(_at: Vector2) -> void:
+	_touch_tip = true
+
+
+func _on_touch_ended() -> void:
+	_touch_on_world = false
+	_touch_press = null
+
+
+# The bar for a finger: shown while placing a building, only while the last input was touch.
+func _sync_touch_bar() -> void:
+	if _touch_bar == null:
+		return
+	var show_bar := TouchInput.active and _ghost != null and is_visible_in_tree()
+	if show_bar and not _touch_bar.visible:
+		_touch_bar.set_modern_theme(_modern_hud.theme if _modern_active() else null)
+		_touch_bar.reset_size()
+		_touch_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE,
+				roundi(_viewport_container.size.y * 0.16))
+	_touch_bar.visible = show_bar
 
 
 func _person_at(point: Vector2) -> Person:

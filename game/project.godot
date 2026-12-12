@@ -10,4 +10,5 @@ config/features=PackedStringArray("4.7")
 [autoload]
 
 PadCursor="*res://util/pad_cursor.gd"
+TouchInput="*res://util/touch_input.gd"
 Music="*res://audio/music_director.gd"

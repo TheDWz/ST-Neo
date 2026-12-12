@@ -66,6 +66,7 @@ var _stat_emitters: Dictionary = {}  # occupant Node3D -> PsysEmitter
 var _camera_index := 0
 var _base_fov := _DEFAULT_VFOV_DEG
 var _zoom_mult := 1.0
+var _touch_on_view := false  # the finger down began on the room's view, not on a button
 
 
 func _ready() -> void:
@@ -585,6 +586,8 @@ func _bind() -> void:
 	_zoom_in_button.pressed.connect(zoom_in)
 	_zoom_out_button.pressed.connect(zoom_out)
 	_viewport_container.gui_input.connect(_on_viewport_gui_input)
+	TouchInput.pinch.connect(_on_touch_pinch)
+	TouchInput.ended.connect(_on_touch_ended)
 	_update_camera_controls()
 	if _room_scene == null:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -599,12 +602,24 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and TouchInput.active:
+			_touch_on_view = true
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom_in()
 			_viewport_container.accept_event()
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom_out()
 			_viewport_container.accept_event()
+
+
+func _on_touch_pinch(factor: float) -> void:
+	if _touch_on_view and not _compact and factor > 0.0:
+		_zoom_mult = clampf(_zoom_mult / factor, _ZOOM_MIN_MULT, _ZOOM_MAX_MULT)
+		_apply_zoom()
+
+
+func _on_touch_ended() -> void:
+	_touch_on_view = false
 
 
 func _apply_zoom() -> void:

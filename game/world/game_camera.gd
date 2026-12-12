@@ -40,6 +40,8 @@ var start_zoom_fov := 0.032
 var yaw_deg := _DEFAULT_YAW_DEG
 ## Enables continuous keyboard and screen-edge panning in _process().
 var pan_input_active := true
+## Screen-edge panning (the game turns it off while the last input was touch, where no pointer rests on an edge).
+var edge_pan_active := true
 ## Enables handling key and gamepad events directly in _unhandled_input().
 var accept_unhandled_keys := true
 ## Gamepad panning, rotating and zooming (unlike pan_input_active it ignores where the mouse pointer is).
@@ -158,6 +160,37 @@ func pan_step(dir: Vector2, delta: float) -> void:
 	_update_transform()
 
 
+## Drags the ground by `relative` viewport px, as the middle mouse button and fingers do.
+func drag_pan(relative: Vector2) -> void:
+	var vp_width := 800.0
+	var vp := get_viewport()
+	if vp != null:
+		var rect := vp.get_visible_rect()
+		if rect.size.x > 0.0:
+			vp_width = rect.size.x
+	var units_per_px := (visible_width() / vp_width) * drag_pan_sensitivity
+	var pitch_sin := maxf(sin(deg_to_rad(clampf(pitch_deg, 5.0, 89.0))), 0.2)
+	target -= _horizontal_right() * (relative.x * units_per_px)
+	target += _horizontal_forward() * (relative.y * units_per_px / pitch_sin)
+	_clamp_target()
+	_update_transform()
+
+
+## Pinch: `factor` above 1 (fingers spreading) zooms in, continuously, within min_fov..max_fov.
+func touch_pinch(factor: float) -> void:
+	if factor > 0.0:
+		zoom_fov = clampf(zoom_fov / factor, min_fov, max_fov)
+		_update_transform()
+
+
+## Twist: a clockwise turn (+1) rotates the view left by 90 degrees, so the ground turns with the fingers.
+func touch_twist(direction: int) -> void:
+	if direction > 0:
+		rotate_left()
+	elif direction < 0:
+		rotate_right()
+
+
 ## Processes mouse wheel zoom, middle-mouse drag pan, and Q/E rotation events.
 func handle_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -169,19 +202,7 @@ func handle_input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_dragging = mb.pressed
 	elif event is InputEventMouseMotion and _dragging:
-		var mm := event as InputEventMouseMotion
-		var vp_width := 800.0
-		var vp := get_viewport()
-		if vp != null:
-			var rect := vp.get_visible_rect()
-			if rect.size.x > 0.0:
-				vp_width = rect.size.x
-		var units_per_px := (visible_width() / vp_width) * drag_pan_sensitivity
-		var pitch_sin := maxf(sin(deg_to_rad(clampf(pitch_deg, 5.0, 89.0))), 0.2)
-		target -= _horizontal_right() * (mm.relative.x * units_per_px)
-		target += _horizontal_forward() * (mm.relative.y * units_per_px / pitch_sin)
-		_clamp_target()
-		_update_transform()
+		drag_pan((event as InputEventMouseMotion).relative)
 	elif event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
 		var was_held := _trigger_held(jm.axis)
@@ -292,7 +313,7 @@ func _read_pan_direction() -> Vector2:
 	if Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S):
 		dir.y -= 1.0
 
-	if not _dragging and edge_pan_margin > 0.0 and is_inside_tree():
+	if not _dragging and edge_pan_active and edge_pan_margin > 0.0 and is_inside_tree():
 		var win := get_window()
 		var vp := get_viewport()
 		if win != null and win.has_focus() and vp != null:

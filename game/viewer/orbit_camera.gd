@@ -21,10 +21,14 @@ var zoom_factor := 1.12
 
 var _orbiting := false
 var _panning := false
+var _touch_on_view := false  # a finger went down where this camera gets input
 
 
 func _ready() -> void:
 	_update_transform()
+	TouchInput.pinch.connect(_on_touch_pinch)
+	TouchInput.pan.connect(_on_touch_pan)
+	TouchInput.ended.connect(_on_touch_ended)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -37,6 +41,8 @@ func handle_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			_orbiting = mb.pressed
+			if mb.pressed and TouchInput.active:
+				_touch_on_view = true
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			_panning = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -47,7 +53,7 @@ func handle_input(event: InputEvent) -> void:
 			_update_transform()
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		if _orbiting:
+		if _orbiting and TouchInput.fingers() < 2:  # one finger orbits (its emulated mouse), two pan and pinch
 			yaw -= mm.relative.x * orbit_sensitivity
 			pitch = clampf(
 				pitch + mm.relative.y * orbit_sensitivity,
@@ -60,6 +66,24 @@ func handle_input(event: InputEvent) -> void:
 			target -= transform.basis.x * (mm.relative.x * scale)
 			target += transform.basis.y * (mm.relative.y * scale)
 			_update_transform()
+
+
+func _on_touch_pinch(factor: float) -> void:
+	if _touch_on_view and factor > 0.0:
+		distance = clampf(distance / factor, min_distance, max_distance)
+		_update_transform()
+
+
+func _on_touch_pan(relative: Vector2, fingers: int) -> void:
+	if _touch_on_view and fingers == 2:
+		var scale := distance * pan_sensitivity
+		target -= transform.basis.x * (relative.x * scale)
+		target += transform.basis.y * (relative.y * scale)
+		_update_transform()
+
+
+func _on_touch_ended() -> void:
+	_touch_on_view = false
 
 
 ## Fits aabb in view at a 3/4 isometric angle (yaw 45 deg, pitch 35 deg down).

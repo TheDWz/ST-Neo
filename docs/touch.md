@@ -1,0 +1,25 @@
+# Touch input
+
+Works on Android and on Windows/Linux touchscreens; mouse, keyboard and gamepad are unchanged. Godot turns the first
+finger into the left mouse button (`input_devices/pointing/emulate_mouse_from_touch`), so every button of both UIs
+already works. `game/util/touch_input.gd` (autoload `TouchInput`, like `PadCursor`) adds the rest.
+
+- `TouchInput.active` is true while the last input was touch (a finger, or the emulated mouse Godot makes from one);
+  a real mouse event elsewhere clears it. No edge pan and the building bar show only while it is set.
+- A tap acts on lift, not on touch-down: in the world view the emulated left press waits, and only a finger that did
+  not travel more than 10 px, did not long-press and had no second finger runs it (`TouchInput.is_tap()`). While
+  placing, a tap moves the ghost (`set_ghost_ground_point`) and never places.
+- One finger dragging on the view pans the camera (not while painting a path or fence: then it paints). Two fingers:
+  pinch zooms continuously, the midpoint pans, a twist past 30 degrees rotates 90 degrees once per gesture
+  (clockwise = `rotate_left`). A second finger ends a paint stroke.
+- Long press (0.5 s, under 10 px of travel) sends a right click, so rotating the ghost, cancelling a hire, ending a
+  paint and cancelling a staff drop work as with the mouse. On the original HUD it also shows the button's tooltip
+  (`_touch_tip`), and lifting that finger does not press the button (`UiWidget` presses only on a tap); taps and
+  touch hovers never show it.
+- While placing and touching, `TouchBuildBar` (`game/ui/touch_build_bar.gd`) shows Rotate, Place, Cancel and a "Keep
+  placing" toggle (shift-click). It takes the modern theme's panel and buttons, or plain flat ones under the original.
+- Interior view and the asset viewer's orbit camera: pinch zooms; the orbit camera's one finger orbits (its emulated
+  left drag) and two fingers pan. Gestures only count when the first finger landed on that view, not on a HUD control.
+
+Trying it on a desktop: in a local project override (do not commit) set `input_devices/pointing/emulate_touch_from_mouse`
+to true; the mouse then makes one finger.
