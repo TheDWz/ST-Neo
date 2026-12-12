@@ -159,11 +159,20 @@ the ground tile groups; tooltips and hovers checked by tests, not by eye; small 
 at 21:9; the developer-logo animation (catsplash) isn't decoded and the intro has no in-game toggle until M9's
 settings; Challenge, Load Game and Tutorial are M7. Details: `docs/plans/m6-ui-text.md`.
 
-## M7 — Content and saves
+## M7 — Content and saves ✅
 Scenarios and challenges (`Data/CHALLENGES`), win/lose conditions, sandbox. Our own save format;
 optional import of original `.sts` saves.
 
 **Done when** every challenge in the original can be started and completed.
+
+**Done.** All 24 challenges start from the Challenge screen and can be passed (a test runs each one's objectives to
+the win on the player's import), with the original's objectives, sustain rule, time limit and Time Left, pass, fail
+and bankruptcy panels, modifiers and best times (`docs/challenges.md`). Our own save format keeps every part of a
+school and reloads it identically (`docs/saves.md`); Load Game also imports the original's `.sts` saves, and the
+importer converts the 24 challenge schools from the player's disc. Building unlocks (`docs/unlocks.md`), the
+tutorial (`docs/tutorial.md`), the star rating and daily income as measured (`docs/star_rating.md`), and Day 0 as
+the bus's trip. Accepted gaps: challenges open at the map's start zoom (the original a step or two closer), no bus is
+drawn on Day 0, and the unknowns listed in the docs. Details: `docs/plans/m7-content-saves.md`.
 
 ## M8 — Audio
 Music transitions following the DirectMusic script (`SchoolTycoon.spt`), using Godot's
