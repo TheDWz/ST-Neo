@@ -1,0 +1,155 @@
+# Modern UI
+
+ST-Neo's own interface, an alternative to the original's 800x600 bitmap UI. The player picks it in the settings;
+the original UI stays the default. It covers every screen the original has, uses the same game logic, and carries
+no original art or branding. Everything is drawn (panels, rounded corners, gradients, blur), so it stays sharp at
+any resolution and scales with the window.
+
+## Themes (owner's decision, 2026-12-11)
+
+One layout, four themes the player chooses between: **Liquid Glass**, **Aero**, **Chunky**, **Notebook**.
+The setting is a single choice: Original (default) / Liquid Glass / Aero / Chunky / Notebook. Each theme also
+offers its three accent colours (the first is the default).
+
+Mockups (owner's design canvas): https://claude.ai/artifact/89kWdjZNNZtbd5kUKB7rPt, boards F (Aero),
+G (Liquid Glass), C (Chunky), E (Notebook). Boards A, B and D were rejected.
+
+## Layout (in-game, all themes)
+
+- **Top bar** across the top, 16 px in from the edges, 64 px tall: the school's name with its star rating
+  under it; Money (with today's change), Day, Students (current / capacity); then, on the right, the speed
+  controls (pause, 1x, 2x, 3x in one group) and round buttons for the newspaper, finances, objectives and options.
+- **Build rail** down the left, 84 px wide: the build categories as icon-over-label buttons (Academic, Admin,
+  Athletic, Fun, Food, Restrooms, Grounds, Staff); the open one is filled with the accent.
+- **Card** on the right, 330 px wide: the category label and a close button; the building's name; size choice
+  (Small / Medium / Large); a 3D preview; a 2x2 grid of stat cells (Cost, Upkeep, Seats, Needs); the
+  description; a full-width "Place building" button in the accent.
+- **Ticker**: a pill centred at the bottom with an info icon and the current message.
+- Sizes are for a 1280x720 window; they scale with the window's height (a UI scale factor), never stretched.
+- Icons are simple stroke icons drawn for ST-Neo (24 px grid, 2 px stroke).
+
+## Building it in Godot
+
+- One set of Control scenes for the modern UI; each theme is a Godot `Theme` resource (StyleBoxFlat for
+  panels and controls: fill, border, corner radius, shadow) plus a few theme-specific extras:
+  - **Glass (Liquid Glass, Aero):** a panel shader that blurs and tints what is behind it (screen texture,
+    `blur` and `saturate` as below), plus the gradient sheen and the 1 px light rim.
+  - **Aero gel buttons:** the gloss is a second layer: white fading from 75 % to 25 % over the top half, a
+    hard edge at the middle, clear below.
+  - **Chunky:** a 3 px dark outline and a solid 6 px drop shadow straight down; buttons have a darker inner
+    bottom edge (pressed-in look).
+  - **Notebook:** ruled lines every 28 px, a 6 px red margin line down the left of each panel, a hard 2x3 px
+    offset shadow; the ticker is a yellow sticky note; headings in a handwriting font.
+- Fonts are bundled (all SIL Open Font License): Inter, Noto Sans, Fredoka, Kalam, Nunito.
+- The values below are given as CSS (from the mockups); translate them to the Godot equivalents.
+
+## Theme tokens
+
+### Liquid Glass
+
+Fonts: Inter:wght@400;500;600;700
+
+| Token | Value |
+|---|---|
+| Body font | `Inter, system-ui, sans-serif` |
+| Heading font | `Inter, system-ui, sans-serif` |
+| Text | `#ffffff` |
+| Muted text | `#e1eaf2` |
+| Body copy | `#f0f5f9` |
+| Panel fill | `rgba(16,30,46,0.30)` |
+| Panel extras (CSS) | `background-image: linear-gradient(140deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.06) 45%, rgba(255,255,255,0.14) 100%); backdrop-filter: blur(24px) saturate(190%) brightness(0.9); border: 1px solid rgba(255,255,255,0.45); box-shadow: inset 1px 1px 0 rgba(255,255,255,0.7), inset -1px -1px 0 rgba(255,255,255,0.2), 0 16px 40px rgba(0,20,40,0.35)` |
+| Panel corner radius (px) | `30` |
+| Control corner radius (px) | `999` |
+| Control fill | `rgba(255,255,255,0.16)` |
+| Stat cell fill | `rgba(255,255,255,0.12)` |
+| Selected control fill | `rgba(255,255,255,0.92)` |
+| Selected control text | `#10202e` |
+| Accent (default) | `#8ff0e0` |
+| Accent alternatives | `#8ff0e0, #ffd479, #b9a8ff` |
+| Text on accent | `#06283a` |
+| Button extras (CSS) | `box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 4px 14px rgba(0,0,0,0.25)` |
+| Ticker (CSS) | `background: rgba(16,30,46,0.35); backdrop-filter: blur(24px) saturate(190%); border: 1px solid rgba(255,255,255,0.45); box-shadow: inset 1px 1px 0 rgba(255,255,255,0.7); color: #ffffff; border-radius: 999px` |
+| Bold weight | `600` |
+| Title size (px) | `24` |
+
+### Aero
+
+Fonts: Noto+Sans:wght@400;600;700
+
+| Token | Value |
+|---|---|
+| Body font | `'Noto Sans', 'Segoe UI', system-ui, sans-serif` |
+| Heading font | `'Noto Sans', 'Segoe UI', system-ui, sans-serif` |
+| Text | `#0b2a45` |
+| Muted text | `#2f5574` |
+| Body copy | `#173a58` |
+| Panel fill | `rgba(235,248,255,0.42)` |
+| Panel extras (CSS) | `background-image: linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.22) 100%); backdrop-filter: blur(18px) saturate(170%); border: 1px solid rgba(255,255,255,0.8); box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -10px 20px rgba(120,200,255,0.18), 0 12px 32px rgba(0,50,100,0.28)` |
+| Panel corner radius (px) | `22` |
+| Control corner radius (px) | `14` |
+| Control fill | `rgba(255,255,255,0.45)` |
+| Stat cell fill | `rgba(255,255,255,0.4)` |
+| Selected control fill | `#1593d8` |
+| Selected control text | `#ffffff` |
+| Accent (default) | `#1aa3e8` |
+| Accent alternatives | `#1aa3e8, #3cbf5a, #f2a12e` |
+| Text on accent | `#ffffff` |
+| Button extras (CSS) | `background-image: linear-gradient(180deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.25) 48%, rgba(255,255,255,0) 52%, rgba(255,255,255,0.18) 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.6), 0 2px 6px rgba(0,60,110,0.3)` |
+| Ticker (CSS) | `background: #1593d8; background-image: linear-gradient(180deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.25) 48%, rgba(255,255,255,0) 52%, rgba(255,255,255,0.18) 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.6), 0 2px 6px rgba(0,60,110,0.3); color: #ffffff; border-radius: 999px` |
+| Bold weight | `700` |
+| Title size (px) | `24` |
+
+### Chunky
+
+Fonts: Fredoka:wght@500;600;700
+
+| Token | Value |
+|---|---|
+| Body font | `Fredoka, system-ui, sans-serif` |
+| Heading font | `Fredoka, system-ui, sans-serif` |
+| Text | `#1f2340` |
+| Muted text | `#5a5f80` |
+| Body copy | `#3a3f60` |
+| Panel fill | `#fff8ec` |
+| Panel extras (CSS) | `border: 3px solid #1f2340; box-shadow: 0 6px 0 #1f2340` |
+| Panel corner radius (px) | `20` |
+| Control corner radius (px) | `12` |
+| Control fill | `#efe4cf` |
+| Stat cell fill | `#f4ead6` |
+| Selected control fill | `#1f2340` |
+| Selected control text | `#ffffff` |
+| Accent (default) | `#ffc53d` |
+| Accent alternatives | `#ffc53d, #5cc8ff, #ff7a59` |
+| Text on accent | `#1f2340` |
+| Button extras (CSS) | `box-shadow: inset 0 -4px 0 rgba(0,0,0,0.18)` |
+| Ticker (CSS) | `background: #1f2340; color: #fff8ec; border-radius: 999px; border: 3px solid #fff8ec` |
+| Bold weight | `700` |
+| Title size (px) | `26` |
+
+### Notebook
+
+Fonts: Kalam:wght@700&family=Nunito:wght@500;700;800
+
+| Token | Value |
+|---|---|
+| Body font | `Nunito, system-ui, sans-serif` |
+| Heading font | `Kalam, Nunito, cursive` |
+| Text | `#22305a` |
+| Muted text | `#56618a` |
+| Body copy | `#34406a` |
+| Panel fill | `#fdfcf7` |
+| Panel extras (CSS) | `border-left: 6px solid #e56b6f; background-image: repeating-linear-gradient(180deg, transparent 0 27px, rgba(80,120,200,0.16) 27px 28px); box-shadow: 2px 3px 0 rgba(34,48,90,0.25)` |
+| Panel corner radius (px) | `6` |
+| Control corner radius (px) | `6` |
+| Control fill | `#eef0f7` |
+| Stat cell fill | `#f3f4f9` |
+| Selected control fill | `#22305a` |
+| Selected control text | `#ffffff` |
+| Accent (default) | `#ffd84d` |
+| Accent alternatives | `#ffd84d, #8ad1c2, #f4a5b0` |
+| Text on accent | `#22305a` |
+| Button extras (CSS) | `` |
+| Ticker (CSS) | `background: #fff3a8; color: #22305a; border-radius: 4px; box-shadow: 2px 3px 0 rgba(34,48,90,0.25)` |
+| Bold weight | `800` |
+| Title size (px) | `28` |
+

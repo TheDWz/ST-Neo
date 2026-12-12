@@ -186,7 +186,8 @@ Whole-number scaling with sharp filtering when scaling up is a cheap extra.
 A modern UI (owner's decision, 2026-12-11), part of 1.0: ST-Neo's own interface, drawn to scale cleanly to any
 resolution, that the player can switch on in the settings instead of the original's. The original UI stays the
 default. It covers every screen the original has, works with the same game logic, and carries no original
-art or branding.
+art or branding. One layout with four themes the player picks from: Liquid Glass, Aero, Chunky and Notebook
+(owner's pick from the mockups, 2026-12-11); see docs/modern_ui.md.
 
 Small-text fidelity (found by M6's final side-by-side). Wherever the original's small text is bold, its
 letters also sit about 1 px further apart, so ST-Neo's fields use larger sizes to compensate and wrap at
