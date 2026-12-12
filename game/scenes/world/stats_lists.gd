@@ -59,10 +59,10 @@ func setup(load_screen: Callable, hud: UiScreen, import_dir: String, building_na
 	_update_visibility()
 
 
+## Frees the screens it made; the caller frees this node (a node can't free itself inside its own call).
 func dispose() -> void:
 	for screen: UiScreen in _screens.values():
 		screen.free()
-	free()
 
 
 func set_sim(sim: SchoolSim) -> void:

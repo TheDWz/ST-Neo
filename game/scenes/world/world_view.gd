@@ -1326,11 +1326,14 @@ func _load_imported_hud() -> void:
 	_hud_text = null
 	if _stats_panels != null:
 		_stats_panels.dispose()
+		_stats_panels.free()
 		_stats_lists.dispose()
+		_stats_lists.free()
 		_stats_panels = null
 		_stats_lists = null
 	if _graphs_menu != null:
 		_graphs_menu.dispose()
+		_graphs_menu.free()
 		_graphs_menu = null
 	_stats_preview = null
 	_follow_viewport = null

@@ -110,12 +110,12 @@ func setup(load_screen: Callable, hud: UiScreen, import_dir: String) -> bool:
 	return true
 
 
+## Frees the screens it made; the caller frees this node (a node can't free itself inside its own call).
 func dispose() -> void:
 	set_sim(null)
 	for screen: UiScreen in [_menu, _finances, _dialog]:
 		if screen != null:
 			screen.free()
-	free()
 
 
 func set_sim(sim: SchoolSim) -> void:

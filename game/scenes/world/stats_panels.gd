@@ -39,10 +39,10 @@ func setup(load_screen: Callable, import_dir: String, building_name: Callable) -
 		commands.set_text("command_rows", "\n".join(labels))
 
 
+## Frees the screens it made; the caller frees this node (a node can't free itself inside its own call).
 func dispose() -> void:
 	for screen: UiScreen in _screens.values():
 		screen.free()
-	free()
 
 
 func set_sim(sim: SchoolSim) -> void:
