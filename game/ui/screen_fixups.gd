@@ -234,6 +234,8 @@ static func style_text(key: String, field: String, label: Label) -> void:
 		_text_row_pitch(label, 13)
 	if field in ["occupants", "student_occupants"]:
 		_text_row_pitch(label, 16)
+	if key == "shell/tutorial" and field == "dialog_text":
+		_text_row_pitch(label, 13)
 
 
 ## Draw order fixes once all widgets exist.
