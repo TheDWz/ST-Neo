@@ -200,10 +200,35 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
   buttons: newspaper, finances (graphs), objectives, options, and the rail's Staff (hire menu).
 - **Not yet in the modern look** (they open as the original's screens, over the modern HUD): newspaper, finances,
   objectives, options and save dialogs, hire menu, and the other pop-ups (bankruptcy, are-you-sure, message history).
-- **Not mapped yet:** the selected building / student / staff stats panels and lists, the report card, paths (paint),
+- **Not mapped yet:** the stats lists, the report card, paths (paint),
   zoom and rotate buttons (the doc's layout has none; keys and the mouse still work), the focus-arrow, the
   full-screen interior button, the pause overlay text, a real school name (the HUD shows the level's name).
 - **Additions to the layout:** the card has a row of the category's buildings (a scrolling list) above the name, since
   a category holds many; "Grounds" lists the decorations (trees, statues, fountains, signs, fences, bushes).
 - **Approximations:** blur is a 13-tap mip-sampled blur, not a Gaussian; the CSS "inset" highlights are 1 px bands of
   the shape; Notebook's and Chunky's hard shadows are a StyleBoxFlat shadow of size 1.
+
+## Status (THE-145: the window kit and the selection windows)
+
+- **Kit** (`ModernWindow`, `ModernTheme`): the window (kicker, title, close, body; padding 20/22/22; width at
+  scale 1; `ModernHud.open_window(win, modal)` puts it 96 px down with the world dimmed 28 %, or at the right in the
+  build card's place), and its pieces: `StatRow`, `TraitRow` (read-only slider), `ValueRow` (with `total`), `Tabs`
+  (segmented), `Quote`, `Toggle`, `SliderRow`, `button` / `primary`. The theme types they use are listed at the top of
+  `ModernTheme`. Tokens added: `good` (gain colour).
+- **Selection windows** (`ModernPersonWindow` for students and staff, `ModernBuildingWindow` for buildings and
+  decorations): they take a plain state dictionary and report `action_requested(id)`. The state comes from
+  `StatsPanels.window_state()`, so the modern and original panels read the same code: status, the four commands
+  (`student_commands` / `run_command`), the occupants lists, the staff comment history. Under a modern theme the
+  original's panels stay hidden but keep their state; the windows' buttons call `StatsPanels.perform_action` /
+  `run_command`, the same as the original's widgets and keys (Fire and Sell still ask first).
+- **Left out:** a student's grade (the original has none), and Follow (the original has no follow camera: only the
+  preview card, which the interior view replaces). "Goof Off" is listed but never enabled, as in the original.
+  "Where" is the building the student is in or heading to, else what they are doing. A student's thought is their
+  latest remark (the 14 school comments), shown while it is under a day old.
+- **Sounds:** a kit button, tab or toggle may name its original counterpart `[screen key, widget name]` and then plays
+  that widget's `UiSounds` hover and click; without one it is silent. The HUD: speed lamps are `radial` (the lamp
+  that is on is silent), pause is `pause`, the round buttons are `newspaper`, `GraphsButton`, `ObjectivesButton` and
+  `SaveButton`, the rail's categories are the build menu's `*_button` (Grounds is `ObjectsButton`, Staff is
+  `HireStaffButton`), the card's close and Place building are `close` and `build_button`. Windows: close, the tabs,
+  Fire (`staffstats`) and Sell / Move on decorations (`decorationstats`) have counterparts; the student commands and
+  a building's Move / Sell don't, so they are silent.

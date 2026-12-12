@@ -17,6 +17,9 @@ var _text: StringTable
 var _building_name: Callable
 var _tab := 0
 var _occupant_scroll := 0
+## False under a modern UI theme: the selection is shown by its modern window (window_state) and the original's
+## screens stay hidden; they keep the state, so their actions and keys work the same.
+var _show_screens := true
 
 
 func setup(load_screen: Callable, import_dir: String, building_name: Callable) -> void:
@@ -45,6 +48,15 @@ func dispose() -> void:
 func set_sim(sim: SchoolSim) -> void:
 	clear()
 	_sim = sim
+
+
+## Shows or hides the original's screens for the current selection (hidden while the modern UI shows it).
+func set_screens_visible(shown: bool) -> void:
+	_show_screens = shown
+	if _screen != null:
+		_screen.visible = shown
+	if not shown:
+		close_commands()
 
 
 func has_person_panel(member: Person) -> bool:
@@ -115,7 +127,7 @@ func refresh() -> void:
 
 func _open(key: String) -> void:
 	_screen = _screens[key]
-	_screen.show()
+	_screen.visible = _show_screens
 	_tab = 0
 	_occupant_scroll = 0
 	refresh()
@@ -149,7 +161,8 @@ func _refresh_building() -> void:
 		_refresh_occupants()
 
 
-func _refresh_occupants() -> void:
+## The staff ("Name ($salary)") and students (names) in the selected building: {"staff", "students"}.
+func occupants() -> Dictionary:
 	var staff := PackedStringArray()
 	var students := PackedStringArray()
 	for member: Person in _sim.staff:
@@ -158,6 +171,13 @@ func _refresh_occupants() -> void:
 	for student: Person in _sim.students:
 		if student.goal_building == building_id or _sim.classroom_of(student) == building_id:
 			students.append(student.name)
+	return {"staff": staff, "students": students}
+
+
+func _refresh_occupants() -> void:
+	var lists := occupants()
+	var staff: PackedStringArray = lists["staff"]
+	var students: PackedStringArray = lists["students"]
 	const STAFF_ROWS := 3
 	const STUDENT_ROWS := 7
 	var last_row := maxi(0, maxi(staff.size() - STAFF_ROWS, students.size() - STUDENT_ROWS))
@@ -194,10 +214,14 @@ func _refresh_staff() -> void:
 
 # The five newest remarks, newest first, one per line; blank when there are none (docs/staff_comments.md).
 func _comment_history() -> String:
+	return "\n".join(_comment_lines())
+
+
+func _comment_lines() -> PackedStringArray:
 	var lines := PackedStringArray()
 	for entry: Dictionary in person.history.slice(-5):
 		lines.insert(0, _text.lookup(SchoolComments.entry_key(entry)))
-	return "\n".join(lines)
+	return lines
 
 
 func _refresh_student() -> void:
@@ -205,7 +229,7 @@ func _refresh_student() -> void:
 	_screen.widget("cursor").hide()
 	_update_tabs(3)
 	_screen.set_text("name", person.name if _tab == 0 else "")
-	_screen.set_text("status", _text.lookup(_STATUS_KEYS[person.illness]) if _tab == 0 else "")
+	_screen.set_text("status", status_text() if _tab == 0 else "")
 	_screen.widget("command").visible = _tab == 0
 	_screen.widget("command").disabled = not _screens.has("commandstudentmenu")
 	var stats := [person.academics, person.athletics, person.obedience, person.happiness]
@@ -214,6 +238,88 @@ func _refresh_student() -> void:
 	var traits := personality(person)
 	for i in traits.size():
 		_set_bar(i + stats.size(), _tab == 1, traits[i])
+
+
+## The selected student's health status as the original words it (Healthy, Sick, Lice...).
+func status_text() -> String:
+	return _text.lookup(_STATUS_KEYS[person.illness])
+
+
+## The student commands, in the command menu's order: {"label", "enabled"}. "Goof Off" is never enabled
+## (the original lists it too).
+func student_commands() -> Array[Dictionary]:
+	var enabled := [_sim.health.can_treat(person), false, _sim.has_detention(), true]
+	var list: Array[Dictionary] = []
+	for i in _COMMAND_KEYS.size():
+		list.append({"label": _text.lookup(_COMMAND_KEYS[i]), "enabled": enabled[i]})
+	return list
+
+
+## Runs student command `index` (see student_commands) on the selected student when it is enabled.
+func run_command(index: int) -> void:
+	if person == null or _sim == null or index < 0 or not bool(student_commands()[index]["enabled"]):
+		return
+	match index:
+		0: _sim.health.treat(person)
+		2: _sim.detain(person)
+		3: _sim.expel(person)
+
+
+## Everything a modern window shows about the selection, or {} with none:
+## "kind" "student": name, status, stats (academics, athletics, obedience, happiness as 0-1), traits (personality
+## as 0-1), thought (the student's latest remark), actions (the commands as "cmd0".."cmd3");
+## "kind" "staff": name, role, salary, building, stats (strictness, fun, skill as 0-1; empty for staff the
+## original shows no bars for), remarks (the five newest, newest first), actions ("pickUp", "fire");
+## "kind" "building": name, decoration, condition (0-1), value, seats, staff, students, actions ("move", "sell").
+func window_state() -> Dictionary:
+	if _sim == null:
+		return {}
+	if person == null:
+		return _building_state() if building_id > 0 else {}
+	if person.is_staff:
+		var shows_bars := person.type.type in ["Teacher", "Coach"]
+		var home := _sim.classroom_of(person)
+		var home_def := _sim.session.def_of(home) if home > 0 else null
+		return {"kind": "staff", "name": person.name, "role": person.type.type,
+				"salary": Ledger.format_money(person.salary),
+				"building": _building_name.call(home_def) if home_def != null else "",
+				"stats": [person.strictness / 10.0, person.fun / 10.0, person.skill / 10.0] if shows_bars else [],
+				"remarks": _comment_lines(),
+				"actions": [{"id": "pickUp", "label": "Move", "enabled": true}, {"id": "fire", "label": "Fire", "enabled": true}]}
+	var actions: Array[Dictionary] = []
+	var commands := student_commands()
+	for i in commands.size():
+		var command := commands[i]
+		actions.append({"id": "cmd%d" % i, "label": command["label"], "enabled": command["enabled"]})
+	return {"kind": "student", "name": person.name, "status": status_text(),
+			"stats": [person.academics / 100.0, person.athletics / 100.0, person.obedience / 100.0, person.happiness / 100.0],
+			"traits": Array(personality(person)), "thought": _thought(), "actions": actions}
+
+
+func _building_state() -> Dictionary:
+	var session := _sim.session
+	var definition := session.def_of(building_id)
+	if definition == null:
+		return {}
+	var state := {"kind": "building", "decoration": definition.is_decoration,
+			"name": _building_name.call(definition), "value": Ledger.format_money(session.sale_value(building_id)),
+			"condition": _sim.grounds.decoration_condition(building_id) if definition.is_decoration \
+					else _sim.condition(building_id),
+			"actions": [{"id": "move", "label": "Move", "enabled": true}, {"id": "sell", "label": "Sell", "enabled": true}]}
+	if not definition.is_decoration:
+		var lists := occupants()
+		state["seats"] = str(_sim.seats(definition))
+		state["staff"] = lists["staff"]
+		state["students"] = lists["students"]
+	return state
+
+
+# The selected student's latest remark within the last day, as the school's comments word it; "" when none.
+func _thought() -> String:
+	var category := _sim.banners.comments.latest_remark(person)
+	if category < 0 or _sim.banners.texts == null:
+		return ""
+	return _sim.banners.texts.lookup(SchoolComments.KEYS[category])
 
 
 static func personality(student: Person) -> PackedFloat32Array:
@@ -239,11 +345,11 @@ func _refresh_commands() -> void:
 	var commands: UiScreen = _screens.get("commandstudentmenu")
 	if commands == null or not commands.visible:
 		return
-	var enabled := [_sim.health.can_treat(person), false, _sim.has_detention(), true]
+	var enabled := student_commands()
 	for i in enabled.size():
-		commands.widget("selectable", i).visible = enabled[i]
+		commands.widget("selectable", i).visible = enabled[i]["enabled"]
 		var disabled := commands.widget("unSelectable", i)
-		disabled.visible = not enabled[i]
+		disabled.visible = not enabled[i]["enabled"]
 		disabled.disabled = true
 
 
@@ -254,10 +360,7 @@ func _on_pressed(widget_name: String, instance: int, screen: UiScreen) -> void:
 		if widget_name == "close":
 			close_commands()
 		elif widget_name == "selectable" and screen.widget(widget_name, instance).visible:
-			match instance:
-				0: _sim.health.treat(person)
-				2: _sim.detain(person)
-				3: _sim.expel(person)
+			run_command(instance)
 			close_commands()
 		return
 	match widget_name:

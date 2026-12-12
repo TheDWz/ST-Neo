@@ -71,3 +71,103 @@ func test_modern_hud_follows_the_game() -> void:
 	view.call("step", 0.0)
 	check_eq(hud.text_of("money"), Ledger.format_money(money), "the HUD still shows the money after the switches")
 	view.free()
+
+
+func _load_world(theme_id := "glass") -> Control:
+	var imp_dir := OS.get_environment("ST_IMPORT")
+	if imp_dir.is_empty():
+		skip("ST_IMPORT is not set")
+		return null
+	var view: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	view.call("set_import_dir", imp_dir)
+	check(bool(view.call("select_level", "Farmland")), "select Farmland")
+	view.call("set_ui_theme", theme_id)
+	return view
+
+
+func _original(view: Control, key: String) -> UiScreen:
+	return view.find_child("ingameui_" + key, true, false) as UiScreen
+
+
+func test_modern_student_window_is_the_original_panels_data_and_actions() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var sim: SchoolSim = view.call("get_school_sim")
+	var panels: Node = view.get("_stats_panels")
+	sim.create_student(sim.people.students()[0], "Test Student", PackedInt32Array([2, 3, 4, 5, 6, 7]), 0)
+	var student := sim.students[0]
+	student.illness = SchoolHealth.FLU
+	sim.banners.comments.remark(student, SchoolComments.LUNCH)
+	check(bool(view.call("select_person", student)), "the student is selected")
+	var hud := view.find_child("ModernHud", true, false) as ModernHud
+	var win := hud.window() as ModernPersonWindow
+	check(win != null and win.kind() == "student", "the modern window opens for the selection")
+	if win == null:
+		view.free()
+		return
+	check(not _original(view, "studentstats").visible, "the original's panel stays hidden under a modern theme")
+	check_eq(win.title(), "Test Student", "name")
+	check_eq(win.row_text("health"), panels.call("status_text"), "health is the original's word for it")
+	var values := [student.academics, student.athletics, student.obedience, student.happiness]
+	for i in values.size():
+		check(is_equal_approx(win.bar(i).fraction(), values[i] / 100.0), "stat bar %d is the student's" % i)
+	var traits: PackedFloat32Array = panels.call("personality", student)
+	for i in traits.size():
+		check(is_equal_approx(win.trait_row(i).value, traits[i]), "trait %d is the original's personality bar" % i)
+	check_eq(win.thought(), sim.banners.texts.lookup(SchoolComments.KEYS[SchoolComments.LUNCH]), "the latest remark is the thought")
+	check(win.action_button("cmd0").disabled, "no nurse: Send to nurse is off, as in the original's menu")
+	check(win.action_button("cmd3") != null and not win.action_button("cmd3").disabled, "Expel is on")
+	check(not hud.find_child("BuildingCard", true, false).visible, "the window takes the card's place")
+	# Same game function as the original's command menu: the sim expels the student, the window closes.
+	win.action_button("cmd3").pressed.emit()
+	check(not sim.students.has(student), "Expel removes the student")
+	check(hud.window() == null, "and the window closes")
+	view.free()
+
+
+func test_modern_staff_and_building_windows_call_the_original_actions() -> void:
+	var view := _load_world("aero")
+	if view == null:
+		return
+	var sim: SchoolSim = view.call("get_school_sim")
+	var session: BuildSession = view.call("get_build_session")
+	session.unlocks_enforced = false
+	var hud := view.find_child("ModernHud", true, false) as ModernHud
+	var teacher := sim.candidates("Teacher", 1)[0]
+	check(sim.hire(teacher), "teacher hired")
+	check(bool(view.call("select_person", teacher)), "the teacher is selected")
+	var win := hud.window() as ModernPersonWindow
+	check(win != null and win.kind() == "staff", "staff opens the person window")
+	if win != null:
+		check_eq(win.title(), teacher.name, "name")
+		check_eq(win.row_text("salary"), Ledger.format_money(teacher.salary), "salary")
+		check(is_equal_approx(win.bar(2).fraction(), teacher.skill / 10.0), "skill bar")
+		win.action_button("fire").pressed.emit()
+		check(sim.staff.has(teacher), "Fire asks first, as the original does")
+		(_original(view, "areyousurescreen") as UiScreen).widget("Yes").pressed.emit()
+		check(not sim.staff.has(teacher), "Yes fires the teacher")
+		check(hud.window() == null, "and the window closes")
+	var id := session.place(session.catalog.get_def("Math_Small"), session.grid.size / 2, 0)
+	check(id > 0, "classroom placed")
+	check(bool(view.call("select_building", id)), "the classroom is selected")
+	var building := hud.window() as ModernBuildingWindow
+	check(building != null, "a building opens the building window")
+	if building != null:
+		check(is_equal_approx(building.condition_bar().fraction(), sim.condition(id)), "condition is the sim's")
+		check_eq(building.row_text("value"), Ledger.format_money(session.sale_value(id)), "sale value")
+		check_eq(building.row_text("seats"), str(sim.seats(session.def_of(id))), "seats")
+		var stats: Node = view.get("_stats_panels")
+		check_eq(building.lines("staff"), stats.call("occupants")["staff"], "occupants are the original's")
+		# Switching to the original UI and back keeps the selection, and shows it in the right place.
+		view.call("set_ui_theme", ModernTheme.ORIGINAL)
+		check(_original(view, "buildingstats").visible and not hud.visible, "the original's panel shows again")
+		view.call("set_ui_theme", "notebook")
+		check(not _original(view, "buildingstats").visible and hud.visible and hud.window() != null, "and the modern one after")
+		building = hud.window() as ModernBuildingWindow
+		building.action_button("sell").pressed.emit()
+		check(session.placed_ids().has(id), "Sell asks first")
+		(_original(view, "areyousurescreen") as UiScreen).widget("Yes").pressed.emit()
+		check(not session.placed_ids().has(id), "Yes sells it")
+		check(hud.window() == null, "and the window closes")
+	view.free()

@@ -11,14 +11,25 @@ signal pause_requested
 ## "newspaper", "finances", "objectives", "options" or "staff" (the round buttons and the rail's Staff).
 signal action_requested(action: String)
 signal place_requested(def_id: String)
+## A button of the open selection window was pressed: its id (see ModernPersonWindow, ModernBuildingWindow).
+signal window_action(id: String)
+## The player closed the open window (its close button, or by opening a rail category over a side window).
+signal window_closed
 
 const _SPEEDS: Array[int] = [1, 2, 4]  # the 1x / 2x / 3x buttons, as the clock's speeds
 const _SPEED_ICONS: Array[String] = ["play", "fast", "faster"]
 const _SPEED_LABELS: Array[String] = ["Speed 1x (1)", "Speed 2x (2)", "Speed 3x (3)"]
 const _ACTIONS: Array[Array] = [
-	["newspaper", "newspaper", "Newspaper"], ["finances", "finances", "Finances"],
-	["objectives", "objectives", "Objectives (O)"], ["options", "options", "Options (Esc)"],
+	["newspaper", "newspaper", "Newspaper", "newspaper"], ["finances", "finances", "Finances", "GraphsButton"],
+	["objectives", "objectives", "Objectives (O)", "ObjectivesButton"], ["options", "options", "Options (Esc)", "SaveButton"],
 ]
+# The original's widget (screen key, name) each rail category sounds like (UiSounds).
+const _RAIL_SOUNDS := {
+	"academic": ["ingameui/buildmenu", "academic_button"], "admin": ["ingameui/buildmenu", "admin_button"],
+	"athletic": ["ingameui/buildmenu", "athletic_button"], "fun": ["ingameui/buildmenu", "fun_button"],
+	"food": ["ingameui/buildmenu", "food_button"], "restrooms": ["ingameui/buildmenu", "toilet_button"],
+	"grounds": ["ingameui/hud", "ObjectsButton"], "staff": ["ingameui/hud", "HireStaffButton"],
+}
 const _MARGIN := 16.0
 const _BAR_HEIGHT := 64.0
 const _RAIL_WIDTH := 84.0
@@ -27,6 +38,8 @@ const _CARD_WIDTH := 330.0
 var theme_id := ModernTheme.IDS[0]
 var accent := 0
 var ui_scale := 1.0
+## Root of the player's import: where the interface sounds are (WorldView sets it).
+var import_dir := ""
 
 var _model: ModernBuildModel = null
 var _category := ""
@@ -55,6 +68,9 @@ var _place: Button
 var _cells: Dictionary = {}  # "cost" / "upkeep" / "seats" / "needs" -> Label
 var _description: Label
 var _locked_note: Label
+var _window: ModernWindow = null  # the open window, see open_window
+var _modal := false
+var _dim: ColorRect
 
 
 ## Five stars, `value` (0-5) of them filled (the last one partly), in the accent colour.
@@ -195,6 +211,8 @@ func current_def() -> BuildingDef:
 ## Opens the rail category `id` (see ModernBuildModel.CATEGORIES) and its first building; the open one again
 ## closes it. Staff does not open a card: it asks WorldView for the hire menu.
 func open_category(id: String) -> void:
+	if _window != null and not id.is_empty():
+		close_window()
 	if id == ModernBuildModel.STAFF:
 		_set_category("")
 		action_requested.emit("staff")
@@ -204,6 +222,67 @@ func open_category(id: String) -> void:
 
 func close_card() -> void:
 	_set_category("")
+
+
+## Shows `win` (any ModernWindow) over the world: centred near the top with the world dimmed behind it when
+## `modal`, otherwise at the right where the build card is (it takes the card's place while open). Replaces
+## the window already open.
+func open_window(win: ModernWindow, modal := false) -> void:
+	_drop_window()
+	_window = win
+	_modal = modal
+	win.import_dir = import_dir
+	win.closed.connect(close_window)
+	if modal:
+		_dim = ColorRect.new()
+		_dim.name = "Dim"
+		_dim.color = Color(0, 0, 0, 0.28)
+		_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+		_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(_dim)
+	add_child(win)
+	win.minimum_size_changed.connect(func() -> void: win.size.y = 0.0)
+	_card.visible = false
+	_layout()
+
+
+## The open window, or null.
+func window() -> ModernWindow:
+	return _window
+
+
+## Closes the open window (the build card comes back if a category is open) and reports `window_closed`.
+func close_window() -> void:
+	if _window != null:
+		_drop_window()
+		window_closed.emit()
+
+
+func _drop_window() -> void:
+	if _window == null:
+		return
+	_window.hide()
+	_window.queue_free()
+	_window = null
+	if _dim != null:
+		_dim.queue_free()
+		_dim = null
+	_card.visible = not _category.is_empty() and _model != null
+
+
+## Shows the selected student, staff member or building in a side window, built from `state` (what
+## StatsPanels.window_state returns); a state of the same kind updates the window in place.
+func show_selection(state: Dictionary) -> void:
+	var building := String(state.get("kind", "")) == "building"
+	if _window == null or _modal or building != (_window is ModernBuildingWindow):
+		open_window(ModernBuildingWindow.new() if building else ModernPersonWindow.new())
+		_window.action_requested.connect(window_action.emit)
+	_window.set_state(state)
+
+
+## Closes the selection window without reporting it (the selection is already gone).
+func close_selection() -> void:
+	_drop_window()
 
 
 ## Picks building family number `index` of the open category.
@@ -257,7 +336,7 @@ func _set_category(id: String) -> void:
 	_families.clear()
 	if _model != null and not id.is_empty():
 		_families = _model.families(id)
-	_card.visible = not id.is_empty() and _model != null
+	_card.visible = not id.is_empty() and _model != null and _window == null
 	if _card.visible:
 		var label := ""
 		for cat in ModernBuildModel.CATEGORIES:
@@ -275,6 +354,7 @@ func _rebuild_items() -> void:
 	_clear(_items)
 	for i in _families.size():
 		var chip := _button("Button", String(_families[i]["name"]))
+		_sound(chip, "ingameui/buildmenu", "", "icons/icons.bin")
 		chip.pressed.connect(select_family.bind(i))
 		_items.add_child(chip)
 	_refresh_items()
@@ -325,6 +405,11 @@ func _layout() -> void:
 	_card.custom_minimum_size.x = _CARD_WIDTH * s
 	_card.size = Vector2(_CARD_WIDTH * s, 0.0)
 	_card.position = Vector2(size.x - m - _card.size.x, below)
+	if _window != null:
+		_window.custom_minimum_size.x = _window.width_px * s
+		_window.size = Vector2(_window.width_px * s, 0.0)
+		_window.position = Vector2((size.x - _window.size.x) * 0.5, 96.0 * s) if _modal \
+				else Vector2(size.x - m - _window.size.x, below)
 	_ticker.size = Vector2.ZERO
 	_ticker.position = Vector2((size.x - _ticker.size.x) * 0.5, size.y - m - _ticker.size.y)
 	# The ticker's own size follows its text on the next frame; keep it centred then.
@@ -371,6 +456,7 @@ func _build_top_bar() -> void:
 	var pause := _button("Button", "")
 	_set_icon(pause, "pause", 18)
 	pause.tooltip_text = "Pause (Space)"
+	_sound(pause, "ingameui/hud", "pause", "", 0, func() -> bool: return _speed_now == 0)
 	pause.pressed.connect(pause_requested.emit)
 	_speed_buttons[0] = pause
 	speed_row.add_child(pause)
@@ -378,6 +464,7 @@ func _build_top_bar() -> void:
 		var btn := _button("Button", "")
 		_set_icon(btn, _SPEED_ICONS[i], 18)
 		btn.tooltip_text = _SPEED_LABELS[i]
+		_sound(btn, "ingameui/hud", "radial", "", i, func() -> bool: return _speed_now == _SPEEDS[i])
 		btn.pressed.connect(speed_requested.emit.bind(_SPEEDS[i]))
 		_speed_buttons[_SPEEDS[i]] = btn
 		speed_row.add_child(btn)
@@ -390,6 +477,7 @@ func _build_top_bar() -> void:
 		var btn := _button("RoundButton", "")
 		_set_icon(btn, spec[1], 20)
 		btn.tooltip_text = spec[2]
+		_sound(btn, "ingameui/hud", spec[3])
 		btn.pressed.connect(action_requested.emit.bind(spec[0]))
 		_sized[btn] = Vector2(40, 40)
 		actions.add_child(btn)
@@ -410,6 +498,7 @@ func _build_rail() -> void:
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = false
 		btn.tooltip_text = cat["label"]
+		_sound(btn, _RAIL_SOUNDS[cat["id"]][0], _RAIL_SOUNDS[cat["id"]][1])
 		_sized[btn] = Vector2(0, 58)
 		btn.pressed.connect(open_category.bind(cat["id"]))
 		_rail_buttons[cat["id"]] = btn
@@ -430,6 +519,7 @@ func _build_card() -> void:
 	var close := _button("RoundButton", "")
 	_set_icon(close, "close", 16)
 	close.tooltip_text = "Close"
+	_sound(close, "ingameui/buildmenu", "close")
 	_sized[close] = Vector2(30, 30)
 	close.pressed.connect(close_card)
 	head.add_child(close)
@@ -489,6 +579,7 @@ func _build_card() -> void:
 
 	_place = _button("AccentButton", "Place building")
 	_place.name = "PlaceButton"
+	_sound(_place, "ingameui/buildmenu", "build_button")
 	_sized[_place] = Vector2(0, 44)
 	_place.pressed.connect(func() -> void:
 		if _def != null:
@@ -541,6 +632,11 @@ func _label(variation: StringName, key: String) -> Label:
 	label.name = key.capitalize().replace(" ", "")
 	_labels[key] = label
 	return label
+
+
+# Makes `control` play the hover and click sounds of the original's widget `wname` on screen `key`.
+func _sound(control: Control, key: String, wname: String, container := "", instance := 0, selected := Callable()) -> void:
+	ModernWindow.hook_sound(control, func() -> String: return import_dir, key, wname, container, instance, selected)
 
 
 func _button(variation: StringName, text: String) -> Button:

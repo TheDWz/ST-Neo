@@ -10,6 +10,7 @@ const _SHADER := preload("res://ui/modern/glass_panel.gdshader")
 var _fx := _Fx.new()
 var _material := ShaderMaterial.new()
 var _padding := Vector2(-1.0, -1.0)  # px at scale 1; negative keeps the theme's own margins
+var _bottom := -1.0  # the bottom margin when it differs from the vertical one (px at scale 1)
 var _applying := false
 
 
@@ -40,9 +41,11 @@ func _notification(what: int) -> void:
 		_fx.queue_redraw()
 
 
-## Pads the content by `horizontal` x `vertical` px (at UI scale 1) instead of the theme's margins.
-func set_padding(horizontal: float, vertical: float) -> void:
+## Pads the content by `horizontal` x `vertical` px (at UI scale 1) instead of the theme's margins;
+## `bottom` (when not negative) replaces the vertical padding under the content.
+func set_padding(horizontal: float, vertical: float, bottom: float = -1.0) -> void:
 	_padding = Vector2(horizontal, vertical)
+	_bottom = bottom
 	_apply_padding(ModernTheme.info_of(self))
 
 
@@ -55,7 +58,7 @@ func _apply_padding(info: Dictionary) -> void:
 	box.content_margin_left = roundf(_padding.x * float(info["scale"]))
 	box.content_margin_right = box.content_margin_left
 	box.content_margin_top = roundf(_padding.y * float(info["scale"]))
-	box.content_margin_bottom = box.content_margin_top
+	box.content_margin_bottom = box.content_margin_top if _bottom < 0.0 else roundf(_bottom * float(info["scale"]))
 	add_theme_stylebox_override("panel", box)
 	_applying = false
 

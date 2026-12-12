@@ -132,6 +132,15 @@ func advance(dt: float) -> void:
 		_decorations()
 
 
+## The category of student `s`'s latest remark within the window, or -1.
+func latest_remark(s: Person) -> int:
+	var best := -1
+	for category: int in s.remarks:
+		if now - float(s.remarks[category]) <= WINDOW and (best < 0 or s.remarks[category] > s.remarks[best]):
+			best = category
+	return best
+
+
 ## How many students made a remark of `category` within the window.
 func count(category: int) -> int:
 	var n := 0

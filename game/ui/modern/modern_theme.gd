@@ -9,6 +9,9 @@ extends RefCounted
 ##   Button variations SelectedButton (open category, active speed), AccentButton (Place building),
 ##                     RoundButton (the top bar's round icon buttons), RailButton (icon over label)
 ##   ModernPanel / ModernTicker  see ModernPanel; StatCell (a PanelContainer)
+## The window kit's types (ModernWindow): Label variations KickerLabel, GoodLabel; Button variation TabButton (an
+## unselected segmented tab; the selected one is SelectedButton); PanelContainer variation TabTrack; ProgressBar
+## variation StatBar; PanelContainer variation QuoteBox; the HSeparator, HSlider and VScrollBar styles.
 
 const ORIGINAL := "original"
 const IDS: PackedStringArray = ["glass", "aero", "chunky", "notebook"]
@@ -23,7 +26,7 @@ static var _tokens: Dictionary = {
 	"glass": {
 		"body_font": "Inter.ttf", "heading_font": "Inter.ttf", "bold": 600, "regular": 400, "title": 24,
 		"text": Color8(255, 255, 255), "muted": Color8(225, 234, 242), "body": Color8(240, 245, 249),
-		"negative": Color8(255, 154, 150),
+		"negative": Color8(255, 154, 150), "good": Color8(143, 240, 190),
 		"panel_fill": Color8(16, 30, 46, 77), "panel_radius": 30, "ctl_radius": 999,
 		"ctl_fill": Color8(255, 255, 255, 41), "cell_fill": Color8(255, 255, 255, 31),
 		"sel_fill": Color8(255, 255, 255, 235), "sel_text": Color8(16, 32, 46),
@@ -38,7 +41,7 @@ static var _tokens: Dictionary = {
 	},
 	"aero": {
 		"body_font": "NotoSans.ttf", "heading_font": "NotoSans.ttf", "bold": 700, "regular": 400, "title": 24,
-		"negative": Color8(200, 50, 50), "text": Color8(11, 42, 69), "muted": Color8(47, 85, 116), "body": Color8(23, 58, 88),
+		"negative": Color8(200, 50, 50), "good": Color8(30, 140, 60), "text": Color8(11, 42, 69), "muted": Color8(47, 85, 116), "body": Color8(23, 58, 88),
 		"panel_fill": Color8(235, 248, 255, 107), "panel_radius": 22, "ctl_radius": 14,
 		"ctl_fill": Color8(255, 255, 255, 115), "cell_fill": Color8(255, 255, 255, 102),
 		"sel_fill": Color8(21, 147, 216), "sel_text": Color8(255, 255, 255),
@@ -53,7 +56,7 @@ static var _tokens: Dictionary = {
 	},
 	"chunky": {
 		"body_font": "Fredoka.ttf", "heading_font": "Fredoka.ttf", "bold": 700, "regular": 500, "title": 26,
-		"negative": Color8(200, 50, 50), "text": Color8(31, 35, 64), "muted": Color8(90, 95, 128), "body": Color8(58, 63, 96),
+		"negative": Color8(200, 50, 50), "good": Color8(30, 140, 60), "text": Color8(31, 35, 64), "muted": Color8(90, 95, 128), "body": Color8(58, 63, 96),
 		"panel_fill": Color8(255, 248, 236), "panel_radius": 20, "ctl_radius": 12,
 		"ctl_fill": Color8(239, 228, 207), "cell_fill": Color8(244, 234, 214),
 		"sel_fill": Color8(31, 35, 64), "sel_text": Color8(255, 255, 255),
@@ -64,7 +67,7 @@ static var _tokens: Dictionary = {
 	},
 	"notebook": {
 		"body_font": "Nunito.ttf", "heading_font": "Kalam-Bold.ttf", "bold": 800, "regular": 500, "title": 28,
-		"negative": Color8(200, 50, 50), "text": Color8(34, 48, 90), "muted": Color8(86, 97, 138), "body": Color8(52, 64, 106),
+		"negative": Color8(200, 50, 50), "good": Color8(30, 130, 70), "text": Color8(34, 48, 90), "muted": Color8(86, 97, 138), "body": Color8(52, 64, 106),
 		"panel_fill": Color8(253, 252, 247), "panel_radius": 6, "ctl_radius": 6,
 		"ctl_fill": Color8(238, 240, 247), "cell_fill": Color8(243, 244, 249),
 		"sel_fill": Color8(34, 48, 90), "sel_text": Color8(255, 255, 255),
@@ -142,6 +145,9 @@ static func make(id: String, accent: int = 0, scale: float = 1.0) -> Theme:
 	_label_variation(theme, "ValueLabel", font(t["heading_font"], t["bold"]), roundi(int(t["title"]) * scale * 0.65), text)
 	_label_variation(theme, "AccentLabel", body_font, roundi(14 * scale), ac)
 	_label_variation(theme, "NegativeLabel", body_font, roundi(12 * scale), t["negative"])
+	_label_variation(theme, "GoodLabel", font(t["body_font"], t["bold"]), roundi(14 * scale), t["good"])
+	_label_variation(theme, "KickerLabel", _spaced(font(t["body_font"], t["bold"]), roundi(0.72 * scale)),
+			roundi(12 * scale), t["muted"])
 	_label_variation(theme, "TickerLabel", font(t["body_font"], t["bold"]), roundi(13 * scale), t["ticker_text"])
 
 	# Buttons
@@ -153,7 +159,10 @@ static func make(id: String, accent: int = 0, scale: float = 1.0) -> Theme:
 			text, font(t["body_font"], t["bold"]), 10, scale, "Button")
 	_button(theme, "RailSelectedButton", _button_boxes(t, ac, scale, int(t["ctl_radius"]) if t["ctl_radius"] < 100 else 22, true),
 			on_ac, font(t["body_font"], t["bold"]), 10, scale, "Button")
+	_button(theme, "TabButton", _button_boxes(t, Color(t["ctl_fill"], 0.0), scale), text, font(t["body_font"], t["bold"]),
+			13, scale, "Button")
 	theme.set_constant("icon_max_width", "Button", roundi(24 * scale))
+	_kit(theme, t, ac, scale)
 
 	# Panels
 	theme.set_type_variation("ModernPanel", "PanelContainer")
@@ -177,6 +186,61 @@ static func info_of(node: Control) -> Dictionary:
 			return (c as Control).theme.get_meta("modern")
 		c = c.get_parent()
 	return {}
+
+
+# The window kit's own pieces: the segmented tabs' track, the stat bar, dividers, the slider and its knob.
+static func _kit(theme: Theme, t: Dictionary, ac: Color, scale: float) -> void:
+	var cell: Color = t["cell_fill"]
+	theme.set_type_variation("TabTrack", "PanelContainer")
+	var track := _flat(t["ctl_fill"], roundi(minf(float(t["ctl_radius"]), 18.0) * scale))
+	_margins(track, roundi(4 * scale), roundi(4 * scale))
+	theme.set_stylebox("panel", "TabTrack", track)
+	theme.set_type_variation("QuoteBox", "PanelContainer")
+	var quote := _flat(cell, roundi(minf(float(t["ctl_radius"]), 14.0) * scale))
+	_margins(quote, roundi(14 * scale), roundi(10 * scale))
+	theme.set_stylebox("panel", "QuoteBox", quote)
+	theme.set_type_variation("StatBar", "ProgressBar")
+	theme.set_stylebox("background", "StatBar", _flat(cell, roundi(6 * scale)))
+	theme.set_stylebox("fill", "StatBar", _flat(ac, roundi(6 * scale)))
+	var line := _flat(cell, 0)
+	line.content_margin_top = maxf(1.0, scale)  # the divider is as thick as its stylebox is tall
+	theme.set_stylebox("separator", "HSeparator", line)
+	theme.set_constant("separation", "HSeparator", roundi(7 * scale))
+	theme.set_stylebox("slider", "HSlider", _flat(cell, roundi(4 * scale)))
+	theme.set_stylebox("grabber_area", "HSlider", _flat(ac, roundi(4 * scale)))
+	theme.set_stylebox("grabber_area_highlight", "HSlider", _flat(ac, roundi(4 * scale)))
+	theme.set_constant("center_grabber", "HSlider", 0)
+	var knob := knob_texture(ac, roundi(20 * scale))
+	theme.set_icon("grabber", "HSlider", knob)
+	theme.set_icon("grabber_highlight", "HSlider", knob)
+	theme.set_icon("grabber_disabled", "HSlider", knob)
+	var bar := StyleBoxEmpty.new()
+	for part in ["scroll", "scroll_focus"]:
+		theme.set_stylebox(part, "VScrollBar", bar)
+	theme.set_stylebox("grabber", "VScrollBar", _flat(Color(t["muted"], 0.5), roundi(3 * scale)))
+	theme.set_stylebox("grabber_highlight", "VScrollBar", _flat(Color(t["muted"], 0.7), roundi(3 * scale)))
+	theme.set_stylebox("grabber_pressed", "VScrollBar", _flat(t["muted"], roundi(3 * scale)))
+
+
+## A round `px` knob in `color` (the slider's grabber), with a thin dark rim so it shows on any panel.
+static func knob_texture(color: Color, px: int) -> Texture2D:
+	var img := Image.create(px, px, false, Image.FORMAT_RGBA8)
+	var c := Vector2(px, px) * 0.5
+	for y in px:
+		for x in px:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(c)
+			var edge := clampf(c.x - d, 0.0, 1.0)  # one pixel of anti-aliasing
+			var rim := clampf(d - (c.x - 1.5), 0.0, 1.0)
+			img.set_pixel(x, y, Color(color.lerp(Color(0, 0, 0, 1), 0.35 * rim), edge))
+	return ImageTexture.create_from_image(img)
+
+
+# `f` with `px` extra pixels between its glyphs (the kicker's letter spacing).
+static func _spaced(f: Font, px: int) -> Font:
+	var v := FontVariation.new()
+	v.base_font = f
+	v.spacing_glyph = px
+	return v
 
 
 static func _label_variation(theme: Theme, vname: String, f: Font, size: int, color: Color) -> void:

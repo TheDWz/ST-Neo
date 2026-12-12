@@ -105,6 +105,7 @@ var _ui_theme_set := false
 var _modern_hud: ModernHud = null
 var _modern_day := -1  # the clock day _modern_day_money was taken on
 var _modern_day_money := 0
+var _modern_window_at := 0  # Time.get_ticks_msec() of the last refresh of the modern selection window
 var _school_title := ""
 ## Building and decoration names ("Portable_Math_Name" -> "Portable Math").
 var _name_text: StringTable = null
@@ -646,6 +647,7 @@ func select_building(building_id: int) -> bool:
 	if _stats_panels != null and _stats_panels.select_building(building_id, def):
 		_stats_lists.set_selected(building_id)
 		_sync_stats_preview()
+		_sync_modern_window(true)
 		return true
 	_building_name_label.text = _building_display_name(def)
 	var can_enter := InteriorView.has_interior(_resolved_import_dir, def)
@@ -689,6 +691,7 @@ func clear_building_selection() -> void:
 		_stats_panels.clear()
 		_stats_lists.set_selected(null)
 		_sync_stats_preview()
+		_sync_modern_window(true)
 	_building_preview_interior.clear()
 	_building_preview_interior.visible = false
 	_building_expand_button.visible = false
@@ -710,6 +713,7 @@ func select_person(person: Person) -> bool:
 	_stats_panels.select_person(person)
 	_stats_lists.set_selected(person)
 	_sync_stats_preview()
+	_sync_modern_window(true)
 	return true
 
 
@@ -1342,6 +1346,7 @@ func _load_imported_hud() -> void:
 		_hud.add_child(_stats_panels)
 		_stats_panels.setup(_load_world_screen, _resolved_import_dir, _building_display_name)
 		_stats_panels.action_requested.connect(_on_stats_action)
+		_stats_panels.set_screens_visible(_ui_theme == ModernTheme.ORIGINAL)
 		_stats_lists = _StatsLists.new()
 		_hud.add_child(_stats_lists)
 		_stats_lists.setup(_load_world_screen, _hud, _resolved_import_dir, _building_display_name)
@@ -2679,13 +2684,19 @@ func set_ui_theme(id: String, accent: int = 0) -> void:
 			_modern_hud.pause_requested.connect(_on_modern_pause)
 			_modern_hud.action_requested.connect(_on_modern_action)
 			_modern_hud.place_requested.connect(_on_modern_place)
+			_modern_hud.window_action.connect(_on_modern_window_action)
+			_modern_hud.window_closed.connect(clear_building_selection)
 			# Under the original's screens (the menus not yet built in the modern UI open over it).
 			_viewport_container.add_child(_modern_hud)
 			_viewport_container.move_child(_modern_hud, _viewport.get_index() + 1)
 			_modern_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_modern_hud.import_dir = _resolved_import_dir
 		_modern_hud.apply_theme(_ui_theme, accent)
 		_sync_modern_model()
+	if _stats_panels != null:
+		_stats_panels.set_screens_visible(_ui_theme == ModernTheme.ORIGINAL)
 	_sync_hud_visibility()
+	_sync_modern_window(true)
 	_refresh_modern_hud()
 
 
@@ -2694,9 +2705,51 @@ func _sync_modern_model() -> void:
 		_modern_hud.set_model(ModernBuildModel.new(_session, _sim, _resolved_import_dir) if _session != null else null)
 
 
+## Fills the modern UI's selection window (or closes it) from the selected building or person. The window is
+## refreshed a few times a second unless `force`d.
+func _sync_modern_window(force := false) -> void:
+	if _modern_hud == null or not _modern_hud.visible:
+		return
+	var now := Time.get_ticks_msec()
+	if not force and now - _modern_window_at < 250:
+		return
+	_modern_window_at = now
+	var state := _stats_panels.window_state() if _stats_panels != null else {}
+	if state.is_empty():
+		_modern_hud.close_selection()
+		return
+	if state["kind"] == "student" and _crowd != null:
+		state["where"] = _person_whereabouts(_crowd.view_of(_stats_panels.person))
+	_modern_hud.show_selection(state)
+
+
+# Where a student is, in words: the building they are in or heading to, or what they are doing.
+func _person_whereabouts(view: PersonView) -> String:
+	if view == null:
+		return ""
+	var room := _person_preview_room(view)
+	var def := _session.def_of(room) if room > 0 else null
+	if def != null:
+		return _building_display_name(def)
+	return {PersonView.State.WALKING_TO_CLASS: "Walking to class", PersonView.State.WANDERING: "Wandering",
+			PersonView.State.LEAVING: "Leaving", PersonView.State.WALKING_TO_ERRAND: "Walking to an errand",
+			PersonView.State.QUEUING_ERRAND: "In a queue"}.get(view.state, "On the grounds")
+
+
+func _on_modern_window_action(id: String) -> void:
+	if _stats_panels == null:
+		return
+	if id.begins_with("cmd"):
+		_stats_panels.run_command(int(id.substr(3)))
+	else:
+		_stats_panels.perform_action(id)
+	_sync_modern_window(true)
+
+
 func _refresh_modern_hud() -> void:
 	if _modern_hud == null or not _modern_hud.visible or _session == null:
 		return
+	_sync_modern_window()
 	var money := _session.ledger.money
 	if _session.clock.day != _modern_day:
 		_modern_day = _session.clock.day
