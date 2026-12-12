@@ -42,7 +42,8 @@ jobs:
           case "$RUNNER_OS" in
             Linux) zip=Godot_v4.8-stable_linux.x86_64.zip ;;
             Windows) zip=Godot_v4.8-stable_win64.exe.zip ;;
-            macOS) zip=Godot_v4.8-stable_macos.universal.zip ;;
+            # 4.8 ships separate Apple Silicon and Intel editors, no universal one.
+            macOS) zip=Godot_v4.8-stable_macos.$([ "$RUNNER_ARCH" = ARM64 ] && echo arm64 || echo x86_64).zip ;;
           esac
           if [ ! -d ~/godot-bin ]; then
             curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$GODOT_URL/$zip"
