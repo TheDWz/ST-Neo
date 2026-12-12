@@ -271,8 +271,6 @@ func _pick(dir: String, name_pattern: String) -> String:
 	return _hi_variant(dir.path_join(chosen))
 
 
-## shortcut: always HIGH detail, so `_hi` files are preferred; UserSettings.audio_detail() (M8-1) should
-## decide this once it lands, and this helper is the one place to change.
+## The `_hi` file at Medium and High Detail when there is one (docs/audio.md section 1).
 func _hi_variant(path: String) -> String:
-	var hi := path.trim_suffix(".wav") + "_hi.wav"
-	return hi if FileAccess.file_exists(hi) else path
+	return AudioCatalog.path_for_detail(path, UserSettings.audio_detail())

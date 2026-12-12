@@ -153,15 +153,7 @@ static func play(import_root: String, sound: String) -> void:
 static func _stream(import_root: String, sound: String) -> AudioStream:
 	# A bare name is in sounds/ui; "general/fire_alarm" names another folder.
 	var base := import_root.path_join("sounds").path_join(sound if "/" in sound else "ui/" + sound)
-	var path := base + ("_hi" if _use_stereo() else "") + ".wav"
-	if not FileAccess.file_exists(path):
-		path = base + ".wav"
+	var path := AudioCatalog.path_for_detail(base + ".wav", UserSettings.audio_detail())
 	if not _streams.has(path):
 		_streams[path] = AudioCatalog.load_stream({"path": path}) if FileAccess.file_exists(path) else null
 	return _streams[path]
-
-
-# MED and HIGH Detail play the stereo `_hi` file; LOW the plain mono one (docs/audio.md section 1).
-# shortcut: always HIGH until UserSettings.audio_detail() lands (THE-136), then ask it here.
-static func _use_stereo() -> bool:
-	return true
