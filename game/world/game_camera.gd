@@ -32,6 +32,8 @@ var bounds := AABB()
 var target := Vector3.ZERO
 ## Current zoom FOV in scenario INI units (clamped to [min_fov, max_fov]).
 var zoom_fov := 0.09
+## The map's start zoom, the reference for zoom-dependent sound levels.
+var start_zoom_fov := 0.032
 ## Current yaw angle in degrees (starts at 315 degrees).
 var yaw_deg := _DEFAULT_YAW_DEG
 ## Enables continuous keyboard and screen-edge panning in _process().
@@ -81,6 +83,7 @@ func configure_scenario(settings: Dictionary) -> void:
 		max_fov = min_fov
 	var start := float(_START_FOV_BY_MAP.get(String(settings.get("unique_name", "")).to_lower(), start_fov))
 	zoom_fov = clampf(start, min_fov, max_fov)
+	start_zoom_fov = zoom_fov
 	finish_rotation()
 	yaw_deg = _DEFAULT_YAW_DEG
 	_target_yaw_deg = _DEFAULT_YAW_DEG

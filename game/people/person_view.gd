@@ -48,6 +48,7 @@ var _idle_clip := ""
 var _action_clip := ""
 var _active_clip := ""
 var _bubble: Node3D = null
+var _sounds: SoundTriggers = null
 var _icons: Dictionary = {}  # emoticon name (sad, food, restroom) -> Texture2D
 var _illness_emitter: PsysEmitter = null
 var _illness_stem := ""
@@ -74,6 +75,16 @@ func setup(p: Person, model_inst: Node3D, ground_y: float, icons: Dictionary = {
 		_build_bubble(icons.get("sad"))
 	_ensure_clip(_idle_clip)
 	_update_bubble()
+
+
+## Gives the character the sounds of its model's .sndt (empty list: none). They fire as clips play.
+func attach_sounds(triggers: Array[Dictionary], import_dir: String) -> void:
+	if triggers.is_empty() or _sounds != null:
+		return
+	_sounds = SoundTriggers.new()
+	_sounds.name = "Sounds"
+	_sounds.setup(triggers, import_dir)
+	add_child(_sounds)
 
 
 ## Places the character at Godot XZ on the lot's ground height.
@@ -376,6 +387,8 @@ func _advance_anim(dt: float, speed_scale: float) -> void:
 	if not _anim.is_playing():
 		_anim.play(_active_clip)
 	_anim.advance(dt * speed_scale)
+	if _sounds != null and visible:
+		_sounds.update(_active_clip, _anim.current_animation_position)
 
 
 func _build_bubble(sad_icon: Texture2D) -> void:

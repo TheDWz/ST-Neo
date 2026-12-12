@@ -536,6 +536,8 @@ func _spawn_view(p: Person, xz: Vector2) -> PersonView:
 	var view := PersonView.new()
 	var model := duplicate_model_for(p.type)
 	view.setup(p, model, _world.start_point().y, _icons)
+	if model != null and not _import_dir.is_empty():
+		view.attach_sounds(SoundTriggers.for_mesh(_import_dir, p.type.mesh), _import_dir)
 	view.place_at(xz)
 	add_child(view)
 	_views[p] = view
