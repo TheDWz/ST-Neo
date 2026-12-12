@@ -234,7 +234,7 @@ static func _make_material(mat_id: int, lm_page: int, textures: Array[Texture2D]
 
 static func _build_array_mesh(m: Dictionary, textures: Array[Texture2D],
 		lightmaps: Array[Texture2D], mat_cache: Dictionary, alpha_cache: Dictionary,
-		skin_data: Dictionary = {}) -> ArrayMesh:
+		skin_data: Dictionary = {}, for_import := false) -> Mesh:
 	var ntri: int = m["ntri"]
 	var indices: PackedInt32Array = m["indices"]
 	var positions: PackedVector3Array = m["positions"]
@@ -316,7 +316,8 @@ static func _build_array_mesh(m: Dictionary, textures: Array[Texture2D],
 			groups[key] = []
 		(groups[key] as Array).append(t)
 
-	var array_mesh := ArrayMesh.new()
+	# For the import a CpuMesh: an ArrayMesh lives in the RenderingServer and is read back from it on export.
+	var array_mesh: Mesh = CpuMesh.new() if for_import else ArrayMesh.new()
 	var has_uvs := not uvs.is_empty()
 
 	for key: Vector2i in groups:
@@ -376,11 +377,13 @@ static func _build_array_mesh(m: Dictionary, textures: Array[Texture2D],
 			arrays[Mesh.ARRAY_BONES] = surf_bones
 			arrays[Mesh.ARRAY_WEIGHTS] = surf_weights
 		arrays[Mesh.ARRAY_INDEX] = surf_indices
-		array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, surface_flags)
-		var surf_idx := array_mesh.get_surface_count() - 1
 		if not mat_cache.has(key):
 			mat_cache[key] = _make_material(key.x, key.y, textures, lightmaps, alpha_cache)
-		array_mesh.surface_set_material(surf_idx, mat_cache[key])
+		if for_import:
+			(array_mesh as CpuMesh).add_surface(arrays, mat_cache[key], surface_flags)
+		else:
+			(array_mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, surface_flags)
+			array_mesh.surface_set_material(array_mesh.get_surface_count() - 1, mat_cache[key])
 
 	return array_mesh
 
@@ -872,7 +875,7 @@ static func _build_animations(root: Node3D, meshes: Array[Dictionary], built: Ar
 ## Builds a nested Node3D hierarchy from decoded meshes, including Skeleton3D/Skin rigs and
 ## AnimationPlayer clips when present.
 static func build(meshes: Array[Dictionary], textures: Array[Texture2D],
-		lightmaps: Array[Texture2D]) -> Node3D:
+		lightmaps: Array[Texture2D], for_import := false) -> Node3D:
 	var root := Node3D.new()
 	var built: Array[Node3D] = []
 	built.resize(meshes.size())
@@ -935,7 +938,7 @@ static func build(meshes: Array[Dictionary], textures: Array[Texture2D],
 		if (m["ntri"] as int) > 0:
 			var mi := MeshInstance3D.new()
 			mi.mesh = _build_array_mesh(m, textures, lightmaps, mat_cache, alpha_cache,
-					m_skel if is_skinned else {})
+					m_skel if is_skinned else {}, for_import)
 			if is_skinned:
 				mi.skin = skin
 			node = mi

@@ -3,7 +3,7 @@ extends RefCounted
 ## Imports School Tycoon assets from a disc image, disc folder, or installed copy into user://import/.
 ## Runs synchronously in run(), on worker threads of its own for parallel conversion.
 
-const IMPORTER_VERSION := 17
+const IMPORTER_VERSION := 18
 ## The original shows terrain textures at no more than 256 px: gameplay videos of Farmland show its
 ## 1024 px field texture without the 2 px crop rows, matching a 256 px downscale and not a 512 one.
 # shortcut: capped for terrain only (the only evidence); extend to buildings/people if videos show it.
@@ -39,7 +39,6 @@ var _created_dirs: Dictionary = {}
 var _worker_gfs: Array[GameFiles] = []
 var _pass_files: Array[Dictionary] = []
 var _mesh_batch: Array[Dictionary] = []
-var _mesh_prep: Array[Dictionary] = []
 var _worker_count := 1
 
 var _imported: Dictionary = {}
@@ -250,7 +249,6 @@ func _run() -> Dictionary:
 
 	_pass_files = []
 	_mesh_batch = []
-	_mesh_prep = []
 	_worker_gfs.clear()
 
 	var was_cancelled := _is_cancelled()
@@ -326,42 +324,11 @@ func _run_workers(fn: Callable) -> void:
 
 
 func _run_mesh_pass(mesh_items: Array[Dictionary]) -> void:
-	# Pure CPU work (reading, MeshDecoder, PNG loading) runs in parallel across N workers.
-	# MeshBuilder/GLTFDocument touches RenderingServer (not multi-thread safe in Godot 4.7),
-	# so each prepared batch is exported sequentially on the thread running run().
-	var batch_size := _worker_count * 2
-	var offset := 0
-	while offset < mesh_items.size() and not _is_cancelled():
-		var end := mini(offset + batch_size, mesh_items.size())
-		_mesh_batch = mesh_items.slice(offset, end)
-		_mesh_prep = []
-		_mesh_prep.resize(_mesh_batch.size())
-		_run_workers(_mesh_prep_worker)
-
-		for i in _mesh_batch.size():
-			if _is_cancelled():
-				break
-			var item: Dictionary = _mesh_batch[i]
-			var orig_path: String = item["path"]
-			var rel: String = item["rel"]
-			_mutex.lock()
-			current = orig_path
-			_mutex.unlock()
-
-			var prep: Dictionary = _mesh_prep[i]
-			var err_msg := _finish_mesh(prep, _resolved_out_dir.path_join(_replace_ext(rel, "glb")))
-			if err_msg.is_empty():
-				_record_imported("mesh")
-			else:
-				_record_error(orig_path, err_msg)
-
-			_mutex.lock()
-			done += 1
-			_mutex.unlock()
-
-		_mesh_batch = []
-		_mesh_prep = []
-		offset = end
+	# Nothing here touches the RenderingServer (CpuTexture, CpuMesh), so each worker does a mesh
+	# from file to .glb on its own.
+	_mesh_batch = mesh_items
+	_run_workers(_mesh_worker)
+	_mesh_batch = []
 
 
 # The challenges' starting schools (.sts) become our own saves beside where they lay, e.g.
@@ -394,7 +361,7 @@ func _convert_saves(items: Array[Dictionary]) -> void:
 		_mutex.unlock()
 
 
-func _mesh_prep_worker(worker_idx: int) -> void:
+func _mesh_worker(worker_idx: int) -> void:
 	var gf: GameFiles = _worker_gfs[worker_idx]
 	if gf == null:
 		gf = GameFiles.open(_resolved_source)
@@ -411,64 +378,60 @@ func _mesh_prep_worker(worker_idx: int) -> void:
 		var item: Dictionary = _mesh_batch[i]
 		var orig_path: String = item["path"]
 		var rel: String = item["rel"]
-		var bytes := gf.read(orig_path)
-		if bytes.is_empty():
-			_mesh_prep[i] = {"error": "Failed to read file"}
+		_mutex.lock()
+		current = orig_path
+		_mutex.unlock()
+		var err_msg := _import_mesh(gf, orig_path, rel)
+		if err_msg.is_empty():
+			_record_imported("mesh")
 		else:
-			var meshes := MeshDecoder.parse_all(bytes)
-			if meshes.is_empty():
-				_mesh_prep[i] = {"error": "MeshDecoder failed"}
-			else:
-				var out_dir := _resolved_out_dir.path_join(rel).get_base_dir()
-				var lib_name := String(meshes[0]["library"]).get_file().to_lower()
-				var tex_imgs: Array[Image] = []
-				var lm_imgs: Array[Image] = []
-				var blends: Array = []
-				if not lib_name.is_empty():
-					tex_imgs = _load_mob_images(out_dir.path_join(lib_name))
-					var blend_path := out_dir.path_join(lib_name).path_join("blend.json")
-					if FileAccess.file_exists(blend_path):
-						var bj = JSON.parse_string(FileAccess.get_file_as_string(blend_path))
-						blends = bj if bj is Array else []
-					var suffix_idx := lib_name.rfind("_materials.mob")
-					if suffix_idx >= 0:
-						var ltmap_name := lib_name.substr(0, suffix_idx) + "_ltmap.mob"
-						lm_imgs = _load_mob_images(out_dir.path_join(ltmap_name))
-						if lm_imgs.is_empty():  # terrain keeps its lightmap in the scenario's DataFiles folder
-							lm_imgs = _load_mob_images(out_dir.path_join("datafiles").path_join(ltmap_name))
-				_mesh_prep[i] = {
-					"meshes": meshes,
-					"nodes": MeshDecoder.decoded_nodes(meshes),
-					"tex_imgs": tex_imgs,
-					"blends": blends,
-					"lm_imgs": lm_imgs,
-				}
+			_record_error(orig_path, err_msg)
+		_mutex.lock()
+		done += 1
+		_mutex.unlock()
 		i += _worker_count
 
 
-func _finish_mesh(prep: Dictionary, out_path: String) -> String:
-	if prep.is_empty():
-		return "Mesh preparation failed"
-	if prep.has("error"):
-		return String(prep["error"])
-	var meshes: Array[Dictionary] = prep["meshes"]
-	var tex_imgs: Array[Image] = prep["tex_imgs"]
-	var lm_imgs: Array[Image] = prep["lm_imgs"]
+## Reads one .mesh, builds its scene from the already imported textures, and writes the .glb and nodes.json.
+func _import_mesh(gf: GameFiles, orig_path: String, rel: String) -> String:
+	var bytes := gf.read(orig_path)
+	if bytes.is_empty():
+		return "Failed to read file"
+	var meshes := MeshDecoder.parse_all(bytes)
+	if meshes.is_empty():
+		return "MeshDecoder failed"
+	var out_path := _resolved_out_dir.path_join(_replace_ext(rel, "glb"))
+	var out_dir := _resolved_out_dir.path_join(rel).get_base_dir()
+	var lib_name := String(meshes[0]["library"]).get_file().to_lower()
+	var tex_imgs: Array[Image] = []
+	var lm_imgs: Array[Image] = []
+	var blends: Array = []
+	if not lib_name.is_empty():
+		tex_imgs = _load_mob_images(out_dir.path_join(lib_name))
+		var blend_path := out_dir.path_join(lib_name).path_join("blend.json")
+		if FileAccess.file_exists(blend_path):
+			var bj = JSON.parse_string(FileAccess.get_file_as_string(blend_path))
+			blends = bj if bj is Array else []
+		var suffix_idx := lib_name.rfind("_materials.mob")
+		if suffix_idx >= 0:
+			var ltmap_name := lib_name.substr(0, suffix_idx) + "_ltmap.mob"
+			lm_imgs = _load_mob_images(out_dir.path_join(ltmap_name))
+			if lm_imgs.is_empty():  # terrain keeps its lightmap in the scenario's DataFiles folder
+				lm_imgs = _load_mob_images(out_dir.path_join("datafiles").path_join(ltmap_name))
 
 	var textures: Array[Texture2D] = []
 	textures.resize(tex_imgs.size())
 	for i in tex_imgs.size():
-		textures[i] = ImageTexture.create_from_image(tex_imgs[i]) if tex_imgs[i] != null else null
-		var blends: Array = prep.get("blends", [])
+		textures[i] = CpuTexture.from_image(tex_imgs[i]) if tex_imgs[i] != null else null
 		if textures[i] != null and i < blends.size() and not String(blends[i]).is_empty():
 			textures[i].set_meta("blend", blends[i])  # read by MeshBuilder._make_material
 
 	var lightmaps: Array[Texture2D] = []
 	lightmaps.resize(lm_imgs.size())
 	for i in lm_imgs.size():
-		lightmaps[i] = ImageTexture.create_from_image(lm_imgs[i]) if lm_imgs[i] != null else null
+		lightmaps[i] = CpuTexture.from_image(lm_imgs[i]) if lm_imgs[i] != null else null
 
-	var scene := MeshBuilder.build(meshes, textures, lightmaps)
+	var scene := MeshBuilder.build(meshes, textures, lightmaps, true)
 	if scene == null:
 		return "MeshBuilder failed"
 	var dir_err := _ensure_dir(out_path.get_base_dir())
@@ -479,11 +442,9 @@ func _finish_mesh(prep: Dictionary, out_path: String) -> String:
 	scene.free()
 	if save_err != OK:
 		return "MeshBuilder.save_glb failed"
-	var nodes: Array = prep.get("nodes", [])
+	var nodes := MeshDecoder.decoded_nodes(meshes)
 	if not nodes.is_empty():
-		var nodes_err := _write_text_raw(_replace_ext(out_path, "nodes.json"), JSON.stringify(nodes, "\t"))
-		if not nodes_err.is_empty():
-			return nodes_err
+		return _write_text_raw(_replace_ext(out_path, "nodes.json"), JSON.stringify(nodes, "\t"))
 	return ""
 
 

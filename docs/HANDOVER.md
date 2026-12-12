@@ -20,7 +20,7 @@ plan in `docs/plans/` first. Last updated 2026-12-11, during M6.
 - Repo `~/Projects/ST-Neo` (private GitHub `TheDWz/ST-Neo`), branch `main`, push after each merged piece.
 - Godot: `G="$HOME/.local/share/Steam/steamapps/common/Godot Engine/godot.x11.opt.tools.64"`.
 - Tests: `"$G" --headless --path game -s res://tests/run.gd`, then again with game data:
-  `ST_DATA=$S/g3 ST_IMPORT=$S/imp_v17` where `S=/home/dw/.local/share/st-neo-data` (the extracted
+  `ST_DATA=$S/g3 ST_IMPORT=$S/imp_v18` where `S=/home/dw/.local/share/st-neo-data` (the extracted
   disc, a full import and the original's reference shots `uiref/`; kept outside any repo. If lost: re-extract with `tools/` per the README and
   re-import with `"$G" --headless --path game -s res://importer/import_cli.gd -- <disc dir> <out dir>`, ~40 s).
   Both runs must print `0 failed`. At M6's close: 199 passed without data; 303 with.
@@ -49,10 +49,16 @@ the oracle's own saves is allowed; never in the repo.
 ## Where things stand (1.0 released, 2026-12-12)
 M6 (UI and text), M7 (content and saves), M8 (audio) and M9 (release 1.0) are done: see their paragraphs in
 `ROADMAP.md` and `docs/plans/m6-ui-text.md`, `m7-content-saves.md`, `m8-audio.md`, `m9-release.md`. The UI is built
-from the player's import by `game/importer/ui_layout.gd` and `game/ui/ui_screen.gd`. The importer is at version 17
+from the player's import by `game/importer/ui_layout.gd` and `game/ui/ui_screen.gd`. The importer is at version 18
 (14 converts the challenge schools' `.sts`; 15 keeps their fences' stored condition; 16 adds `spacing` to text fields;
-17 writes QOA copies of the music): any change to layouts, text tables or converted files needs a version bump and a
-re-import into a new folder (`imp_v18`, ...).
+17 writes QOA copies of the music; 18 writes the `.glb` meshes without the GPU, see below): any change to layouts,
+text tables or converted files needs a version bump and a re-import into a new folder (`imp_v19`, ...).
+
+Meshes are imported without the GPU (`CpuMesh`, `CpuTexture` in `game/importer/`): `MeshBuilder.build(..., true)` fills
+CPU-only resources, so every worker goes from `.mesh` to `.glb` alone and the import is not tied to the renderer (on a
+phone the old read-back from the GPU took 10+ minutes). Version 18's `.glb` differs from 17's only in the mesh arrays:
+vertices, normals and weights are the exact decoded values instead of GPU-quantised ones, and the unused TANGENT is
+gone. The game's `MeshBuilder.load_glb` is unchanged.
 
 **M8 (audio)** is specified in `docs/audio.md`; the music director is the `Music` autoload
 (`game/audio/music_director.gd`), world sounds are `WorldSounds` and `SoundTriggers`, interface sounds `UiSounds`.
