@@ -1,6 +1,6 @@
 extends SceneTree
 ## Test runner: godot --headless --path game -s res://tests/run.gd
-## Runs every test_* method in res://tests/test_*.gd. Exit code 1 if anything fails.
+## Runs every test_* method in res://tests/test_*.gd (SHARD=i/n: a share of the tests). Exit code 1 if anything fails.
 ## GDScript has no exceptions, so engine/script errors raised during a test count as failures.
 
 
@@ -21,6 +21,10 @@ func _initialize() -> void:
 	var passed := 0
 	var failed := 0
 	var skipped := 0
+	await process_frame  # the root enters the tree on the first frame: before it, nothing a test adds is in the tree
+	# SHARD=i/n runs every n-th test from the i-th (tools/test_parallel.sh starts the n shards).
+	var shard := OS.get_environment("SHARD").split("/")
+	var index := -1
 	for file in DirAccess.get_files_at("res://tests"):
 		if not (file.begins_with("test_") and file.ends_with(".gd")) or file == "test_case.gd":
 			continue
@@ -33,6 +37,9 @@ func _initialize() -> void:
 		for method in script.get_script_method_list():
 			var name: String = method.name
 			if not name.begins_with("test_"):
+				continue
+			index += 1
+			if shard.size() == 2 and index % int(shard[1]) != int(shard[0]):
 				continue
 			var suite: TestCase = script.new()
 			before = errors.count
