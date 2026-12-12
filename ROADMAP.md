@@ -174,12 +174,21 @@ tutorial (`docs/tutorial.md`), the star rating and daily income as measured (`do
 the bus's trip. Accepted gaps: challenges open at the map's start zoom (the original a step or two closer), no bus is
 drawn on Day 0, and the unknowns listed in the docs. Details: `docs/plans/m7-content-saves.md`.
 
-## M8 — Audio
+## M8 — Audio ✅
 Music transitions following the DirectMusic script (`SchoolTycoon.spt`), using Godot's
 `AudioStreamInteractive`. Positional sound triggers from `.sndt`, voices, UI sounds.
 
 **Done when** the music changes the way it does in the original, and buildings and people make the
 right sounds.
+
+**Done.** The music director plays the menu, tutorial, load and map music from the player's import, with the
+original's day fades (Day 1 shifted), ducking and the emergency theme, as the original's script calls were logged
+(`docs/audio.md` section 2). Interface sounds for every screen, people's `.sndt` triggers at the measured distance
+and zoom levels, voices, building clicks and interior loops, disasters and fires, and buses with live volume sliders
+and the Detail setting. Each measured rule has a test, and a recording of ST-Neo's own output has sound throughout.
+It plays its own director, not `AudioStreamInteractive`. Accepted gaps: nobody has yet listened to the music beside
+the original, a few radii and volumes are guesses, and the open questions in `docs/audio.md`. Details:
+`docs/plans/m8-audio.md`.
 
 ## M9 — Release 1.0
 64-bit exports for Windows, Linux and macOS. Any resolution and widescreen, settings menu,
