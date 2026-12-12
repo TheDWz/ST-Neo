@@ -167,6 +167,28 @@ func test_card_lists_buildings_of_a_category() -> void:
 	session.free()
 
 
+func test_slider_track_and_fill_have_height() -> void:
+	for id in ModernTheme.IDS:
+		var theme := ModernTheme.make(id, 0, 1.0)
+		for box_name in ["slider", "grabber_area"]:
+			var box := theme.get_stylebox(box_name, "HSlider")
+			check(box.get_minimum_size().y > 0.0, "%s: HSlider %s is visible (has a height)" % [id, box_name])
+
+
+func test_star_row_drops_slivers() -> void:
+	# Ratings 0.00-0.05 used to clip the first star to a sliver the engine rejects ("triangulation failed").
+	var star_row := ModernHud.StarRow
+	var star := ModernHud.StarRow._star(Vector2(7.5, 7.0), 7.0)
+	for n in 11:
+		var value := n * 0.005
+		var polys := star_row.fill_polygons(star, 15.0, 14.0, 0, value)
+		check(polys.is_empty(), "rating %.3f draws no sliver" % value)
+	var full := star_row.fill_polygons(star, 15.0, 14.0, 0, 0.5)
+	check(not full.is_empty(), "a half-filled first star still draws")
+	for poly: PackedVector2Array in full:
+		check(not Geometry2D.triangulate_polygon(poly).is_empty(), "a half-filled star's polygon triangulates")
+
+
 func _hud(id: String) -> ModernHud:
 	var hud := ModernHud.new()
 	hud.size = Vector2(1280, 720)

@@ -207,9 +207,14 @@ static func _kit(theme: Theme, t: Dictionary, ac: Color, scale: float) -> void:
 	line.content_margin_top = maxf(1.0, scale)  # the divider is as thick as its stylebox is tall
 	theme.set_stylebox("separator", "HSeparator", line)
 	theme.set_constant("separation", "HSeparator", roundi(7 * scale))
-	theme.set_stylebox("slider", "HSlider", _flat(cell, roundi(4 * scale)))
-	theme.set_stylebox("grabber_area", "HSlider", _flat(ac, roundi(4 * scale)))
-	theme.set_stylebox("grabber_area_highlight", "HSlider", _flat(ac, roundi(4 * scale)))
+	# The track and fill are 0 px tall without a vertical margin (a StyleBoxFlat has no height of its own): only the knob showed.
+	var track_box := _flat(cell, roundi(4 * scale))
+	_margins(track_box, 0, roundi(3 * scale))
+	theme.set_stylebox("slider", "HSlider", track_box)
+	for fill_state in ["grabber_area", "grabber_area_highlight"]:
+		var fill_box := _flat(ac, roundi(4 * scale))
+		_margins(fill_box, 0, roundi(3 * scale))
+		theme.set_stylebox(fill_state, "HSlider", fill_box)
 	theme.set_constant("center_grabber", "HSlider", 0)
 	# Text field (the save name): the control's fill, the body font and text colour.
 	var field := _flat_button(t, t["ctl_fill"], int(t["ctl_radius"]), scale)
