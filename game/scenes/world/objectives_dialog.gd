@@ -21,6 +21,7 @@ var _screen: UiScreen
 var _run: ChallengeRun
 var _clock: SchoolClock
 var _forced := false
+var _instant_text := _INSTANT_ACTION_KEY
 
 
 func setup(screen: UiScreen, texts: StringTable) -> void:
@@ -31,7 +32,8 @@ func setup(screen: UiScreen, texts: StringTable) -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_screen.widget_pressed.connect(_on_pressed)
-	_screen.set_text("description_instant_action", texts.lookup(_INSTANT_ACTION_KEY, _INSTANT_ACTION_KEY))
+	_instant_text = texts.lookup(_INSTANT_ACTION_KEY, _INSTANT_ACTION_KEY)
+	_screen.set_text("description_instant_action", _instant_text)
 	set_challenge(null, null)
 	set_open(false)
 
@@ -97,16 +99,52 @@ func _show_panel() -> void:
 
 # Time Left runs on (it goes negative on the last day); on a result panel the same field is Your Time.
 func _update_times() -> void:
+	var times := _times()
+	for field: String in times:
+		_screen.set_text(field, times[field])
+
+
+## What the panel shows, for a window that draws it itself: "kind" ("instant", "playing", "pass" or "fail"),
+## "description" (the goal), and the time strip's "time_limit", "time_left" and "best_time" as text ("" where
+## the panel shows none; on a result "time_left" is the player's time).
+func panel_state() -> Dictionary:
+	var result := _run.result if _run != null else ""
+	var kind := "instant" if _run == null else ("playing" if result.is_empty() else result)
+	var state := {"kind": kind, "forced": _forced, "description": _instant_text if _run == null else (_run.description if result.is_empty() else "")}
+	state["time_limit"] = str(int(_run.time_limit)) if kind == "playing" else ""
+	state.merge(_times())
+	return state
+
+
+func _times() -> Dictionary:
 	if _run == null:
-		for field in ["time_limit", "time_left", "best_time"]:
-			_screen.set_text(field, "")
-		return
-	var best := "%.2f" % _run.best_time if _run.best_time >= 0.0 else ""
-	if _run.result.is_empty():
-		_screen.set_text("time_left", "%.2f" % (_run.time_limit - ChallengeRun.elapsed(_clock)))
-	else:
-		_screen.set_text("time_left", "%.2f" % _run.shown_time(_clock))
-	_screen.set_text("best_time", best)
+		return {"time_left": "", "best_time": ""}
+	var time_left := "%.2f" % (_run.time_limit - ChallengeRun.elapsed(_clock)) if _run.result.is_empty() \
+			else "%.2f" % _run.shown_time(_clock)
+	return {"time_left": time_left, "best_time": "%.2f" % _run.best_time if _run.best_time >= 0.0 else ""}
+
+
+## CLOSE: closes the panel (a result panel stays until PLAY or QUIT).
+func press_close() -> void:
+	set_open(false)
+	closed.emit()
+
+
+## PLAY on a result panel.
+func press_continue() -> void:
+	_forced = false
+	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_screen.z_index = 0
+	if _run != null:
+		_run.panel_closed = true
+	set_open(false)
+	play_pressed.emit()
+	closed.emit()
+
+
+## QUIT on a result panel.
+func press_quit() -> void:
+	quit_requested.emit()
 
 
 func _on_pressed(wname: String, _instance: int) -> void:
@@ -114,16 +152,8 @@ func _on_pressed(wname: String, _instance: int) -> void:
 		return
 	match wname:
 		"close":
-			set_open(false)
-			closed.emit()
+			press_close()
 		"continue":
-			_forced = false
-			_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_screen.z_index = 0
-			if _run != null:
-				_run.panel_closed = true
-			set_open(false)
-			play_pressed.emit()
-			closed.emit()
+			press_continue()
 		"quit":
-			quit_requested.emit()
+			press_quit()

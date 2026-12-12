@@ -8,7 +8,8 @@ extends Control
 
 signal speed_requested(speed: int)
 signal pause_requested
-## "newspaper", "finances", "objectives", "options" or "staff" (the round buttons and the rail's Staff).
+## "newspaper", "finances", "objectives", "options" or "staff" (the round buttons and the rail's Staff), or
+## "history" (a click on the ticker: the message history).
 signal action_requested(action: String)
 signal place_requested(def_id: String)
 ## A button of the open selection window was pressed: its id (see ModernPersonWindow, ModernBuildingWindow).
@@ -282,7 +283,8 @@ func show_selection(state: Dictionary) -> void:
 
 ## Closes the selection window without reporting it (the selection is already gone).
 func close_selection() -> void:
-	_drop_window()
+	if not _modal:  # a modal window is a report, not the selection
+		_drop_window()
 
 
 ## Picks building family number `index` of the open category.
@@ -591,6 +593,13 @@ func _build_ticker() -> void:
 	_ticker = ModernPanel.new(true)
 	_ticker.name = "Ticker"
 	_ticker.set_padding(16, 9)
+	_ticker.tooltip_text = "Message history (H)"
+	_ticker.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_sound(_ticker, "ingameui/hud", "HistoryButton")
+	_ticker.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			UiSounds.play(import_dir, UiSounds.click("ingameui/hud", "HistoryButton"))
+			action_requested.emit("history"))
 	var row := _hbox(8)
 	var icon := TextureRect.new()
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED

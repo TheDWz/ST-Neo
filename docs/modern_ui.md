@@ -198,8 +198,9 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
 - **Wired:** money, today's change, day, students / capacity, star rating, ticker, speed and pause, the build rail and
   card (cost, upkeep, seats, needs, sizes, locked buildings, Place building -> `begin_placement`), and the round
   buttons: newspaper, finances (graphs), objectives, options, and the rail's Staff (hire menu).
-- **Not yet in the modern look** (they open as the original's screens, over the modern HUD): newspaper, finances,
-  objectives, options and save dialogs, hire menu, and the other pop-ups (bankruptcy, are-you-sure, message history).
+- **Not yet in the modern look** (they open as the original's screens, over the modern HUD): options and save
+  dialogs, hire menu, and the other pop-ups (bankruptcy, are-you-sure). Newspaper, finances, objectives and message
+  history are modern windows (see "Status (THE-146)").
 - **Not mapped yet:** the stats lists, the report card, paths (paint),
   zoom and rotate buttons (the doc's layout has none; keys and the mouse still work), the focus-arrow, the
   full-screen interior button, the pause overlay text, a real school name (the HUD shows the level's name).
@@ -232,3 +233,26 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
   `HireStaffButton`), the card's close and Place building are `close` and `build_button`. Windows: close, the tabs,
   Fire (`staffstats`) and Sell / Move on decorations (`decorationstats`) have counterparts; the student commands and
   a building's Move / Sell don't, so they are silent.
+
+## Status (THE-146: finances, newspaper, objectives, message history)
+
+- **Windows** (all modal, 96 px down with the world dimmed; `ModernHud.open_window(win, true)`): `ModernFinancesWindow`
+  (820 wide: tabs Summary, History, Academics, Athletics, Morale, Discipline, Condition; the summary's two expense
+  columns and totals; a `ModernWindow.Chart` of the 24-day window with a Balance row), `ModernNewspaperWindow` (700:
+  masthead line, lead story, four stories in two columns, the event box with a Purchase button per coupon, Earlier /
+  Later issue), `ModernObjectivesWindow` (520: the goal and the time strip; on a challenge result the pass or fail
+  panel with Play and Quit and no close button), `ModernHistoryWindow` (560: a scrolling list, newest first). Each
+  takes a state dictionary (`set_state`), and reports its buttons as `action_requested(id)`.
+- **Same data and actions as the original screens:** the state comes from `GraphsMenu.window_state()`,
+  `NewspaperView.stories_of()` / `coupons()` and `ObjectivesDialog.panel_state()` (the original screens read the same
+  functions), and the message history from the ticker's history. Purchase is `WorldView.buy_event`, Play and Quit are
+  `ObjectivesDialog.press_continue()` / `press_quit()`, opening the paper pauses and closing it resumes, as before.
+  Escape closes a report (not a result panel); the O and H keys toggle objectives and history under a modern theme too.
+- **Opened from:** the HUD's newspaper, finances and objectives buttons; the message history by a click on the ticker
+  (or H). The original screens stay closed under a modern theme and open as before with `ui/theme = original`.
+- **Left out:** the finances' loan cell (the game has no loans), the paper's picture frames (original art), and a
+  separate "select, then Purchase" step for a coupon (one Purchase button per coupon does both).
+- **Sounds:** the newspaper's Earlier / Later issue are `Prev` / `Next` and a coupon's button is `EventButton` (its
+  slot) of `newspapermenu`; the finances' tabs are the Graphs column's own buttons (`Summary`, `History`,
+  `academic_button`, ...); the objectives' and message history's close and buttons name their
+  originals too, though the original plays nothing for them.

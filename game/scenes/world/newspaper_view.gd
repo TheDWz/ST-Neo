@@ -15,6 +15,9 @@ const SCREEN := "ingameui/newspapermenu"
 const DESCRIPTION_SCREEN := "ingameui/eventdescription"
 ## Coupons the paper lists; one EventButton instance and one text field each.
 const SLOT_COUNT := 4
+## The text files (under the import's ui/) the paper's words come from.
+const TEXT_FILES: Array[String] = ["ui/random_dialog_pupup_text.json", "ui/events_text.json"]
+const STORY_FILES: Array[String] = ["ui/newspaper_text.json"]
 ## Event id -> [events_text key naming it, events_text key describing it].
 const _EVENT_TEXT := {
 	SchoolOffers.STAFF_MEETING: ["Staff Meeting = ", "Staff_Event_Desc"],
@@ -51,8 +54,8 @@ func setup(import_root: String) -> bool:
 	_description = UiScreen.load_screen(root, DESCRIPTION_SCREEN)
 	if _description == null:
 		return false
-	_texts = StringTable.load_from(root, ["ui/random_dialog_pupup_text.json", "ui/events_text.json"])
-	_stories = StringTable.load_from(root, ["ui/newspaper_text.json"])
+	_texts = StringTable.load_from(root, TEXT_FILES)
+	_stories = StringTable.load_from(root, STORY_FILES)
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -102,19 +105,48 @@ func show_issue(index: int) -> void:
 	var issue: Dictionary = _news.issues[_shown] if _shown >= 0 else {}
 	var types: Array = issue.get("types", [])
 	_paper.set_text("school_day", str(issue["day"]) if _shown >= 0 else "")
+	var stories := stories_of(_stories, issue)
 	for i in _SLOT_FIELDS.size():
-		var at := SchoolNews.text_index(types[i]) if i < types.size() else -1
-		_paper.set_text(_SLOT_FIELDS[i][0], _story_text(at))
-		_paper.set_text(_SLOT_FIELDS[i][1], _story_text(at + 1 if at >= 0 else -1))
+		_paper.set_text(_SLOT_FIELDS[i][0], stories[i]["headline"])
+		_paper.set_text(_SLOT_FIELDS[i][1], stories[i]["article"])
 	var images := _paper.widget("Images")
 	if images != null and not types.is_empty():
 		images.frame = types[0]
 
 
+## The stories of `issue` (an entry of SchoolNews.issues; {} for a blank page) as {headline, article}, in the
+## paper's slot order: the lead first, then the left column's two and the right column's two. "" where the
+## issue has no story. `stories` is the table of STORY_FILES.
+static func stories_of(stories: StringTable, issue: Dictionary) -> Array[Dictionary]:
+	var keys := stories.keys()
+	var types: Array = issue.get("types", [])
+	var out: Array[Dictionary] = []
+	for i in _SLOT_FIELDS.size():
+		var at := SchoolNews.text_index(types[i]) if i < types.size() else -1
+		out.append({"headline": _story_at(stories, keys, at), "article": _story_at(stories, keys, at + 1 if at >= 0 else -1)})
+	return out
+
+
 # The story string at `index` in file order ("" when there is none).
-func _story_text(index: int) -> String:
-	var keys := _stories.keys()
-	return _stories.lookup(String(keys[index])) if index >= 0 and index < keys.size() else ""
+static func _story_at(stories: StringTable, keys: Array, index: int) -> String:
+	return stories.lookup(String(keys[index])) if index >= 0 and index < keys.size() else ""
+
+
+## The paper's coupons, one per slot: {event_id (0: none), label (the coupon button's text), description (the
+## event's text), price, cost (the description's cost line)}. `texts` is the table of TEXT_FILES.
+static func coupons(texts: StringTable, offers: SchoolOffers) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for slot in SLOT_COUNT:
+		var event_id := offers.slots[slot] if offers != null and slot < offers.slots.size() else 0
+		var known := event_id != 0 and _EVENT_TEXT.has(event_id)
+		var price := offers.price(event_id) if known else 0
+		out.append({
+			"event_id": event_id, "price": price,
+			"label": "%s%s" % [texts.lookup(String(_EVENT_TEXT[event_id][0])), Ledger.format_money(price)] if known else texts.lookup("No Coupon Available."),
+			"description": texts.lookup(String(_EVENT_TEXT[event_id][1])) if known else texts.lookup("No_Event_Desc"),
+			"cost": "%s %s" % [texts.lookup("DIALOG_COST"), Ledger.format_money(price)],
+		})
+	return out
 
 
 ## The index of the issue on the page, -1 when there is none.
@@ -138,12 +170,9 @@ func is_open() -> bool:
 func refresh() -> void:
 	if _paper == null:
 		return
+	var offered := coupons(_texts, _offers)
 	for i in SLOT_COUNT:
-		var event_id := _offers.slots[i] if _offers != null and i < _offers.slots.size() else 0
-		var label := _texts.lookup("No Coupon Available.")
-		if event_id != 0 and _EVENT_TEXT.has(event_id):
-			label = "%s%s" % [_texts.lookup(String(_EVENT_TEXT[event_id][0])), Ledger.format_money(_offers.price(event_id))]
-		_paper.set_text("event_button_%d" % (i + 1), label)
+		_paper.set_text("event_button_%d" % (i + 1), offered[i]["label"])
 	if _slot >= 0:
 		_refresh_description()
 
@@ -171,16 +200,9 @@ func _on_issued(_issue: Dictionary) -> void:
 
 
 func _refresh_description() -> void:
-	var event_id := 0
-	if _offers != null and _slot >= 0 and _slot < _offers.slots.size():
-		event_id = _offers.slots[_slot]
-	var text := _texts.lookup("No_Event_Desc")
-	var price := 0
-	if event_id != 0 and _EVENT_TEXT.has(event_id):
-		text = _texts.lookup(String(_EVENT_TEXT[event_id][1]))
-		price = _offers.price(event_id)
-	_description.set_text("description", text)
-	_description.set_text("cost", "%s %s" % [_texts.lookup("DIALOG_COST"), Ledger.format_money(price)])
+	var coupon := coupons(_texts, _offers)[clampi(_slot, 0, SLOT_COUNT - 1)]
+	_description.set_text("description", coupon["description"])
+	_description.set_text("cost", coupon["cost"])
 
 
 func _on_paper_pressed(widget_name: String, instance: int) -> void:

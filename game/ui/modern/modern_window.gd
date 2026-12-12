@@ -131,6 +131,9 @@ class ValueRow extends VBoxContainer:
 		if what == NOTIFICATION_THEME_CHANGED or what == NOTIFICATION_ENTER_TREE:
 			ModernWindow.separate(self, 0)
 
+	func set_caption(text: String) -> void:
+		_label.text = text
+
 	## `good` colours the value as a gain.
 	func set_value(text: String, good := false) -> void:
 		_value.text = text
@@ -192,6 +195,83 @@ class Quote extends PanelContainer:
 
 	func text() -> String:
 		return _label.text
+
+
+## A line chart (finances): the first series is the accent as a 3 px line over an 18 % accent fill, the optional
+## second a 2 px line in the theme's negative colour; faint grid lines, `top` and `bottom` labels at the left and
+## the day labels `days` (three) under the plot. Values are drawn against 0..`top`.
+class Chart extends Control:
+	var series: Array = []  # of Arrays of float (the days' values), oldest first
+	var top := 1.0
+	var top_label := ""
+	var bottom_label := ""
+	var days := PackedStringArray()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	## Sets what the chart draws and redraws it.
+	func set_data(new_series: Array, new_top: float, new_top_label: String, new_bottom_label: String, new_days: PackedStringArray) -> void:
+		series = new_series
+		top = maxf(new_top, 0.000001)
+		top_label = new_top_label
+		bottom_label = new_bottom_label
+		days = new_days
+		queue_redraw()
+
+	## The plot's rectangle (inside the labels), for a size of `s`.
+	func plot_rect() -> Rect2:
+		var s := ModernWindow.scale_of(self)
+		var font := get_theme_font("font", "MutedLabel")
+		var fs := get_theme_font_size("font_size", "MutedLabel")
+		var left := maxf(font.get_string_size(top_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x,
+				font.get_string_size(bottom_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) + 10.0 * s
+		var below := font.get_height(fs) + 8.0 * s
+		return Rect2(left, 4.0 * s, maxf(1.0, size.x - left), maxf(1.0, size.y - below - 4.0 * s))
+
+	## The points of series `index` in the plot's coordinates.
+	func points(index: int) -> PackedVector2Array:
+		var plot := plot_rect()
+		var out := PackedVector2Array()
+		var values: Array = series[index]
+		for i in values.size():
+			var x := plot.position.x + plot.size.x * i / maxf(1.0, values.size() - 1.0)
+			var y := plot.end.y - plot.size.y * clampf(float(values[i]) / top, 0.0, 1.0)
+			out.append(Vector2(x, y))
+		return out
+
+	func _draw() -> void:
+		var s := ModernWindow.scale_of(self)
+		var plot := plot_rect()
+		var font := get_theme_font("font", "MutedLabel")
+		var fs := get_theme_font_size("font_size", "MutedLabel")
+		var muted := get_theme_color("font_color", "MutedLabel")
+		var accent := get_theme_color("font_color", "AccentLabel")
+		var negative: Color = ModernTheme.tokens(String(ModernTheme.info_of(self).get("id", "glass"))).get("negative", Color.RED)
+		for i in 4:
+			var y := plot.end.y - plot.size.y * i / 3.0
+			draw_line(Vector2(plot.position.x, y), Vector2(plot.end.x, y), Color(muted, 0.25), maxf(1.0, s))
+		var ascent := font.get_ascent(fs)
+		draw_string(font, Vector2(0.0, plot.position.y + ascent), top_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, muted)
+		draw_string(font, Vector2(0.0, plot.end.y), bottom_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, muted)
+		var base := plot.end.y + 8.0 * s + ascent
+		for i in days.size():
+			var w := plot.size.x
+			var x := plot.position.x + (0.0 if i == 0 else (w * 0.5 if i == 1 and days.size() == 3 else w))
+			var align := HORIZONTAL_ALIGNMENT_LEFT if i == 0 else (HORIZONTAL_ALIGNMENT_CENTER if i == 1 and days.size() == 3 else HORIZONTAL_ALIGNMENT_RIGHT)
+			var from := x if align == HORIZONTAL_ALIGNMENT_LEFT else (x - w if align == HORIZONTAL_ALIGNMENT_RIGHT else x - w * 0.5)
+			draw_string(font, Vector2(from, base), days[i], align, w, fs, muted)
+		for k in series.size():
+			var pts := points(k)
+			if pts.size() == 1:
+				draw_circle(pts[0], 3.0 * s, accent if k == 0 else negative)
+			elif pts.size() >= 2:
+				if k == 0:  # a quad per segment: a flat or zero series would fail a polygon's triangulation
+					var tint := Color(accent, 0.18)
+					for i in pts.size() - 1:
+						draw_primitive(PackedVector2Array([pts[i], pts[i + 1], Vector2(pts[i + 1].x, plot.end.y),
+								Vector2(pts[i].x, plot.end.y)]), PackedColorArray([tint, tint, tint, tint]), PackedVector2Array())
+				draw_polyline(pts, accent if k == 0 else negative, (3.0 if k == 0 else 2.0) * s, true)
 
 
 ## A 52x30 px switch, the accent when on.

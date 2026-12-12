@@ -2,7 +2,8 @@ extends SceneTree
 ## Dev tool: renders Farmland with the modern HUD (the build card open on Academic) in each theme, as
 ## world_<theme>_<height>.png; with `window=student|staff|building` it selects one (a student, a teacher, a
 ## classroom) instead and renders its window, as <window>_<theme>_<height>.png. Needs a GPU renderer, so not
-## --headless; without a display run it under
+## --headless; `window=finances|finances_history|newspaper|objectives|history` opens that report window (a school
+## a few days old, with a teacher and a classroom, and two coupons in the paper); without a display run it under
 ## `gamescope --backend headless -W 1920 -H 1080 -- godot --path game --rendering-driver vulkan -s ...`:
 ##   godot --path game -s res://tools/shot_modern_ui.gd -- <import_dir> <out_dir> <height> [window=<kind>] [theme ...]
 ## The shots show the player's own game files: keep them out of the repo.
@@ -53,7 +54,29 @@ func _select(view: Control, kind: String) -> void:
 	var session: BuildSession = view.call("get_build_session")
 	session.unlocks_enforced = false
 	var room := session.place(session.catalog.get_def("Math_Small"), session.grid.size / 2, 0)
+	var hud := view.find_child("ModernHud", true, false) as ModernHud
 	match kind:
+		"finances", "finances_history":
+			sim.hire(sim.candidates("Teacher", 1)[0])
+			for _day in 8:
+				session.ledger.earn(300 * (_day % 3 + 1), "sample")
+				view.call("step", session.rules.day_length)
+			hud.action_requested.emit("finances")
+			if kind == "finances_history":
+				(hud.window() as ModernFinancesWindow).select_page(1)
+		"newspaper":
+			sim.offers.slots[0] = SchoolOffers.PEP_RALLY
+			sim.offers.slots[2] = SchoolOffers.SCIENCE_FAIR
+			for i in 12:
+				sim.create_student(sim.people.students()[0], "Pupil %d" % i, PackedInt32Array([2, 3, 4, 5, 6, 7]), 0)
+			view.call("step", session.rules.day_length)
+			hud.action_requested.emit("newspaper")
+		"objectives":
+			hud.action_requested.emit("objectives")
+		"history":
+			for i in 14:
+				sim.banners.ticker.history.insert(0, "Sample message %d" % i)
+			hud.action_requested.emit("history")
 		"student":
 			sim.create_student(sim.people.students()[0], "Alex Sample", PackedInt32Array([3, 7, 5, 8, 4, 2]), 0)
 			sim.students[0].illness = SchoolHealth.FLU
@@ -64,5 +87,5 @@ func _select(view: Control, kind: String) -> void:
 			teacher.name = teacher.name if not teacher.name.is_empty() else "Mrs Sample"
 			sim.hire(teacher)
 			view.call("select_person", teacher)
-		_:
+		"building":
 			view.call("select_building", room)

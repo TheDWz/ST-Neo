@@ -158,21 +158,48 @@ func money_top() -> int:
 	return ceili(float(most) / _MONEY_STEP) * _MONEY_STEP
 
 
+## What the finance pages show, as text, for a window that draws them itself: the last ended day's summary
+## ("staff" and "buildings": [label, amount] rows in the original's order and wording; "total_expenses",
+## "total_income" as [label, amount], "profit"), and the history chart ("income" / "expense": the shown days' figures; "top": the
+## chart's top value; "first_day", "mid_day" and "last_day": the day labels under it), plus the rating graphs ("ratings":
+## sample key -> the shown days' values, 0-100). Needs the text tables, so it is empty before `setup`.
+func window_state() -> Dictionary:
+	if _strings == null:
+		return {}
+	var last := _last_sample()
+	var days := history.slice(-WINDOW_DAYS)
+	var state := {
+		"staff": _rows(_STAFF_LINES, last["staff"]), "buildings": _rows(_BUILDING_LINES, last["buildings"]),
+		"total_expenses": [_strings.lookup("Total Expenses: $"), Ledger.format_money(last["expense"])],
+		"total_income": [_strings.lookup("Total Income: $"), Ledger.format_money(last["income"])],
+		"profit": Ledger.format_money(last["income"] - last["expense"]),
+		"income": _series("income"), "expense": _series("expense"), "top": money_top(),
+		"first_day": _day_text(days[0]["day"]) if not days.is_empty() else "",
+		"mid_day": _day_text(days[days.size() / 2]["day"]) if not days.is_empty() else "",
+		"last_day": _day_text(days[-1]["day"]) if not days.is_empty() else "",
+		"legend_income": _strings.lookup("Daily Income"), "legend_expense": _strings.lookup("Daily Expense"),
+		"staff_header": _strings.lookup("Staff Expenses"), "building_header": _strings.lookup("Building Expenses"),
+		"ratings": {},
+	}
+	for rating: Array in _RATINGS.values():
+		state["ratings"][rating[1]] = _series(rating[1])
+	return state
+
+
 func refresh() -> void:
 	if _menu == null:
 		return
-	var last: Dictionary = history.back() if not history.is_empty() else {"income": 0, "expense": 0, "staff": {}, "buildings": {}}
+	var last := _last_sample()
 	_finances.set_text("staff_expenses_values", _amounts(last["staff"], _STAFF_LINES.values()))
 	_finances.set_text("building_expenses_values", _amounts(last["buildings"], _BUILDING_LINES.values()))
-	_finances.set_text("total_expenses", "%s %s" % [_strings.lookup("Total Expenses: $"), Ledger.format_money(last["expense"])])
-	_finances.set_text("total_income", "%s %s" % [_strings.lookup("Total Income: $"), Ledger.format_money(last["income"])])
+	_finances.set_text("total_expenses", _total_text("Total Expenses: $", last["expense"]))
+	_finances.set_text("total_income", _total_text("Total Income: $", last["income"]))
 	_finances.set_text("profit_total", Ledger.format_money(last["income"] - last["expense"]))
 	var days := history.slice(-WINDOW_DAYS)
-	var day_format := _strings.lookup("Day %i").replace("%i", "%d")
 	_finances.set_text("history_y_axis", Ledger.format_money(money_top()))
 	_axis_ends["history_y_axis"].text = Ledger.format_money(0)
-	_finances.set_text("history_x_axis", day_format % days[0]["day"] if not days.is_empty() else "")
-	_axis_ends["history_x_axis"].text = day_format % days[-1]["day"] if not days.is_empty() else ""
+	_finances.set_text("history_x_axis", _day_text(days[0]["day"]) if not days.is_empty() else "")
+	_axis_ends["history_x_axis"].text = _day_text(days[-1]["day"]) if not days.is_empty() else ""
 	for plot: Control in _plots.values():
 		plot.queue_redraw()
 	_update_visibility()
@@ -202,6 +229,29 @@ func _update_visibility() -> void:
 
 func _amounts(by_kind: Dictionary, kinds: Array) -> String:
 	return "\n".join(kinds.map(func(kind: String) -> String: return Ledger.format_money(by_kind.get(kind, 0))))
+
+
+# The last ended day's sample; zeros before the first day ends.
+func _last_sample() -> Dictionary:
+	return history.back() if not history.is_empty() else {"income": 0, "expense": 0, "staff": {}, "buildings": {}}
+
+
+# [label, amount] per line of the summary: `lines` is _STAFF_LINES or _BUILDING_LINES.
+func _rows(lines: Dictionary, by_kind: Dictionary) -> Array:
+	return lines.keys().map(func(key: String) -> Array: return [_row_text(key), Ledger.format_money(by_kind.get(lines[key], 0))])
+
+
+func _total_text(key: String, amount: int) -> String:
+	return "%s %s" % [_strings.lookup(key), Ledger.format_money(amount)]
+
+
+func _day_text(day: int) -> String:
+	return _strings.lookup("Day %i").replace("%i", "%d") % day
+
+
+## The shown days' values of sample `key`.
+func _series(key: String) -> Array:
+	return history.slice(-WINDOW_DAYS).map(func(day: Dictionary) -> float: return float(day[key]))
 
 
 func _add_plot(screen: UiScreen, panel: String) -> void:

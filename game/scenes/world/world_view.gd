@@ -49,7 +49,7 @@ const _EVENT_SLOT_COUNT := 4
 # What the modern HUD's buttons do, as the original HUD widget that does the same.
 const _MODERN_ACTIONS := {
 	"newspaper": "newspaper", "finances": "GraphsButton", "objectives": "ObjectivesButton",
-	"options": "SaveButton", "staff": "HireStaffButton",
+	"options": "SaveButton", "staff": "HireStaffButton", "history": "HistoryButton",
 }
 ## The five school events' names, by SchoolOffers event id, as the ticker and menu show them.
 const EVENT_NAMES := {
@@ -106,6 +106,12 @@ var _modern_hud: ModernHud = null
 var _modern_day := -1  # the clock day _modern_day_money was taken on
 var _modern_day_money := 0
 var _modern_window_at := 0  # Time.get_ticks_msec() of the last refresh of the modern selection window
+var _modern_report := ""  # the report window open in the modern HUD: "finances", "newspaper", "objectives" or "history"
+var _modern_report_at := 0  # Time.get_ticks_msec() of the last refresh of that window
+var _modern_news_shown := -1  # index in the news archive of the issue the modern newspaper shows
+var _modern_news: SchoolNews = null  # the archive whose `issued` the modern newspaper listens to
+var _news_texts: StringTable = null  # the newspaper's text tables, loaded when the modern newspaper first opens
+var _news_stories: StringTable = null
 var _school_title := ""
 ## Building and decoration names ("Portable_Math_Name" -> "Portable Math").
 var _name_text: StringTable = null
@@ -324,6 +330,9 @@ func handle_key_input(event: InputEvent) -> bool:
 		if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
 			close_newspaper()
 		return true
+	if _modern_report != "" and ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
+		_close_modern_report()
+		return true
 	if _is_space(ke) and _session != null:
 		if ke.pressed and not ke.echo:
 			_toggle_pause()
@@ -375,13 +384,12 @@ func handle_key_input(event: InputEvent) -> bool:
 			return true
 		return false
 	if ke.pressed and not ke.echo and (ke.keycode == KEY_H or ke.physical_keycode == KEY_H) \
-			and _hud != null and _hud.visible and _banner_history_dialog != null \
+			and _hud_usable() and (_banner_history_dialog != null or _modern_active()) \
 			and (_are_you_sure_dialog == null or not _are_you_sure_dialog.is_open()):
-		_banner_history_dialog.set_open(not _banner_history_dialog.is_open())
-		_sync_hud_menu_buttons()
+		_toggle_history()
 		return true
 	if ke.pressed and not ke.echo and (ke.keycode == KEY_O or ke.physical_keycode == KEY_O) \
-			and _hud != null and _hud.visible and _objectives_dialog != null \
+			and _hud_usable() and _objectives_dialog != null \
 			and (_are_you_sure_dialog == null or not _are_you_sure_dialog.is_open()) \
 			and (_save_dialog == null or not _save_dialog.is_open()):
 		_toggle_objectives()
@@ -522,10 +530,12 @@ func _on_challenge_finished() -> void:
 		_banner_history_dialog.set_open(false)
 	if _are_you_sure_dialog != null:
 		_are_you_sure_dialog.close()
+	_close_modern_report()
 	_select_speed(0)
 	_result_pause = true
 	if _objectives_dialog != null:
 		_objectives_dialog.show_result()
+		_sync_objectives_result()
 	_sync_hud_menu_buttons()
 
 
@@ -763,6 +773,7 @@ func close_interior() -> void:
 	_viewport_container.visible = true
 	_build_panel.visible = _build_screen == null
 	_sync_hud_visibility()
+	_sync_objectives_result()  # a challenge that ended inside the interior
 
 
 ## Shows or hides the Staff hiring/management panel and syncs its HUD toggle button.
@@ -832,15 +843,20 @@ func buy_event(slot: int) -> bool:
 ## while no level is loaded or the newspaper layouts are missing.
 func open_newspaper() -> bool:
 	_bind()
-	if _newspaper == null or _session == null:
+	var modern := _modern_active()
+	if (_newspaper == null and not modern) or _session == null:
 		return false
-	if _newspaper.is_open():
+	if is_newspaper_open():
 		return true
 	_newspaper_resume_speed = _session.clock.speed
 	if _session.clock.speed != 0:
 		_resume_speed = _session.clock.speed
 	_session.clock.speed = 0
-	_newspaper.open(_sim.news if _sim != null else null, _sim.offers if _sim != null else null)
+	if modern:  # under a modern theme the paper is a window of the modern HUD
+		_modern_news_shown = _sim.news.issues.size() - 1 if _sim != null else -1
+		_open_modern_report("newspaper")
+	else:
+		_newspaper.open(_sim.news if _sim != null else null, _sim.offers if _sim != null else null)
 	_refresh_hud_speed(0)
 	return true
 
@@ -848,9 +864,16 @@ func open_newspaper() -> bool:
 ## Closes the newspaper and resumes the speed the game ran at when it opened.
 func close_newspaper() -> void:
 	_bind()
+	if _modern_report == "newspaper":
+		_close_modern_report()  # resumes the game as it closes
+		return
 	if _newspaper == null or not _newspaper.is_open():
 		return
 	_newspaper.close()
+	_resume_after_newspaper()
+
+
+func _resume_after_newspaper() -> void:
 	if _session != null:
 		_session.clock.speed = _newspaper_resume_speed
 		_refresh_hud_speed(_newspaper_resume_speed)
@@ -858,7 +881,7 @@ func close_newspaper() -> void:
 
 
 func is_newspaper_open() -> bool:
-	return _newspaper != null and _newspaper.is_open()
+	return _modern_report == "newspaper" or (_newspaper != null and _newspaper.is_open())
 
 
 ## Returns the newspaper view, or null when the import has no newspaper layouts.
@@ -1710,8 +1733,20 @@ func _show_build_panel_group(widget_name: String) -> void:
 
 
 func _toggle_objectives() -> void:
-	if _objectives_dialog != null:
-		_objectives_dialog.set_open(not _objectives_dialog.is_open())
+	if _objectives_dialog == null:
+		return
+	if _modern_active():
+		_toggle_modern_report("objectives")
+		return
+	_objectives_dialog.set_open(not _objectives_dialog.is_open())
+	_sync_hud_menu_buttons()
+
+
+func _toggle_history() -> void:
+	if _modern_active():
+		_toggle_modern_report("history")
+	elif _banner_history_dialog != null:
+		_banner_history_dialog.set_open(not _banner_history_dialog.is_open())
 		_sync_hud_menu_buttons()
 
 
@@ -1881,6 +1916,7 @@ func _clear_session() -> void:
 	_result_pause = false
 	if _objectives_dialog != null:
 		_objectives_dialog.set_challenge(null, null)
+	_close_modern_report()
 	close_newspaper()
 	close_interior()
 	if _build_menu != null:
@@ -2685,7 +2721,7 @@ func set_ui_theme(id: String, accent: int = 0) -> void:
 			_modern_hud.action_requested.connect(_on_modern_action)
 			_modern_hud.place_requested.connect(_on_modern_place)
 			_modern_hud.window_action.connect(_on_modern_window_action)
-			_modern_hud.window_closed.connect(clear_building_selection)
+			_modern_hud.window_closed.connect(_on_modern_window_closed)
 			# Under the original's screens (the menus not yet built in the modern UI open over it).
 			_viewport_container.add_child(_modern_hud)
 			_viewport_container.move_child(_modern_hud, _viewport.get_index() + 1)
@@ -2695,9 +2731,12 @@ func set_ui_theme(id: String, accent: int = 0) -> void:
 		_sync_modern_model()
 	if _stats_panels != null:
 		_stats_panels.set_screens_visible(_ui_theme == ModernTheme.ORIGINAL)
+	if _ui_theme == ModernTheme.ORIGINAL:
+		_close_modern_report()
 	_sync_hud_visibility()
 	_sync_modern_window(true)
 	_refresh_modern_hud()
+	_sync_objectives_result()
 
 
 func _sync_modern_model() -> void:
@@ -2708,7 +2747,7 @@ func _sync_modern_model() -> void:
 ## Fills the modern UI's selection window (or closes it) from the selected building or person. The window is
 ## refreshed a few times a second unless `force`d.
 func _sync_modern_window(force := false) -> void:
-	if _modern_hud == null or not _modern_hud.visible:
+	if _modern_hud == null or not _modern_hud.visible or _modern_report != "":
 		return
 	var now := Time.get_ticks_msec()
 	if not force and now - _modern_window_at < 250:
@@ -2750,6 +2789,7 @@ func _refresh_modern_hud() -> void:
 	if _modern_hud == null or not _modern_hud.visible or _session == null:
 		return
 	_sync_modern_window()
+	_sync_modern_report()
 	var money := _session.ledger.money
 	if _session.clock.day != _modern_day:
 		_modern_day = _session.clock.day
@@ -2768,7 +2808,149 @@ func _on_modern_pause() -> void:
 
 
 func _on_modern_action(action: String) -> void:
-	_on_hud_widget_pressed(_MODERN_ACTIONS[action], 0)
+	match action:
+		"newspaper":
+			open_newspaper()
+		"finances":
+			_toggle_modern_report("finances")
+		"objectives":
+			_toggle_objectives()
+		"history":
+			_toggle_history()
+		_:
+			_on_hud_widget_pressed(_MODERN_ACTIONS[action], 0)
+
+
+## True while the modern HUD is the one showing: the reports (finances, newspaper, objectives, message history)
+## then open as its windows instead of as the original's screens.
+func _modern_active() -> bool:
+	return _modern_hud != null and _modern_hud.visible and _session != null
+
+
+# Whether a HUD, the original's or the modern one, is up for the H and O keys.
+func _hud_usable() -> bool:
+	return (_hud != null and _hud.visible) or _modern_active()
+
+
+func _toggle_modern_report(kind: String) -> void:
+	if _modern_report == kind:
+		_close_modern_report()
+	else:
+		_open_modern_report(kind)
+
+
+## Opens the modern window for report `kind` ("finances", "newspaper", "objectives" or "history"), replacing the
+## report open. False when the modern HUD isn't up or the report's data isn't loaded (the original has the same gaps).
+func _open_modern_report(kind: String) -> bool:
+	if not _modern_active() or (kind == "finances" and _graphs_menu == null) \
+			or (kind == "objectives" and _objectives_dialog == null):
+		return false
+	var win: ModernWindow = {"finances": ModernFinancesWindow, "newspaper": ModernNewspaperWindow,
+			"objectives": ModernObjectivesWindow, "history": ModernHistoryWindow}[kind].new()
+	_close_imported_menus()
+	_close_modern_report()
+	_modern_report = kind
+	_modern_hud.open_window(win, true)
+	win.action_requested.connect(_on_modern_report_action)
+	if kind == "newspaper" and _sim != null:
+		_modern_news = _sim.news
+		_modern_news.issued.connect(_on_modern_news_issued)
+	_sync_modern_report(true)
+	return true
+
+
+## A forced pass or fail panel shows in one UI only: the modern window when a modern theme can show it, else the
+## original's screen (which would otherwise sit over the modern one and take its clicks).
+func _sync_objectives_result() -> void:
+	if _objectives_dialog == null or _objectives_screen == null or not _objectives_dialog.is_forced():
+		return
+	var modern := _modern_active() and (_modern_report == "objectives" or _open_modern_report("objectives"))
+	_objectives_screen.visible = not modern
+
+
+## Closes the open modern report window, if any.
+func _close_modern_report() -> void:
+	if _modern_report != "" and _modern_hud != null:
+		_modern_hud.close_window()
+		if _modern_report != "":  # the HUD had already lost the window
+			_on_modern_window_closed()
+
+
+func _on_modern_window_closed() -> void:
+	var kind := _modern_report
+	if kind.is_empty():
+		clear_building_selection()  # the selection window was closed
+		return
+	_modern_report = ""
+	if _modern_news != null and _modern_news.issued.is_connected(_on_modern_news_issued):
+		_modern_news.issued.disconnect(_on_modern_news_issued)
+	_modern_news = null
+	if kind == "newspaper":
+		_resume_after_newspaper()
+
+
+func _on_modern_news_issued(_issue: Dictionary) -> void:
+	_modern_news_shown = _modern_news.issues.size() - 1 if _modern_news != null else -1
+	_sync_modern_report(true)
+
+
+# The open report window shows the game as it is now; refreshed a few times a second unless `force`d.
+func _sync_modern_report(force := false) -> void:
+	if _modern_report.is_empty() or _modern_hud == null or _modern_hud.window() == null:
+		return
+	var now := Time.get_ticks_msec()
+	if not force and now - _modern_report_at < 250:
+		return
+	_modern_report_at = now
+	_modern_hud.window().set_state(_modern_report_state(_modern_report))
+
+
+# What each report window is told. The data comes from the original screens' own scripts (GraphsMenu,
+# NewspaperView, ObjectivesDialog), so both show the same.
+func _modern_report_state(kind: String) -> Dictionary:
+	match kind:
+		"finances":
+			var state := _graphs_menu.window_state() if _graphs_menu != null else {}
+			if not state.is_empty():
+				state["balance"] = Ledger.format_money(_session.ledger.money)
+			return state
+		"newspaper":
+			return _modern_newspaper_state()
+		"objectives":
+			return _objectives_dialog.panel_state() if _objectives_dialog != null else {}
+		"history":
+			return {"messages": get_ticker_history()}
+	return {}
+
+
+func _modern_newspaper_state() -> Dictionary:
+	if _news_texts == null:
+		_news_texts = StringTable.load_from(_resolved_import_dir, NewspaperView.TEXT_FILES)
+		_news_stories = StringTable.load_from(_resolved_import_dir, NewspaperView.STORY_FILES)
+	var count := _sim.news.issues.size() if _sim != null else 0
+	_modern_news_shown = clampi(_modern_news_shown, 0, count - 1) if count > 0 else -1
+	var issue: Dictionary = _sim.news.issues[_modern_news_shown] if _modern_news_shown >= 0 else {}
+	return {
+		"day": int(issue["day"]) if not issue.is_empty() else -1, "school": _school_title,
+		"stars": _sim.star_rating() if _sim != null else 0.0, "stories": NewspaperView.stories_of(_news_stories, issue),
+		"can_prev": _modern_news_shown > 0, "can_next": _modern_news_shown < count - 1,
+		"coupons": NewspaperView.coupons(_news_texts, _sim.offers if _sim != null else null),
+	}
+
+
+func _on_modern_report_action(id: String) -> void:
+	if _modern_report == "newspaper":
+		if id == "prev" or id == "next":  # the state clamps the index to the archive
+			_modern_news_shown += -1 if id == "prev" else 1
+		elif id.begins_with("buy"):
+			buy_event(int(id.substr(3)))  # the original's PURCHASE
+	elif _modern_report == "objectives" and _objectives_dialog != null:
+		if id == "play":
+			_objectives_dialog.press_continue()
+			_close_modern_report()
+		elif id == "quit":
+			_objectives_dialog.press_quit()
+	_sync_modern_report(true)
 
 
 func _on_modern_place(def_id: String) -> void:
