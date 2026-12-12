@@ -241,7 +241,8 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
   columns and totals; a `ModernWindow.Chart` of the 24-day window with a Balance row), `ModernNewspaperWindow` (700:
   masthead line, lead story, four stories in two columns, the event box with a Purchase button per coupon, Earlier /
   Later issue), `ModernObjectivesWindow` (520: the goal and the time strip; on a challenge result the pass or fail
-  panel with Play and Quit and no close button), `ModernHistoryWindow` (560: a scrolling list, newest first). Each
+  panel with Play and Quit and no close button; the original's result screen is hidden meanwhile and comes back on
+  `ui/theme = original` or while an interior hides the modern HUD), `ModernHistoryWindow` (560: a scrolling list, newest first). Each
   takes a state dictionary (`set_state`), and reports its buttons as `action_requested(id)`.
 - **Same data and actions as the original screens:** the state comes from `GraphsMenu.window_state()`,
   `NewspaperView.stories_of()` / `coupons()` and `ObjectivesDialog.panel_state()` (the original screens read the same
