@@ -10,6 +10,7 @@ const _GHOST_OK_COLOR := Color(0.2, 1.0, 0.2, 0.45)
 const _GHOST_BAD_COLOR := Color(1.0, 0.2, 0.2, 0.45)
 const _ERASE_KIND := "erase"
 const _HUD_SCREEN := "ingameui/hud"
+const AUTOSAVE_NAME := "autosave"
 const _BuildMenu := preload("res://scenes/world/build_menu.gd")
 const _HireMenu := preload("res://scenes/world/hire_menu.gd")
 const _ObjectsMenu := preload("res://scenes/world/objects_menu.gd")
@@ -172,6 +173,10 @@ var _last_stars_text := ""
 var _selected_building_id := 0
 var _interior_building_id := 0
 var _level_name := ""  # unique name of the loaded level, which a save records
+## Writes the "autosave" save at every day change from Day 2 on (the shell turns it on; tests leave it off).
+var autosave := false
+var _challenge: ChallengeRun = null
+var _result_pause := false  # the game is paused for the challenge's result panel
 
 
 func _ready() -> void:
@@ -227,6 +232,8 @@ func step(real_delta: float) -> void:
 			_sim.advance(game_dt)
 		if _crowd != null:
 			_crowd.advance(game_dt)
+		if _challenge != null and _challenge.tick(_sim):
+			_on_challenge_finished()
 	if _events_view != null:
 		_events_view.advance(game_dt)
 	if _grounds_view != null:
@@ -257,7 +264,8 @@ func _input(event: InputEvent) -> void:
 func handle_key_input(event: InputEvent) -> bool:
 	if not event is InputEventKey:
 		return false
-	if _bankruptcy_dialog != null and _bankruptcy_dialog.is_open():
+	if (_bankruptcy_dialog != null and _bankruptcy_dialog.is_open()) \
+			or (_objectives_dialog != null and _objectives_dialog.is_forced()):
 		return true
 	var ke := event as InputEventKey
 	# The newspaper is modal: Escape closes it and no other world key gets through.
@@ -385,20 +393,27 @@ func save_game(save_name: String) -> Error:
 	if _session == null or _sim == null or _crowd == null:
 		return ERR_UNCONFIGURED
 	var state := {"session": _session.to_dict(), "sim": _sim.to_dict(), "crowd": _crowd.to_dict()}
+	if _challenge != null:
+		state["challenge"] = _challenge.to_dict()
 	return SaveGame.save(save_name, _level_name, _session.clock.day, _session.ledger.money,
 			_sim.students.size(), state)
 
 
 ## Starts the level `save` (a SaveGame.load_save() result) was made on and puts the saved school back in it.
 ## False if the level or a building is missing from this import (a fresh level may then be showing).
-func load_game(save: Dictionary) -> bool:
+## With `challenge` the save is that challenge's starting school: day 0, its StartingCash, its objectives. A saved
+## challenge game (a state with "challenge") resumes its challenge from the objective file the save names.
+func load_game(save: Dictionary, challenge: ChallengeRun = null) -> bool:
 	if not select_level(String(save["info"]["level"])):
 		return false
 	var state: Dictionary = save["state"]
 	if state.has("sts"):  # converted from the original's .sts: its school goes onto the fresh level
-		state = StsReader.to_state(state["sts"], _session, _sim, _crowd)
+		state = StsReader.to_state(state["sts"], _session, _sim, _crowd,
+				challenge.starting_cash if challenge != null else -1)
 		if state.is_empty():
 			return false
+	elif state.has("challenge"):
+		challenge = ChallengeRun.from_dict(state["challenge"], _resolved_import_dir)
 	if not _session.from_dict(state["session"]):
 		return false
 	_nav.refresh()
@@ -419,7 +434,51 @@ func load_game(save: Dictionary) -> bool:
 	_refresh_events_menu()
 	if _sim.bankrupt:
 		_on_bankruptcy_changed(0)
+	_set_challenge(challenge)
 	return true
+
+
+## Starts `run` on its own school (the import's converted .sts). False if the school or its level is missing.
+func start_challenge(run: ChallengeRun) -> bool:
+	_bind()
+	var path := _resolved_import_dir.path_join("challenges/games").path_join(run.game + SaveGame.EXTENSION)
+	var save := SaveGame.load_file(path)
+	return not save.is_empty() and load_game(save, run)
+
+
+## The challenge being played, or null in Instant Action.
+func get_challenge() -> ChallengeRun:
+	return _challenge
+
+
+func _set_challenge(run: ChallengeRun) -> void:
+	_challenge = run
+	_result_pause = false
+	if run != null:
+		run.apply_to(_sim)
+	if _objectives_dialog != null:
+		_objectives_dialog.set_challenge(run, _session.clock)
+
+
+# The pass or fail panel opens by itself and the game waits for PLAY or QUIT.
+func _on_challenge_finished() -> void:
+	_close_imported_menus()
+	_close_hud_dialogs()
+	if _banner_history_dialog != null:
+		_banner_history_dialog.set_open(false)
+	if _are_you_sure_dialog != null:
+		_are_you_sure_dialog.close()
+	_select_speed(0)
+	_result_pause = true
+	if _objectives_dialog != null:
+		_objectives_dialog.show_result()
+	_sync_hud_menu_buttons()
+
+
+func _on_objectives_play() -> void:
+	if _result_pause:
+		_result_pause = false
+		_select_speed(_resume_speed)
 
 
 ## Returns the World node inside the SubViewport.
@@ -1377,6 +1436,8 @@ func _load_imported_menus() -> void:
 		_objectives_screen.add_child(_objectives_dialog)
 		_objectives_dialog.setup(_objectives_screen, _hud_text)
 		_objectives_dialog.closed.connect(_sync_hud_menu_buttons)
+		_objectives_dialog.play_pressed.connect(_on_objectives_play)
+		_objectives_dialog.quit_requested.connect(_on_bankruptcy_quit)
 	_fullscreen_screen = _load_world_screen("ingameui/fullscreenviewport", _interior_view)
 	if _fullscreen_screen != null:
 		_fullscreen_viewport = _FullscreenViewport.new()
@@ -1696,6 +1757,7 @@ func _load_level_at(index: int) -> bool:
 	_world.add_child(_grounds_view)
 	_grounds_view.setup(_resolved_import_dir, _session, _sim)
 
+	_session.clock.day_ended.connect(_on_day_ended)
 	_session.ledger.changed.connect(_on_money_changed)
 	_session.placed.connect(_on_buildings_changed)
 	_session.removed.connect(_on_buildings_removed)
@@ -1727,6 +1789,10 @@ func _load_level_at(index: int) -> bool:
 
 
 func _clear_session() -> void:
+	_challenge = null
+	_result_pause = false
+	if _objectives_dialog != null:
+		_objectives_dialog.set_challenge(null, null)
 	close_newspaper()
 	close_interior()
 	if _build_menu != null:
@@ -1920,7 +1986,8 @@ func _viewport_pos_from_event(local_pos: Vector2) -> Vector2:
 
 
 func _select_speed(speed: int) -> void:
-	if speed > 0 and ((_sim != null and _sim.bankrupt) or (_bankruptcy_dialog != null and _bankruptcy_dialog.is_open())):
+	if speed > 0 and ((_sim != null and _sim.bankrupt) or (_bankruptcy_dialog != null and _bankruptcy_dialog.is_open())
+			or (_objectives_dialog != null and _objectives_dialog.is_forced())):
 		speed = 0
 	if _speed_buttons.has(speed):
 		(_speed_buttons[speed] as Button).set_pressed_no_signal(true)
@@ -2356,6 +2423,12 @@ func _on_bankruptcy_changed(days_left: int) -> void:
 		if days_left <= 0:
 			_select_speed(0)
 		_set_status("Bankrupt! %d days left" % days_left)
+
+
+# The original writes autosave.sts at each day change except Day 0 to Day 1.
+func _on_day_ended(day: int) -> void:
+	if autosave and day >= 2:
+		save_game(AUTOSAVE_NAME)
 
 
 func _on_bankruptcy_continued() -> void:

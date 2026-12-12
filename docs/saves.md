@@ -48,6 +48,18 @@ A reloaded school carries on identically (`tests/test_save_game.gd` runs two sch
 rebuilt paths put them at slightly different places, so that pass can differ after a reload while decorations with a
 range stand on the lot.
 
+## Challenges and autosave
+- A save made during a challenge adds `state.challenge = {"key": <objective file as challenges.ini writes it>}`
+  (`ChallengeRun.to_dict()`). Loading it reloads that file's objectives, modifiers and best time from the import and
+  starts every objective unmet again; the day, sim time and money come from the save (docs/challenges.md, "Time limit,
+  starting money, and starting the game"). The result (passed or failed) is not saved.
+- Starting a challenge from the Challenge screen loads the school `<import>/challenges/games/<GameFile>.stsave` with
+  `StsReader.to_state(..., cash)`: day 0, sim time 0 (buildings keep their ages), money = StartingCash.
+- Best times live in `user://progress.cfg` (`ChallengeProgress`), one section per objective file, key `time`.
+- **Autosave:** a world started from the shell writes the save named `autosave` at every day change from Day 2 on
+  (not Day 0 -> 1), one shared slot for Instant Action and challenges, as the original does. It is a normal save and
+  shows in Load Game.
+
 ## From .sts
 The original's saves are read by `game/importer/sts_reader.gd` (layout: `docs/formats.md`, "Save files (.sts)").
 `StsReader.read()` walks every byte as the spec lays it out and refuses the whole file on anything unexpected; it keeps

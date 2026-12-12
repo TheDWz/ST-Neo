@@ -74,14 +74,13 @@ func test_instant_action_opens_beach() -> void:
 	shell.free()
 
 
-func test_future_modes_open_with_actions_disabled() -> void:
+func test_load_game_opens_with_start_disabled() -> void:
 	var shell: Control = await _open_shell()
 	if shell == null:
 		return
 
 	_press(shell, "main", "Play")
-	for entry: Array in [["Challenge", "challenge", "Start", "Back"],
-			["LoadGame", "loadgame", "Start", "Back"]]:
+	for entry: Array in [["LoadGame", "loadgame", "Start", "Back"]]:
 		_press(shell, "playselect", entry[0])
 		var screen := _screen(shell, entry[1])
 		if screen != null:

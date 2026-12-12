@@ -50,6 +50,8 @@ var rowdiness_trait_scalar := 1.0
 var health_scalar := 1.0
 ## Scale on how widely health varies (BASE_TICK_VARS/HealthSpreadScalar).
 var health_spread_scalar := 1.0
+## Divides the random-disaster rate (a challenge's DisasterScalar). The sim rolls no random disasters yet.
+var disaster_scalar := 1.0
 ## Need-to-eat gained per tick (BASE_TICK_VARS/BaseNeedToEatTickFactor).
 var base_need_to_eat_tick_factor := 0.005
 ## Need-to-wee gained per tick (BASE_TICK_VARS/BaseNeedToWeeTickFactor).

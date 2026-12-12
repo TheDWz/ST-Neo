@@ -285,3 +285,19 @@ Shots, in `~/.local/share/st-neo-oracle/shots/`:
   resolves it against the working folder.
 - A pass was not played live. The pass panel and best-time write are from the code and the panel art.
 
+## How ST-Neo does it (`game/sim/challenge_run.gd`, `challenge_progress.gd`)
+
+- The check runs on every `WorldView.step` that advances game time, after the sim and crowd. Day 0 before the first
+  building is free: `clock_time = max(day - 1, 0) * 100 + time of day`, failing when it is strictly greater than
+  limit x 100.
+- The fail panel's Your Time reads the limit (21.00 for 21 days) until PLAY is pressed, then goes live, as observed.
+  The pass panel keeps the time of the win.
+- Spawn multipliers act in `SchoolSim._enrol` (day-end intake and Create Student); health and disaster scalars replace
+  `SimRules` values. The sim rolls no random disasters yet, so `disaster_scalar` has nothing to scale.
+- Unknown: where the Challenge screen draws its check mark (ST-Neo puts it at the right end of the row); which
+  decorations the `buildDecorations` goal counts (all of them here); `health` uses the share of students with no
+  illness.
+- The star rating is a fitted formula (`SchoolSim.star_rating()`), measured only up to about 1 star. It gives 0.29 for
+  an empty school with a principal and 0.45-1.5 for the 27 retail schools, and 5 stars would take hundreds of
+  students, so the 3, 4 and 5 star challenges can't be won yet. Reading the 27 `.sts` schools' ratings off the
+  original would give the data to refit it.

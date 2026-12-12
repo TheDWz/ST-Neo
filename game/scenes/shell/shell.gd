@@ -16,6 +16,7 @@ const _ROUTES := {
 	"shell/optionsmenu": {"done": "main"},
 	"shell/creditsscreen": {"Back": "main"},
 }
+const _CHALLENGE_ROWS := 8
 const _VERTEX_LIGHTING := 8
 const _SHADOW_MAPS := 9
 # The tutorial's overlay pictures (Tutorial.ini's [Tutorial] Sprites). The layout's measured origins of the
@@ -44,6 +45,9 @@ var _shadows := true
 var _saves: SaveList
 var _tutorial: Array[Dictionary] = []
 var _tutorial_page := 0
+var _challenges: Array[Dictionary] = []
+var _challenge_tab := 0
+var _challenge_row := 0
 
 
 func _ready() -> void:
@@ -102,10 +106,12 @@ func _show_screen(key: String) -> bool:
 		"creditsscreen":
 			_screen.set_text("credits_scroll", _CREDITS)
 		"challenge":
-			_disable_widgets(["Start", "Difficulty1", "Difficulty2", "Difficulty3", "scrollUp", "scrollDown",
-				"scrollBknd", "nub"])
-			_screen.widget("hilite").hide()
-			_set_wrapped_text("description", "Challenge play is planned for M7.")
+			# Eight challenges to a tab, so the list never scrolls.
+			_disable_widgets(["scrollUp", "scrollDown", "scrollBknd", "nub"])
+			for i in _CHALLENGE_ROWS:
+				_screen.widget("Check", i).mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_challenges = ChallengeRun.list(import_dir)
+			_show_challenge_tab(0, 0)
 		"loadgame":
 			_screen.widget("Start").disabled = true
 			_saves = SaveList.new()
@@ -183,6 +189,47 @@ func _select_map(index: int) -> void:
 		_set_wrapped_text("description", "No maps were found in this import.")
 
 
+## The challenges of tab `tab` (0 Beginner, 1 Intermediate, 2 Advanced), in file order.
+func _challenges_in_tab(tab: int) -> Array[Dictionary]:
+	return _challenges.filter(func(c: Dictionary) -> bool: return int(c["difficulty"]) == tab).slice(0, _CHALLENGE_ROWS)
+
+
+# A tab shows its names with a check mark on those that have a best time; the selected row stays when the tab changes.
+func _show_challenge_tab(tab: int, row: int) -> void:
+	_challenge_tab = tab
+	_challenge_row = row
+	var rows := _challenges_in_tab(tab)
+	var names := PackedStringArray()
+	for c in rows:
+		names.append(String(c["name"]))
+	_screen.set_text("challenge_list_rows", "\n".join(names))
+	for i in 3:
+		_screen.widget("Difficulty%d" % (i + 1)).selected = i == tab
+	for i in _CHALLENGE_ROWS:
+		_screen.widget("hilite", i).visible = i < rows.size()
+		_screen.widget("hilite", i).selected = i == row
+		_screen.widget("Check", i).selected = i < rows.size() and float(rows[i]["best_time"]) >= 0.0
+	_screen.widget("Start").disabled = row >= rows.size()
+	if row >= rows.size():
+		_set_wrapped_text("description", "")
+		return
+	var text := String(rows[row]["description"])
+	if float(rows[row]["best_time"]) >= 0.0:
+		text += "\n\nBest time:  %.2f" % float(rows[row]["best_time"])
+	_set_wrapped_text("description", text)
+
+
+func _start_selected_challenge() -> void:
+	var rows := _challenges_in_tab(_challenge_tab)
+	if _challenge_row >= rows.size():
+		return
+	var run := ChallengeRun.load_from(import_dir, String(rows[_challenge_row]["key"]), String(rows[_challenge_row]["game"]))
+	if run == null:
+		_set_wrapped_text("description", "Could not open that challenge.")
+		return
+	_start_world("", {}, run)
+
+
 func _refresh_shadows() -> void:
 	_screen.widget("radial", _VERTEX_LIGHTING).selected = not _shadows
 	_screen.widget("radial", _SHADOW_MAPS).selected = _shadows
@@ -205,6 +252,14 @@ func _on_widget_pressed(widget_name: String, instance: int) -> void:
 				_select_map(instance)
 			elif widget_name == "Start":
 				_start_world(String(_levels[_map_index]["unique_name"]))
+		"shell/challenge":
+			match widget_name:
+				"hilite":
+					_show_challenge_tab(_challenge_tab, instance)
+				"Difficulty1", "Difficulty2", "Difficulty3":
+					_show_challenge_tab(int(widget_name.right(1)) - 1, _challenge_row)
+				"Start":
+					_start_selected_challenge()
 		"shell/loadgame":
 			if widget_name == "Start":
 				_start_saved_world()
@@ -279,8 +334,9 @@ func _start_saved_world() -> void:
 	_start_world(String(info["level"]), save)
 
 
-# With `save` (a SaveGame.load_save() result) the saved school is put back into the level.
-func _start_world(level_name: String, save := {}) -> void:
+# With `save` (a SaveGame.load_save() result) the saved school is put back into the level; with `challenge` that
+# challenge's school is started.
+func _start_world(level_name: String, save := {}, challenge: ChallengeRun = null) -> void:
 	var showing_progress := _show_screen("loadprogress")
 	if showing_progress:
 		# Synchronous world setup can block the next draw. Give the loading screen one frame first.
@@ -290,9 +346,18 @@ func _start_world(level_name: String, save := {}) -> void:
 	var view := _WORLD_SCENE.instantiate()
 	view.set_import_dir(import_dir)
 	view.get_world().shadows = _shadows
-	if not (view.load_game(save) if not save.is_empty() else view.select_level(level_name)):
+	view.autosave = true
+	var opened: bool
+	if challenge != null:
+		opened = view.start_challenge(challenge)
+	else:
+		opened = view.load_game(save) if not save.is_empty() else view.select_level(level_name)
+	if not opened:
 		view.free()
-		if save.is_empty() and _show_screen("instantaction"):
+		if challenge != null:
+			if _show_screen("challenge"):
+				_set_wrapped_text("description", "Could not open %s." % challenge.name)
+		elif save.is_empty() and _show_screen("instantaction"):
 			_set_wrapped_text("description", "Could not open %s." % level_name)
 		elif not save.is_empty() and _show_screen("loadgame"):
 			_set_wrapped_text("save_info", "Could not open that save.")
@@ -303,8 +368,10 @@ func _start_world(level_name: String, save := {}) -> void:
 
 
 func _on_world_quit(view: Node) -> void:
+	var was_challenge := false
 	if is_instance_valid(view):
+		was_challenge = view.get_challenge() != null
 		if view.get_parent() == self:
 			remove_child(view)
 		view.queue_free()
-	_show_screen("main")
+	_show_screen("challenge" if was_challenge else "main")

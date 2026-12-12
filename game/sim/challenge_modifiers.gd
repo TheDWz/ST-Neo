@@ -1,7 +1,7 @@
 class_name ChallengeModifiers
 extends RefCounted
-## Rule multipliers an imported challenge JSON applies on top of SimRules. What each one scales in
-## the original is still to be measured (M5.5).
+## Rule multipliers an imported challenge JSON applies on top of SimRules (docs/challenges.md, "Modifiers"):
+## apply_to() sets the health and disaster scalars, the spawn multipliers scale each newly created student.
 ##
 ## A challenge file is a KvText-style JSON array of [section, [[key, value], ...]] rows, the
 ## same shape as the other imported INIs. Missing files, sections and keys keep the Instant
@@ -38,6 +38,24 @@ static func load_from(json_path: String) -> ChallengeModifiers:
 	modifiers.spawn_obedience = modifiers.get_value("ChallengeSpawnModifiers", "Obedience", modifiers.spawn_obedience)
 	modifiers.spawn_happiness = modifiers.get_value("ChallengeSpawnModifiers", "Happiness", modifiers.spawn_happiness)
 	return modifiers
+
+
+## Sets the health and disaster scalars of `rules`, replacing simulation.ini's values.
+func apply_to(rules: SimRules) -> void:
+	rules.health_scalar = health_scalar
+	rules.health_spread_scalar = health_spread_scalar
+	rules.disaster_scalar = disaster_scalar
+
+
+## True if the file has a section of that name (case-insensitive).
+func has_section(section: String) -> bool:
+	return _values.has(section.strip_edges().to_lower())
+
+
+## The text at section/key (case-insensitive), or default when it is absent.
+func get_string(section: String, key: String, default := "") -> String:
+	var bucket: Dictionary = _values.get(section.strip_edges().to_lower(), {})
+	return String(bucket.get(key.strip_edges().to_lower(), default))
 
 
 ## Returns the number at section/key (case-insensitive), or default when it is absent.

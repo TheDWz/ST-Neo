@@ -89,6 +89,8 @@ var grounds := GroundsKeeping.new()
 var banners := SchoolBanners.new()
 ## The School Gazette's stories and issues (docs/newspaper.md).
 var news := SchoolNews.new()
+## A challenge's spawn multipliers, applied to every student created from now on (null in Instant Action).
+var spawn_modifiers: ChallengeModifiers = null
 ## Detention chance scale; tests set it high to make the roll certain.
 var detention_rate := DETENTION_RATE
 ## Days left in the bankruptcy countdown (-1 when solvent, 3..1 warning, 0 lost).
@@ -281,6 +283,11 @@ func create_student(type: PersonType, student_name: String, traits: PackedInt32A
 
 
 func _enrol(student: Person) -> void:
+	if spawn_modifiers != null:  # capped at 100, as the original does
+		student.academics = minf(student.academics * spawn_modifiers.spawn_knowledge, 100.0)
+		student.athletics = minf(student.athletics * spawn_modifiers.spawn_fitness, 100.0)
+		student.obedience = minf(student.obedience * spawn_modifiers.spawn_obedience, 100.0)
+		student.happiness = minf(student.happiness * spawn_modifiers.spawn_happiness, 100.0)
 	if student.name.is_empty() and student_names.size() == MALE_FIRST_NAMES + FEMALE_FIRST_NAMES + SURNAMES:
 		var female := student.type != null and student.type.gender.to_lower() == "female"
 		var first := rng.randi_range(0, FEMALE_FIRST_NAMES - 1) + MALE_FIRST_NAMES if female \
@@ -480,9 +487,14 @@ static func _cap(v: float, limit: float) -> float:
 func report_card() -> Dictionary:
 	var card := {}
 	for stat: String in ["academics", "athletics", "obedience", "happiness"]:
-		card[stat] = 0 if students.is_empty() else int(100.0 * sqrt(_average(stat) / 100.0))
+		card[stat] = int(stat_percent(stat))
 	card["facilities"] = facilities()
 	return card
+
+
+## One report card row before truncating: 100 x sqrt(mean of `stat` / 100), 0 with no students.
+func stat_percent(stat: String) -> float:
+	return 0.0 if students.is_empty() else 100.0 * sqrt(_average(stat) / 100.0)
 
 
 # Break starts: each student with a pressing need picks a building that meets it.

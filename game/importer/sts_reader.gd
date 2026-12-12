@@ -68,19 +68,22 @@ static func save_as(sts: Dictionary, save_name: String, import_dir: String, fold
 
 ## Our save state {session, sim, crowd} for `sts`, built on the freshly loaded level that `session`, `sim` and
 ## `crowd` hold: whatever the .sts lacks keeps the value that fresh level has. {} after push_error() if a building,
-## decoration, person type or ground tile is unknown to this import.
-static func to_state(sts: Dictionary, session: BuildSession, sim: SchoolSim, crowd: Crowd) -> Dictionary:
+## decoration, person type or ground tile is unknown to this import. A challenge start (`cash` >= 0) takes the
+## school but sets day 0, sim time 0 and that money; the buildings keep their ages (docs/challenges.md).
+static func to_state(sts: Dictionary, session: BuildSession, sim: SchoolSim, crowd: Crowd, cash := -1) -> Dictionary:
 	# Copies: some holders' to_dict() share arrays with their live state, which from_dict() then clears.
 	var s := session.to_dict().duplicate(true)
 	var m := sim.to_dict().duplicate(true)
 	var c := crowd.to_dict().duplicate(true)
 	var clock: Dictionary = s["clock"]
-	var total := float(sts["sim_time"])
-	clock["day"] = int(sts["day"])
+	var challenge := cash >= 0
+	var total := 0.0 if challenge else float(sts["sim_time"])
+	var day := 0 if challenge else int(sts["day"])
+	clock["day"] = day
 	clock["time_of_day"] = fposmod(total, session.clock.day_length)
 	clock["total_seconds"] = total
-	clock["started"] = int(sts["day"]) > 0 or not (sts["structures"] as Array).is_empty()
-	s["ledger"] = {"money": int(sts["money"]), "entries": []}
+	clock["started"] = day > 0 or not (sts["structures"] as Array).is_empty()
+	s["ledger"] = {"money": cash if challenge else int(sts["money"]), "entries": []}
 
 	# Buildings, then decorations, take lot ids 1, 2, ... in file order, as placing them would. Each holds the free
 	# cells under it: the original sets fences and lamps on cell edges, where neighbours share cells, and its lot can

@@ -9,7 +9,10 @@ enum Anchor { LETTERBOX, TOP_LEFT, TOP_RIGHT, BOTTOM_RIGHT, BANDS }
 
 const _SHELL_ROW_HEIGHT := 36
 ## Selectable rows of each notebook list: Instant Action's three maps, and the saved games that fit.
-const _HIGHLIGHT_ROWS := {"shell/instantaction": 3, "shell/loadgame": 8, "ingameui/savedialog": 7}
+const _HIGHLIGHT_ROWS := {"shell/instantaction": 3, "shell/loadgame": 8, "ingameui/savedialog": 7,
+		"shell/challenge": 8}
+## Where the Challenge screen's check marks sit in a row: at its right end (the original's spot isn't measured).
+const _CHECK_AT := Vector2(721, 156)
 const STATS_LIST_ROWS := 10
 const _STATS_ROW_HEIGHT := 17
 const _STATS_LIST_SCREENS := [
@@ -100,6 +103,13 @@ static func fix_entry(key: String, wname: String, e: Dictionary, widgets: Array)
 		return _hud_entry(e, wname)
 	if wname == "hilite" and key in _HIGHLIGHT_ROWS:
 		return _list_highlights(e, _HIGHLIGHT_ROWS[key])
+	if key == "shell/challenge" and wname == "Check":
+		e = e.duplicate()
+		var rows: Array = []
+		for i in _HIGHLIGHT_ROWS[key]:
+			rows.append([_CHECK_AT.x, _CHECK_AT.y + i * _SHELL_ROW_HEIGHT])
+		e["instances"] = rows
+		return e
 	if key == "ingameui/buildmenu":
 		if wname == "slidebutton":
 			return _build_slideout(e, widgets)
@@ -191,7 +201,7 @@ static func _newspaper_text(t: Dictionary) -> Array[Dictionary]:
 
 ## Per-field label styling, once the label has its font.
 static func style_text(key: String, field: String, label: Label) -> void:
-	if field == "save_list_rows" or (key == "shell/instantaction" and field == "map_list_rows"):
+	if field in ["save_list_rows", "challenge_list_rows"] or (key == "shell/instantaction" and field == "map_list_rows"):
 		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		var font_height := label.get_theme_font("font").get_height(label.get_theme_font_size("font_size"))
 		label.add_theme_constant_override("line_spacing", _SHELL_ROW_HEIGHT - roundi(font_height))
