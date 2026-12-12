@@ -28,6 +28,36 @@ G (Glass; first drafted as "Liquid glass"), C (Chunky), E (Notebook). Boards A, 
 - Sizes are for a 1280x720 window; they scale with the window's height (a UI scale factor), never stretched.
 - Icons are simple stroke icons drawn for ST-Neo (24 px grid, 2 px stroke).
 
+## Windows (all screens other than the HUD)
+
+Mockups of four of them, each in the four themes, are on the canvas (round 4): student panel, finances, newspaper,
+settings. Every other screen (objectives, save and load, hire menu, report card, pop-ups and dialogs) uses the same
+window kit; no new component without a reason.
+
+- **Window:** a themed panel (the theme's panel style), padding 20 px top, 22 px sides and bottom, 14 px between
+  blocks. Header row: a kicker (12 px, bold, muted, letter-spaced 0.06 em, upper case: STUDENT, SCHOOL REPORT,
+  NEWSPAPER, OPTIONS) over the title (22 px, heading font), and a 34 px close button on the right. Modal windows
+  are centred near the top (96 px down) and dim the world behind (black, 28 %); the student and staff panels
+  aren't modal: they sit on the right, where the build card is (they replace it), so the world stays usable.
+- **Segmented tabs:** one rounded track in the chip colour holding the tabs; the selected tab is filled
+  (`onbg`/`onfg`). Used for the finances pages, the settings pages and any choice of a few values (UI theme,
+  UI scale, detail).
+- **Stat bar:** label (96 px column), a 12 px rounded track in the cell colour filled with the accent, the value
+  right-aligned. Used for academics, athletics, obedience and happiness (students), staff skills, ratings.
+- **Trait slider (read-only):** a 8 px track with a 14 px dot, the two ends labelled above (Shy / Outgoing).
+- **Rows:** label left, value right in bold, a 1 px divider in the cell colour; money gains in the theme's
+  `good` colour; a bold total row below (finances summary, report card).
+- **Chart:** the accent as a 3 px line over a 18 % accent fill, faint horizontal grid lines, three day labels
+  under it.
+- **Quote / event box:** a cell-coloured box with rounded corners (student thoughts, newspaper events with their
+  buttons inside).
+- **Buttons:** 44 px tall; secondary in the chip colour, the one primary action per window in the accent
+  (with the theme's button extra: Aero gloss, Chunky bottom edge). Buttons sit at the bottom of the window,
+  primary last.
+- **Toggle:** 52x30 px switch, accent when on. **Slider:** 8 px track, accent fill, 20 px knob, value on the right.
+- Window widths at 1280x720: student 440, settings 640, newspaper 700, finances 820; scale with the window height
+  like the HUD.
+
 ## Building it in Godot
 
 - One set of Control scenes for the modern UI; each theme is a Godot `Theme` resource (StyleBoxFlat for
