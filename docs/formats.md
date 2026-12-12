@@ -141,6 +141,11 @@ renders (`_builddialog.bin`).
 - The slot's matrix is the child's transform relative to the parent: 3×4 f32, row vectors
   (*p*′ = *p* · R + t, with the rows of R first and t last). World = local · parent's world.
 - One file, `OBJECTS/WIND/Wind.mesh`, lists 2 children but holds none.
+- `OBJECTS/SelectionBox/SelectionBox.mesh` is one corner of the selection brackets: three 5 m quads in the planes
+  through the origin, arms along +X, -Y and -Z (glTF axes), each drawing an L of `GreenLine.tga` (a 128×128 green
+  line on two edges, the rest transparent). The game puts it at the 8 corners of a building's box, mirrored, with
+  arms of about 2 m (measured, December 2026), green for the selected building or a ghost that fits, red for one
+  that doesn't; drawn through the building. ST-Neo: `SelectionBrackets`.
 - The rest pose is not always the displayed pose. Placeable decorative trees (`Buildings/Decorative/Trees/`)
   keep their trunk at sapling scale `(1, 1, 1)` with hidden canopy in rest pose; the `Clean` clip (node type 63)
   grows the trunk and fades the canopy in, reaching its full-grown clean pose at the **end** of `Clean` (while

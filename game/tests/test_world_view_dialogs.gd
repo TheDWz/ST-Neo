@@ -192,6 +192,40 @@ func test_imported_hud_fills_the_window() -> void:
 	view.free()
 
 
+func test_focus_arrow_lights_for_a_located_message_and_centres_the_camera() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var hud := view.find_child("ingameui_hud", true, false) as UiScreen
+	var sim: SchoolSim = view.call("get_school_sim")
+	var session: BuildSession = view.call("get_build_session")
+	var camera: GameCamera = view.call("get_camera")
+	view.call("step", 0.0)
+	check(hud.widget("FocusInactive").visible and not hud.widget("FocusNormal").visible, "the arrow starts grey")
+	check(bool(view.call("begin_placement", "SodaMachineA")), "place a building")
+	var mid := session.grid.corner_of(session.grid.size / 2)
+	view.call("set_ghost_ground_point", Vector3(mid.x, 0.0, mid.y))
+	var id: int = int(view.call("confirm_placement", false))
+	check(id > 0, "placed")
+	sim.health.food_poisoning.emit(id)
+	view.call("step", 0.0)
+	check(hud.widget("FocusNormal").visible and not hud.widget("FocusInactive").visible,
+			"a message with a location lights the arrow")
+	check_eq(hud.widget("FocusNormal").popup_text, "Focus (F)", "its tooltip comes from the import")
+	camera.focus(camera.target + Vector3(40.0, 0.0, 40.0))
+	var far := camera.target
+	check(bool(view.call("focus_ticker_location")), "Focus centres the camera")
+	var at := session.node_of(id).position
+	check(Vector2(camera.target.x - at.x, camera.target.z - at.z).length() < Vector2(far.x - at.x, far.z - at.z).length(),
+			"the camera moved to the building")
+	sim.events.fire_started.emit(id)  # no location measured for "Fire!!"
+	view.call("step", 0.0)
+	check(hud.widget("FocusInactive").visible and not hud.widget("FocusNormal").visible,
+			"a message without a location puts the arrow out")
+	check(not bool(view.call("focus_ticker_location")), "and Focus does nothing")
+	view.free()
+
+
 func _load_world() -> Control:
 	var import_dir := OS.get_environment("ST_IMPORT")
 	if import_dir.is_empty():

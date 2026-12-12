@@ -78,7 +78,7 @@ func setup(sim: SchoolSim) -> void:
 	session.removed.connect(_on_removed)
 	sim.events.started.connect(func(kind: String) -> void: post(String(DISASTERS.get(kind, ""))))
 	sim.events.fire_started.connect(func(_id: int) -> void: post(FIRE))
-	sim.health.food_poisoning.connect(func(_id: int) -> void: post(FOOD_POISONING))
+	sim.health.food_poisoning.connect(func(id: int) -> void: post(FOOD_POISONING, true, "", id))
 	sim.offers.offered.connect(func(event_id: int) -> void: post(String(EVENT_OFFERS.get(event_id, ""))))
 	sim.fired.connect(func(_member: Person) -> void: post(EMPLOYEE_FIRED))
 	sim.left.connect(_on_student_left)
@@ -118,11 +118,12 @@ func begin() -> void:
 
 
 ## The banner for `key` through the text table, forced unless `forced` is false. `suffix` is appended
-## as is (the name in "Unlocked New Building: "). Returns whether it was shown.
-func post(key: String, forced := true, suffix := "") -> bool:
+## as is (the name in "Unlocked New Building: "); `at` is the building it points at (0: none). Returns
+## whether it was shown.
+func post(key: String, forced := true, suffix := "", at := 0) -> bool:
 	if key.is_empty():
 		return false
-	var shown := ticker.show(_text(key) + suffix, forced)
+	var shown := ticker.show(_text(key) + suffix, forced, at)
 	if shown and POPUP_LINES.has(key):
 		popup.emit(POPUP_LINES[key])
 	return shown
@@ -185,27 +186,33 @@ func _has_building() -> bool:
 func _check_staff() -> void:
 	if _sim.students.is_empty():
 		return
-	if _sim.teachers_of_classes().size() < _sim.classrooms().size() \
-			and _sim.students.size() > _sim.taught_seats() and post(NEED_TEACHER, false):
+	# Staff fill rooms in order, so the first room past the staff count is the one without.
+	var classes := _sim.classrooms()
+	var teachers := _sim.teachers_of_classes().size()
+	if teachers < classes.size() and _sim.students.size() > _sim.taught_seats() \
+			and post(NEED_TEACHER, false, "", classes[teachers]):
 		return
-	if _sim.coaches_of_gyms().size() < _sim.gyms().size() and post(NEED_COACH, false):
+	var gyms := _sim.gyms()
+	var coaches := _sim.coaches_of_gyms().size()
+	if coaches < gyms.size() and post(NEED_COACH, false, "", gyms[coaches]):
 		return
 	var cooks := 0
 	for p: Person in _sim.staff:
 		if p.type != null and p.type.type == "Food":
 			cooks += 1
+	var food := _food_buildings()
 	for s: Person in _sim.students:
-		if s.goal_kind == "eat" and cooks < _food_buildings():
-			post(NEED_COOK, false)
+		if s.goal_kind == "eat" and cooks < food.size():
+			post(NEED_COOK, false, "", food[cooks])
 			return
 
 
-func _food_buildings() -> int:
-	var n := 0
+func _food_buildings() -> Array[int]:
+	var out: Array[int] = []
 	for id: int in _sim.session.placed_ids():
 		if _sim.session.def_of(id).group == "food":
-			n += 1
-	return n
+			out.append(id)
+	return out
 
 
 # A building breaks at its 0.33 condition; the message is attempted once per break.

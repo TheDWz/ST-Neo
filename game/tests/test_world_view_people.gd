@@ -231,6 +231,13 @@ func test_world_view_people_on_farmland() -> void:
 				if ap != null and ap.is_playing() and ap.current_animation == "Walk":
 					walking_with_clip += 1
 	check_eq(visible_at_break, 10, "all 10 students visible during break")
+	# The original's teachers spend the break in their room, and never sit on their desk clip outdoors.
+	var teacher_view := crowd.view_of(teacher)
+	check(teacher_view != null and not teacher_view.visible, "the teacher stays in the classroom at break")
+	if teacher_view != null and teacher_view.get_animation_player() != null:
+		teacher_view.clear_path()
+		var teacher_clip := teacher_view.get_animation_player().current_animation.to_lower()
+		check(teacher_clip == "walk", "a teacher standing outdoors plays walk, not its seated idle (%s)" % teacher_clip)
 	# Imports older than importer v7 carry no animation clips.
 	var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(imp_dir.path_join("manifest.json")))
 	if manifest is Dictionary and int((manifest as Dictionary).get("importer_version", 0)) >= 7:

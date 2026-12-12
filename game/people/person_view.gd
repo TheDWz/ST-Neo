@@ -364,6 +364,10 @@ func _resolve_clips() -> void:
 		_idle_clip = idle_fallback if not idle_fallback.is_empty() else String(list[0])
 	if _walk_clip.is_empty():
 		_walk_clip = _idle_clip
+	# A teacher's "idle" is the desk clip (seated). The original never plays it outdoors: a teacher outside
+	# with no path keeps the walk clip (docs/plans/m5-people.md, "Teachers outdoors").
+	if person != null and person.is_staff and person.type != null and person.type.type.to_lower() == "teacher":
+		_idle_clip = _walk_clip
 	for clip_name in [_walk_clip, _idle_clip]:
 		if not clip_name.is_empty() and _anim.has_animation(clip_name):
 			var anim := _anim.get_animation(clip_name)

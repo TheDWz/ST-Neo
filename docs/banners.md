@@ -24,8 +24,12 @@ game-second is a real second; the fastest speed lamp (labelled 4x) runs at about
    gets only a few a day; how they are chosen is in [comments.md](comments.md).
 4. **Message History.** Lists every banner that was shown, newest first, for this session only. Loading a
    save starts an empty list. Dropped messages never appear.
-5. **Focus.** Teacher, coach and cook messages point at their building (the Focus arrow lights). The others
-   have no location.
+5. **Focus.** Teacher, coach and cook messages point at their building, and so does "Food poisoning in the
+   cafeteria!" (seen lit twice). The Focus arrow lights while the latest banner has a location and stays lit on a
+   blank ticker until the next banner; a banner without one (the comment lines, "You're a millionaire!!",
+   "TORNADO!!!") puts it out. Lit, it blinks: the lit art alternates with the bar's own darker button every
+   200 ms (the layout's `FocusNormal` animation); its tooltip is "Focus (F)". A click or **F** centres the
+   camera on the building at once. Whether "Fire!!" has a location is not checked.
 6. **The clock waits for the first building.** Until the first building is placed, the game stays at Day 0:
    no day changes, no student intake, no day-boundary messages. Decorations still wear during that time.
 
@@ -75,6 +79,9 @@ by key in the import's table. Where the sim has no counterpart, these stand in:
 - "Too sick" is posted for a student who leaves ill (not food poisoning) with no nurse's office. No bathroom,
   no food and no detention center leavers don't exist in the sim.
 - The food-poisoning event doesn't break the cafeteria yet, so it has no covered maintenance message.
+- Focus: `BannerTicker.location` is the building of the latest banner. "Teacher/coach needed" points at the first
+  working classroom or gym past the staff count (staff fill rooms in order); "cook needed" at the first food
+  building past the cook count.
 - Comment lines: `SchoolComments` (`people/school_comments.gd`, owned by `SchoolBanners`); see "How ST-Neo does it" in
   [comments.md](comments.md). The old made-up grounds advice ("These paths are filthy.") is gone.
 - The nurse message is attempted when a sick student has no nurse's office to go to (at break start, with the

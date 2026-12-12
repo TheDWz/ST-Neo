@@ -199,3 +199,10 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
   33 s. Janitor and landscaper offices work the same way (the game spells them "Jantitor").
 - **Teacher influence:** the INI's AcademicTickPerSkillPoint 0.045 and ObedienceTickPerSkillPoint
   0.025 are exactly the per-point gains measured for teachers.
+- **Teachers outdoors** (December 2026, Instant Action, Farmland; and every teacher record in the oracle's and the
+  challenges' saves): a teacher never plays its `idle` clip outdoors. That clip is the desk animation (seated, with a
+  book; the `.sndt` hangs `put_down`/`pick_up`/`write` on it) and belongs to the room's TEACHER_IDLE point, where a
+  teacher spends the break (see [staff_comments.md](../staff_comments.md)). A hired teacher with no free classroom
+  walked the lot without stopping; saved teachers outside with no path have `walk` as their clip. ST-Neo keeps
+  teachers in their room through the break, lets a roomless teacher keep walking, and uses `walk` wherever a
+  teacher stands outdoors.

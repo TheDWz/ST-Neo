@@ -153,6 +153,7 @@ var _touch_bar: TouchBuildBar = null
 var _touch_on_world := false  # the finger down began on the view, not on a HUD control
 var _touch_press: InputEventMouseButton = null  # a touch's press, acted on when the finger lifts as a tap
 var _touch_tip := false  # a long press asked for the HUD tooltip under the finger
+var _focus_held := false  # the mouse is down on the lit Focus arrow
 var _hud_report_card: Dictionary = {}
 var _newspaper: NewspaperView = null
 var _newspaper_resume_speed := 1
@@ -173,7 +174,8 @@ var _events_view: EventView = null
 var _grounds_view: GroundsView = null
 var _placing_def: BuildingDef = null
 var _ghost: Node3D = null
-var _ghost_mat: StandardMaterial3D = null
+var _ghost_mat: StandardMaterial3D = null  # decorations only: a building's ghost looks like the building
+var _brackets: SelectionBrackets = null  # around the selected building or the building ghost
 var _ghost_rot := 0
 var _ghost_cell := Vector2i.ZERO
 var _has_ghost_point := false
@@ -417,6 +419,9 @@ func handle_key_input(event: InputEvent) -> bool:
 			and (_are_you_sure_dialog == null or not _are_you_sure_dialog.is_open()) \
 			and (_save_dialog == null or not _save_dialog.is_open()):
 		_toggle_objectives()
+		return true
+	if ke.pressed and not ke.echo and (ke.keycode == KEY_F or ke.physical_keycode == KEY_F) and _hud_usable() \
+			and focus_ticker_location():
 		return true
 	if is_interior_open():
 		if ke.pressed and not ke.echo:
@@ -705,6 +710,8 @@ func select_building(building_id: int) -> bool:
 		return false
 	clear_building_selection()
 	_selected_building_id = building_id
+	if not def.is_decoration:
+		_show_brackets(_session.node_of(building_id))
 	_world_sounds.building_selected(def)  # a list pick, a world click, a placement or a move alike (audio.md 4.3)
 	if _stats_panels != null and _stats_panels.select_building(building_id, def):
 		_stats_lists.set_selected(building_id)
@@ -749,6 +756,8 @@ func select_building_at(p: Vector3) -> int:
 func clear_building_selection() -> void:
 	_bind()
 	_selected_building_id = 0
+	if _ghost == null:
+		_show_brackets(null)
 	if _stats_panels != null:
 		_stats_panels.clear()
 		_stats_lists.set_selected(null)
@@ -1073,11 +1082,15 @@ func begin_placement(def_id: String) -> bool:
 	_build_panel.set_bulldoze_pressed(false)
 	_build_panel.hide_path_styles()
 
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = _GHOST_OK_COLOR
-	_apply_ghost_material(ghost, mat)
+	# The original draws a building's ghost as the building, with red or green corner brackets; decorations
+	# get no brackets, so theirs keeps the tint.
+	var mat: StandardMaterial3D = null
+	if def.is_decoration:
+		mat = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = _GHOST_OK_COLOR
+		_apply_ghost_material(ghost, mat)
 
 	ghost.name = "PlacementGhost"
 	_world.add_child(ghost)
@@ -1106,6 +1119,8 @@ func set_ghost_ground_point(p: Vector3) -> void:
 	var reason := _session.check(_placing_def, cell, _ghost_rot, _moving_building)
 	if _ghost_mat != null:
 		_ghost_mat.albedo_color = _GHOST_OK_COLOR if reason.is_empty() else _GHOST_BAD_COLOR
+	else:
+		_show_brackets(_ghost, reason.is_empty())
 	_status_label.text = reason
 
 
@@ -1416,6 +1431,10 @@ func _load_imported_hud() -> void:
 		_hud.widget_pressed.connect(_on_hud_widget_pressed)
 		for widget_name: String in _HUD_HIDDEN_ART:
 			_hud.widget(widget_name).visible = false
+		# The lit Focus arrow is the blinking FocusNormal; its hover and down art sit on it without taking the mouse.
+		_hud.widget("FocusNormal").gui_input.connect(_on_focus_gui_input)
+		for widget_name: String in ["FocusHighlight", "FocusDown"]:
+			_hud.widget(widget_name).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		# The Full Screen icon sits on the report card's corner; the original draws it on top.
 		_hud.move_child(_hud.widget("expand"), _hud.widget("reportcard").get_index())
 		_hud.widget("startray").frame = 1
@@ -1425,6 +1444,7 @@ func _load_imported_hud() -> void:
 		])
 		for widget_name: String in _HUD_POPUP_KEYS:
 			_hud.widget(widget_name).popup_text = _hud_text.lookup(_HUD_POPUP_KEYS[widget_name])
+		_hud.widget("FocusNormal").popup_text = _hud_text.lookup("Focus")  # "Focus (F)", only while lit
 		for i in _HUD_SPEEDS.size():
 			var key := "Game Speed %d (%d)" % [i + 1, i + 1]
 			_hud.widget("radial", i).popup_text = _hud_text.lookup(key)
@@ -2110,6 +2130,7 @@ func _clear_ghost() -> void:
 			_ghost.get_parent().remove_child(_ghost)
 		_ghost.free()
 		_ghost = null
+		_show_brackets(null)
 	_ghost_mat = null
 	_placing_def = null
 	_has_ghost_point = false
@@ -2643,6 +2664,56 @@ func _ui_sound(sound: String) -> void:
 	UiSounds.play(_resolved_import_dir, sound)
 
 
+## The building the latest ticker message points at (docs/banners.md, rule 5), or 0 when it points nowhere.
+func ticker_location() -> int:
+	if _sim == null or _session == null:
+		return 0
+	var id := _sim.banners.ticker.location
+	return id if id > 0 and _session.node_of(id) != null else 0
+
+
+## Centres the camera on the latest ticker message's building (the Focus arrow, or F). False when it has none.
+func focus_ticker_location() -> bool:
+	var id := ticker_location()
+	if id == 0 or _camera == null:
+		return false
+	var node := _session.node_of(id)
+	var at := node.position  # the mesh origin, a corner of the lot: centre on the footprint instead
+	var rects := _session.footprint(_session.def_of(id)).placed_rects(node.transform)
+	if not rects.is_empty():
+		var r: Rect2 = rects[0]
+		for x: Rect2 in rects:
+			r = r.merge(x)
+		at = Vector3(r.get_center().x, at.y, r.get_center().y)
+	_camera.focus(at)
+	return true
+
+
+# The Focus arrow: grey while the ticker points nowhere, else the blinking lit art, lighter under the mouse.
+func _refresh_hud_focus() -> void:
+	var lit := ticker_location() != 0
+	var focus := _hud.widget("FocusNormal")
+	_hud.widget("FocusInactive").visible = not lit
+	focus.visible = lit
+	var hovered := lit and is_inside_tree() and get_viewport().gui_get_hovered_control() == focus
+	_focus_held = _focus_held and hovered
+	_hud.widget("FocusHighlight").visible = hovered and not _focus_held
+	_hud.widget("FocusDown").visible = hovered and _focus_held
+
+
+func _on_focus_gui_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if mb.pressed:
+		_focus_held = true
+	elif _focus_held:
+		_focus_held = false
+		if not TouchInput.active or TouchInput.is_tap():
+			focus_ticker_location()
+	_refresh_hud_focus()
+
+
 ## The ticker's banner changed: show it on the HUD and add shown banners to Message History.
 func _on_ticker_changed(text: String) -> void:
 	if _hud != null:
@@ -2856,6 +2927,7 @@ func _refresh_hud(force_card: bool = false) -> void:
 		if fill.frame != maxi(0, half_stars - 1):
 			fill.frame = half_stars - 1
 		_hud.widget("trash").visible = _ghost != null or _hire_ghost != null
+		_refresh_hud_focus()
 		_refresh_hud_speed(_session.clock.speed)
 		_refresh_hud_nav()
 	if _sim != null and (_hud != null or _report_card_panel.visible or force_card):
@@ -3418,6 +3490,27 @@ static func _line_cells(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 			y += sy
 		out.append(Vector2i(x, y))
 	return out
+
+
+# Corner brackets around `target` (null hides them), red when `ok` is false. Made on first use from the import.
+func _show_brackets(target: Node3D, ok := true) -> void:
+	if _brackets != null and (not is_instance_valid(_brackets) or _brackets.get_parent() != _world):
+		if is_instance_valid(_brackets):
+			_brackets.free()
+		_brackets = null
+	if _brackets == null:
+		if target == null or _world == null:
+			return
+		_brackets = SelectionBrackets.create(_resolved_import_dir)
+		if _brackets == null:
+			return
+		_world.add_child(_brackets)
+	_brackets.show_around(target, ok)
+
+
+## The corner brackets now drawn (null before the first selection or without the import's art).
+func get_selection_brackets() -> SelectionBrackets:
+	return _brackets if is_instance_valid(_brackets) and _brackets.visible else null
 
 
 static func _apply_ghost_material(root: Node, mat: Material) -> void:

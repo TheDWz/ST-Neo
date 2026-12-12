@@ -54,12 +54,9 @@ func test_world_view_build_mode() -> void:
 		var meshes := ghost.find_children("*", "MeshInstance3D", true, false)
 		check(not meshes.is_empty(), "ghost has MeshInstance3D children")
 		if not meshes.is_empty():
-			var mat := (meshes[0] as MeshInstance3D).material_override as StandardMaterial3D
-			check(mat != null, "ghost has StandardMaterial3D material_override")
-			if mat != null:
-				check_eq(mat.shading_mode, BaseMaterial3D.SHADING_MODE_UNSHADED, "ghost material is unshaded")
-				check_eq(mat.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA, "ghost material uses alpha")
-				check_eq(mat.albedo_color, Color(0.2, 1.0, 0.2, 0.45), "placeable ghost is green")
+			check((meshes[0] as MeshInstance3D).material_override == null, "a building's ghost is drawn as the building")
+	var brackets: SelectionBrackets = view.call("get_selection_brackets")
+	check(brackets != null and not brackets.is_red(), "green corner brackets around a placeable ghost")
 	check_eq(status_label.text, "", "placeable status is empty")
 
 	view.call("rotate_ghost")
@@ -71,6 +68,12 @@ func test_world_view_build_mode() -> void:
 	check_eq(session.ledger.money, 7200, "money drops to 7200 after soda machine")
 	check_eq(money_label.text, "$7,200", "HUD updates money to $7,200")
 	check(world.get_node_or_null("PlacementGhost") == null, "ghost is freed after confirm_placement(false)")
+	check(view.call("get_selection_brackets") == null, "no brackets once the ghost is gone")
+	check(bool(view.call("select_building", placed_id)), "select the soda machine")
+	brackets = view.call("get_selection_brackets")
+	check(brackets != null and not brackets.is_red(), "green corner brackets around the selected building")
+	view.call("clear_building_selection")
+	check(view.call("get_selection_brackets") == null, "no brackets without a selection")
 
 	view.call("begin_bulldoze")
 	var refund: int = int(view.call("bulldoze_at", mid))
@@ -83,12 +86,8 @@ func test_world_view_build_mode() -> void:
 	check_eq(status_label.text, "money", "unaffordable Art_Large reports money in status")
 	var art_ghost := world.get_node_or_null("PlacementGhost") as Node3D
 	check(art_ghost != null, "Art_Large ghost exists")
-	if art_ghost != null:
-		var meshes := art_ghost.find_children("*", "MeshInstance3D", true, false)
-		if not meshes.is_empty():
-			var mat := (meshes[0] as MeshInstance3D).material_override as StandardMaterial3D
-			if mat != null:
-				check_eq(mat.albedo_color, Color(1.0, 0.2, 0.2, 0.45), "unaffordable ghost is red")
+	brackets = view.call("get_selection_brackets")
+	check(brackets != null and brackets.is_red(), "red corner brackets around an unaffordable ghost")
 	check_eq(int(view.call("confirm_placement", false)), 0, "confirm_placement refuses unaffordable building")
 
 	var speed_2x := view.get_node("MarginContainer/VBoxContainer/HudBar/Speed2xButton") as Button

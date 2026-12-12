@@ -193,6 +193,7 @@ func test_teacher_needed_every_twelve_seconds_until_a_teacher_arrives() -> void:
 	check_eq(_count(sim, SchoolBanners.NEED_TEACHER), 0, "not before the first 12 s check")
 	sim.advance(1.5)
 	check_eq(_count(sim, SchoolBanners.NEED_TEACHER), 1, "first message at 12 s")
+	check_eq(sim.banners.ticker.location, 1, "it points at the classroom without a teacher (the Focus arrow)")
 	sim.advance(24.0)
 	check_eq(_count(sim, SchoolBanners.NEED_TEACHER), 3, "again at 24 s and 36 s, each on a blank ticker")
 	var teacher := Person.new()
@@ -354,3 +355,24 @@ static func _place_near(session: BuildSession, def: BuildingDef, start_cell: Vec
 				if session.check(def, c, 0).is_empty():
 					return session.place(def, c, 0)
 	return 0
+
+
+func test_ticker_location_outlives_the_banner_until_the_next_one() -> void:
+	var t := BannerTicker.new()
+	check(t.show("located", true, 7), "a banner with a location shows")
+	check_eq(t.location, 7, "the ticker points at its building")
+	t.advance(BannerTicker.LIFETIME + 1.0)
+	check_eq(t.current, "", "the banner went blank")
+	check_eq(t.location, 7, "the location stays until the next banner")
+	t.reset()
+	check(t.show("located", true, 7), "again")
+	check(t.show("plain"), "a banner without a location replaces it")
+	check_eq(t.location, 0, "and the arrow goes out")
+	var copy := BannerTicker.new()
+	t.show("located", true, 5)
+	copy.from_dict(t.to_dict())
+	check_eq(copy.location, 5, "saved and loaded")
+	var old := t.to_dict()
+	old.erase("location")
+	copy.from_dict(old)
+	check_eq(copy.location, 0, "a save from before has none")

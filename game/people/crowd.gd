@@ -484,6 +484,8 @@ func _on_phase_changed(phase: String) -> void:
 				continue
 			var stagger := _rng.randf_range(0.0, _BREAK_STAGGER_MAX)
 			var exited_class := false
+			if _is_teacher(p) and view.target_room_id > 0:
+				continue  # the original's teachers spend the break at their room's TEACHER_IDLE point
 			if view.state == PersonView.State.IN_CLASS or view.state == PersonView.State.WALKING_TO_CLASS:
 				var exit_room := view.target_room_id
 				if view.state == PersonView.State.IN_CLASS:
@@ -504,7 +506,7 @@ func _on_view_finished(view: PersonView, phase: String) -> void:
 	match view.state:
 		PersonView.State.WALKING_TO_CLASS:
 			var room_id := _sim.classroom_of(view.person)
-			if phase == "class" and room_id > 0 and room_id == view.target_room_id:
+			if (phase == "class" or _is_teacher(view.person)) and room_id > 0 and room_id == view.target_room_id:
 				view.state = PersonView.State.IN_CLASS
 				view.set_inside(true)
 			else:
@@ -520,6 +522,9 @@ func _on_view_finished(view: PersonView, phase: String) -> void:
 				if room_id > 0:
 					_send_to_class(view, room_id, 0.0)
 					return
+			if _is_teacher(view.person):
+				_start_wander(view, 0.0)  # a teacher with nowhere to be keeps walking (oracle); no stops
+				return
 			view.state = PersonView.State.IDLE
 			view.wait_time = _rng.randf_range(_IDLE_MIN, _IDLE_MAX)
 			view.clear_path()
@@ -591,6 +596,10 @@ func _is_non_teacher_staff(p: Person) -> bool:
 	if p == null or not p.is_staff:
 		return false
 	return p.type == null or p.type.type.to_lower() != "teacher"
+
+
+func _is_teacher(p: Person) -> bool:
+	return p != null and p.is_staff and p.type != null and p.type.type.to_lower() == "teacher"
 
 
 func _start_errand(view: PersonView, building_id: int, kind: String, delay: float) -> void:

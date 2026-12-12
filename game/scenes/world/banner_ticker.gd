@@ -14,15 +14,20 @@ const _TIE := 1e-6
 var current := ""
 ## Every banner that was shown, newest first.
 var history := PackedStringArray()
+## The building the latest shown banner points at (0: none). It outlives the banner: the Focus arrow stays lit
+## on a blank ticker until the next banner replaces it (docs/banners.md, rule 5).
+var location := 0
 
 var _left := 0.0
 
 
-## Shows `text`. Returns false when it was dropped: droppable (`forced` false) while a banner is up, or empty.
-func show(text: String, forced := true) -> bool:
+## Shows `text`, pointing at building `at` (0: none). Returns false when it was dropped: droppable (`forced`
+## false) while a banner is up, or empty.
+func show(text: String, forced := true, at := 0) -> bool:
 	if text.is_empty() or (not forced and not current.is_empty()):
 		return false
 	current = text
+	location = at
 	_left = LIFETIME
 	history.insert(0, text)
 	changed.emit(current)
@@ -40,13 +45,14 @@ func advance(dt: float) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"current": current, "history": Array(history), "left": _left}
+	return {"current": current, "history": Array(history), "left": _left, "location": location}
 
 
 func from_dict(d: Dictionary) -> void:
 	current = String(d["current"])
 	history = PackedStringArray(d["history"])
 	_left = float(d["left"])
+	location = int(d.get("location", 0))  # saves from before 1.2 have none
 	changed.emit(current)
 
 
@@ -54,4 +60,5 @@ func from_dict(d: Dictionary) -> void:
 func reset() -> void:
 	current = ""
 	history = PackedStringArray()
+	location = 0
 	changed.emit(current)
