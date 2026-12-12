@@ -458,22 +458,21 @@ func _layout() -> void:
 	_card.position = Vector2(right - m - _card.size.x, below)
 	var centre := (left + right) * 0.5
 	var bottom := safe.end.y - m
-	var modal_top := safe.position.y + 96.0 * maxf(size.y / UiMetrics.BASE_HEIGHT, 0.25)  # not 96 x a raised touch scale
 	_rail.max_height = bottom - below
 	_card.max_height = bottom - below
 	if _window != null:
 		var ws := _fit_window(_window, safe)
-		_window.max_height = bottom - (modal_top if _modal else below)
+		_window.max_height = bottom - below
 		_window.custom_minimum_size.x = _window.width_px * ws
 		_window.size = Vector2(_window.width_px * ws, 0.0)
-		_window.position = Vector2(centre - _window.size.x * 0.5, modal_top) if _modal \
+		_window.position = Vector2(centre - _window.size.x * 0.5, below) if _modal \
 				else Vector2(right - m - _window.size.x, below)
 	if _dialog != null:
 		var ds := _fit_window(_dialog, safe)
-		_dialog.max_height = bottom - modal_top
+		_dialog.max_height = bottom - below
 		_dialog.custom_minimum_size.x = _dialog.width_px * ds
 		_dialog.size = Vector2(_dialog.width_px * ds, 0.0)
-		_dialog.position = Vector2(centre - _dialog.size.x * 0.5, modal_top)
+		_dialog.position = Vector2(centre - _dialog.size.x * 0.5, below)
 	_ticker.size = Vector2.ZERO
 	_centre_ticker()
 	# The ticker's own size follows its text on the next frame; keep it centred then.
@@ -667,7 +666,7 @@ func _build_card() -> void:
 	_place.pressed.connect(func() -> void:
 		if _def != null:
 			place_requested.emit(_def.id))
-	content.add_child(_place)
+	column.add_child(_place)  # outside the scrolling part: always visible
 
 
 func _build_ticker() -> void:

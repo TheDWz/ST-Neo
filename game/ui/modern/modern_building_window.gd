@@ -73,7 +73,7 @@ func action_button(id: String) -> Button:
 func _build(decoration: bool) -> void:
 	_built = true
 	_decoration = decoration
-	clear(body)
+	clear_body()
 	_rows.clear()
 	_buttons.clear()
 	_tabs = null
@@ -108,7 +108,7 @@ func _build(decoration: bool) -> void:
 		scroll.add_child(_occupants)
 		body.add_child(scroll)
 	var row := hbox(8)
-	body.add_child(row)
+	pin(row)
 	var sounds := {"move": ["ingameui/decorationstats", "move"], "sell": ["ingameui/decorationstats", "sell"]} \
 			if decoration else {}
 	for spec: Array in [["move", "Move"], ["sell", "Sell"]]:

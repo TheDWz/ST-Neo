@@ -16,14 +16,14 @@ func _init(kicker_text := "", title_text := "") -> void:
 ## Sets the text and the buttons. Each entry is {"id", "label", "primary" (optional), "sound" (optional)}, shown in
 ## order; the window's one primary action goes last.
 func set_content(text: String, buttons: Array) -> void:
-	clear(body)
+	clear_body()
 	_buttons.clear()
 	if not text.is_empty():
 		var message := label(&"BodyLabel", text)
 		message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.add_child(message)
 	var row := hbox(8)
-	body.add_child(row)
+	pin(row)
 	for entry: Dictionary in buttons:
 		var id := String(entry["id"])
 		var sound := PackedStringArray(entry.get("sound", PackedStringArray()))

@@ -43,7 +43,7 @@ func _init() -> void:
 	_refusal = Quote.new()
 	body.add_child(_refusal)
 	var row := hbox(8)
-	body.add_child(row)
+	pin(row)
 	for pair: Array in [["Create student", "createStudent_button"], ["Havoc", "Havok_Button"]]:
 		var other := button(pair[0], &"Button", PackedStringArray([_SCREEN_KEY, pair[1]]))
 		other.pressed.connect(menu_requested.emit.bind(pair[1]))

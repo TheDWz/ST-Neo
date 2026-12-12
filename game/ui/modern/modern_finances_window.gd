@@ -4,6 +4,7 @@ extends ModernWindow
 ## The modern counterpart of the original's Graphs column with its finance and rating panels: tabs for the
 ## finance summary, the finance history and the five rating graphs. It shows the state it is given (`set_state`:
 ## GraphsMenu.window_state() plus "balance", the money in hand as text) and keeps its own tab. It has no actions.
+## The Summary's totals sit in the pinned footer.
 
 ## The tabs, and the original widget (screen "ingameui/graphsmenu") each stands for.
 const PAGES: Array[String] = ["Summary", "History", "Academics", "Athletics", "Morale", "Discipline", "Condition"]
@@ -18,6 +19,7 @@ var _summary: VBoxContainer
 var _graph: VBoxContainer
 var _heads: Array[Label] = []  # the staff and the building column's headers
 var _lines: Array = [[], []]  # per column the ValueRows of its lines
+var _totals_box: VBoxContainer  # the Summary's totals, pinned under the scrolling body so Profit is never cut off
 var _totals: Dictionary = {}  # "income" / "expenses" / "profit" -> ValueRow
 var _chart: Chart
 var _legend: HBoxContainer
@@ -49,8 +51,9 @@ func _init() -> void:
 			_lines[column].append(line)
 			box.add_child(line)
 		columns.add_child(box)
-	var totals := vbox(0)
-	_summary.add_child(totals)
+	_totals_box = vbox(0)
+	pin(_totals_box)
+	var totals := _totals_box
 	for spec: Array in [["income", false], ["expenses", false], ["profit", true]]:
 		var total := ValueRow.new("", spec[1])
 		_totals[spec[0]] = total
@@ -118,6 +121,7 @@ func legend() -> PackedStringArray:
 
 func _show_page(index: int) -> void:
 	_summary.visible = index == 0
+	footer.visible = index == 0  # only the Summary has totals
 	_graph.visible = index != 0
 	if _state.is_empty():
 		return

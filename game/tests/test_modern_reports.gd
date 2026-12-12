@@ -228,12 +228,26 @@ func test_the_huds_buttons_and_ticker_ask_for_the_reports() -> void:
 	hud.free()
 
 
+func test_the_summary_totals_are_pinned_and_a_four_digit_profit_reads_with_a_comma() -> void:
+	var win := ModernFinancesWindow.new()
+	var state := _finances()
+	check_eq(Ledger.format_money(3663 - 903), "$2,760", "the ledger's four-digit amounts have a comma")
+	state["profit"] = Ledger.format_money(3663 - 903)
+	win.set_state(state)
+	check_eq(win.total("profit")[1], "$2,760", "the profit shows as given, comma and all")
+	check(win.footer.visible and win.footer.get_child(0).get_child_count() == 3, "income, expenses and profit sit in the footer, outside the scrolling body")
+	win.select_page(1)
+	check(not win.footer.visible, "the chart pages have no footer")
+	win.free()
+
+
 func test_a_report_is_modal_and_the_selection_leaves_it_alone() -> void:
 	var hud := _hud("chunky")
 	var win := ModernHistoryWindow.new()
 	hud.open_window(win, true)
 	check(hud.find_child("Dim", true, false) != null, "the world is dimmed behind a report")
-	check(is_equal_approx(win.position.y, 96.0), "96 px down")
+	var bar := hud.find_child("TopBar", true, false) as Control
+	check(win.position.y >= bar.position.y + bar.size.y, "it starts below the top bar, not over it")
 	hud.close_selection()
 	check(hud.window() == win, "the selection going away doesn't close a report")
 	var closed := []

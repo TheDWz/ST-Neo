@@ -151,6 +151,12 @@ func test_card_lists_buildings_of_a_category() -> void:
 	check(hud.find_child("BuildingCard", true, false).visible, "the card opens")
 	check_eq(hud.current_def().id, math["defs"][0].id if hud.current_def().icon == "Math" else hud.current_def().id, "a building is shown")
 	check(hud.text_of("cost") != "", "the card shows a cost")
+	var pinned := true  # Place building must not sit in a scrolling part of the card
+	var node: Node = hud.find_child("PlaceButton", true, false)
+	while node != hud.find_child("BuildingCard", true, false):
+		pinned = pinned and not node is ScrollContainer
+		node = node.get_parent()
+	check(pinned, "Place building is outside the card's scrolling part")
 	var placed := []
 	hud.place_requested.connect(func(id: String) -> void: placed.append(id))
 	(hud.find_child("PlaceButton", true, false) as Button).pressed.emit()

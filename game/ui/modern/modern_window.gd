@@ -19,6 +19,8 @@ var width_px := 440.0
 ## Root of the player's import, where the interface sounds are; set by the host.
 var import_dir := ""
 var body: VBoxContainer
+## Under the scrolling body and always visible: a window's main action buttons (and totals) go here via `pin`.
+var footer: VBoxContainer
 
 var _kicker: Label
 var _title: Label
@@ -360,11 +362,27 @@ func _init(kicker_text := "", title_text := "", width := 440.0) -> void:
 	column.add_child(head)
 	body = vbox(14)
 	column.add_child(scroll_content(body))  # a body taller than the host allows (max_height) scrolls
+	footer = vbox(0)
+	footer.visible = false  # an empty footer would add a gap
+	column.add_child(footer)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED or what == NOTIFICATION_ENTER_TREE:
 		_rescale()
+
+
+## Puts `control` in the footer, outside the scrolling body.
+func pin(control: Control) -> void:
+	footer.add_child(control)
+	footer.visible = true
+
+
+## Empties the body and the footer.
+func clear_body() -> void:
+	clear(body)
+	clear(footer)
+	footer.visible = false
 
 
 ## Shows the state a host gives the window; windows with data override it.

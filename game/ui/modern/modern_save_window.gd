@@ -34,7 +34,7 @@ func _init(default_name := "NewSave") -> void:
 	_info = Quote.new()
 	body.add_child(_info)
 	var row := hbox(8)
-	body.add_child(row)
+	pin(row)
 	var back := button("Back", &"Button", PackedStringArray([_SCREEN_KEY, "back"]))
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back.pressed.connect(closed.emit)

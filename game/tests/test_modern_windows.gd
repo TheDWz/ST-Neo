@@ -198,7 +198,8 @@ func test_window_takes_the_build_cards_place_and_gives_it_back() -> void:
 	hud.open_window(modal, true)
 	var dim := hud.find_child("Dim", true, false) as ColorRect
 	check(dim != null and is_equal_approx(dim.color.a, 0.28), "a modal window dims the world 28 %")
-	check(is_equal_approx(modal.position.y, 96.0), "and sits 96 px down")
+	var bar := hud.find_child("TopBar", true, false) as Control
+	check(modal.position.y >= bar.position.y + bar.size.y, "and sits below the top bar")
 	check(is_equal_approx(modal.position.x + modal.size.x * 0.5, hud.size.x * 0.5), "centred")
 	hud.close_window()
 	check(hud.find_child("Dim", true, false) == null or hud.find_child("Dim", true, false).is_queued_for_deletion(), "the dim goes with it")
