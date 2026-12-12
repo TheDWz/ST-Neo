@@ -1027,6 +1027,46 @@ static func _restore_animations(scene: Node3D) -> void:
 					var fixed := cand if sub.is_empty() else "%s:%s" % [cand, sub]
 					anim.track_set_path(ti, NodePath(fixed))
 					break
+	_restore_rest_tracks(ap, anim_root)
+
+
+## Godot's glTF loader drops a clip's transform track when all its keys equal the node's rest, so
+## that bone would keep the previous clip's pose (a teacher walked folded over after his Idle).
+## Gives every clip a rest key for each transform track another clip of the model has.
+static func _restore_rest_tracks(ap: AnimationPlayer, anim_root: Node) -> void:
+	var used: Dictionary = {}  # [NodePath, track type] -> true
+	for aname in ap.get_animation_list():
+		var anim := ap.get_animation(aname)
+		for ti in anim.get_track_count():
+			var ty := anim.track_get_type(ti)
+			if ty == Animation.TYPE_POSITION_3D or ty == Animation.TYPE_ROTATION_3D or ty == Animation.TYPE_SCALE_3D:
+				used[[anim.track_get_path(ti), ty]] = true
+	for aname in ap.get_animation_list():
+		var anim := ap.get_animation(aname)
+		for key: Array in used:
+			var path := key[0] as NodePath
+			var ty := int(key[1])
+			if anim.find_track(path, ty) >= 0:
+				continue
+			var node := anim_root.get_node_or_null(NodePath(path.get_concatenated_names()))
+			var rest := Transform3D.IDENTITY
+			if node is Skeleton3D and path.get_subname_count() > 0:
+				var bone := (node as Skeleton3D).find_bone(String(path.get_subname(0)))
+				if bone < 0:
+					continue
+				rest = (node as Skeleton3D).get_bone_rest(bone)
+			elif node is Node3D:
+				rest = (node as Node3D).transform
+			else:
+				continue
+			var ti := anim.add_track(ty)
+			anim.track_set_path(ti, path)
+			if ty == Animation.TYPE_POSITION_3D:
+				anim.position_track_insert_key(ti, 0.0, rest.origin)
+			elif ty == Animation.TYPE_ROTATION_3D:
+				anim.rotation_track_insert_key(ti, 0.0, rest.basis.get_rotation_quaternion())
+			else:
+				anim.scale_track_insert_key(ti, 0.0, rest.basis.get_scale())
 
 
 ## Loads a .glb written by save_glb, restoring what glTF cannot store. Null on failure.

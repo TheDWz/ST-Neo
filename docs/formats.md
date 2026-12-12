@@ -167,7 +167,10 @@ renders (`_builddialog.bin`).
 - Clip modes: `0` → `LOOP_NONE`, `1` → `LOOP_LINEAR`, `2`/`3` → `LOOP_PINGPONG`, `4` → `LOOP_NONE` with
   keyframes reversed in time. Because glTF 2.0 does not store loop modes, `MeshBuilder.build()` records them in
   root `extras.st_clip_loops` and `MeshBuilder.load_glb()` restores them (and fixes Godot 4.7's glTF importer
-  writing bone-attached `:visible` paths through bone names instead of `Skeleton3D/<bone>/...`).
+  writing bone-attached `:visible` paths through bone names instead of `Skeleton3D/<bone>/...`). Godot's glTF
+  importer also drops a clip's transform track whose keys all equal the node's rest, which leaves that bone in the
+  previous clip's pose (every person model has such tracks; Teacher_Male01 walked bent over after his `Idle`), so
+  `load_glb()` gives each clip a rest key for every transform track another clip of the model animates.
 - Asymmetric 3×3 scale matrices in tree tracks (1835 of 3055 scale keys have shear) are composed with rotation and
   rest matrices and decomposed to glTF TRS (`position`, orthonormal `rotation`, `scale`), since glTF animations
   have no shear channel.

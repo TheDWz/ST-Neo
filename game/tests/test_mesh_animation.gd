@@ -352,6 +352,119 @@ func test_decode_skeleton_and_glb_round_trip_synthetic() -> void:
 	loaded.free()
 
 
+## Godot's glTF loader drops a clip's track whose keys all equal the bone rest; load_glb must put it
+## back, or the bone keeps the previous clip's pose (THE-156: a teacher walked bent over after Idle).
+func test_rest_track_survives_glb_round_trip() -> void:
+	var half := sqrt(0.5)
+	var tracks_sec := _make_track_section(
+		"Bip01 L Thigh", 2.0, 30.0,
+		[[0.0, 1.0, 0.0, 0.0, 0.0], [1.0, 1.0, 0.0, 0.0, 0.0], [2.0, 0.0, 0.0, 0.0, 0.5]],
+		[[0.0, 1.0, 0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 0.0, 0.0, 0.0, 1.0], [2.0, 0.0, half, 0.0, 0.0, half]],
+		[],
+		[]
+	)
+	# Walk holds the thigh at rest (so Godot drops both its tracks); Bend lifts and turns it.
+	var clip_blob := _make_clip_blob([
+		{"name": "Walk", "type": 4, "mode": 1, "fps": 30.0, "duration": 1.0, "arg": 1},
+		{"type": 1, "mode": 1, "start_frame": 0, "frames": 30, "fps": 30.0, "duration": 1.0},
+		{"name": "Bend", "type": 4, "mode": 1, "fps": 30.0, "duration": 1.0, "arg": 1},
+		{"type": 1, "mode": 1, "start_frame": 30, "frames": 30, "fps": 30.0, "duration": 1.0},
+	])
+	var ident := PackedFloat32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])
+	var nodes: Array[Dictionary] = [{"id": 63, "matrix": ident, "data": clip_blob}]
+	var meshes := MeshDecoder.parse_all(_make_base_mesh_bytes(0x8000 | 0x10000, nodes, tracks_sec, _make_skeleton_section()))
+	var empty_tex: Array[Texture2D] = []
+	var scene := MeshBuilder.build(meshes, empty_tex, empty_tex)
+	var tmp_path := TestCase.tmp_dir().path_join("synth_rest_track.glb")
+	DirAccess.make_dir_recursive_absolute(tmp_path.get_base_dir())
+	check_eq(MeshBuilder.save_glb(scene, tmp_path), OK, "save synthetic glb")
+	scene.free()
+	var loaded := MeshBuilder.load_glb(tmp_path)
+	DirAccess.remove_absolute(tmp_path)
+	check(loaded != null, "load synthetic glb")
+	if loaded == null:
+		return
+	var skel := loaded.find_child("Skeleton3D", true, false) as Skeleton3D
+	var ap := loaded.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	check(skel != null and ap != null and ap.has_animation("Walk") and ap.has_animation("Bend"), "loaded Walk and Bend")
+	if skel != null and ap != null and ap.has_animation("Walk") and ap.has_animation("Bend"):
+		var rest := skel.get_bone_rest(1).basis.get_rotation_quaternion()
+		ap.play("Bend")
+		ap.seek(0.95, true)
+		check(not skel.get_bone_pose_rotation(1).is_equal_approx(rest), "Bend turns the thigh")
+		ap.play("Walk")
+		ap.seek(0.5, true)
+		check(skel.get_bone_pose_rotation(1).is_equal_approx(rest), "Walk after Bend puts the thigh back at rest")
+	loaded.free()
+
+
+## Every person model's walk: the clip exists, has keys, moves the feet in turn, and no other clip's
+## pose leaks into it (a bone one clip animates must be keyed in every clip, see above).
+func test_people_walk_clips() -> void:
+	var people := OS.get_environment("ST_IMPORT").path_join("people")
+	if OS.get_environment("ST_IMPORT").is_empty() or not DirAccess.dir_exists_absolute(people):
+		skip("ST_IMPORT is not set")
+		return
+	var models := 0
+	for cat in DirAccess.get_directories_at(people):
+		for model_name in DirAccess.get_directories_at(people.path_join(cat)):
+			var glb := people.path_join(cat).path_join(model_name).path_join(model_name + ".glb")
+			if not FileAccess.file_exists(glb):
+				continue
+			models += 1
+			var scene := MeshBuilder.load_glb(glb)
+			check(scene != null, model_name + ": loads")
+			if scene == null:
+				continue
+			var skel := scene.find_child("Skeleton3D", true, false) as Skeleton3D
+			var ap := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			var walk := ""
+			if ap != null:
+				for clip_name in ap.get_animation_list():
+					if String(clip_name).to_lower() == "walk":
+						walk = clip_name
+			check(skel != null and not walk.is_empty(), model_name + ": has a skeleton and a walk clip")
+			if skel == null or walk.is_empty():
+				scene.free()
+				continue
+			var anim := ap.get_animation(walk)
+			check(anim.length > 0.0 and anim.get_track_count() > 0, model_name + ": walk has keys")
+			var lf := skel.find_bone("Bip01 L Foot")
+			var rf := skel.find_bone("Bip01 R Foot")
+			check(lf >= 0 and rf >= 0, model_name + ": has both feet")
+			if lf < 0 or rf < 0:
+				scene.free()
+				continue
+			var poses: Array[Array] = []
+			var left_lower := false
+			var right_lower := false
+			for k in 8:
+				ap.play(walk)
+				ap.seek(anim.length * k / 8.0, true)
+				var ly := _bone_global_pose(skel, lf).origin.y
+				var ry := _bone_global_pose(skel, rf).origin.y
+				left_lower = left_lower or ly < ry - 0.03
+				right_lower = right_lower or ry < ly - 0.03
+				var pose: Array[Transform3D] = []
+				for b in skel.get_bone_count():
+					pose.append(skel.get_bone_pose(b))
+				poses.append(pose)
+			check(left_lower and right_lower, model_name + ": walk moves the feet in turn")
+			for other in ap.get_animation_list():
+				if other == walk:
+					continue
+				ap.play(other)
+				ap.seek(ap.get_animation(other).length * 0.5, true)
+				ap.play(walk)
+				ap.seek(anim.length * 3 / 8.0, true)
+				var same := true
+				for b in skel.get_bone_count():
+					same = same and skel.get_bone_pose(b).is_equal_approx(poses[3][b])
+				check(same, "%s: walk after %s matches walk alone" % [model_name, other])
+			scene.free()
+	check(models >= 20, "checked every person model (%d)" % models)
+
+
 func test_decode_clips_synthetic() -> void:
 	var blob := _make_clip_blob([
 		{"name": "Walk", "type": 4, "mode": 1, "fps": 40.0, "duration": 0.725, "arg": 1},
