@@ -9,7 +9,8 @@ ST-Neo does not contain any of the game's files. You need your own copy of Schoo
 - Your own School Tycoon disc, or a copy you made of it. A copy can be:
   - a folder with the disc's files (the folder has a file called `data1.hdr`),
   - an `.iso` file,
-  - a `.bin` file with its `.cue` file. Keep both in the same folder.
+  - a `.bin` file with its `.cue` file. Keep both in the same folder,
+  - a `.zip` file holding any of these (a disc image, or the installed folder). One file is easier to copy to a phone.
 - Or an installed copy of the game: the folder where it is installed (the folder has a folder called `Data`).
 - A 64-bit computer.
 
@@ -37,7 +38,7 @@ Download the ST-Neo build for your system. If the download is a `.zip` file, unz
 
 The first screen asks for your game files.
 
-1. Click **Choose folder...** (for your disc drive, a disc folder or an installed copy), or **Choose disc image...** (for an `.iso`, `.bin` or `.cue`).
+1. Click **Choose folder...** (for your disc drive, a disc folder or an installed copy), or **Choose disc image...** (for an `.iso`, `.bin`, `.cue` or `.zip`).
 2. Click **Import**.
 3. Wait. The import takes about five minutes on a modern computer. A bar shows the progress. **Cancel** stops it.
 4. When the import finishes with no errors, the main menu opens. After that, ST-Neo opens straight to the menu while the import is current.
@@ -125,7 +126,7 @@ Things we know are missing or different:
 
 ### The import fails
 
-- **"Failed to open source"** or **Errors** in the box: you picked the wrong thing. A disc folder has `data1.hdr`. An installed copy has a `Data` folder. An image must be an `.iso`, a `.bin`, or a `.cue` with its `.bin` beside it.
+- **"Failed to open source"** or **Errors** in the box: you picked the wrong thing. A disc folder has `data1.hdr`. An installed copy has a `Data` folder. An image must be an `.iso`, a `.bin`, or a `.cue` with its `.bin` beside it, or a `.zip` holding a disc image or an installed copy's `Data` folder. A compressed image in a zip is unpacked first, which needs about the image's size in free space.
 - **A damaged image**: the box lists the files that failed. The full list is in `import/report.json` (see "Where ST-Neo keeps its files"). Copy the disc again, or make a new image, then import again.
 - With errors, the main menu does not open by itself. Fix the cause, then click **Import again**.
 

@@ -21,8 +21,8 @@ covers each system, the import, settings, controls and troubleshooting.
 Instant Action opens Farmland, Beach or City from the main menu. See [ROADMAP.md](ROADMAP.md) for the
 current state of the simulation.
 
-- **In Godot:** open `game/` and run it. The first screen imports your disc (drive, `.iso`, `.bin`/`.cue`
-  or an installed copy) into `user://import/`: models as `.glb`, textures and UI images as PNG, sounds and music as
+- **In Godot:** open `game/` and run it. The first screen imports your disc (drive, `.iso`, `.bin`/`.cue`,
+  an installed copy, or a `.zip` of either) into `user://import/`: models as `.glb`, textures and UI images as PNG, sounds and music as
   WAV, and game rules and text as JSON. A full import takes about 40 seconds. The main menu opens when
   the import finishes and opens directly on later launches while the import is current.
 - **Asset viewer:** once your disc is imported, launch the viewer directly:

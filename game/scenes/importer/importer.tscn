@@ -34,7 +34,7 @@ text = "Import your School Tycoon disc"
 
 [node name="SubtitleLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
-text = "ST-Neo needs your own copy of the game. Choose the disc drive, a disc image (.iso, .bin/.cue), or an installed School Tycoon folder."
+text = "ST-Neo needs your own copy of the game. Choose the disc drive, a disc image (.iso, .bin/.cue), an installed School Tycoon folder, or a .zip of a disc image or of the installed folder."
 autowrap_mode = 3
 
 [node name="SourceButtons" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
@@ -104,8 +104,8 @@ file_mode = 2
 access = 2
 
 [node name="ImageDialog" type="FileDialog" parent="."]
-title = "Choose disc image"
+title = "Choose disc image or zip"
 size = Vector2i(700, 480)
 file_mode = 0
 access = 2
-filters = PackedStringArray("*.iso, *.bin, *.cue ; Disc Images")
+filters = PackedStringArray("*.iso, *.bin, *.cue, *.zip ; Disc Images and Zips")

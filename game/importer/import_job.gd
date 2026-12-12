@@ -27,6 +27,7 @@ var _source: String
 var _out_dir: String
 var _resolved_source: String
 var _resolved_out_dir: String
+var _temp_dir := ""  # where a deflated disc image from a zip was unpacked, until the run ends
 
 var _mutex := Mutex.new()
 var _music_jobs: Array[Dictionary] = []  # {"wav", "path"}: QOA copies to write after pass 1, under _mutex
@@ -130,6 +131,13 @@ static func remove_dir_recursive(path: String) -> void:
 ## Runs the full import synchronously (on worker threads of its own) and returns the report.
 ## Returns the stored report immediately if is_current() is already true.
 func run() -> Dictionary:
+	var report := _run()
+	if not _temp_dir.is_empty():
+		remove_dir_recursive(_temp_dir)  # the unpacked disc image, whether the import finished, failed or was cancelled
+	return report
+
+
+func _run() -> Dictionary:
 	if is_current(_source, _out_dir):
 		var cached := _load_report(_resolved_out_dir.path_join("report.json"))
 		if not cached.is_empty():
@@ -149,12 +157,16 @@ func run() -> Dictionary:
 	_music_jobs = []
 	_mutex.unlock()
 	_created_dirs = {}
+	ZipArchive.last_error = ""
 
-	var info := _inspect_source(_resolved_source)
+	var unpack_error := _unpack_zip_image()
+	if unpack_error.is_empty() and _is_cancelled():
+		return _build_report("", started, t0, true)
+	var info := {} if not unpack_error.is_empty() else _inspect_source(_resolved_source)
 	if info.is_empty():
-		# Trigger GameFiles.open() so any standard error reason is clear, and return error report.
 		var report := _build_report("", started, t0, false)
-		(report["errors"] as Array).append({"path": _source, "error": "Failed to open source"})
+		var message := unpack_error if not unpack_error.is_empty() else ZipArchive.last_error
+		(report["errors"] as Array).append({"path": _source, "error": message if not message.is_empty() else "Failed to open source"})
 		return report
 
 	var label: String = info["label"]
@@ -254,6 +266,47 @@ func run() -> Dictionary:
 		_write_text(manifest_path, JSON.stringify(manifest, "\t", true))
 
 	return report
+
+
+## A zip holding a deflated disc image can't be read in place: unpack the image once to a temporary file
+## (the workers each open _resolved_source) and import from that. Returns what went wrong, or "".
+func _unpack_zip_image() -> String:
+	if _resolved_source.get_extension().to_lower() != "zip" or not FileAccess.file_exists(_resolved_source):
+		return ""
+	var z := ZipArchive.open(_resolved_source)
+	if z == null:
+		return ZipArchive.last_error
+	if z.kind != "image" or z.image["method"] == 0:
+		return ""
+	var size: int = z.image["usize"]
+	_temp_dir = _resolve_path("user://import_tmp")
+	remove_dir_recursive(_temp_dir)  # left over from a crash
+	if _ensure_dir(_temp_dir) != OK:
+		return "Cannot make room to unpack the disc image from the zip."
+	var free := DirAccess.open(_temp_dir).get_space_left()
+	if free < size + (64 << 20):
+		return "Not enough free space to unpack the disc image from the zip: it needs %d MB and %d MB are free." % [
+				(size + (64 << 20)) >> 20, free >> 20]
+	_mutex.lock()
+	current = "Unpacking the disc image from the zip..."
+	total = size
+	_mutex.unlock()
+	var dest := _temp_dir.path_join("image." + (z.image["name"] as String).get_extension())
+	var error := z.extract(z.image, dest, _on_unpack_progress)
+	_mutex.lock()
+	done = 0
+	total = 0
+	_mutex.unlock()
+	if error.is_empty():
+		_resolved_source = dest
+	return error
+
+
+func _on_unpack_progress(written: int) -> bool:
+	_mutex.lock()
+	done = written
+	_mutex.unlock()
+	return not _is_cancelled()
 
 
 # Each worker on a thread of its own, not on WorkerThreadPool: the engine's own work inside them (image and
@@ -802,8 +855,27 @@ static func _inspect_source(resolved_src: String) -> Dictionary:
 			return {}
 		return {"label": "", "files": files, "raw_paths": raw_paths}
 	if FileAccess.file_exists(resolved_src):
+		if resolved_src.get_extension().to_lower() == "zip":
+			return _inspect_zip_source(resolved_src)
 		return _inspect_cab_source(resolved_src)
 	return {}
+
+
+static func _inspect_zip_source(resolved_src: String) -> Dictionary:
+	var z := ZipArchive.open(resolved_src)
+	if z == null:
+		return {}
+	if z.kind == "image":
+		# shortcut: a deflated image can't be listed without unpacking it, so is_current() says no;
+		# run() unpacks it first, then inspects the unpacked file. Look at the manifest instead if that hurts.
+		return _inspect_cab_source(resolved_src) if z.image["method"] == 0 else {}
+	var files: Dictionary = {}
+	var raw_paths := PackedStringArray()
+	var entries := z.folder_files()
+	for rel: String in entries:
+		files[GameFiles.normalize_path(rel)] = int(entries[rel]["usize"])
+		raw_paths.append(rel)
+	return {"label": "", "files": files, "raw_paths": raw_paths}
 
 
 static func _inspect_cab_source(resolved_src: String) -> Dictionary:

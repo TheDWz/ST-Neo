@@ -1,6 +1,6 @@
 class_name DiscSource
 extends RefCounted
-## Random-access reader for the root files of a game disc: folder, .iso, raw .bin, or .cue.
+## Random-access reader for the root files of a game disc: folder, .iso, raw .bin, .cue, or a .zip holding one.
 
 const _SECTOR_SIZE := 2048
 const _RAW_SECTOR_SIZE := 2352
@@ -15,6 +15,8 @@ var _is_dir := false
 var _is_raw := false
 var _dir_path := ""
 var _file: FileAccess
+var _base := 0  # where the image starts in _file, and how long it is
+var _len := 0
 var _dir_files: Dictionary = {}  # lower_name -> FileAccess
 var _entries: Dictionary = {}  # lower_name -> {name, size, lba} (lba unused in folder mode)
 var _names: PackedStringArray = []
@@ -33,6 +35,8 @@ static func open(path: String) -> DiscSource:
 	var ext := path.get_extension().to_lower()
 	if ext == "cue":
 		return _open_cue(path)
+	if ext == "zip":
+		return _open_zip(path)
 	if ext == "iso":
 		return _open_image(path, false)
 	if ext == "bin":
@@ -66,7 +70,15 @@ static func _open_cue(path: String) -> DiscSource:
 	if f == null:
 		push_error("DiscSource: cannot open cue file: %s" % path)
 		return null
-	var text := f.get_as_text()
+	var bin_name := cue_target(f.get_as_text())
+	if bin_name.is_empty():
+		push_error("DiscSource: no usable FILE entry in cue sheet: %s" % path)
+		return null
+	return open(bin_name if bin_name.is_absolute_path() else path.get_base_dir().path_join(bin_name))
+
+
+## The file name of the first FILE line of a cue sheet ("/" separators), or "" if there isn't a usable one.
+static func cue_target(text: String) -> String:
 	for raw_line in text.split("\n"):
 		var line := raw_line.strip_edges()
 		var upper := line.to_upper()
@@ -77,26 +89,36 @@ static func _open_cue(path: String) -> DiscSource:
 		if rest.begins_with("\""):
 			var end_quote := rest.find("\"", 1)
 			if end_quote < 0:
-				push_error("DiscSource: malformed FILE line in %s" % path)
-				return null
+				return ""
 			bin_name = rest.substr(1, end_quote - 1)
 		else:
 			bin_name = rest.get_slice(" ", 0)
-		bin_name = bin_name.replace("\\", "/")
-		if bin_name.is_empty():
-			push_error("DiscSource: empty FILE target in %s" % path)
-			return null
-		var bin_path := bin_name if bin_name.is_absolute_path() else path.get_base_dir().path_join(bin_name)
-		return open(bin_path)
-	push_error("DiscSource: no FILE entry in cue sheet: %s" % path)
-	return null
+		return bin_name.replace("\\", "/")
+	return ""
 
 
-static func _open_image(path: String, is_raw: bool) -> DiscSource:
+## A zip holding a stored (uncompressed) disc image is read in place; ImportJob unpacks a deflated one first.
+static func _open_zip(path: String) -> DiscSource:
+	var z := ZipArchive.open(path)
+	if z == null:
+		return null
+	if z.kind != "image" or z.image["method"] != 0:
+		push_error("DiscSource: the zip holds no stored disc image (unpack it first): %s" % path)
+		return null
+	var start := z.data_offset(z.image)
+	if start < 0:
+		push_error("DiscSource: the zip is damaged: %s" % path)
+		return null
+	return _open_image(path, (z.image["name"] as String).get_extension().to_lower() == "bin", start, z.image["usize"])
+
+
+## base/length: where the image sits in the file (a stored zip entry); the whole file by default.
+static func _open_image(path: String, is_raw: bool, base := 0, length := -1) -> DiscSource:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		push_error("DiscSource: cannot open image: %s" % path)
 		return null
+	f.seek(base)
 	if is_raw:
 		var sync := f.get_buffer(12)
 		if sync.size() < 12 or not _has_sync(sync):
@@ -105,6 +127,8 @@ static func _open_image(path: String, is_raw: bool) -> DiscSource:
 	var src := DiscSource.new()
 	src._is_raw = is_raw
 	src._file = f
+	src._base = base
+	src._len = length if length >= 0 else f.get_length()
 	if not src._parse_iso9660():
 		return null
 	return src
@@ -177,10 +201,10 @@ func _read_logical(lba: int, offset: int, length: int) -> PackedByteArray:
 		return PackedByteArray()
 	if not _is_raw:
 		var byte_pos := lba * _SECTOR_SIZE + offset
-		if byte_pos + length > _file.get_length():
+		if byte_pos + length > _len:
 			push_error("DiscSource: read past end of ISO image")
 			return PackedByteArray()
-		_file.seek(byte_pos)
+		_file.seek(_base + byte_pos)
 		var buf := _file.get_buffer(length)
 		if buf.size() != length:
 			push_error("DiscSource: short read from ISO image")
@@ -192,10 +216,10 @@ func _read_logical(lba: int, offset: int, length: int) -> PackedByteArray:
 	var sec_count := last_sec - first_sec + 1
 	var raw_pos := first_sec * _RAW_SECTOR_SIZE
 	var raw_len := sec_count * _RAW_SECTOR_SIZE
-	if raw_pos + raw_len > _file.get_length():
+	if raw_pos + raw_len > _len:
 		push_error("DiscSource: read past end of raw BIN image")
 		return PackedByteArray()
-	_file.seek(raw_pos)
+	_file.seek(_base + raw_pos)
 	var raw := _file.get_buffer(raw_len)
 	if raw.size() != raw_len:
 		push_error("DiscSource: short read from raw BIN image")

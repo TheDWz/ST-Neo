@@ -6,11 +6,13 @@ extends RefCounted
 var label := ""
 
 var _cab: CabReader
+var _zip: ZipArchive  # an installed copy in a zip; _lookup then holds the zip entries
 var _paths: PackedStringArray = []
 var _lookup: Dictionary = {}  # normalized_path -> int (cab index) or String (disk path)
 
 
-## Opens a disc image (.iso/.bin/.cue), a disc folder (holding data1.hdr), or an installed copy (holding Data/).
+## Opens a disc image (.iso/.bin/.cue), a disc folder (holding data1.hdr), or an installed copy (holding Data/),
+## or a .zip holding a disc image (stored; ImportJob unpacks a deflated one first) or an installed copy.
 static func open(path: String) -> GameFiles:
 	if path.is_empty():
 		push_error("GameFiles: empty path")
@@ -25,6 +27,8 @@ static func open(path: String) -> GameFiles:
 			return _open_folder(path)
 		push_error("GameFiles: directory contains neither data1.hdr nor a Data folder: %s" % path)
 		return null
+	if FileAccess.file_exists(path) and path.get_extension().to_lower() == "zip":
+		return _open_zip(path)
 	if FileAccess.file_exists(path):
 		var disc := DiscSource.open(path)
 		if disc == null:
@@ -45,6 +49,22 @@ static func _open_cab(disc: DiscSource) -> GameFiles:
 		var rel: String = entry["path"]
 		gf._paths.append(rel)
 		gf._lookup[normalize_path(rel)] = entry["index"]
+	return gf
+
+
+static func _open_zip(path: String) -> GameFiles:
+	var z := ZipArchive.open(path)
+	if z == null:
+		return null
+	if z.kind == "image":
+		var disc := DiscSource.open(path)
+		return null if disc == null else _open_cab(disc)
+	var gf := GameFiles.new()
+	gf._zip = z
+	var files := z.folder_files()
+	for rel: String in files:
+		gf._paths.append(rel)
+		gf._lookup[normalize_path(rel)] = files[rel]
 	return gf
 
 
@@ -111,6 +131,8 @@ func read(path: String) -> PackedByteArray:
 		return PackedByteArray()
 	if _cab != null:
 		return _cab.read(_lookup[key])
+	if _zip != null:
+		return _zip.read(_lookup[key])
 	var full_path: String = _lookup[key]
 	var f := FileAccess.open(full_path, FileAccess.READ)
 	if f == null:
