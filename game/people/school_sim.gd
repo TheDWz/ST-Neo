@@ -37,11 +37,8 @@ const REPAIR_INTERVAL := 33.0
 ## Staff types that need a free slot in an office building (MaxStaff), by the office's unique name prefix
 ## (the game spells janitor offices "Jantitor").
 const OFFICE_OF := {"Maintainance": "Maintenance", "Janitor": "Jantitor", "Landscaper": "Landscaping"}
-## Weights combining the old fitted rating's four parts (_income_stars(), day-end income only).
-const _INCOME_WEIGHT_TEACHERS := 0.24
-const _INCOME_WEIGHT_COUNT := 0.50
-const _INCOME_WEIGHT_STUDENTS := 0.047
-const _INCOME_WEIGHT_BUILDINGS := 0.25
+## The constant in the day-end income's (0.25 + stars / PointsForOneStar), measured.
+const INCOME_STAR_BASE := 0.25
 ## The star rating's student count enters as sqrt(n / STAR_STUDENTS_REF) (measured; no INI key known).
 const STAR_STUDENTS_REF := 100.0
 ## Each building's and decoration's term is StarRatingBonus x (condition - STAR_CONDITION_FLOOR) (fitted, 0.145-0.155 fit).
@@ -487,40 +484,6 @@ static func _clamp_part(v: float, limit: float) -> float:
 	return clampf(v, 0.0, limit)
 
 
-## The old fitted rating, kept only for day-end income, which was calibrated against it.
-# shortcut: the four _INCOME_WEIGHT_* are fitted, not read (docs/star_rating.md "Not yet known": income is
-# being re-measured); delete this and use star_rating() once it is.
-func _income_stars() -> float:
-	var bonus := 0.0
-	for id: int in session.placed_ids():
-		bonus += float(session.def_of(id).bonuses.get("star_rating", 0.0))
-	var r := rules
-	var teaching := 0.0
-	var leads := 0
-	for p in staff:
-		if p.type != null and p.type.type in ["Teacher", "Coach", "Principal"]:
-			teaching += p.strictness * r.teacher_strictness + p.fun * r.teacher_fun + p.skill * r.teacher_ability
-			leads += 1
-	var p_teachers := 0.0 if leads == 0 else _income_cap(r.teacher_stats_scaler * teaching / leads, r.teacher_stats_limit)
-	var p_count := _income_cap(r.num_student_scaler * students.size(), r.num_student_limit)
-	var p_students := 0.0
-	if not students.is_empty():
-		var w := 0.0
-		for s in students:
-			w += r.student_academics * s.academics + r.student_athletics * s.athletics \
-					+ r.student_obedience * s.obedience + r.student_happiness * s.happiness
-		p_students = _income_cap(r.student_stats_scaler * w / students.size() / 100.0, r.student_stats_limit)
-	var p_buildings := _income_cap(r.building_stats_scaler * bonus, r.building_stats_limit)
-	var points := _INCOME_WEIGHT_TEACHERS * p_teachers + _INCOME_WEIGHT_COUNT * p_count \
-			+ _INCOME_WEIGHT_STUDENTS * p_students + _INCOME_WEIGHT_BUILDINGS * p_buildings
-	return clampf(points / r.points_for_one_star, 0.0, 5.0)
-
-
-# A limit of 0 means none (old income rating only).
-static func _income_cap(v: float, limit: float) -> float:
-	return v if limit <= 0.0 else minf(v, limit)
-
-
 ## Report card percentages as the HUD shows them: 100 x sqrt(class average / 100), truncated (docs/challenges.md).
 func report_card() -> Dictionary:
 	var card := {}
@@ -603,12 +566,13 @@ func facilities() -> int:
 	return int(100.0 * sqrt(total / count))
 
 
-# Day end: income for the day's students (BaseDailyIncome plus DailyIncomePerStudent x students x stars,
-# nothing with no students), salaries, the class/gym swap, then the next morning's enrolment.
+# Day end: income (docs/star_rating.md "Daily income": BaseDailyIncome + n x DailyIncomePerStudent x
+# (0.25 + stars / PointsForOneStar), n the students before the new arrivals; none at all with no students),
+# salaries, the class/gym swap, then the next morning's enrolment.
 func _on_day_ended(_day: int) -> void:
 	if not students.is_empty():
-		session.ledger.earn(roundi(rules.base_daily_income
-				+ rules.daily_income_per_student * students.size() * _income_stars()), "income")
+		session.ledger.earn(roundi(rules.base_daily_income + students.size() * rules.daily_income_per_student
+				* (INCOME_STAR_BASE + star_rating() / rules.points_for_one_star)), "income")
 	for p in staff:
 		if p.salary > 0:
 			session.ledger.charge(p.salary, "salary", p.name)

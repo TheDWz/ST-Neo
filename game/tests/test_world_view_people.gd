@@ -111,6 +111,7 @@ func test_world_view_people_on_farmland() -> void:
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
 
 	var session: BuildSession = view.call("get_build_session")
+	session.clock.day0_length = session.clock.day_length  # the timings below assume 100-second days from the start
 	var sim: SchoolSim = view.call("get_school_sim")
 	var nav: NavGrid = view.call("get_nav_grid")
 	var crowd: Crowd = view.call("get_crowd")

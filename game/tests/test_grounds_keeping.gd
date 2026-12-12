@@ -78,6 +78,7 @@ func test_wear_rates_replay_oracle_and_no_school_penalty() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.clock.day0_length = session.clock.day_length  # the wear rates below are per 100-second day
 	session.ledger.earn(50000, "test")
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 7)

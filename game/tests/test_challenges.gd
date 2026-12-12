@@ -108,6 +108,54 @@ func test_objectives_sustain_and_the_win() -> void:
 	ChallengeProgress.path = "user://progress.cfg"
 
 
+func test_time_left_counts_from_day_one() -> void:
+	# docs/challenges.md "Day 0": Time Left reads the limit until the bus comes, then 19.99 a second into Day 1.
+	var clock := SchoolClock.new()
+	clock.set_level("Beach")
+	check_eq("%.2f" % (21.0 - ChallengeRun.elapsed(clock)), "21.00", "the limit on Day 0 before the first building")
+	clock.start()
+	clock.advance(clock.day0_length + 1.0)
+	check_eq(clock.day, 1, "Day 1")
+	check_eq("%.2f" % (21.0 - ChallengeRun.elapsed(clock)), "19.99", "one second into Day 1")
+	clock.advance(98.0)
+	check_eq("%.2f" % (21.0 - ChallengeRun.elapsed(clock)), "19.01", "Day 1 is a full 100 s")
+
+
+func test_a_challenge_school_pays_its_day_end_income() -> void:
+	if _import().is_empty() or not FileAccess.file_exists(_import().path_join("challenges/challenges.json")):
+		skip("ST_IMPORT is not set or predates importer version 14")
+		return
+	_scratch_progress()
+	var view: Control = _WORLD.instantiate()
+	view.call("set_import_dir", _import())
+	var paying := 0
+	for row in ChallengeRun.list(_import()):
+		var run := ChallengeRun.load_from(_import(), row["key"], row["game"])
+		check(run != null and bool(view.call("start_challenge", run)), "%s starts" % row["name"])
+		var session: BuildSession = view.call("get_build_session")
+		var sim: SchoolSim = view.call("get_school_sim")
+		sim.health.disable()
+		sim.events.fire_chance_per_day = 0.0
+		session.clock.started = true
+		var n := sim.students.size()
+		var before := session.ledger.entries.size()
+		var day_len := session.clock.day_length if session.clock.day > 0 else session.clock.day0_length
+		session.clock.advance(day_len - session.clock.time_of_day - 0.01)
+		var want := 0 if n == 0 else roundi(sim.rules.base_daily_income + n * sim.rules.daily_income_per_student
+				* (0.25 + sim.star_rating() / sim.rules.points_for_one_star))  # buildings wear as the day runs
+		session.clock.advance(0.02)
+		var got := 0
+		for e: Dictionary in session.ledger.entries.slice(before):
+			if e["kind"] == "income":
+				got += int(e["amount"])
+		check_eq(got, want, "%s: %d students are paid by the rule at the next day end" % [row["name"], n])
+		paying += 1 if n > 0 else 0
+	check(paying > 0, "some challenge school has students")
+	view.free()
+	DirAccess.remove_absolute(ChallengeProgress.path)
+	ChallengeProgress.path = "user://progress.cfg"
+
+
 func test_time_limit_and_elapsed_time() -> void:
 	_scratch_progress()
 	var sim := _fake_sim()

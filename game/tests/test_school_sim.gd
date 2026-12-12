@@ -170,21 +170,23 @@ func test_school_day_on_farmland() -> void:
 	teacher.fun = 1
 	teacher.salary = 533
 	sim.hire(teacher)
-	for t in 100:  # Day 0
+	for t in int(session.clock.day0_length):  # Day 0: the bus trip
 		session.clock.advance(1.0)
 		sim.advance(1.0)
-	check_eq(sim.students.size(), 10, "students arrive the next morning, up to capacity")
-	check_eq(session.ledger.money, 8000 - 1500 - 30 - 533, "Day 0: classroom, running cost, salary")
+	check_eq(sim.students.size(), 10, "students arrive when the bus does, up to capacity")
+	check_eq(session.ledger.money, 8000 - 1500 - 30 - 533, "Day 0: classroom, running cost, salary, no income")
 	var before := session.ledger.money
 	var acad := 0.0
 	for s in sim.students:
 		acad += s.academics
-	for t in 100:  # Day 1
+	for t in 99:  # Day 1, up to the last second
 		session.clock.advance(1.0)
 		sim.advance(1.0)
+	var stars := sim.star_rating()
+	session.clock.advance(1.0)  # the day change; the school is as it stood a moment ago
 	var income := session.ledger.money - before + 30 + 533
-	# The original paid $3,038-3,054 for 10 students: $2,000 + 10 x $250 x about 0.42 stars.
-	check(income >= 2950 and income <= 3100, "a day's income for 10 students: %d" % income)
+	check_eq(income, roundi(2000.0 + 10 * 250.0 * (0.25 + stars / 5.0)), "a day's income for 10 students at %.2f stars" % stars)
+	sim.advance(1.0)
 	var gained := 0.0
 	for s in sim.students:
 		gained += s.academics
@@ -216,7 +218,7 @@ func test_break_errands_on_farmland() -> void:
 	teacher.type = sim.people.staff_of_type("Teacher")[0]
 	teacher.skill = 5
 	sim.hire(teacher)
-	for t in 100:
+	for t in int(session.clock.day0_length):  # the bus trip
 		session.clock.advance(1.0)
 		sim.advance(1.0)
 	check_eq(sim.students.size(), 10, "students enrolled")
@@ -363,6 +365,39 @@ func _place_fake(sim: SchoolSim, decoration: bool, id: int) -> void:
 	sim.session._placed[id] = {"def": def, "node": null, "built_at": 0.0, "cell": Vector2i.ZERO, "rot": 0}
 	if decoration:
 		sim.grounds._deco_cond[id] = 1.0
+
+
+# One day change with `n` students in a school rated `stars` (only the buildings' part counts, via one object);
+# returns what the ledger earned. The principal is not paid, so nothing else moves money.
+func _income_after_day_change(n: int, stars: float) -> int:
+	var sim := _rating_sim()
+	sim.staff.clear()
+	for s in _class_of(n, 100.0, 100.0, 100.0, 100.0):
+		sim.students.append(s)
+	sim.rules.student_stats_limit = 0.0  # a limit of 0 makes a part 0
+	sim.rules.teacher_stats_limit = 0.0
+	sim.rules.building_stats_scaler = 1.0
+	sim.rules.building_stats_limit = 1000.0
+	var def := BuildingDef.new()
+	def.bonuses["star_rating"] = stars * sim.rules.points_for_one_star / 0.85  # a new object counts 0.85 x its bonus
+	sim.session._placed[1] = {"def": def, "node": null, "built_at": 0.0, "cell": Vector2i.ZERO, "rot": 0}
+	check(absf(sim.star_rating() - stars) < 1e-6, "rated %.2f stars (got %.4f)" % [stars, sim.star_rating()])
+	var before := sim.session.ledger.money
+	sim.session.clock.day_ended.emit(1)
+	var got := sim.session.ledger.money - before
+	sim.session._placed.clear()
+	sim.session.free()
+	return got
+
+
+func test_daily_income_rule() -> void:
+	# docs/star_rating.md "Daily income": 2000 + n x 250 x (0.25 + stars / 5) = 2000 + 62.5 n + 50 n stars.
+	for case: Array in [[1, 0.29], [10, 0.42], [50, 2.0], [127, 3.81]]:
+		var n: int = case[0]
+		var stars: float = case[1]
+		check_eq(_income_after_day_change(n, stars), roundi(2000.0 + 62.5 * n + 50.0 * n * stars),
+				"%d students at %.2f stars" % [n, stars])
+	check_eq(_income_after_day_change(0, 2.0), 0, "no students: no income at all, not even the base")
 
 
 func test_star_rating_parts() -> void:
@@ -629,7 +664,7 @@ func test_arcade_cheers_students_at_break() -> void:
 	var before := st.happiness
 	sim.advance(70.0)  # class: no teacher, only decay
 	var after_class := st.happiness
-	session.clock.advance(70.0)
+	session.clock.advance(session.clock.day0_length + 70.0)  # Day 0 ends, then 70 s into Day 1: the break
 	sim.advance(30.0)  # break
 	var decay := (sim.rules.base_happiness_degradation_factor + SchoolSim.HAPPINESS_IDLE_DRAIN) * 30.0  # untaught day
 	check(absf(st.happiness - (after_class - decay + 0.5 * SchoolSim.HAPPINESS_PER_ENTERTAINMENT * 30.0)) < 1.0,

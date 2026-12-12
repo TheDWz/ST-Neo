@@ -308,6 +308,10 @@ Shots, in `~/.local/share/st-neo-oracle/shots/`:
 - Unknown: where the Challenge screen draws its check mark (ST-Neo puts it at the right end of the row); which
   decorations the `buildDecorations` goal counts (all of them here); `health` uses the share of students with no
   illness.
-- The star rating follows `docs/star_rating.md` (`SchoolSim.star_rating()`). Day-end income still uses the old fitted
-  rating (`_income_stars()`) until income is re-measured. A loaded `.sts` school's fences, walls and signs sit at
+- The star rating follows `docs/star_rating.md` (`SchoolSim.star_rating()`). Day-end income follows its "Daily income"
+  section. A loaded `.sts` school's fences, walls and signs sit at
   condition 1 (the saves hold 0, which counts negatively in the original), so e002 rates 1.74 here against 1.27 there.
+- Day 0 is a timer, `SchoolClock.BUS_SECONDS` per map (no bus is drawn yet), started by the first building only;
+  `WorldView` sets it from the level's name. Elapsed time is still `day + seconds / 100`, so Time Left reads the limit
+  on Day 0 and 19.99 (limit 21) one second into Day 1; during the trip it ticks down a little, which is untested in the
+  original. A loaded school that already has buildings runs its Day 0 for the same trip.

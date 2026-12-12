@@ -401,8 +401,8 @@ func test_farmland_break_errands_and_mid_break_sale() -> void:
 	var coach_view := crowd.view_of(coach)
 	check(coach_view != null, "Coach view spawned")
 
-	# Advance Day 0 (100 s) so Day 1 opens and 10 students enrol.
-	for _i in 200:
+	# Advance Day 0 (the bus trip) so Day 1 opens and 10 students enrol.
+	for _i in int(session.clock.day0_length * 2.0):
 		view.call("step", 0.5)
 	check_eq(sim.students.size(), 10, "10 students enrolled on Day 1")
 

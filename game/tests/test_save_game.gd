@@ -66,7 +66,7 @@ func test_small_holders_round_trip() -> void:
 	var clock2 := SchoolClock.new()
 	clock2.from_dict(_through_json(clock.to_dict()))
 	check_eq(clock2.to_dict(), clock.to_dict(), "clock round trip")
-	check(clock2.day == 5 and clock2.started and clock2.speed == 4, "clock fields")
+	check(clock2.day == 6 and clock2.started and clock2.speed == 4, "clock fields")
 	# LotGrid: held cells with their ids; the blocked ones belong to the scenario, not the save.
 	var grid := LotGrid.create(Rect2(0, 0, 12, 10))
 	grid.block_rect(Rect2(0, 0, 2, 2))
@@ -174,7 +174,7 @@ func test_a_reloaded_bare_school_carries_on_identically() -> void:
 	check(a.hire(teacher), "hired")
 	a.banners.begin()
 	a.news.begin()
-	_run(a, 130.0)  # a day and a bit: mid-day
+	_run(a, 60.0)  # the bus (21 s) and then some: mid-Day 1
 	check(a.session.clock.day == 1, "the school is in its second day")
 	var saved := _through_json({"clock": a.session.clock.to_dict(), "ledger": a.session.ledger.to_dict(),
 			"sim": a.to_dict()})

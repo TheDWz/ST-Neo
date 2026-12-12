@@ -145,6 +145,7 @@ func test_food_poisoning_and_leaving_ticker_messages() -> void:
 	view.call("set_import_dir", imp_dir)
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
 	var session: BuildSession = view.call("get_build_session")
+	session.clock.day0_length = session.clock.day_length  # the timings below assume 100-second days from the start
 	if session != null:
 		session.unlocks_enforced = false
 	var sim: SchoolSim = view.call("get_school_sim")

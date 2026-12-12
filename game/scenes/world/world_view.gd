@@ -1738,6 +1738,7 @@ func _load_level_at(index: int) -> bool:
 		_session.setup(_resolved_import_dir, _world)
 	else:
 		_session.setup(_resolved_import_dir, _world, BuildingCatalog.new())
+	_session.clock.set_level(_level_name)
 
 	_nav = NavGrid.new()
 	_nav.setup(_session)

@@ -1,16 +1,21 @@
 class_name SchoolClock
 extends RefCounted
 ## The school calendar: a day counter and the class/break cycle (simulation.ini TIME_VARS).
-## The original holds Day 0 until the first thing is built, then a day lasts LengthOfDay game
-## seconds (100 s at 1x). Advance it with game time; speed 0 pauses.
+## The original holds Day 0 until the first building is placed (a decoration, path or hire doesn't count),
+## which sends the school bus; Day 0 ends when it arrives. Every later day lasts LengthOfDay game seconds
+## (100 s at 1x). Advance it with game time; speed 0 pauses.
 
 signal day_ended(day: int)
 
 const SPEEDS: Array[int] = [0, 1, 2, 4]  # pause and the HUD's 1x / 2x / 4x
+## Day 0's length per map in game seconds: the bus trip (docs/challenges.md "Day 0"), measured whenever the
+## first building is placed. ST-Neo has no bus yet, so this is a timer. Keyed by the lower-case level name.
+const BUS_SECONDS := {"farmland": 11.0, "beach": 21.0, "city": 21.0}
 
 var class_length := 70.0
 var break_length := 30.0
 var day_length := 100.0
+var day0_length := 21.0  # see BUS_SECONDS
 var speed := 1
 var started := false
 var day := 0
@@ -31,6 +36,11 @@ func from_dict(d: Dictionary) -> void:
 	started = bool(d["started"])
 
 
+## Sets Day 0's length for the named level (the Beach/City time for one not in BUS_SECONDS).
+func set_level(level_name: String) -> void:
+	day0_length = float(BUS_SECONDS.get(level_name.to_lower(), day0_length))
+
+
 ## Starts the calendar (the first build does this). Does nothing if already running.
 func start() -> void:
 	started = true
@@ -44,8 +54,8 @@ func advance(real_delta: float) -> void:
 	var dt := real_delta * speed
 	total_seconds += dt
 	time_of_day += dt
-	while time_of_day >= day_length:
-		time_of_day -= day_length
+	while time_of_day >= (day_length if day > 0 else day0_length):
+		time_of_day -= day_length if day > 0 else day0_length
 		day += 1
 		day_ended.emit(day)
 

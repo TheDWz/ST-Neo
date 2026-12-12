@@ -124,6 +124,7 @@ func test_food_poisoning_empties_the_cafe() -> void:
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
 	var session := BuildSession.new()
 	session.setup(import_dir, world)
+	session.clock.day0_length = session.clock.day_length  # the timings below assume 100-second days from the start
 	session.unlocks_enforced = false
 	var sim := SchoolSim.new()
 	sim.setup(session, PeopleCatalog.load_from(import_dir), 4)

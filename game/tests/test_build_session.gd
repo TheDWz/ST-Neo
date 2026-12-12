@@ -32,16 +32,74 @@ func test_clock() -> void:
 	c.advance(500.0)
 	check_eq(c.day, 0, "Day 0 holds until the first build")
 	c.start()
+	c.advance(c.day0_length)
+	check_eq(days, [1], "the bus ends Day 0")
 	c.advance(69.0)
 	check_eq(c.phase(), "class", "class first")
 	c.advance(2.0)
 	check_eq(c.phase(), "break", "then break")
 	c.speed = 4
 	c.advance(25.0)  # 100 game seconds
-	check_eq(days, [1], "one day ended")
+	check_eq(days, [1, 2], "one more day ended")
 	c.speed = 0
 	c.advance(1000.0)
-	check_eq(c.day, 1, "paused")
+	check_eq(c.day, 2, "paused")
+
+
+func test_day_zero_lasts_the_bus_trip() -> void:
+	# docs/challenges.md "Day 0": 11 s on Farmland, 21 on Beach and City, then 100-second days.
+	for level: String in ["Farmland", "Beach", "City"]:
+		var trip: float = SchoolClock.BUS_SECONDS[level.to_lower()]
+		var c := SchoolClock.new()
+		c.set_level(level)
+		var days: Array[int] = []
+		c.day_ended.connect(func(d: int) -> void: days.append(d))
+		c.advance(500.0)
+		check_eq(c.day, 0, "%s: no bus before the first building" % level)
+		c.start()
+		c.advance(trip - 0.5)
+		check_eq(c.day, 0, "%s: still Day 0 just before the bus" % level)
+		c.advance(0.5)
+		check_eq([c.day, days], [1, [1]], "%s: Day 1 when the bus arrives, %d s after the first building" % [level, trip])
+		c.advance(99.5)
+		check_eq(c.day, 1, "%s: Day 1 is a full 100 s" % level)
+		c.advance(0.5)
+		check_eq(days, [1, 2], "%s: then Day 2" % level)
+
+
+func test_only_a_building_sends_the_bus() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var s := BuildSession.new()
+	s.setup(import_dir, world)
+	s.clock.set_level("Farmland")
+	var sim := SchoolSim.new()
+	sim.setup(s, PeopleCatalog.load_from(import_dir), 1)
+	sim.health.disable()
+	var cell := s.grid.size / 2
+	check(s.paint(cell, GroundTiles.PATH, 3), "paint a path")
+	check(s.place(s.catalog.get_def("Tree1"), cell + Vector2i(0, 8), 0) > 0, "place a decoration")
+	var teacher := Person.new()
+	teacher.type = sim.people.staff_of_type("Teacher")[0]
+	teacher.salary = 500
+	sim.hire(teacher)
+	check(not s.clock.started, "a decoration, a path and a hire don't send the bus")
+	s.ledger.money = 8000  # whatever the path and the tree cost
+	check(s.place(s.catalog.get_def("SodaMachineA"), cell + Vector2i(10, 0), 0) > 0, "place a building")
+	check_eq(s.ledger.money, 7200, "$800")
+	for t in 10:
+		s.clock.advance(1.0)
+	check_eq(s.ledger.money, 7200, "no day end for 10 s")
+	s.clock.advance(1.0)
+	# An ordinary day end: running costs and salaries, and no income with no students.
+	check_eq([s.clock.day, s.ledger.money], [1, 7200 - 10 - 500], "Day 1 after 11 s: costs charged, nothing earned")
+	check(not s.ledger.entries.any(func(e: Dictionary) -> bool: return e["kind"] == "income"), "no income entry")
+	s.free()
+	world.free()
 
 
 func test_oracle_sequence() -> void:
@@ -61,11 +119,11 @@ func test_oracle_sequence() -> void:
 	check(s.check(soda, cell, 0) == "blocked", "the same cells are now taken")
 	s.clock.advance(60.0)
 	check_eq(s.remove(id), 380, "sold after ~a minute for $380")
-	check_eq(s.ledger.money, 7580, "as in the original")
+	check_eq(s.ledger.money, 7570, "the $10 for Day 0's end (after 21 s) came first")
 	check(s.place(soda, cell, 1) > 0, "the cells are free again")
-	check_eq(s.ledger.money, 6780, "second soda machine")
-	s.clock.advance(400.0 - 60.0)  # the original charged one machine's $10 at each of 4 day ends
-	check_eq(s.ledger.money, 6740, "four days of operating cost")
+	check_eq(s.ledger.money, 6770, "second soda machine")
+	s.clock.advance(400.0 - 60.0)  # day ends at 121, 221 and 321 s
+	check_eq(s.ledger.money, 6740, "three more days of operating cost")
 	check(s.check(s.catalog.get_def("Art_Large"), Vector2i(10, 120), 0) == "locked", "Art_Large needs buildings first")
 	s.free()
 	world.free()

@@ -175,7 +175,7 @@ func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
 	var id := grid.take(p["cells"])
 	ledger.spend(def.cost, "build", def.id)
 	if not def.is_decoration:
-		clock.start()  # decorations don't end Day 0
+		clock.start()  # only a building sends the bus; decorations and paths don't
 	var node := _instance(def)
 	if node != null:
 		node.transform = p["transform"]
@@ -222,7 +222,7 @@ func check_paint(cell: Vector2i, kind: String, style: int = 0) -> String:
 	return ""
 
 
-## Paints a ground tile on a free cell: charges its cost and starts the clock like place().
+## Paints a ground tile on a free cell and charges its cost (paths don't start the clock).
 ## Repainting the same kind (and path style) costs nothing; a different kind replaces the tile.
 func paint(cell: Vector2i, kind: String, style: int = 0) -> bool:
 	var reason := check_paint(cell, kind, style)
@@ -235,7 +235,6 @@ func paint(cell: Vector2i, kind: String, style: int = 0) -> bool:
 	if not ground.set_tile(cell, kind, style):
 		return false
 	ledger.spend(cost, "grounds", kind)
-	clock.start()
 	return true
 
 
