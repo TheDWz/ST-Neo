@@ -477,7 +477,7 @@ referenced nowhere. **measured** (data)
 
 | Key | Behaviour | Mark |
 |---|---|---|
-| `Select=` | Plays once when the building is selected from the Building List (`BIOLOGY_LARGE_click` gain 1.0, `BASEBALL_FIELD_click` 1.0, `COMPUTER_LARGE_click` 0.69). Not positional. Selecting the building by clicking it in the world did not play it (2 tries), although the side panel opened. | list: measured; world click: likely |
+| `Select=` | Plays once when the building is selected from the Building List (`BIOLOGY_LARGE_click` gain 1.0, `BASEBALL_FIELD_click` 1.0, `COMPUTER_LARGE_click` 0.69). Not positional. A world click that selects the building plays it too (Deluxe Chemistry 5 times, Large Tennis Court once; an earlier "did not" was wrong), and so does placing one, which auto-selects it (Q7). | measured |
 | `LoopWindow=` | Loops back-to-back only while the building is shown in the full-screen interior view, from about 2 s after entering until leaving, at gain 0.5-0.6 wherever the camera is (`COMPUTER_LARGE_loop`, 1.87 s, three times). Not heard in the picture-in-picture panel. Silent for an empty Biology classroom in both views. | measured; "needs a class in session" a guess |
 | `LoopPerspective=` | Never heard (`COMPUTER_LARGE_loop_perp` not found even at a low threshold). The `*_loop_perp` files that do play are the four `.sndt` exterior emitters above. | measured not heard; purpose unknown |
 
@@ -608,10 +608,12 @@ as the spec, with inverse-distance falloff: full inside Min, silent beyond Radiu
 
 ## 6 Open questions
 
-1. **Day fades in video C.** Three schools in the original (52, 8 and 11 students) faded the music
-   every day. Video C (a fresh challenge school, days 0-2) kept the music at one level for 100 s across
-   two day changes. Possible causes: the first days of a new school, or a different game build. The
-   switch is unknown.
+1. **Day fades in video C.** *Answered (follow-up study):* the switch is not in the game state. The same fresh
+   challenge fades in the original from the **first classroom placed**; Day 0 makes no music calls (the theme plays
+   on at full level). On the first day the music fades out at the Day 0→1 change, returns about 20 s later for 30 s,
+   then is silent until Day 2; from Day 2 the usual rhythm (in at the day change, out 30 s later). Heard with the
+   disc's own DirectMusic, not only logged. Video C's flat Day 1 is likely another build or DirectX runtime: follow
+   the oracle. Student count, day number, challenge mode and "first days" are ruled out. **measured**
 2. **Is the 30 s music window the break?** Only the timing (fade in at the day change, out 30 s later)
    is measured.
 3. **Variation re-picks.** Do `ingame_city`, `ingame_farm` and `FF_beach` pick a new variation on every
@@ -623,24 +625,33 @@ as the spec, with inverse-distance falloff: full inside Min, silent beyond Radiu
 6. **Music actually heard.** The music sequencing comes from logged calls plus the
    reference videos. Only the menu music, the farm load-intro-loop chain and the farm emergency stings
    were actually heard.
-7. **Building placement sound.** A decoration plays `place_building`. A building did not. The best match
-   was the building's own `Select=` file (`BATHROOM_SMALL_click`, weak, about 0.5 s after the click,
-   as its stats panel opened by itself). Music was playing during that run. Recheck.
-8. **Which ticker lines play `popup`.** One study heard it with "TORNADO!!!", the earthquake and "A
-   detention center needs to be built.", and silence with "You're a millionaire!!", "Student leaves
-   school" and "You have good teachers". The other heard it with "Fire!!" and "Student leaves school".
-   Warning and disaster lines only, or every line?
-9. **Fire sounds.** `fire_alarm` matched once (0.85) at a fire. Another fire, burning on camera with SFX
-   on, played neither `fire_alarm` nor `fire_level_1`..`3`.
-10. **Disaster sounds never heard.** `tornado` and `earthquake`: a tornado on camera with SFX on stayed
-    silent. Unused, or gated by something not found. The original on Windows may differ.
-11. **Birds' slider.** Birds were heard only after AMBIENT was raised again, which suggests Ambient. One
-    `bird_5` played at full level with SFX and Ambient at 0 and Music at 1. Music slider, or no slider?
-12. **Student voice on a world click.** `select_*` was tested only from the Student List. Does
-    clicking a student in the world play it too? Untested. (A building's `Select=` did not play on a
-    world click.)
-13. **Missing select voices.** 4 of 25 student selections played no voice. A cooldown, or a skipped
-    repeat?
+7. **Building placement sound.** *Answered:* placing a building plays `place_building` (gain about 1.0,
+   0.6-0.7 s after the click), like a decoration. The new building is auto-selected, so its `Select=` file plays
+   at the same moment (gain 0.55-0.86) when it has one. The earlier miss was the two overlapping. **measured**
+8. **Which ticker lines play `popup`.** *Answered:* alert lines only. `popup` with "A detention center needs to
+   be built.", "Food poisoning in the cafeteria!", "TORNADO!!!" and "EARTHQUAKE!!!". "Fire!!" plays `fire_alarm`
+   instead. Silent: every "Student leaves school" reason, good/boring teachers, not enough entertainment, hire
+   maintenance, new newspaper, event offers, the Welcome line. **measured**. "Unlocked New Building" is likely a
+   popup line (one case); "A new teacher/coach is required" unchecked; some repeats 2-5 s apart were silent
+   (rule unknown).
+9. **Fire sounds.** *Answered:* `fire_alarm` plays once when "Fire!!" appears (4 clean cases, **measured**).
+   `fire_level_2` and `_3` are weak positional loops while a building burns (**likely**; which level when is
+   unknown).
+10. **Disaster sounds.** *Answered:* they all play, quietly and positionally (louder zoomed in), on the SOUND
+    EFFECTS slider; they were missed under the old 0.6 match threshold. `tornado.wav` loops back to back (6.6 s)
+    while the tornado is on the map, gain 0.04 at default zoom, 0.13-0.17 two steps in (**measured**).
+    `earthquake.wav` at gain about 0.3 for 16-20 s from "EARTHQUAKE!!!" (**likely**). `hurricane.wav` loops
+    (**measured**). With all three sliders at 0 the whole run was digital silence.
+11. **Birds' slider.** *Answered:* AMBIENT. Ambient only: a bird about every 30 s (21 in 440 s, gain about
+    0.95); SFX only: none in 240 s; Music only: silence between the music windows. **measured** (the old lone
+    `bird_5` with Music up stays unexplained).
+12. **Student voice on a world click.** *Answered:* yes. A world click that selects a student plays that
+    student's `select_*` voice, 0.5 s after the click, gain about 1.0 (4 of 4). A building's `Select=` plays on a
+    world click too (see 4.3). **measured**
+13. **Missing select voices.** *Answered:* no cooldown (five students 1.3 s apart all spoke). Clicking the
+    student who is already selected plays nothing (3 of 3); selecting another and back speaks again. Students who
+    had already left never opened a panel, which explains the earlier misses. One miss stays unexplained (19 of 20
+    spoke). **measured**
 14. **Class bell cadence.** Heard 30 s apart once, then rarely. Does it follow the 70/30 class/break
     schedule? The ring and the music fade-in may share a moment.
 15. **`_hi` outside the interface.** Is the Detail rule the same for building, General and people
