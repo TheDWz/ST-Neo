@@ -1,7 +1,7 @@
 class_name ImportJob
 extends RefCounted
 ## Imports School Tycoon assets from a disc image, disc folder, or installed copy into user://import/.
-## Runs synchronously in run() using WorkerThreadPool for parallel conversion.
+## Runs synchronously in run(), on worker threads of its own for parallel conversion.
 
 const IMPORTER_VERSION := 15
 ## The original shows terrain textures at no more than 256 px: gameplay videos of Farmland show its
@@ -126,7 +126,7 @@ static func remove_dir_recursive(path: String) -> void:
 	DirAccess.remove_absolute(resolved)
 
 
-## Runs the full import synchronously (using WorkerThreadPool internally) and returns the report.
+## Runs the full import synchronously (on worker threads of its own) and returns the report.
 ## Returns the stored report immediately if is_current() is already true.
 func run() -> Dictionary:
 	if is_current(_source, _out_dir):
@@ -208,8 +208,7 @@ func run() -> Dictionary:
 
 	if not pass1.is_empty() and not _is_cancelled():
 		_pass_files = pass1
-		var task1 := WorkerThreadPool.add_group_task(_worker_run, _worker_count)
-		WorkerThreadPool.wait_for_group_task_completion(task1)
+		_run_workers(_worker_run)
 
 	if not _is_cancelled():
 		if UiLayout.emit_all(_resolved_out_dir) < 0:
@@ -244,6 +243,19 @@ func run() -> Dictionary:
 	return report
 
 
+# Each worker on a thread of its own, not on WorkerThreadPool: the engine's own work inside them (image and
+# resource code) needs pool threads too, and with a pool of 1-2 threads (2-core machines, CI) a pool full of
+# our workers deadlocks.
+func _run_workers(fn: Callable) -> void:
+	var threads: Array[Thread] = []
+	for i in _worker_count:
+		var t := Thread.new()
+		t.start(fn.bind(i))
+		threads.append(t)
+	for t in threads:
+		t.wait_to_finish()
+
+
 func _run_mesh_pass(mesh_items: Array[Dictionary]) -> void:
 	# Pure CPU work (reading, MeshDecoder, PNG loading) runs in parallel across N workers.
 	# MeshBuilder/GLTFDocument touches RenderingServer (not multi-thread safe in Godot 4.7),
@@ -255,8 +267,7 @@ func _run_mesh_pass(mesh_items: Array[Dictionary]) -> void:
 		_mesh_batch = mesh_items.slice(offset, end)
 		_mesh_prep = []
 		_mesh_prep.resize(_mesh_batch.size())
-		var task := WorkerThreadPool.add_group_task(_mesh_prep_worker, _worker_count)
-		WorkerThreadPool.wait_for_group_task_completion(task)
+		_run_workers(_mesh_prep_worker)
 
 		for i in _mesh_batch.size():
 			if _is_cancelled():

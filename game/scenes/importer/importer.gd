@@ -1,7 +1,7 @@
 class_name ImporterScreen
 extends Control
 ## First-run importer UI: lets the player choose a disc, disc image, or install folder
-## and runs ImportJob on a background WorkerThreadPool task. It is the main scene: with a
+## and runs ImportJob on a background thread. It is the main scene: with a
 ## current import it forwards straight to the shell menu.
 
 const _OUT_DIR := "user://import"
@@ -30,7 +30,7 @@ static var _stay_open := false
 var _source_path := ""
 var _already_imported := false
 var _job: ImportJob
-var _task_id := -1
+var _thread: Thread  # the import runs on its own thread, not WorkerThreadPool (ImportJob._run_workers)
 var _task_mutex := Mutex.new()
 var _task_done := false
 var _task_report: Dictionary = {}
@@ -69,11 +69,11 @@ func _open_shell_if_current() -> void:
 
 
 func _exit_tree() -> void:
-	if _task_id != -1:
+	if _thread != null:
 		if _job != null:
 			_job.cancel()
-		WorkerThreadPool.wait_for_task_completion(_task_id)
-		_task_id = -1
+		_thread.wait_to_finish()
+		_thread = null
 
 
 func _process(_delta: float) -> void:
@@ -96,8 +96,8 @@ func _process(_delta: float) -> void:
 	_task_mutex.unlock()
 
 	if finished:
-		WorkerThreadPool.wait_for_task_completion(_task_id)
-		_task_id = -1
+		_thread.wait_to_finish()
+		_thread = null
 		_job = null
 		set_process(false)
 		_on_import_finished(report)
@@ -141,7 +141,7 @@ func _refresh_source_status() -> void:
 
 
 func _on_import_pressed() -> void:
-	if _source_path.is_empty() or _task_id != -1:
+	if _source_path.is_empty() or _thread != null:
 		return
 	var clean_first := _already_imported
 	_choose_folder_button.disabled = true
@@ -164,7 +164,8 @@ func _on_import_pressed() -> void:
 	_task_report = {}
 	_task_mutex.unlock()
 
-	_task_id = WorkerThreadPool.add_task(_run_import_task.bind(_job, clean_first))
+	_thread = Thread.new()
+	_thread.start(_run_import_task.bind(_job, clean_first))
 	set_process(true)
 
 

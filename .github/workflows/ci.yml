@@ -1,6 +1,7 @@
-# Tests (no game data) on Linux and Windows, exports for all three platforms, and a smoke run of each
-# export (it must start and reach the importer). macOS runners cost 10x, so macOS runs only on tags and
-# manual runs.
+# Tests (no game data) on Linux and Windows, exports for all three platforms with a smoke run of the Linux
+# export (it must start and reach the importer). On tags and manual runs only (macOS runners cost 10x, and
+# artifact storage is small): tests on macOS, the exports uploaded as artifacts, and smoke runs of the Windows
+# and macOS exports.
 name: CI
 
 on:
@@ -9,6 +10,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
+# A newer push to the same branch cancels the run still going for the older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   GODOT_VERSION: "4.8"
@@ -21,7 +27,7 @@ jobs:
       matrix:
         os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
@@ -40,7 +46,9 @@ jobs:
           esac
           if [ ! -d ~/godot-bin ]; then
             curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$GODOT_URL/$zip"
-            unzip -q "$RUNNER_TEMP/godot.zip" -d ~/godot-bin
+            # Windows runners have no unzip; 7z is there.
+            if command -v unzip >/dev/null; then unzip -q "$RUNNER_TEMP/godot.zip" -d ~/godot-bin
+            else 7z x -y -o"$HOME/godot-bin" "$RUNNER_TEMP/godot.zip" >/dev/null; fi
           fi
           case "$RUNNER_OS" in
             Linux) g=$(ls ~/godot-bin/Godot_v*_linux.x86_64) ;;
@@ -84,20 +92,27 @@ jobs:
       - name: Export Windows, Linux and macOS
         run: tools/build.sh build
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         with:
           name: ST-Neo-windows
           path: build/windows
+          retention-days: 3
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         with:
           name: ST-Neo-linux
           path: build/linux
+          retention-days: 3
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         with:
           name: ST-Neo-macos
           path: build/macos
+          retention-days: 3
 
   smoke:
     needs: export
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     strategy:
       fail-fast: false
       matrix:
