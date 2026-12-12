@@ -67,6 +67,7 @@ autowrap_mode = 1
 [node name="StatusLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 visible = false
 layout_mode = 2
+autowrap_mode = 3
 
 [node name="ProgressBox" type="VBoxContainer" parent="MarginContainer/VBoxContainer"]
 visible = false

@@ -8,6 +8,9 @@ const _OUT_DIR := "user://import"
 const _SHELL_SCENE := "res://scenes/shell/shell.tscn"
 const _MAX_SHOWN_ERRORS := 20
 const _SCENE := "res://scenes/importer/importer.tscn"
+const _ANDROID_PICK_DIR := "/storage/emulated/0/Download"
+const _ALL_FILES_ACCESS := "android.permission.MANAGE_EXTERNAL_STORAGE"
+const _MIN_BUTTON_MM := 9.0
 
 ## Set by reimport() so the importer stays open instead of forwarding to the shell.
 static var _stay_open := false
@@ -27,7 +30,13 @@ static var _stay_open := false
 @onready var _folder_dialog: FileDialog = $FolderDialog
 @onready var _image_dialog: FileDialog = $ImageDialog
 
+## The OS calls behind the Android storage gate; tests replace them.
+var is_android := OS.get_name() == "Android"
+var storage_granted: Callable = func() -> bool: return OS.get_granted_permissions().has(_ALL_FILES_ACCESS)
+var request_storage: Callable = func() -> void: OS.request_permissions()  # opens Android's All files access screen
+
 var _source_path := ""
+var _waiting_dialog: FileDialog  # the dialog to open when the player is back from the settings screen
 var _already_imported := false
 var _job: ImportJob
 var _thread: Thread  # the import runs on its own thread, not WorkerThreadPool (ImportJob._run_workers)
@@ -39,6 +48,7 @@ var _task_report: Dictionary = {}
 func _ready() -> void:
 	UserSettings.apply(get_window())  # the first scene, so the player's settings hold from the start
 	set_process(false)
+	_scale_for_phone()
 	_choose_folder_button.pressed.connect(_on_choose_folder_pressed)
 	_choose_image_button.pressed.connect(_on_choose_image_pressed)
 	_import_button.pressed.connect(_on_import_pressed)
@@ -69,7 +79,30 @@ func _open_shell_if_current() -> void:
 		get_tree().change_scene_to_file(_SHELL_SCENE)
 
 
+## Text and buttons that a phone's screen can read: the window's content scale follows the density (Android's
+## 160 dpi = 1), and every button is at least 9 mm high. Undone on leaving, so the shell is untouched.
+static func phone_scale(dpi: int) -> float:
+	return clampf(dpi / 160.0, 1.0, 4.0)
+
+
+static func min_button_height(dpi: int, factor: float) -> float:
+	return _MIN_BUTTON_MM / 25.4 * dpi / factor
+
+
+func _scale_for_phone() -> void:
+	if not is_android:
+		return
+	var dpi := DisplayServer.screen_get_dpi()
+	var factor := phone_scale(dpi)
+	get_window().content_scale_factor = factor
+	for b in [_choose_folder_button, _choose_image_button, _import_button, _open_viewer_button, _cancel_button]:
+		(b as Button).custom_minimum_size.y = min_button_height(dpi, factor)
+
+
 func _exit_tree() -> void:
+	if is_android:
+		get_window().content_scale_factor = 1.0
+	DisplayServer.screen_set_keep_on(false)
 	if _thread != null:
 		if _job != null:
 			_job.cancel()
@@ -105,11 +138,39 @@ func _process(_delta: float) -> void:
 
 
 func _on_choose_folder_pressed() -> void:
-	_folder_dialog.popup_centered()
+	_open_dialog(_folder_dialog)
 
 
 func _on_choose_image_pressed() -> void:
-	_image_dialog.popup_centered()
+	_open_dialog(_image_dialog)
+
+
+## Android hides the shared folders' files from an app without All files access: ask for it first and open the
+## dialog when the player is back (granted or not, so a wrong answer from the OS never locks the importer).
+func _open_dialog(dialog: FileDialog) -> void:
+	if is_android and not storage_granted.call():
+		_waiting_dialog = dialog
+		_status_label.text = "ST-Neo needs All files access to read the disc image you copied to this device: allow it on the next screen."
+		_status_label.visible = true
+		request_storage.call()
+		return
+	_show_dialog(dialog)
+
+
+func _show_dialog(dialog: FileDialog) -> void:
+	if is_android:
+		dialog.current_dir = _ANDROID_PICK_DIR
+		dialog.popup_centered_ratio(0.9)
+	else:
+		dialog.popup_centered()
+
+
+func _notification(what: int) -> void:
+	if (what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN) and _waiting_dialog != null:
+		var dialog := _waiting_dialog
+		_waiting_dialog = null
+		_refresh_source_status()  # hides the permission sentence
+		_show_dialog(dialog)
 
 
 func _on_source_selected(path: String) -> void:
@@ -160,6 +221,7 @@ func _on_import_pressed() -> void:
 	_cancel_button.text = "Cancel"
 
 	_job = ImportJob.new(_source_path, _OUT_DIR)
+	DisplayServer.screen_set_keep_on(true)  # a phone that sleeps mid-import stops it
 	_task_mutex.lock()
 	_task_done = false
 	_task_report = {}
@@ -188,6 +250,7 @@ func _on_cancel_pressed() -> void:
 
 
 func _on_import_finished(report: Dictionary) -> void:
+	DisplayServer.screen_set_keep_on(false)
 	_progress_box.visible = false
 	_choose_folder_button.disabled = false
 	_choose_image_button.disabled = false

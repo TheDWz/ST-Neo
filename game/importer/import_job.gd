@@ -215,6 +215,9 @@ func _run() -> Dictionary:
 	_mutex.unlock()
 
 	_ensure_dir(_resolved_out_dir)
+	# The files below are about to change: an older manifest must not vouch for a half import if the app is
+	# killed or paused for good before the new manifest is written at the end.
+	DirAccess.remove_absolute(_resolved_out_dir.path_join("manifest.json"))
 
 	_worker_count = clampi(OS.get_processor_count() - 1, 1, 8)
 	_worker_gfs = []

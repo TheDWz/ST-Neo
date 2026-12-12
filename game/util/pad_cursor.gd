@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node
 ## Plays every screen with a gamepad: the left stick moves the mouse pointer, A / B click, Start is Escape.
+## Android's Back button (a go-back request) is Escape too.
 ## Idle until a joypad event arrives, and idle again as soon as the real mouse moves.
 
 const DEAD_ZONE := 0.2
@@ -44,6 +45,12 @@ func _input(event: InputEvent) -> void:
 		if (mouse_button != 0 or jb.button_index == JOY_BUTTON_START) and is_inside_tree():
 			# A and B are also ui_accept / ui_cancel: without this a focused button would act twice.
 			get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:  # needs application/config/quit_on_go_back=false, or Back quits
+		_send_key(KEY_ESCAPE, true)
+		_send_key(KEY_ESCAPE, false)
 
 
 func _process(delta: float) -> void:

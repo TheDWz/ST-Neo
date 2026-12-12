@@ -378,6 +378,8 @@ func test_long_press_on_a_hud_button_does_not_press_it() -> void:
 	var presses: Array[int] = [0]
 	button.pressed.connect(func() -> void: presses[0] += 1)
 	touch.active = true
+	touch.set("_moved", false)  # the previous test's pan leaves these set
+	touch.set("_multi", false)
 	touch.set("_long", true)
 	button._gui_input(_click(MOUSE_BUTTON_LEFT, Vector2.ZERO, true, InputEvent.DEVICE_ID_EMULATION))
 	button._gui_input(_click(MOUSE_BUTTON_LEFT, Vector2.ZERO, false, InputEvent.DEVICE_ID_EMULATION))
