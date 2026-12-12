@@ -233,7 +233,7 @@ func test_every_piece_is_in_the_import() -> void:
 	if import_dir.is_empty():
 		skip("ST_IMPORT is not set")
 		return
-	# QOA copies come with importer 16; an older import has the WAVs only.
+	# QOA copies come with importer 17; an older import has the WAVs only.
 	var ext := ".res" if ImportJob.has_current_import(import_dir) else ".wav"
 	var missing: Array[String] = []
 	for segment: String in MusicDirector.segments:

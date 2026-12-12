@@ -329,7 +329,7 @@ func _stop_audio() -> void:
 		_player.stop()
 
 
-# Music is imported as QOA resources next to the disc's WAVs (importer 16); an older import plays nothing.
+# Music is imported as QOA resources next to the disc's WAVs (importer 17); an older import plays nothing.
 func _stream(segment: String, wav: String) -> AudioStream:
 	if import_dir.is_empty():
 		return null
