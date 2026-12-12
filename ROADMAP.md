@@ -176,13 +176,13 @@ right sounds.
 64-bit exports for Windows, Linux and macOS. Any resolution and widescreen, settings menu,
 controller-friendly camera. Player documentation.
 
-High-resolution UI (1440p, 4K and up). The original's UI art is 800x600 bitmaps, which UiScreen
-scales to fit, so on a 4K screen every piece is stretched about 3.6 times and looks soft. Plan:
-- A UI scale setting, separate from the window size (fit to screen, or a fixed size).
-- Optional upscaling of the UI art and the CDF bitmap fonts at import, on the player's machine, from
-  their own disc (for example with an xBR-family pixel-art scaler, GPL-compatible). The layouts keep
-  their 800x600 coordinates; only the textures get sharper. Nothing upscaled is ever shipped.
-- A sharp/smooth filtering choice, with whole-number scaling when the sharp look is chosen.
+UI size on large screens (owner's decision, 2026-12-11: no upscaling of the original art). The original's UI is
+800x600 bitmaps. A UI scale setting offers:
+- **Scale up**: the original UI enlarged to fit the window (soft on 1440p/4K, as today);
+- **Original size**: the original UI kept at its own pixel size (never enlarged), with more world showing
+  around it.
+Whole-number scaling with sharp filtering when scaling up is a cheap extra. A separate, optional modern UI
+built to scale cleanly is listed under Later.
 
 Small-text fidelity (found by M6's final side-by-side). Wherever the original's small text is bold, its
 letters also sit about 1 px further apart, so ST-Neo's fields use larger sizes to compensate and wrap at
@@ -195,6 +195,7 @@ have no colons; the credits don't scroll; settings show no selected radio until 
 all three platforms.
 
 ## Later
+- An optional modern UI (ST-Neo's own, built to scale cleanly to any resolution), beside the original one
 - LAN multiplayer (the original has it)
 - Mod support (new buildings and scenarios)
 - Quality-of-life features the original lacked
