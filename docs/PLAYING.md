@@ -39,7 +39,7 @@ The first screen asks for your game files.
 
 1. Click **Choose folder...** (for your disc drive, a disc folder or an installed copy), or **Choose disc image...** (for an `.iso`, `.bin` or `.cue`).
 2. Click **Import**.
-3. Wait. The import takes about a minute on a modern computer. A bar shows the progress. **Cancel** stops it.
+3. Wait. The import takes about five minutes on a modern computer. A bar shows the progress. **Cancel** stops it.
 4. When the import finishes with no errors, the main menu opens. After that, ST-Neo opens straight to the menu while the import is current.
 
 ST-Neo reads the files it made from your game. You need the disc again only to import it again.
@@ -82,7 +82,7 @@ ST-Neo settings page:
 
 - **UI size**: **Scale up to fit the window** (the original's screens grow to fit), or **Original size, never enlarged** (the screens keep their size, and more of the school shows around them). **Sharp whole-number scaling** keeps the edges sharp when scaling up.
 - **Window**: Windowed, Fullscreen or Borderless window.
-- **Interface**: click to change it. The choices are Original, Glass, Aero, Chunky and Notebook. The modern ones change the main screen only. A school you open after the change uses the new look.
+- **Interface**: click to change it. The choices are Original, Glass, Aero, Chunky and Notebook. The modern ones redraw every in-game screen and window in their own style. In a school, change it under Options (the Settings window's ST-Neo tab), and it switches at once.
 - **Play the original intro**: off by default. When on, ST-Neo plays the original's logos and intro film from your game before the main menu.
 - **Re-import the game files**: see "Import again" above.
 
@@ -116,10 +116,9 @@ Gamepad (Xbox, PlayStation and Switch layouts):
 
 ## Known differences from the original
 
-ST-Neo is not finished. Things we know are missing or different:
+Things we know are missing or different:
 
-- **Sound**: disasters and fires are still silent apart from the hurricane and the alarm.
-- **Modern interface**: the themes change the main screen only. The other windows still look like the original's.
+- **Modern interface**: the newspaper has no pictures, a coupon is bought with one click, and the main menu keeps the original's look.
 - **Challenges** open a little further away than in the original. The Day 0 bus is not drawn.
 
 ## Troubleshooting

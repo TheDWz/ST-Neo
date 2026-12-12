@@ -190,7 +190,7 @@ It plays its own director, not `AudioStreamInteractive`. Accepted gaps: nobody h
 the original, a few radii and volumes are guesses, and the open questions in `docs/audio.md`. Details:
 `docs/plans/m8-audio.md`.
 
-## M9 — Release 1.0
+## M9 — Release 1.0 ✅
 64-bit exports for Windows, Linux and macOS. Any resolution and widescreen, settings menu,
 controller-friendly camera. Player documentation.
 
@@ -216,6 +216,14 @@ have no colons; the credits don't scroll; settings show no selected radio until 
 
 **Done when** a new player with their own disc goes from download to playing in a few minutes on
 all three platforms.
+
+**Done.** Exports for Windows, Linux and macOS (`tools/build.sh`), the settings (the original's options wired and
+ST-Neo's page: UI scale, interface, intro, re-import), gamepad support, player docs (`docs/PLAYING.md`), the
+small-text fidelity, and the modern UI: four themes (Glass, Aero, Chunky, Notebook) over every in-game screen and
+window, sharing the original screens' logic and switchable at runtime. On Linux a fresh start imports the disc image
+and reaches the main menu in 5 min 10 s; the Windows export starts under Proton and reaches the importer. Accepted
+gaps (owner, 2026-12-12: not high priority): no hands-on run on Windows or macOS or with a physical gamepad, macOS
+unsigned, the main menu stays in the original's look. Details: `docs/plans/m9-release.md`.
 
 ## Later
 - LAN multiplayer (the original has it)
