@@ -308,7 +308,6 @@ Shots, in `~/.local/share/st-neo-oracle/shots/`:
 - Unknown: where the Challenge screen draws its check mark (ST-Neo puts it at the right end of the row); which
   decorations the `buildDecorations` goal counts (all of them here); `health` uses the share of students with no
   illness.
-- The star rating is a fitted formula (`SchoolSim.star_rating()`), measured only up to about 1 star. It gives 0.29 for
-  an empty school with a principal and 0.45-1.5 for the 27 retail schools, and 5 stars would take hundreds of
-  students, so the 3, 4 and 5 star challenges can't be won yet. Reading the 27 `.sts` schools' ratings off the
-  original would give the data to refit it.
+- The star rating follows `docs/star_rating.md` (`SchoolSim.star_rating()`). Day-end income still uses the old fitted
+  rating (`_income_stars()`) until income is re-measured. A loaded `.sts` school's fences, walls and signs sit at
+  condition 1 (the saves hold 0, which counts negatively in the original), so e002 rates 1.74 here against 1.27 there.

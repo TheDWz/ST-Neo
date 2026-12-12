@@ -257,6 +257,8 @@ func _force(view: Control, run: ChallengeRun) -> void:
 				sim.rules.points_for_one_star = 0.001  # any points at all give the top rating
 				if sim.students.is_empty():
 					sim.students.append(Person.new())
+				for s in sim.students:
+					s.academics = 100.0
 			"teacherCount":
 				var type := PersonType.new()
 				type.type = "Teacher"

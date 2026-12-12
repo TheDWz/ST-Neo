@@ -71,9 +71,11 @@ func test_imported_hud_follows_world_state() -> void:
 	var stars := hud.widget("stars")
 	check(not stars.visible, "an unrated school shows the empty tray")
 	var sim: SchoolSim = view.call("get_school_sim")
-	sim.students.append(Person.new())
+	var student := Person.new()
+	student.academics = 100.0
+	sim.students.append(student)
 	sim.rules.points_for_one_star = 0.0001
-	check_eq(sim.star_rating(), 5.0, "test rating reaches five stars")
+	check(sim.star_rating() >= 5.0, "test rating reaches five stars")
 	view.call("step", 0.0)
 	check(stars.visible, "HUD shows a positive rating")
 	check_eq(stars.frame, 9, "five stars fill the tray")

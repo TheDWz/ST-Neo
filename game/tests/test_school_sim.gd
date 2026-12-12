@@ -344,19 +344,88 @@ func _class_of(n: int, obedience: float, academics: float, athletics: float, hap
 	return out
 
 
+func _rating_sim() -> SchoolSim:
+	var session := BuildSession.new()
+	session.rules = SimRules.new()
+	var sim := SchoolSim.new()
+	sim.setup(session, null, 1)
+	sim.health.disable()
+	var principal := _staffer("Principal", 9, 9, 9)  # the principal's stats must not count
+	sim.staff.append(principal)
+	return sim
+
+
+# A placed object for the rating: a StarRatingBonus of 1 and no model.
+func _place_fake(sim: SchoolSim, decoration: bool, id: int) -> void:
+	var def := BuildingDef.new()
+	def.is_decoration = decoration
+	def.bonuses["star_rating"] = 1.0
+	sim.session._placed[id] = {"def": def, "node": null, "built_at": 0.0, "cell": Vector2i.ZERO, "rot": 0}
+	if decoration:
+		sim.grounds._deco_cond[id] = 1.0
+
+
+func test_star_rating_parts() -> void:
+	var sim := _rating_sim()
+	check_eq(sim.star_rating(), 0.0, "an empty school with only a principal rates 0")
+	for s in _class_of(100, 100.0, 100.0, 100.0, 100.0):
+		sim.students.append(s)
+	# 140 x sqrt(1) x (0.025 + 0.025 + 0.01 + 0.025) = 11.9 points over 5.
+	check(absf(sim.star_rating() - 11.9 / 5.0) < 1e-4, "100 students at 100%%: %.4f" % sim.star_rating())
+	sim.staff.append(_staffer("Teacher", 10, 10, 10))  # (30 / 10) x 2 / 2 staff = 3 points
+	check(absf(sim.star_rating() - 14.9 / 5.0) < 1e-4, "a teacher adds the average over all staff: %.4f" % sim.star_rating())
+	sim.staff[0].fun = 0  # the principal's stats never matter
+	sim.staff[0].skill = 0
+	check(absf(sim.star_rating() - 14.9 / 5.0) < 1e-4, "the principal's stats do not matter")
+	sim.rules.student_stats_limit = 0.0
+	sim.rules.teacher_stats_limit = 0.0
+	check_eq(sim.star_rating(), 0.0, "a limit of 0 makes the part 0")
+	sim.session.free()
+
+
+func test_star_rating_buildings() -> void:
+	var sim := _rating_sim()
+	_place_fake(sim, false, 1)
+	_place_fake(sim, true, 2)
+	# 0.9 x (1 x 0.85 + 1 x 0.85) over 5.
+	check(absf(sim.star_rating() - 0.9 * 1.7 / 5.0) < 1e-4, "new objects: %.4f" % sim.star_rating())
+	var before := sim.star_rating()
+	sim.grounds._deco_cond[2] = 0.0  # a rotten decoration counts -0.15
+	check(sim.star_rating() < before, "a rotten decoration lowers the total")
+	check(absf(sim.star_rating() - 0.9 * (0.85 - 0.15) / 5.0) < 1e-4, "rotten decoration: %.4f" % sim.star_rating())
+	sim.grounds._deco_cond[2] = 0.0
+	sim.session._placed.erase(1)
+	check_eq(sim.star_rating(), 0.0, "only the total is floored at 0")
+	sim.session._placed.clear()
+	sim.session.free()
+
+
 func test_star_rating_matches_the_original() -> void:
-	var r := SimRules.new()
-	var teacher: Array[Person] = [_staffer("Teacher", 1, 8, 3)]
-	# Days from the original's saves: stars = (income - $2,000) / ($250 x students).
-	var stars := SchoolSim.stars_for(teacher, _class_of(10, 81.8, 76.2, 39.4, 55.7), 0.2, r)
-	check(absf(stars - 0.4184) < 0.01, "a class of 10: %.4f" % stars)
-	stars = SchoolSim.stars_for(teacher, _class_of(2, 56.9, 38.6, 2.9, 0.2), 0.2, r)
-	check(absf(stars - 0.3220) < 0.01, "down to 2: %.4f" % stars)
-	var gym_school: Array[Person] = [_staffer("Teacher", 0, 5, 9), _staffer("Coach", 0, 7, 4),
-			_staffer("Maintainance", 0, 0, 8)]
-	stars = SchoolSim.stars_for(gym_school, _class_of(21, 97.1, 87.5, 97.8, 31.8), 0.6, r)
-	check(absf(stars - 0.5027) < 0.01, "21 students with a gym: %.4f" % stars)
-	check_eq(SchoolSim.stars_for([] as Array[Person], [] as Array[Person], 0.0, r), 0.0, "empty school")
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if TestCase.st_data().is_empty() or import_dir.is_empty():
+		skip("ST_DATA or ST_IMPORT is not set")
+		return
+	var games := import_dir.path_join("challenges/games")
+	if not FileAccess.file_exists(games.path_join("e002.stsave")):
+		skip("this import predates importer version 14")
+		return
+	# The original's tooltip readings (docs/star_rating.md).
+	var want := {"e002": 1.27, "e004": 1.59, "e006": 0.40, "h001": 2.49, "h003": 3.54, "h004": 0.52}
+	for school: String in want:
+		var view: Control = preload("res://scenes/world/world_view.tscn").instantiate()
+		view.call("set_import_dir", import_dir)
+		check(bool(view.call("load_game", SaveGame.load_file(games.path_join(school + SaveGame.EXTENSION)))), "%s loads" % school)
+		var sim: SchoolSim = view.call("get_school_sim")
+		# The saves hold fences, walls and signs at condition 0; StsReader converts them to 1 (they never wear), which
+		# would add +0.85 x bonus each (e002: 262 fences, 1.74 stars instead of 1.27). Put the saved 0 back to compare.
+		for id in sim.grounds.decoration_ids():
+			if not GroundsKeeping.wears(sim.session.def_of(id)):
+				sim.grounds.set_decoration_condition(id, 0.0)
+		var parts := sim.star_parts()
+		check(absf(sim.star_rating() - float(want[school])) < 0.03,
+				"%s: %.3f, want %.2f (students %.2f, teachers %.2f, buildings %.2f)" % [school, sim.star_rating(),
+				want[school], parts["students"], parts["teachers"], parts["buildings"]])
+		view.free()
 
 
 func test_disasters_on_farmland() -> void:
