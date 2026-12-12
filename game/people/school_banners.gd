@@ -26,8 +26,12 @@ const FOOD_POISONING := "Food poisoning in the cafeteria!"
 const EMPLOYEE_FIRED := "Employee leaves school:  Fired."
 const STUDENT_LEAVES := "Student leaves school:  %s."
 const DISASTERS := {"tornado": "TORNADO!!!", "earthquake": "EARTHQUAKE!!!", "hurricane": "HURRICANE!!!"}
-## The lines whose appearance also plays the interface `popup` sound (docs/audio.md 3.5; which other lines do is open).
-const POPUP_LINES := [NEED_DETENTION, FIRE, DISASTERS["tornado"], DISASTERS["earthquake"]]
+## The alert lines and the sound their appearance plays (docs/audio.md 3.5, measured): `popup`, except "Fire!!",
+## which sounds the fire alarm. Every other line is silent. (Whether "Unlocked New Building" pops up is unchecked.)
+const POPUP_LINES := {
+	NEED_DETENTION: "popup", FOOD_POISONING: "popup", DISASTERS["tornado"]: "popup",
+	DISASTERS["earthquake"]: "popup", FIRE: "general/fire_alarm",
+}
 const EVENT_OFFERS := {
 	SchoolOffers.STAFF_MEETING: "Staff Meeting Available.",
 	SchoolOffers.TEACHER_CONFERENCE: "Teacher's Conference Available.",
@@ -44,8 +48,8 @@ const MILLIONAIRE_MONEY := 1000000
 ## A building counts as broken at its 0.33 condition floor, give or take float error.
 const _BROKEN_AT := Ledger.WORN_OUT + 1e-6
 
-## A line from POPUP_LINES went up on the ticker.
-signal popup
+## A line from POPUP_LINES went up on the ticker: play `sound` (a UiSounds name).
+signal popup(sound: String)
 
 var ticker := BannerTicker.new()
 ## The remarks behind the comment lines.
@@ -119,8 +123,8 @@ func post(key: String, forced := true, suffix := "") -> bool:
 	if key.is_empty():
 		return false
 	var shown := ticker.show(_text(key) + suffix, forced)
-	if shown and key in POPUP_LINES:
-		popup.emit()
+	if shown and POPUP_LINES.has(key):
+		popup.emit(POPUP_LINES[key])
 	return shown
 
 

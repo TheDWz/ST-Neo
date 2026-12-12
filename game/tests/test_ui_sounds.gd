@@ -106,18 +106,20 @@ func test_table_samples() -> void:
 
 func test_popup_lines() -> void:
 	var banners := SchoolBanners.new()
-	var popups := [0]
-	banners.popup.connect(func() -> void: popups[0] += 1)
+	var heard: Array[String] = []
+	banners.popup.connect(func(sound: String) -> void: heard.append(sound))
 	banners.post(SchoolBanners.FIRE)
-	check_eq(popups[0], 1, "Fire!! pops up")
+	check_eq(heard, ["general/fire_alarm"] as Array[String], "Fire!! sounds the fire alarm")
 	banners.post(SchoolBanners.NEWSPAPER)
-	check_eq(popups[0], 1, "other lines don't")
+	check_eq(heard.size(), 1, "other lines don't")
 	banners.post(SchoolBanners.NEED_DETENTION, false)
-	check_eq(popups[0], 1, "a droppable line that is dropped doesn't")
+	check_eq(heard.size(), 1, "a droppable line that is dropped doesn't")
+	banners.post(SchoolBanners.FOOD_POISONING)
 	banners.post(SchoolBanners.DISASTERS["tornado"])
 	banners.post(SchoolBanners.DISASTERS["earthquake"])
 	banners.post(SchoolBanners.DISASTERS["hurricane"])
-	check_eq(popups[0], 3, "tornado and earthquake pop up, hurricane doesn't")
+	check_eq(heard, ["general/fire_alarm", "popup", "popup", "popup"] as Array[String],
+			"food poisoning, tornado and earthquake pop up, hurricane doesn't")
 
 
 func test_placement_sounds() -> void:

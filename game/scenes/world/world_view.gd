@@ -1764,7 +1764,7 @@ func _load_level_at(index: int) -> bool:
 	_name_text = StringTable.load_from(_resolved_import_dir,
 			["ui/building_friendly_name_text.json", "ui/decoration_friendly_name_text.json"])
 	_sim.banners.ticker.changed.connect(_on_ticker_changed)
-	_sim.banners.popup.connect(_ui_sound.bind("popup"))
+	_sim.banners.popup.connect(_ui_sound)
 
 	_crowd = Crowd.new()
 	_crowd.name = "People"
@@ -1884,8 +1884,8 @@ func _clear_session() -> void:
 			_sim.events.ended.disconnect(_on_disaster_ended)
 		if _sim.banners.ticker.changed.is_connected(_on_ticker_changed):
 			_sim.banners.ticker.changed.disconnect(_on_ticker_changed)
-		if _sim.banners.popup.is_connected(_ui_sound.bind("popup")):
-			_sim.banners.popup.disconnect(_ui_sound.bind("popup"))
+		if _sim.banners.popup.is_connected(_ui_sound):
+			_sim.banners.popup.disconnect(_ui_sound)
 		_sim = null
 	_nav = null
 	if _session != null:
