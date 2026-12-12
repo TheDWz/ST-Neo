@@ -33,6 +33,9 @@ Camera field of view reference
 
 ST-Neo contributors
 TheDWz"""
+# The original's credits scroll up at 19.5 px a second: creditsscreen.png and creditsscreen_scrolled_4s.png (4 s
+# apart) match at 78 px by cross-correlation of their yellow text.
+const _CREDITS_SPEED := 19.5
 
 @export var import_dir := "user://import"
 
@@ -48,6 +51,8 @@ var _tutorial_page := 0
 var _challenges: Array[Dictionary] = []
 var _challenge_tab := 0
 var _challenge_row := 0
+var _credits: Label  # the text moving inside the credits window (null off that screen)
+var _credits_time := 0.0
 
 
 func _ready() -> void:
@@ -104,7 +109,7 @@ func _show_screen(key: String) -> bool:
 				_screen.widget(artwork).hide()
 			_refresh_shadows()
 		"creditsscreen":
-			_screen.set_text("credits_scroll", _CREDITS)
+			_start_credits()
 		"challenge":
 			# Eight challenges to a tab, so the list never scrolls.
 			_disable_widgets(["scrollUp", "scrollDown", "scrollBknd", "nub"])
@@ -161,6 +166,38 @@ func _close_screen() -> void:
 		remove_child(_screen)
 		_screen.queue_free()
 		_screen = null
+	_credits = null
+
+
+func _process(delta: float) -> void:
+	scroll_credits(delta)
+
+
+# The credits window clips its children, so the text is a copy inside it that moves up from the bottom edge and
+# loops once it has left the top.
+func _start_credits() -> void:
+	var window := _screen.text_label("credits_scroll")
+	window.clip_text = false
+	window.clip_contents = true
+	_credits = window.duplicate() as Label
+	_credits.clip_contents = false
+	_credits.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_credits.text = _CREDITS
+	_credits.position = Vector2.ZERO
+	_credits.visible = true
+	window.add_child(_credits)
+	window.visible = true
+	_credits_time = 0.0
+	scroll_credits(0.0)
+
+
+func scroll_credits(delta: float) -> void:
+	if _credits == null:
+		return
+	_credits_time += delta
+	var window_height: float = _credits.get_parent_control().size.y
+	var loop: float = window_height + _credits.get_content_height()
+	_credits.position.y = window_height - fmod(_credits_time * _CREDITS_SPEED, loop)
 
 
 func _disable_widgets(names: Array[String]) -> void:

@@ -37,6 +37,10 @@ const _POPUP_KEYS := {
 ## axis labels (top value at y=35, 0 at y=177) for the value range. Measured on the panel art.
 const PLOT := Rect2(17, 35, 297, 142)
 const _MONEY_STEP := 10000
+## Summary labels the original draws without their colon, though the text table has one for each (measured
+## on financesmenu_summary.png: five of the twelve). The rule isn't known.
+# shortcut: a fixed list from one reference shot; revisit if another shot shows different labels.
+const _NO_COLON := ["Maintenance:", "Academic:", "Administrative:", "Athletic:", "Entertainment:"]
 
 ## One entry per ended day: {day, income, expense, staff: {type: $}, buildings: {group: $}} plus report_card().
 var history: Array[Dictionary] = []
@@ -79,12 +83,13 @@ func setup(load_screen: Callable, hud: UiScreen, import_dir: String) -> bool:
 	# inside the white box, at x=552 on financesmenu_summary.png.
 	_finances.offset_text("profit_total", Vector2(18.0, 0.0))
 	_add_plot(_finances, "time_background")
+	_add_plot(_finances, "summary_background")
 	for rating: Array in _RATINGS.values():
 		_add_plot(_dialog, rating[0])
 	_finances.set_text("staff_expenses_header", _strings.lookup("Staff Expenses"))
 	_finances.set_text("building_expenses_header", _strings.lookup("Building Expenses"))
-	_finances.set_text("staff_expenses_labels", "\n".join(_STAFF_LINES.keys().map(_strings.lookup)))
-	_finances.set_text("building_expenses_labels", "\n".join(_BUILDING_LINES.keys().map(_strings.lookup)))
+	_finances.set_text("staff_expenses_labels", "\n".join(_STAFF_LINES.keys().map(_row_text)))
+	_finances.set_text("building_expenses_labels", "\n".join(_BUILDING_LINES.keys().map(_row_text)))
 	_finances.set_text("history_legend_income", _strings.lookup("Daily Income"))
 	_finances.set_text("history_legend_expense", _strings.lookup("Daily Expense"))
 	# One field per axis holds both ends: the far end is a copy aligned to the other side.
@@ -209,6 +214,10 @@ func _add_plot(screen: UiScreen, panel: String) -> void:
 
 
 func _draw_plot(plot: Control, panel: String) -> void:
+	if panel == "summary_background":
+		for rule: Dictionary in summary_rules():
+			plot.draw_rect(rule["rect"], rule["color"])
+		return
 	if panel == "time_background":
 		var top := float(money_top())
 		_line(plot, points("expense", top), _finances.text_label("history_legend_expense").get_theme_color("font_color"))
@@ -222,6 +231,24 @@ func _draw_plot(plot: Control, panel: String) -> void:
 static func _line(plot: Control, pts: PackedVector2Array, color: Color) -> void:
 	if pts.size() >= 2:
 		plot.draw_polyline(pts, color, 1.0, true)
+
+
+## The summary's rules, panel-local (the panel's origin is (352, 49)), measured on financesmenu_summary.png: a
+## dashed divider between the two expense columns (8 px on, 4 px off, two 1 px columns of different greys) and
+## a solid black line above the totals.
+static func summary_rules() -> Array[Dictionary]:
+	var rules: Array[Dictionary] = []
+	for y in range(29, 133, 12):
+		rules.append({"rect": Rect2(161, y, 1, 8), "color": Color8(111, 111, 100)})
+		rules.append({"rect": Rect2(162, y, 1, 8), "color": Color8(85, 85, 77)})
+	rules.append({"rect": Rect2(17, 153, 297, 1), "color": Color.BLACK})
+	return rules
+
+
+## The label as the original draws it: the table's text, without the colon on the _NO_COLON rows.
+func _row_text(key: String) -> String:
+	var text := _strings.lookup(key)
+	return text.trim_suffix(":") if key in _NO_COLON else text
 
 
 # Day end, after the sim's charges: the day's ledger flows, what each staff type and building

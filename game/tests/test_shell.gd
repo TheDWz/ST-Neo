@@ -21,10 +21,24 @@ func test_shell_navigation_and_credits() -> void:
 	_press(shell, "main", "Credits")
 	var credits := _screen(shell, "creditsscreen")
 	if credits != null:
-		var content := credits.text_label("credits_scroll").text
+		# The window stays empty; its clipped child is the text that scrolls.
+		var window := credits.text_label("credits_scroll")
+		check(window.clip_contents, "credits are clipped to their window")
+		var moving := window.get_child(0) as Label
+		var content := moving.text if moving != null else ""
 		check(content.begins_with("AlphaYellow"), "credits lead with the README attribution")
 		check(content.contains("Widescreen & FOV Fix (MIT)"), "credits include the reference and license")
 		check(content.contains("TheDWz"), "credits include ST-Neo's contributor")
+		if moving != null:
+			# 19.5 px a second up from the bottom edge, looping once the text has left the top.
+			var height: float = window.size.y
+			shell.call("scroll_credits", 0.0)
+			check(absf(moving.position.y - height) < 0.01, "credits start at the window's bottom edge")
+			shell.call("scroll_credits", 1.0)
+			check(absf(moving.position.y - (height - 19.5)) < 0.01, "credits move up 19.5 px in a second")
+			var loop: float = height + moving.get_content_height()
+			shell.call("scroll_credits", loop / 19.5 + 0.5 - 1.0)
+			check(absf(moving.position.y - (height - 9.75)) < 0.01, "credits loop after one full pass")
 	_press(shell, "creditsscreen", "Back")
 	_screen(shell, "main")
 	shell.free()
