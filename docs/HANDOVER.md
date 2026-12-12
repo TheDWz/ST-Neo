@@ -46,16 +46,29 @@ the product. `$O/st.sh click|rclick|key|shot`; on Wayland run `xdotool windowact
 208 labelled screenshots of every screen: `$S/uiref/` with `index.md` (click routes, button positions). Editing
 the oracle's own saves is allowed; never in the repo.
 
-## Where things stand (M6 done, M7 starting)
-M6 (UI and text) is done: see its paragraph in `ROADMAP.md` and `docs/plans/m6-ui-text.md`. The UI is built
-from the player's import by `game/importer/ui_layout.gd` (layouts, `TEXT_FIELDS`) and `game/ui/ui_screen.gd`
-(+ `screen_fixups.gd` for per-screen fixes); `game/tools/compare_ui.gd` and `shot_scene.gd` render screens.
-The importer is at version 15 (14 converts the challenge schools' `.sts`; 15 keeps their fences' stored condition): any change to layouts, text tables or converted files needs a version bump and a re-import.
+## Where things stand (M7 done; M8 and M9 under way, 2026-12-12)
+M6 (UI and text) and M7 (content and saves) are done: see their paragraphs in `ROADMAP.md` and
+`docs/plans/m6-ui-text.md`, `docs/plans/m7-content-saves.md`. The UI is built from the player's import by
+`game/importer/ui_layout.gd` and `game/ui/ui_screen.gd`. The importer is at version 15 (14 converts the challenge
+schools' `.sts`; 15 keeps their fences' stored condition): any change to layouts, text tables or converted files
+needs a version bump and a re-import into a new folder (`imp_v16`, ...).
 
-M7 (content and saves) has an approved plan (save format, `.sts` reader, challenges, unlocks, tutorial). Its
-studies are done and in `docs/challenges.md`, `docs/unlocks.md`, `docs/tutorial.md`. Next: phase B (our own
-save format: `to_dict`/`from_dict` per state holder, save dialog and Load Game), then the `.sts` reader, then
-challenges; unlocks and tutorial alongside.
+**M8 (audio)**: the spec is `docs/audio.md` (studies plus a follow-up that answered most open questions in section 6).
+On main: interface sounds (`UiSounds`, THE-140) and people's `.sndt` triggers (`SoundTriggers`, THE-141). On the
+board: buses and volume/detail (THE-138), music director (THE-139), voices and building sounds (THE-142), disaster
+and fire sounds (THE-148).
+
+**M9 (release 1.0)**: plan approved (phases A-F). On main: exports for Windows, Linux and macOS with
+`tools/build.sh` and CI (`.github/workflows/ci.yml`, green; artifacts and smoke runs only on tags and manual runs,
+because artifact storage is small), settings (the original's options wired plus an ST-Neo page, THE-136), and the
+modern UI foundation (four themes, Glass / Aero / Chunky / Notebook, and the in-game HUD, THE-137;
+`docs/modern_ui.md`, which also specifies the window kit for the remaining screens). On the board: small text
+(THE-133), controller support (THE-143), player docs (THE-144), modern UI screens (THE-145 kit and panels, THE-146
+reports, THE-147 settings and dialogs). Left after those: the close-out (download-to-playing on each OS, every
+screen in both UIs at 1080p and 4K, tag `v1.0`).
+
+The importer runs its workers on threads of its own, not `WorkerThreadPool`: with a pool of 1-2 threads (2-core
+machines, CI runners) the pool version deadlocked.
 
 Work goes through the owner's Paperclip board (project ST-Neo): an Opus reviewer, two Sonnet builders and a
 Haiku worker, each ticket in its own worktree under `~/Projects/st-neo-board/`. Agents leave changes
