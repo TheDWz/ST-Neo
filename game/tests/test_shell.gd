@@ -49,6 +49,7 @@ func test_instant_action_opens_beach() -> void:
 	if shell == null:
 		return
 
+	DirAccess.make_dir_recursive_absolute(tmp_dir())
 	UserSettings.path = tmp_dir().path_join("shell_settings.cfg")  # the radios below store their settings
 	_press(shell, "main", "Settings")
 	var settings := _screen(shell, "optionsmenu")

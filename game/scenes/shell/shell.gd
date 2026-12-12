@@ -126,6 +126,7 @@ func _show_screen(key: String) -> bool:
 			_refresh_options()
 			_add_page_button("ST-Neo settings...", "neosettings")
 		"neosettings":
+			NeoSettingsPage.reimport = ImporterScreen.reimport.bind(get_tree())
 			NeoSettingsPage.refresh(_screen)
 			_add_page_button("< Original settings", "optionsmenu")
 		"creditsscreen":

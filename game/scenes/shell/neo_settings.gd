@@ -10,13 +10,22 @@ const _OPTIONS_DIR := "ui/shell/optionsmenu"
 const _PANEL_IMAGE := "neo/panel"
 const _FONT := "fonts/comixheavy_1.res"
 const _PANEL := Rect2(12, 92, 776, 400)
-const _NOT_AVAILABLE := "Re-import is not available in this build yet."
+## Flat patches in the background's blue over the original page's "Detail" and "Color Depth" headings.
+const _COVERS := {"neo/cover_l": Rect2(8, 34, 270, 56), "neo/cover_r": Rect2(526, 34, 266, 56)}
+## The unlit radio the original page has in its background art (measured on the render): a dark ring and a dark
+## green dot, centred 14.5, 14 from the radio's position.
+const _DOT_CENTRE := Vector2(14.5, 14.0)
+const _DOT_RING := 13.0
+const _DOT_FILL := 9.5
+const _NOT_AVAILABLE := "Re-import is not available here."
+## The interface row cycles through these (docs/modern_ui.md).
+const _THEMES: PackedStringArray = ["original", "glass", "aero", "chunky", "notebook"]
 ## One radio button per row: where it sits on the 800x600 canvas, its text, and what pressing it does.
 const _ROWS: Array[Dictionary] = [
 	{"key": "scale_up", "at": Vector2(36, 150), "text": "Scale up to fit the window"},
 	{"key": "original_size", "at": Vector2(36, 190), "text": "Original size, never enlarged"},
 	{"key": "sharp", "at": Vector2(36, 230), "text": "Sharp whole-number scaling"},
-	{"key": "modern_ui", "at": Vector2(36, 330), "text": "Modern UI (coming later)"},
+	{"key": "theme", "at": Vector2(36, 330), "text": "Interface: Original"},
 	{"key": "intro", "at": Vector2(36, 370), "text": "Play the original intro"},
 	{"key": "windowed", "at": Vector2(420, 150), "text": "Windowed"},
 	{"key": "fullscreen", "at": Vector2(420, 190), "text": "Fullscreen"},
@@ -28,7 +37,7 @@ const _HEADINGS := [
 	["OPTIONS", Vector2(36, 290)], ["GAME FILES", Vector2(420, 290)],
 ]
 
-## Set by the importer's re-import (phase A); until then pressing "Re-import" only says so.
+## What "Re-import" calls: the shell sets it to ImporterScreen.reimport; unset, pressing it only says so.
 static var reimport := Callable()
 
 
@@ -54,13 +63,21 @@ static func build(import_dir: String) -> UiScreen:
 		{"name": "background", "kind": "image", "rect": [0, 0, 800, 600], "frames": [background["frames"][0]]},
 		{"name": "panel", "kind": "image", "rect": panel_rect, "frames": [{"rect": panel_rect, "layers": [
 			{"image": _PANEL_IMAGE, "rect": panel_rect, "src": [0, 0, _PANEL.size.x, _PANEL.size.y]}]}]},
+		_cover("neo/cover_l"), _cover("neo/cover_r"),
 		radial,
 		original["done"],
 	], "texts": _texts()}
 	var cache := {}
 	var textures := func(rel: String) -> Texture2D:
 		if not cache.has(rel):
-			var img := _panel_image() if rel == _PANEL_IMAGE else Image.load_from_file(dir.path_join(rel))
+			var img: Image
+			if rel == _PANEL_IMAGE:
+				img = _panel_image()
+			elif _COVERS.has(rel):
+				img = Image.create(int(_COVERS[rel].size.x), int(_COVERS[rel].size.y), false, Image.FORMAT_RGBA8)
+				img.fill(Color8(82, 164, 255))
+			else:
+				img = Image.load_from_file(dir.path_join(rel))
 			cache[rel] = ImageTexture.create_from_image(img) if img != null else null
 		return cache[rel]
 	var fonts := func(rel: String) -> Font:
@@ -69,7 +86,8 @@ static func build(import_dir: String) -> UiScreen:
 	var screen := UiScreen.new()
 	screen.build(layout, textures, fonts)
 	screen.widget("background").mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen.widget("panel").mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for still: String in ["panel", "cover_l", "cover_r"]:
+		screen.widget(still).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for row in _ROWS.size():
 		screen.set_text("row%d" % row, _ROWS[row]["text"])
 	for i in _HEADINGS.size():
@@ -82,7 +100,25 @@ static func _panel_image() -> Image:
 	var img := Image.create(int(_PANEL.size.x), int(_PANEL.size.y), false, Image.FORMAT_RGBA8)
 	img.fill(Color8(82, 164, 255))
 	img.fill_rect(Rect2i(2, 2, img.get_width() - 4, img.get_height() - 4), Color8(74, 148, 238))
+	for row in _ROWS:
+		var c: Vector2 = row["at"] + _DOT_CENTRE - _PANEL.position
+		_disc(img, c, _DOT_RING, Color8(32, 74, 139))
+		_disc(img, c, _DOT_FILL, Color8(0, 148, 0))
 	return img
+
+
+static func _disc(img: Image, centre: Vector2, radius: float, color: Color) -> void:
+	for y in range(floori(centre.y - radius), ceili(centre.y + radius) + 1):
+		for x in range(floori(centre.x - radius), ceili(centre.x + radius) + 1):
+			if Vector2(x + 0.5, y + 0.5).distance_to(centre) <= radius:
+				img.set_pixel(x, y, color)
+
+
+static func _cover(rel: String) -> Dictionary:
+	var r: Rect2 = _COVERS[rel]
+	var rect := [r.position.x, r.position.y, r.size.x, r.size.y]
+	return {"name": rel.get_file(), "kind": "image", "rect": rect, "frames": [{"rect": rect, "layers": [
+		{"image": rel, "rect": rect, "src": [0, 0, r.size.x, r.size.y]}]}]}
 
 
 static func _texts() -> Array:
@@ -108,7 +144,7 @@ static func refresh(screen: UiScreen) -> void:
 		"scale_up": not original,
 		"original_size": original,
 		"sharp": UserSettings.ui_sharp_scaling(),
-		"modern_ui": UserSettings.modern_ui(),
+		"theme": UserSettings.ui_theme() != ModernTheme.ORIGINAL,
 		"intro": UserSettings.original_intro(),
 		"windowed": mode == UserSettings.WindowMode.WINDOWED,
 		"fullscreen": mode == UserSettings.WindowMode.FULLSCREEN,
@@ -116,6 +152,8 @@ static func refresh(screen: UiScreen) -> void:
 	}
 	for i in _ROWS.size():
 		screen.widget("radial", i).selected = on.get(_ROWS[i]["key"], false)
+	var theme := UserSettings.ui_theme()
+	screen.set_text("row%d" % _row("theme"), "Interface: " + ModernTheme.NAMES.get(theme, "Original"))
 	screen.widget("radial", _row("sharp")).disabled = original  # whole numbers only matter when scaling up
 
 
@@ -132,8 +170,8 @@ static func press(screen: UiScreen, instance: int, window: Window) -> void:
 			UserSettings.set_ui_original_size(key == "original_size")
 		"sharp":
 			UserSettings.set_ui_sharp_scaling(not UserSettings.ui_sharp_scaling())
-		"modern_ui":
-			UserSettings.set_modern_ui(not UserSettings.modern_ui())
+		"theme":  # the next one; the game picks it up when a school opens
+			UserSettings.set_ui_theme(_THEMES[(_THEMES.find(UserSettings.ui_theme()) + 1) % _THEMES.size()])
 		"intro":
 			UserSettings.set_original_intro(not UserSettings.original_intro())
 		"windowed", "fullscreen", "borderless":

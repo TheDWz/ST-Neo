@@ -9,10 +9,10 @@ scene and again whenever a settings screen changes one. A missing or bad value f
 | `display/width`, `height` | unset | Windowed size; any size of at least 320x240 (e.g. 2560x1080). Unset keeps the window's size. The original's three "Screen Size" radios (800x600, 1024x768, 1280x960) set it. Dragging the window's edge does not store a size |
 | `display/detail` | 2 | The original's Detail radios (Low, Medium, High): the sun's shadow map size, 1024 / 2048 / 4096 |
 | `display/shadows` | true | "Shadow Maps" (true) or "Vertex Lighting" (false) |
-| `volume/sound_effects`, `music`, `ambient` | 1.0 | The volume sliders, 0..1. Stored only; M8 connects the audio buses |
+| `volume/sound_effects`, `music`, `ambient` | 1.0, 0.5, 0.7 (the original's) | The volume sliders, 0..1. Stored only; M8 connects the audio buses |
 | `ui/original_size` | false | UI scale: true never enlarges the original UI (more world shows); false scales it up to fit the window |
 | `ui/sharp_scaling` | false | With scale up: whole-number scales only, with nearest-neighbour filtering |
-| `ui/modern` | false | Stored only; ST-Neo's own interface comes later in M9 |
+| `ui/theme` | original | `original`, `glass`, `aero`, `chunky` or `notebook` (docs/modern_ui.md); the ST-Neo page's Interface row cycles through them, a school opened afterwards uses it |
 | `intro/play_original` | false | Play the original's intro before the main menu |
 
 The original's Color Depth radios have nothing to control (every display is true colour) and stay disabled. The

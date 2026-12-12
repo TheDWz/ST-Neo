@@ -87,10 +87,15 @@ static func set_shadows(on: bool) -> Error:
 	return _write("display", "shadows", on)
 
 
-## Volume 0..1 of one of VOLUME_CHANNELS (default 1). Stored only until the audio buses exist (M8).
+## The original's default volumes (docs/audio.md: settings.dat holds 1.0, 0.5, 0.7).
+const VOLUME_DEFAULTS := {"sound_effects": 1.0, "music": 0.5, "ambient": 0.7}
+
+
+## Volume 0..1 of one of VOLUME_CHANNELS. Stored only until the audio buses exist (M8).
 static func volume(channel: String) -> float:
-	var v: Variant = _read("volume", channel, 1.0)
-	return clampf(float(v), 0.0, 1.0) if v is float or v is int else 1.0
+	var fallback: float = VOLUME_DEFAULTS.get(channel, 1.0)
+	var v: Variant = _read("volume", channel, fallback)
+	return clampf(float(v), 0.0, 1.0) if v is float or v is int else fallback
 
 
 static func set_volume(channel: String, value: float) -> Error:
@@ -115,13 +120,13 @@ static func set_ui_sharp_scaling(on: bool) -> Error:
 	return _write("ui", "sharp_scaling", on)
 
 
-## Stored only: ST-Neo's own interface comes later (M9).
-static func modern_ui() -> bool:
-	return _flag("ui", "modern")
+## The interface: "original" or one of the modern themes (ModernTheme.IDS). ModernTheme.setting() reads it.
+static func ui_theme() -> String:
+	return ModernTheme.setting()
 
 
-static func set_modern_ui(on: bool) -> Error:
-	return _write("ui", "modern", on)
+static func set_ui_theme(id: String) -> Error:
+	return _write("ui", "theme", ModernTheme.normalize(id))
 
 
 ## Puts the settings into effect: the display ones, then the window.

@@ -23,9 +23,9 @@ func test_defaults_without_a_file() -> void:
 	check_eq(UserSettings.window_size(), Vector2i.ZERO, "no stored size by default")
 	check_eq(UserSettings.detail(), 2, "high detail by default")
 	check(UserSettings.shadows(), "shadows on by default")
-	check_eq(UserSettings.volume("music"), 1.0, "full volume by default")
+	check_eq([UserSettings.volume("sound_effects"), UserSettings.volume("music"), UserSettings.volume("ambient")], [1.0, 0.5, 0.7], "the original's default volumes")
 	check(not UserSettings.ui_original_size() and not UserSettings.ui_sharp_scaling(), "scale up by default")
-	check(not UserSettings.modern_ui() and not UserSettings.original_intro(), "modern UI and intro off by default")
+	check(UserSettings.ui_theme() == "original" and not UserSettings.original_intro(), "original UI and intro off by default")
 	_restore()
 
 
@@ -39,7 +39,7 @@ func test_each_setting_persists() -> void:
 	UserSettings.set_volume("music", 0.5)
 	UserSettings.set_ui_original_size(true)
 	UserSettings.set_ui_sharp_scaling(true)
-	UserSettings.set_modern_ui(true)
+	UserSettings.set_ui_theme("Aero")
 	UserSettings.set_original_intro(true)
 	check_eq(UserSettings.window_mode(), UserSettings.WindowMode.BORDERLESS, "window mode is read back")
 	check_eq(UserSettings.window_size(), Vector2i(2560, 1080), "a widescreen size is read back")
@@ -47,9 +47,9 @@ func test_each_setting_persists() -> void:
 	check(not UserSettings.shadows(), "shadows are read back")
 	check_eq(UserSettings.volume("sound_effects"), 0.25, "sound effects volume is read back")
 	check_eq(UserSettings.volume("music"), 0.5, "music volume is read back")
-	check_eq(UserSettings.volume("ambient"), 1.0, "an untouched channel keeps its default")
+	check_eq(UserSettings.volume("ambient"), 0.7, "an untouched channel keeps its default")
 	check(UserSettings.ui_original_size() and UserSettings.ui_sharp_scaling(), "UI scale is read back")
-	check(UserSettings.modern_ui(), "modern UI is read back")
+	check_eq(UserSettings.ui_theme(), "aero", "the UI theme is read back")
 	check(UserSettings.original_intro(), "the intro setting is read back, beside the others")
 	_restore()
 
@@ -131,6 +131,7 @@ func test_options_screens_edit_the_settings() -> void:
 		return
 	_scratch("screens")
 	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame  # run on its own, the tree isn't running yet and the shell wouldn't get _ready
 	var shell := _SHELL.instantiate()
 	shell.import_dir = import_dir
 	tree.root.add_child(shell)
@@ -154,16 +155,16 @@ func test_options_screens_edit_the_settings() -> void:
 	page.widget("radial", 6).pressed.emit()
 	check_eq(UserSettings.window_size(), Vector2i(1024, 768), "a screen-size radio stores the size")
 	check(page.widget("radial", 6).selected and not page.widget("radial", 5).selected, "and shows it")
-	# A click on the music bar at half way stores 0.5 when released.
+	# A click on the music bar three quarters of the way stores 0.75 when released.
 	var bar: UiWidget = page.widget("musicbknd")
 	for pressed in [true, false]:
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
 		click.pressed = pressed
-		click.position = Vector2(35.0 + 108.0 - bar.canvas_origin.x, 10)
+		click.position = Vector2(35.0 + 162.0 - bar.canvas_origin.x, 10)
 		bar.gui_input.emit(click)
-	check_eq(UserSettings.volume("music"), 0.5, "the music slider stores its value")
-	check_eq(page.widget("musicfill").fill_fraction, 0.5, "and fills to it")
+	check_eq(UserSettings.volume("music"), 0.75, "the music slider stores its value")
+	check_eq(page.widget("musicfill").fill_fraction, 0.75, "and fills to it")
 	page.free()
 	shell.free()
 	_restore()
@@ -192,7 +193,11 @@ func test_neo_settings_page_edits_the_settings() -> void:
 	check(UserSettings.ui_sharp_scaling() and UiScreen.whole_numbers, "sharp scaling is stored and applied")
 	check_eq(page.widget("radial", 0).scale, Vector2(2, 2), "the page rescales to a whole number")
 	NeoSettingsPage.press(page, 3, window)
-	check(UserSettings.modern_ui() and page.widget("radial", 3).selected, "Modern UI is stored")
+	check(UserSettings.ui_theme() == "glass" and page.widget("radial", 3).selected, "the next theme is stored")
+	check_eq(page.text_label("row3").text, "Interface: Glass", "and named")
+	for i in 4:
+		NeoSettingsPage.press(page, 3, window)
+	check(UserSettings.ui_theme() == "original" and not page.widget("radial", 3).selected, "it cycles back to Original")
 	NeoSettingsPage.press(page, 4, window)
 	check(UserSettings.original_intro() and page.widget("radial", 4).selected, "the intro is stored")
 	NeoSettingsPage.press(page, 6, window)
@@ -200,7 +205,7 @@ func test_neo_settings_page_edits_the_settings() -> void:
 	check_eq(window.mode, Window.MODE_EXCLUSIVE_FULLSCREEN, "and applied")
 	check(page.widget("radial", 6).selected and not page.widget("radial", 5).selected, "and shown")
 	NeoSettingsPage.press(page, 8, window)
-	check_eq(page.text_label("status").text, "Re-import is not available in this build yet.", "re-import is a stub")
+	check_eq(page.text_label("status").text, "Re-import is not available here.", "re-import is a stub")
 	var calls := [0]
 	NeoSettingsPage.reimport = func() -> void: calls[0] += 1
 	NeoSettingsPage.press(page, 8, window)
