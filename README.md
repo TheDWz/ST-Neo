@@ -77,6 +77,8 @@ See [AGENTS.md](AGENTS.md). The rules there apply to humans too, above all: neve
 - **AlphaYellow**: the School Tycoon Widescreen & FOV Fix
   ([AlphaYellowWidescreenFixes](https://github.com/alphayellow1/AlphaYellowWidescreenFixes), MIT). Its source
   confirmed how the original's camera field of view works, which ST-Neo's widescreen camera builds on.
+- **Fonts of the modern UI**: Inter, Noto Sans, Fredoka, Kalam and Nunito, all under the SIL Open Font License 1.1
+  (licence texts in `game/ui/modern/fonts/`).
 
 ## License
 

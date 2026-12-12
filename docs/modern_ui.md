@@ -153,3 +153,27 @@ Fonts: Kalam:wght@700&family=Nunito:wght@500;700;800
 | Bold weight | `800` |
 | Title size (px) | `28` |
 
+
+## Status (THE-137: foundation and in-game HUD)
+
+Code is in `game/ui/modern/`: `ModernTheme` (the token tables above as Godot Themes, at a UI scale),
+`ModernPanel` + `glass_panel.gdshader` (the glass panels), `ModernStyle` (Aero's gel gloss, Chunky's bottom edge),
+`ModernIcons` (stroke icons, drawn as SVG at the size asked for), `ModernHud` and `ModernBuildModel` (the HUD and
+what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts and their licences are in `fonts/`.
+
+- **Switching:** `WorldView.set_ui_theme(id, accent)`; at start it reads `ui/theme` (`original`, `glass`,
+  `aero`, `chunky`, `notebook`; also "Glass") and `ui/accent` (0-2) from the user settings. `original` is the
+  original HUD, untouched. A modern theme hides the original HUD, which stays loaded under it, so the original's
+  menus keep working; only the HUD changes, never the school.
+- **Wired:** money, today's change, day, students / capacity, star rating, ticker, speed and pause, the build rail and
+  card (cost, upkeep, seats, needs, sizes, locked buildings, Place building -> `begin_placement`), and the round
+  buttons: newspaper, finances (graphs), objectives, options, and the rail's Staff (hire menu).
+- **Not yet in the modern look** (they open as the original's screens, over the modern HUD): newspaper, finances,
+  objectives, options and save dialogs, hire menu, and the other pop-ups (bankruptcy, are-you-sure, message history).
+- **Not mapped yet:** the selected building / student / staff stats panels and lists, the report card, paths (paint),
+  zoom and rotate buttons (the doc's layout has none; keys and the mouse still work), the focus-arrow, the
+  full-screen interior button, the pause overlay text, a real school name (the HUD shows the level's name).
+- **Additions to the layout:** the card has a row of the category's buildings (a scrolling list) above the name, since
+  a category holds many; "Grounds" lists the decorations (trees, statues, fountains, signs, fences, bushes).
+- **Approximations:** blur is a 13-tap mip-sampled blur, not a Gaussian; the CSS "inset" highlights are 1 px bands of
+  the shape; Notebook's and Chunky's hard shadows are a StyleBoxFlat shadow of size 1.

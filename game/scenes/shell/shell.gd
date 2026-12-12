@@ -31,6 +31,9 @@ const _CREDITS := """AlphaYellow
 School Tycoon Widescreen & FOV Fix (MIT)
 Camera field of view reference
 
+Inter, Noto Sans, Fredoka, Kalam, Nunito
+Modern UI fonts (SIL Open Font License)
+
 ST-Neo contributors
 TheDWz"""
 # The original's credits scroll up at 19.5 px a second: creditsscreen.png and creditsscreen_scrolled_4s.png (4 s

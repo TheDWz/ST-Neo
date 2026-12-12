@@ -46,6 +46,11 @@ const _HUD_HIDDEN_ART := [
 ]
 ## Coupons the Events menu lists: one item per SchoolOffers.slots entry.
 const _EVENT_SLOT_COUNT := 4
+# What the modern HUD's buttons do, as the original HUD widget that does the same.
+const _MODERN_ACTIONS := {
+	"newspaper": "newspaper", "finances": "GraphsButton", "objectives": "ObjectivesButton",
+	"options": "SaveButton", "staff": "HireStaffButton",
+}
 ## The five school events' names, by SchoolOffers event id, as the ticker and menu show them.
 const EVENT_NAMES := {
 	SchoolOffers.STAFF_MEETING: "Staff Meeting",
@@ -95,6 +100,12 @@ var _camera: GameCamera = null
 var _interior_view: InteriorView = null
 var _hud: UiScreen = null
 var _hud_text: StringTable = null
+var _ui_theme := ModernTheme.ORIGINAL
+var _ui_theme_set := false
+var _modern_hud: ModernHud = null
+var _modern_day := -1  # the clock day _modern_day_money was taken on
+var _modern_day_money := 0
+var _school_title := ""
 ## Building and decoration names ("Portable_Math_Name" -> "Portable Math").
 var _name_text: StringTable = null
 var _build_screen: UiScreen
@@ -181,6 +192,8 @@ var _result_pause := false  # the game is paused for the challenge's result pane
 
 func _ready() -> void:
 	_bind()
+	if not _ui_theme_set:  # a caller that chose a theme before the view entered the tree keeps it
+		set_ui_theme(ModernTheme.setting(), ModernTheme.accent_setting())
 	if not _dir_set:
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with(_IMPORT_DIR_ARG):
@@ -1341,8 +1354,12 @@ func _load_imported_newspaper() -> void:
 
 func _sync_hud_visibility() -> void:
 	var show_hud := _hud != null and _session != null and not is_interior_open()
+	var modern := _ui_theme != ModernTheme.ORIGINAL
+	if _modern_hud != null:
+		_modern_hud.visible = modern and _session != null and not is_interior_open()
 	if _hud != null:
-		_hud.visible = show_hud
+		# The modern HUD takes the original's place; the original stays loaded under it, so its menus still work.
+		_hud.visible = show_hud and not modern
 		if not show_hud:
 			_close_imported_menus()
 			if _banner_history_dialog != null:
@@ -1699,6 +1716,8 @@ func _load_level_at(index: int) -> bool:
 	var lvl := _levels[index]
 	var unique_name := String(lvl["unique_name"])
 	_level_name = unique_name
+	_school_title = String(lvl["name"])
+	_modern_day = -1
 	if not _world.load_scenario(_resolved_import_dir, unique_name):
 		_status_label.text = "Failed to load %s" % unique_name
 		return false
@@ -1785,6 +1804,7 @@ func _load_level_at(index: int) -> bool:
 	_refresh_events_menu()
 	_sim.banners.begin()
 	_sim.news.begin()
+	_sync_modern_model()
 	return true
 
 
@@ -1884,6 +1904,7 @@ func _clear_session() -> void:
 	_build_panel.visible = _hud == null
 	_staff_panel.clear()
 	_report_card_panel.clear()
+	_sync_modern_model()
 	_sync_hud_visibility()
 	_refresh_havoc_menu()
 	_refresh_events_menu()
@@ -2267,6 +2288,9 @@ func _sync_preview_occupants(delta: float) -> void:
 
 
 func _is_view_hovered() -> bool:
+	var over := get_viewport().gui_get_hovered_control()
+	if _modern_hud != null and over != null and _modern_hud.is_ancestor_of(over):
+		return false
 	if _hud != null and _hud.is_visible_in_tree():
 		var hovered := get_viewport().gui_get_hovered_control() as UiWidget
 		if hovered != null and _viewport_container.is_ancestor_of(hovered):
@@ -2519,6 +2543,7 @@ func _refresh_events_menu() -> void:
 func _refresh_hud(force_card: bool = false) -> void:
 	if _session == null:
 		return
+	_refresh_modern_hud()
 	if _stats_panels != null:
 		_stats_panels.refresh()
 	if _session.clock.day != _last_day:
@@ -2556,6 +2581,69 @@ func _refresh_hud(force_card: bool = false) -> void:
 			_hud_report_card = card
 			_set_hud_report_card(card)
 			_sync_stats_preview()
+
+
+## The modern UI theme in use: one of ModernTheme.IDS, or ModernTheme.ORIGINAL for the original's own HUD.
+func get_ui_theme() -> String:
+	return _ui_theme
+
+
+## Switches the HUD to modern theme `id` (accent 0-2) or back to the original's (ModernTheme.ORIGINAL). Only the
+## HUD changes: the school, the clock and the open menus stay as they are.
+func set_ui_theme(id: String, accent: int = 0) -> void:
+	_bind()
+	_ui_theme_set = true
+	_ui_theme = ModernTheme.normalize(id)
+	if _ui_theme != ModernTheme.ORIGINAL:
+		if _modern_hud == null:
+			_modern_hud = ModernHud.new()
+			_modern_hud.speed_requested.connect(_select_speed)
+			_modern_hud.pause_requested.connect(_on_modern_pause)
+			_modern_hud.action_requested.connect(_on_modern_action)
+			_modern_hud.place_requested.connect(_on_modern_place)
+			# Under the original's screens (the menus not yet built in the modern UI open over it).
+			_viewport_container.add_child(_modern_hud)
+			_viewport_container.move_child(_modern_hud, _viewport.get_index() + 1)
+			_modern_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_modern_hud.apply_theme(_ui_theme, accent)
+		_sync_modern_model()
+	_sync_hud_visibility()
+	_refresh_modern_hud()
+
+
+func _sync_modern_model() -> void:
+	if _modern_hud != null:
+		_modern_hud.set_model(ModernBuildModel.new(_session, _sim, _resolved_import_dir) if _session != null else null)
+
+
+func _refresh_modern_hud() -> void:
+	if _modern_hud == null or not _modern_hud.visible or _session == null:
+		return
+	var money := _session.ledger.money
+	if _session.clock.day != _modern_day:
+		_modern_day = _session.clock.day
+		_modern_day_money = money
+	_modern_hud.show_state({
+		"school": _school_title, "stars": _sim.star_rating() if _sim != null else 0.0, "money": money,
+		"money_change": money - _modern_day_money, "day": _session.clock.day,
+		"students": _sim.students.size() if _sim != null else 0, "capacity": _sim.capacity() if _sim != null else 0,
+		"speed": _session.clock.speed, "ticker": get_ticker_text(),
+	})
+
+
+func _on_modern_pause() -> void:
+	if _session != null:
+		_toggle_pause()
+
+
+func _on_modern_action(action: String) -> void:
+	_on_hud_widget_pressed(_MODERN_ACTIONS[action], 0)
+
+
+func _on_modern_place(def_id: String) -> void:
+	if begin_placement(def_id):
+		_close_imported_menus()
+		_modern_hud.close_card()
 
 
 func _set_hud_report_card(card: Dictionary) -> void:
