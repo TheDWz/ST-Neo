@@ -9,6 +9,8 @@ extends Control
 
 ## A widget was clicked: its layout name, and which instance (0 unless the widget repeats).
 signal widget_pressed(widget_name: String, instance: int)
+## The pointer entered a widget (same names as widget_pressed).
+signal widget_hovered(widget_name: String, instance: int)
 
 const CANVAS := Vector2(800, 600)
 
@@ -18,6 +20,8 @@ static var original_size := false
 static var whole_numbers := false
 
 var screen_key := ""
+## The import the interface sounds (UiSounds) come from; empty plays none.
+var sound_root := ""
 var _widgets := {}  # name -> Array[UiWidget] (one per instance)
 var _texts := {}  # name -> Label, from the layout's measured text fields
 var _text_rects := {}  # name -> Rect2 on the canvas
@@ -41,6 +45,7 @@ static func load_screen(import_root: String, key: String, container := "") -> Ui
 				func(e: Dictionary) -> bool: return String(e.get("container", "")) == container)
 	var screen := UiScreen.new()
 	screen._dir = dir
+	screen.sound_root = import_root
 	screen.build(parsed, screen._load_texture, func(rel: String) -> Font:
 		var f := import_root.path_join(rel)
 		return load(f) as Font if FileAccess.file_exists(f) else null)
@@ -72,6 +77,13 @@ func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
 			w.setup(e, textures, offsets[i])
 			if offsets.size() > 1:
 				w.name = "%s_%d" % [w.name, i]
+			var container := String(e.get("container", ""))
+			w.hovered.connect(func() -> void:
+				widget_hovered.emit(wname, i)
+				UiSounds.play(sound_root, UiSounds.hover(screen_key, wname, container)))
+			# Before widget_pressed, so the sound sees the widget's state from before the click.
+			w.pressed.connect(func() -> void:
+				UiSounds.play(sound_root, UiSounds.click(screen_key, wname, container, i, w.selected)))
 			w.pressed.connect(widget_pressed.emit.bind(wname, i))
 			add_child(w)
 			list.append(w)

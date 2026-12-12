@@ -556,8 +556,9 @@ as the spec, with inverse-distance falloff: full inside Min, silent beyond Radiu
 - `game/util/user_settings.gd`: a `ConfigFile`, so far holding only the intro flag. The shell's options
   menu disables all three sliders, and its radio buttons only toggle shadows. Detail and the volumes are
   not stored.
-- `UiWidget` tracks hover internally (`NOTIFICATION_MOUSE_ENTER`) but emits no hover signal. `UiScreen`
-  re-emits only `widget_pressed`.
+- Interface sounds (item 3): `UiWidget.hovered` is re-emitted by `UiScreen.widget_hovered`, and
+  `game/ui/ui_sounds.gd` holds the section 3 table (screen key, widget name, container) and the one
+  player on the SFX bus. Entries marked guess or never heard, and rows the doc doesn't cover, are silent.
 - No audio buses exist yet.
 - Hooks for the director and the sounds:
   - `SchoolClock.day_ended`;

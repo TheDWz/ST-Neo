@@ -8,6 +8,8 @@ extends Control
 signal pressed
 ## A disabled button was clicked (the hire button, whose refusal the ticker explains).
 signal disabled_pressed
+## The pointer entered the widget (once per entry, not while it rests there).
+signal hovered
 
 ## Canvas position of this widget's top-left corner (its rect before scaling).
 var canvas_origin := Vector2.ZERO
@@ -156,6 +158,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_MOUSE_ENTER:
 		_hovered = true
 		queue_redraw()
+		hovered.emit()
 	elif what == NOTIFICATION_MOUSE_EXIT:
 		_hovered = false
 		_held = false

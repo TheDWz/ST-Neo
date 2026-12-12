@@ -26,6 +26,8 @@ const FOOD_POISONING := "Food poisoning in the cafeteria!"
 const EMPLOYEE_FIRED := "Employee leaves school:  Fired."
 const STUDENT_LEAVES := "Student leaves school:  %s."
 const DISASTERS := {"tornado": "TORNADO!!!", "earthquake": "EARTHQUAKE!!!", "hurricane": "HURRICANE!!!"}
+## The lines whose appearance also plays the interface `popup` sound (docs/audio.md 3.5; which other lines do is open).
+const POPUP_LINES := [NEED_DETENTION, FIRE, DISASTERS["tornado"], DISASTERS["earthquake"]]
 const EVENT_OFFERS := {
 	SchoolOffers.STAFF_MEETING: "Staff Meeting Available.",
 	SchoolOffers.TEACHER_CONFERENCE: "Teacher's Conference Available.",
@@ -41,6 +43,9 @@ const FULL_DELAY := 10.0
 const MILLIONAIRE_MONEY := 1000000
 ## A building counts as broken at its 0.33 condition floor, give or take float error.
 const _BROKEN_AT := Ledger.WORN_OUT + 1e-6
+
+## A line from POPUP_LINES went up on the ticker.
+signal popup
 
 var ticker := BannerTicker.new()
 ## The remarks behind the comment lines.
@@ -113,7 +118,10 @@ func begin() -> void:
 func post(key: String, forced := true, suffix := "") -> bool:
 	if key.is_empty():
 		return false
-	return ticker.show(_text(key) + suffix, forced)
+	var shown := ticker.show(_text(key) + suffix, forced)
+	if shown and key in POPUP_LINES:
+		popup.emit()
+	return shown
 
 
 ## The daily intake finished with `count` students against `capacity` seats: a full school that hasn't

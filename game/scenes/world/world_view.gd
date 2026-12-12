@@ -1000,17 +1000,20 @@ func confirm_placement(keep_tool: bool) -> int:
 	var reason := _session.check(_placing_def, _ghost_cell, _ghost_rot, _moving_building)
 	if not reason.is_empty():
 		_status_label.text = reason
+		_ui_sound("cannot_do")
 		return 0
 	if _moving_building != 0:
 		var moved := _moving_building
 		if not _session.relocate(moved, _ghost_cell, _ghost_rot):
 			return 0
+		_ui_sound("place_building")
 		cancel_placement()
 		select_building(moved)
 		return moved
 	var id := _session.place(_placing_def, _ghost_cell, _ghost_rot)
 	if id <= 0:
 		return 0
+	_ui_sound("place_building")  # buildings and decorations alike (docs/audio.md Q7, measured)
 	if keep_tool:
 		set_ghost_ground_point(_last_ground_point)
 	else:
@@ -1761,6 +1764,7 @@ func _load_level_at(index: int) -> bool:
 	_name_text = StringTable.load_from(_resolved_import_dir,
 			["ui/building_friendly_name_text.json", "ui/decoration_friendly_name_text.json"])
 	_sim.banners.ticker.changed.connect(_on_ticker_changed)
+	_sim.banners.popup.connect(_ui_sound.bind("popup"))
 
 	_crowd = Crowd.new()
 	_crowd.name = "People"
@@ -1880,6 +1884,8 @@ func _clear_session() -> void:
 			_sim.events.ended.disconnect(_on_disaster_ended)
 		if _sim.banners.ticker.changed.is_connected(_on_ticker_changed):
 			_sim.banners.ticker.changed.disconnect(_on_ticker_changed)
+		if _sim.banners.popup.is_connected(_ui_sound.bind("popup")):
+			_sim.banners.popup.disconnect(_ui_sound.bind("popup"))
 		_sim = null
 	_nav = null
 	if _session != null:
@@ -1971,6 +1977,8 @@ func _apply_paint_cell(cell: Vector2i) -> bool:
 		if _session.unpaint(cell):
 			if _nav != null:
 				_nav.refresh_cell(cell)
+			if _stroke_tiles == 0:
+				_ui_sound("bulldozer")  # once per drag that clears something
 			_stroke_tiles += 1
 			return true
 		return false
@@ -2068,6 +2076,7 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 				var cell := _session.grid.cell_at(Vector2(ground.x, ground.z))
 				var member := _moving_staff
 				if _crowd.relocate_staff(member, cell):
+					_ui_sound("place_building")
 					cancel_placement()
 					select_person(member)
 			_viewport_container.accept_event()
@@ -2360,6 +2369,11 @@ func _on_people_changed(_student: Person) -> void:
 ## A note that isn't a banner (the original shows none): the status line only.
 func _set_status(message: String) -> void:
 	_status_label.text = message
+
+
+## Plays interface sound `sound` from the import (a no-op without sound files).
+func _ui_sound(sound: String) -> void:
+	UiSounds.play(_resolved_import_dir, sound)
 
 
 ## The ticker's banner changed: show it on the HUD and add shown banners to Message History.
