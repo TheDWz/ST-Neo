@@ -91,7 +91,11 @@ static func set_shadows(on: bool) -> Error:
 const VOLUME_DEFAULTS := {"sound_effects": 1.0, "music": 0.5, "ambient": 0.7}
 
 
-## Volume 0..1 of one of VOLUME_CHANNELS. Stored only until the audio buses exist (M8).
+## The audio bus each of VOLUME_CHANNELS drives (default_bus_layout.tres).
+const VOLUME_BUSES := {"sound_effects": "SFX", "music": "Music", "ambient": "Ambient"}
+
+
+## Volume 0..1 of one of VOLUME_CHANNELS.
 static func volume(channel: String) -> float:
 	var fallback: float = VOLUME_DEFAULTS.get(channel, 1.0)
 	var v: Variant = _read("volume", channel, fallback)
@@ -100,6 +104,25 @@ static func volume(channel: String) -> float:
 
 static func set_volume(channel: String, value: float) -> Error:
 	return _write("volume", channel, clampf(value, 0.0, 1.0))
+
+
+## The bus volume in dB for a slider value 0..1: 40·log10(v), so amplitude is v² (docs/audio.md 2.5).
+## Zero is silent.
+static func volume_db(value: float) -> float:
+	return -80.0 if value <= 0.0 else maxf(-80.0, 40.0 * log(value) / log(10.0))
+
+
+## Puts one channel's volume on its bus. A missing bus (the layout not loaded) is skipped.
+static func apply_volume(channel: String, value: float) -> void:
+	var bus := AudioServer.get_bus_index(VOLUME_BUSES[channel])
+	if bus >= 0:
+		AudioServer.set_bus_volume_db(bus, volume_db(value))
+
+
+## The Detail radio as the sound picker sees it: 0 Low (plain files), 1 Medium and 2 High (`_hi` files when
+## the import has them). Same stored value as detail(), which the same radio sets.
+static func audio_detail() -> int:
+	return detail()
 
 
 ## UI scale "Original size": the original UI is never enlarged. Off = "Scale up" (fit the window).
@@ -129,9 +152,11 @@ static func set_ui_theme(id: String) -> Error:
 	return _write("ui", "theme", ModernTheme.normalize(id))
 
 
-## Puts the settings into effect: the display ones, then the window.
+## Puts the settings into effect: the display ones, the volumes, then the window.
 static func apply(window: Window) -> void:
 	apply_display()
+	for channel in VOLUME_CHANNELS:
+		apply_volume(channel, volume(channel))
 	apply_window(window)
 
 

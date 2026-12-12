@@ -41,6 +41,15 @@ static func _collect(root: String, dir_path: String, entries: Array[Dictionary])
 		_collect(root, dir_path.path_join(sub), entries)
 
 
+## The file to play for [param path] at a Detail level (UserSettings.audio_detail()): Medium and High take
+## the stereo `<name>_hi` file beside it when the import has one. The game adds the suffix itself (docs/audio.md 1).
+static func path_for_detail(path: String, detail: int) -> String:
+	if detail < 1:
+		return path
+	var hi := path.get_base_dir().path_join(path.get_file().get_basename() + "_hi." + path.get_extension())
+	return hi if FileAccess.file_exists(hi) else path
+
+
 ## Loads an entry from scan(). Returns null and prints an error when the file cannot be read
 ## or has an unsupported format.
 static func load_stream(entry: Dictionary) -> AudioStream:

@@ -553,13 +553,15 @@ as the spec, with inverse-distance falloff: full inside Min, silent beyond Radiu
   inverse-distance falloff), placed by `world.gd`. It plays on the default bus.
 - `.sndt` files are imported to JSON already (`import_job.gd` `_KV_EXTS`, `KvText`). Nothing reads them
   at runtime.
-- `game/util/user_settings.gd`: a `ConfigFile`, so far holding only the intro flag. The shell's options
-  menu disables all three sliders, and its radio buttons only toggle shadows. Detail and the volumes are
-  not stored.
+- `game/util/user_settings.gd`: a `ConfigFile` holding the intro flag, the display settings, the three
+  volumes (0..1, stored under `[volume]`) and Detail. The shell's sliders edit the volumes, live on the
+  Music, SFX and Ambient buses (`default_bus_layout.tres`), with the section 2.5 curve. Detail is
+  `UserSettings.audio_detail()`, the same radio as the shadow size; `AudioCatalog.path_for_detail()` picks
+  the `_hi` file for interface, world and voice sounds.
 - Interface sounds (item 3): `UiWidget.hovered` is re-emitted by `UiScreen.widget_hovered`, and
   `game/ui/ui_sounds.gd` holds the section 3 table (screen key, widget name, container) and the one
   player on the SFX bus. Entries marked guess or never heard, and rows the doc doesn't cover, are silent.
-- No audio buses exist yet.
+- Audio buses Music, SFX and Ambient exist (`game/default_bus_layout.tres`). `AmbientSound` plays on Ambient.
 - Hooks for the director and the sounds:
   - `SchoolClock.day_ended`;
   - `SchoolEvents.started`/`ended` for tornado, earthquake and hurricane;

@@ -324,6 +324,7 @@ func _on_volume_input(event: InputEvent, channel: String) -> void:
 	var at: float = (event as InputEventMouse).position.x + bar.canvas_origin.x  # bar-local, unscaled: canvas units
 	var value := clampf((at - _SLIDER_START) / _SLIDER_LENGTH, 0.0, 1.0)
 	_show_volume(channel, value)
+	UserSettings.apply_volume(channel, value)  # live, while dragging
 	if button != null and not button.pressed:  # saved on release, not on every drag step
 		UserSettings.set_volume(channel, value)
 

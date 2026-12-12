@@ -73,6 +73,7 @@ func setup(desc: Dictionary, import_dir: String) -> bool:
 	if _player == null:
 		_player = AudioStreamPlayer3D.new()
 		_player.name = "Player"
+		_player.bus = &"Ambient"  # the Ambient slider (UserSettings.VOLUME_BUSES)
 		add_child(_player)
 	_player.max_distance = radius
 	if radius <= 0.0:
