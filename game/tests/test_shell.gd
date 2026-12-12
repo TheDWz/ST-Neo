@@ -252,3 +252,31 @@ func _press(shell: Node, key: String, widget_name: String) -> void:
 	var screen := _screen(shell, key)
 	if screen != null:
 		screen.widget(widget_name).pressed.emit()
+
+
+func test_load_game_info_falls_back_to_the_level_unique_name() -> void:
+	var shell: Control = await _open_shell()
+	if shell == null:
+		return
+	var saves := tmp_dir().path_join("saves_shell_names")
+	ImportJob.remove_dir_recursive(saves)
+	SaveGame.dir = saves
+	var maker: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	maker.call("set_import_dir", OS.get_environment("ST_IMPORT"))
+	check(bool(maker.call("select_level", "Farmland")), "Farmland loads to be saved")
+	check_eq(maker.call("save_game", "Older"), OK, "saved")
+	maker.free()
+	# The level's display name is missing from the string table: the info names it by its unique name.
+	for lvl: Dictionary in shell.get("_levels"):
+		if String(lvl["unique_name"]) == "Farmland":
+			lvl["name"] = ""
+	_press(shell, "main", "Play")
+	_press(shell, "playselect", "LoadGame")
+	var load_screen := _screen(shell, "loadgame")
+	if load_screen != null:
+		load_screen.widget("hilite", 0).pressed.emit()
+		var info := load_screen.text_label("save_info").text
+		check(info.ends_with("\nFarmland"), "the info's last line is the level's unique name, not blank")
+	shell.free()
+	ImportJob.remove_dir_recursive(saves)
+	SaveGame.dir = "user://saves"

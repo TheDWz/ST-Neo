@@ -49,7 +49,19 @@ func _on_pressed(wname: String, _instance: int) -> void:
 		set_open(false)
 		closed.emit()
 	elif wname == "save" and not _name.strip_edges().is_empty():
+		_select_same_file()
 		save_requested.emit(_name.strip_edges())
+
+
+# Two typed names can map to one file (validate_filename turns some characters alike). Saving then overwrites that
+# save, so it is selected, as typing its exact name would select it.
+func _select_same_file() -> void:
+	var typed := _name.strip_edges()
+	for i in _list.infos.size():
+		var existing := String(_list.infos[i]["name"])
+		if existing != typed and SaveGame.path_of(existing) == SaveGame.path_of(typed):
+			_list.select(i)
+			return
 
 
 # A picked save fills the name field (so SAVE overwrites it) and shows its info.

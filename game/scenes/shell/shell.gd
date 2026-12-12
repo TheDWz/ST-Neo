@@ -226,7 +226,7 @@ func _on_save_selected(info: Dictionary) -> void:
 	var level := String(info["level"])
 	for lvl in _levels:
 		if String(lvl["unique_name"]) == level:
-			level = _strings.lookup(String(lvl["name"]))
+			level = _strings.lookup(String(lvl["name"]), String(lvl["unique_name"]))
 	_set_wrapped_text("save_info", SaveGame.info_text(heading, info) + "\n" + level)
 
 

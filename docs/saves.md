@@ -13,6 +13,8 @@ Our own format, not the original's `.sts` (that reader is a separate, later piec
 - `format` is 1. A reader refuses any other number, and any file that isn't a Godot compressed file.
 - The file is written beside its target and renamed over it, so a failed write never destroys an older save.
 - File names come from the typed name through `String.validate_filename()`; `info.name` keeps it as typed.
+  Two typed names can map to one file ("Spring:1" and "Spring?1"): SAVE then selects the existing save and
+  overwrites it, so its `info.name` stays the first name.
 - **Floats are stored as their exact 64 bits** (`{"$float": "<16 hex digits>"}`), not as JSON numbers: Godot's JSON
   reader is wrong in the last digit for about one float in ten, and a reloaded school would then drift from the
   saved one. 64-bit random-generator seeds and states are stored as decimal strings (JSON numbers keep 53 bits).
@@ -38,6 +40,8 @@ open menus, and config that tests set (`detention_rate`, `SchoolHealth` rates, `
 `WorldView.load_game(save)` loads the save's level as for a new game (which also starts the banners and the first
 newspaper issue), then applies `BuildSession.from_dict`, `SchoolSim.from_dict` and `Crowd.from_dict`, in that order.
 The sim's state is applied last, so the saved random generators and timers overwrite what the fresh start used.
+A disaster or fire under way at the save is restarted at once (`EventView.advance(0.0)`), not on the next
+frame. The Load Game info names a level by its unique name when its display name is missing.
 
 A reloaded school carries on identically (`tests/test_save_game.gd` runs two schools side by side and compares every
 `to_dict()`), with one exception: the school's remark pass beside decorations reads where students walk, and the

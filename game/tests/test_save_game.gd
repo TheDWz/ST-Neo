@@ -290,3 +290,58 @@ func test_a_reloaded_farmland_school_carries_on_identically() -> void:
 	ImportJob.remove_dir_recursive(dir)
 	SaveGame.dir = "user://saves"
 
+
+
+func test_a_name_that_maps_to_an_existing_file_overwrites_that_save() -> void:
+	if _import_dir().is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var dir := _scratch_saves()
+	var view := _open_world()
+	if view == null:
+		check(false, "load Farmland")
+		return
+	check_eq(view.call("save_game", "Spring:1"), OK, "saved as Spring:1")
+	check_eq(SaveGame.path_of("Spring?1"), SaveGame.path_of("Spring:1"), "the two typed names share one file")
+	# The Save dialog with "Spring?1" typed: it selects Spring:1 and saves over it.
+	var dialog: Node = view.get("_save_dialog")
+	dialog.set_open(true)
+	dialog.set("_name", "Spring?1")
+	dialog.call("_on_pressed", "save", 0)
+	check(not bool(dialog.call("is_open")), "the dialog closes after the save")
+	var saves := SaveGame.list()
+	check_eq(saves.size(), 1, "still one save, not a second file")
+	check(not saves.is_empty() and String(saves[0]["name"]) == "Spring:1", "the save keeps its own name")
+	check_eq((dialog.get("_list") as SaveList).selected().get("name", ""), "Spring:1",
+			"the list selected the save that was overwritten")
+	view.free()
+	SaveGame.dir = "user://saves"
+
+
+func test_a_save_made_during_a_disaster_or_fire_restarts_its_visuals() -> void:
+	if _import_dir().is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var dir := _scratch_saves()
+	var view := _open_world()
+	if view == null:
+		check(false, "load Farmland")
+		return
+	_build_school(view)
+	var session: BuildSession = view.call("get_build_session")
+	var sim: SchoolSim = view.call("get_school_sim")
+	session.clock.start()
+	check(bool(view.call("create_havoc", "tornado")), "a tornado starts")
+	var id: int = session.placed_ids()[0]
+	check(sim.events.start_fire(id), "a building catches fire")
+	view.call("step", 1.0)
+	check_eq(view.call("save_game", "in havoc"), OK, "saved during the tornado and the fire")
+
+	var view2 := _open_world()
+	check(bool(view2.call("load_game", SaveGame.load_save("in havoc"))), "loaded into a fresh world")
+	var event_view: EventView = view2.call("get_event_view")
+	check(event_view.get_disaster_node() != null, "the tornado's visual is back straight after the load")
+	check(event_view.get_fire_node(id) != null, "the fire's visual is back straight after the load")
+	view.free()
+	view2.free()
+	SaveGame.dir = "user://saves"

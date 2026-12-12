@@ -409,6 +409,8 @@ func load_game(save: Dictionary) -> bool:
 	_select_speed(_session.clock.speed)
 	_on_staff_changed(null)
 	_on_people_changed(null)
+	# EventView restarts a saved disaster and its fires on its next advance(); 0 seconds makes that now.
+	_events_view.advance(0.0)
 	_refresh_havoc_menu()
 	_refresh_events_menu()
 	if _sim.bankrupt:
