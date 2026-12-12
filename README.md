@@ -50,6 +50,24 @@ python3 -I tools/mesh2obj.py extracted/Data/Buildings/Academic/Art/Large/Art_Lar
 python3 -I tools/bin2png.py extracted/Data/UI/SHELL/Main/Main.bin out/
 ```
 
+## Building ST-Neo
+
+For developers. You need Godot 4.8 and its export templates (Editor → Manage Export Templates, or unpack
+`Godot_v4.8-stable_export_templates.tpz` into Godot's `export_templates/4.8.stable` folder). Then:
+
+```
+GODOT=/path/to/godot tools/build.sh [out_dir]          # default out_dir: build/ (ignored by git)
+```
+
+This exports Windows (`ST-Neo.exe`), Linux (`ST-Neo.x86_64`) and macOS (`ST-Neo.zip`, a universal `.app`,
+unsigned apart from an ad-hoc signature) from the presets in `game/export_presets.cfg`, and checks that the Linux
+build starts and reaches the importer (`ST-Neo.x86_64 --headless -- --smoke`). The exports hold the game code
+only: no tests, no tools and no game data; players import their own disc on first run.
+
+CI (`.github/workflows/ci.yml`) runs the tests without game data on Linux and Windows for each push to `main`
+and each pull request, builds the three exports as artifacts and starts the Windows one. macOS (tests and a
+start of the export) runs only on tags and manual runs.
+
 ## Contributing
 
 See [AGENTS.md](AGENTS.md). The rules there apply to humans too, above all: never commit game files.

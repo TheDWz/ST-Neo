@@ -1,10 +1,16 @@
+class_name ImporterScreen
 extends Control
 ## First-run importer UI: lets the player choose a disc, disc image, or install folder
-## and runs ImportJob on a background WorkerThreadPool task.
+## and runs ImportJob on a background WorkerThreadPool task. It is the main scene: with a
+## current import it forwards straight to the shell menu.
 
 const _OUT_DIR := "user://import"
 const _SHELL_SCENE := "res://scenes/shell/shell.tscn"
 const _MAX_SHOWN_ERRORS := 20
+const _SCENE := "res://scenes/importer/importer.tscn"
+
+## Set by reimport() so the importer stays open instead of forwarding to the shell.
+static var _stay_open := false
 
 @onready var _choose_folder_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ChooseFolderButton
 @onready var _choose_image_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ChooseImageButton
@@ -39,7 +45,22 @@ func _ready() -> void:
 	_cancel_button.pressed.connect(_on_cancel_pressed)
 	_folder_dialog.dir_selected.connect(_on_source_selected)
 	_image_dialog.file_selected.connect(_on_source_selected)
+	if OS.get_cmdline_user_args().has("--smoke"):
+		# Export smoke test (tools/build.sh, CI): the build started and reached the importer.
+		print("ST-Neo smoke: importer reached")
+		get_tree().quit.call_deferred(0)
+		return
+	if _stay_open:
+		_stay_open = false
+		return
 	_open_shell_if_current.call_deferred()
+
+
+## Opens the importer to import a disc again (for the settings page). The current import stays
+## until a new one starts; "Import again" replaces it.
+static func reimport(tree: SceneTree) -> void:
+	_stay_open = true
+	tree.change_scene_to_file(_SCENE)
 
 
 func _open_shell_if_current() -> void:

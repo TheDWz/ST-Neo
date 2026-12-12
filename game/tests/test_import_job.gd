@@ -118,6 +118,14 @@ func test_fake_install_import() -> void:
 		check(ui != null, "importer.tscn instantiates")
 		if ui != null:
 			ui.free()
+		# reimport() keeps the importer open once instead of forwarding to the shell.
+		var tree := Engine.get_main_loop() as SceneTree
+		await tree.process_frame  # the runner's root joins the tree only once the main loop runs
+		ImporterScreen._stay_open = true
+		var reopened := packed.instantiate()
+		tree.root.add_child(reopened)
+		check(not ImporterScreen._stay_open, "importer consumed the stay-open request")
+		reopened.free()
 
 	ImportJob.remove_dir_recursive(src_dir)
 	ImportJob.remove_dir_recursive(out_dir)

@@ -1,0 +1,129 @@
+# Tests (no game data) on Linux and Windows, exports for all three platforms, and a smoke run of each
+# export (it must start and reach the importer). macOS runners cost 10x, so macOS runs only on tags and
+# manual runs.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_URL: https://github.com/godotengine/godot/releases/download/4.8-stable
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Get Godot
+        run: |
+          case "$RUNNER_OS" in
+            Linux) zip=Godot_v4.8-stable_linux.x86_64.zip ;;
+            Windows) zip=Godot_v4.8-stable_win64.exe.zip ;;
+            macOS) zip=Godot_v4.8-stable_macos.universal.zip ;;
+          esac
+          if [ ! -d ~/godot-bin ]; then
+            curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$GODOT_URL/$zip"
+            unzip -q "$RUNNER_TEMP/godot.zip" -d ~/godot-bin
+          fi
+          case "$RUNNER_OS" in
+            Linux) g=$(ls ~/godot-bin/Godot_v*_linux.x86_64) ;;
+            Windows) g=$(ls ~/godot-bin/Godot_v*_console.exe) ;;
+            macOS) g=$(ls -d ~/godot-bin/*.app)/Contents/MacOS/Godot ;;
+          esac
+          chmod +x "$g"
+          echo "GODOT=$g" >> "$GITHUB_ENV"
+      - name: Build the script class cache
+        run: '"$GODOT" --headless --path game --import'
+      - name: Tests (no game data)
+        run: |
+          "$GODOT" --headless --path game -s res://tests/run.gd 2>&1 | tee test.log
+          grep -q " 0 failed" test.log
+          if grep -i "leaked" test.log; then echo "::error::leaked objects"; exit 1; fi
+
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-export-${{ env.GODOT_VERSION }}
+      - name: Get Godot and its export templates
+        run: |
+          if [ ! -d ~/godot-bin ]; then
+            curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$GODOT_URL/Godot_v4.8-stable_linux.x86_64.zip"
+            unzip -q "$RUNNER_TEMP/godot.zip" -d ~/godot-bin
+            curl -fsSL -o "$RUNNER_TEMP/templates.tpz" "$GODOT_URL/Godot_v4.8-stable_export_templates.tpz"
+            unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/tpl"
+            mkdir -p ~/.local/share/godot/export_templates
+            mv "$RUNNER_TEMP/tpl/templates" ~/.local/share/godot/export_templates/4.8.stable
+            rm "$RUNNER_TEMP/godot.zip" "$RUNNER_TEMP/templates.tpz"
+          fi
+          echo "GODOT=$(ls ~/godot-bin/Godot_v*_linux.x86_64)" >> "$GITHUB_ENV"
+      # build.sh also smoke-tests the Linux export.
+      - name: Export Windows, Linux and macOS
+        run: tools/build.sh build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ST-Neo-windows
+          path: build/windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ST-Neo-linux
+          path: build/linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ST-Neo-macos
+          path: build/macos
+
+  smoke:
+    needs: export
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && '[{"os":"windows-latest","artifact":"ST-Neo-windows"},{"os":"macos-latest","artifact":"ST-Neo-macos"}]' || '[{"os":"windows-latest","artifact":"ST-Neo-windows"}]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: export
+      # The export must start on a fresh user:// and reach the importer (it quits with 0 there).
+      - name: Start the export headless
+        timeout-minutes: 2  # macOS runners have no GNU timeout
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            unzip -q export/ST-Neo.zip -d export
+            exe=export/ST-Neo.app/Contents/MacOS/ST-Neo
+            chmod +x "$exe"
+          else
+            exe=export/ST-Neo.exe
+          fi
+          # The Windows build is a GUI program, which may print nothing here: its exit code is the check
+          # (the step's bash runs with pipefail).
+          "$exe" --headless -- --smoke 2>&1 | tee smoke.log
+          if [ "$RUNNER_OS" = macOS ]; then grep -q "ST-Neo smoke: importer reached" smoke.log; fi
