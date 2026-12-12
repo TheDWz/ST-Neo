@@ -49,12 +49,13 @@ func test_instant_action_opens_beach() -> void:
 	if shell == null:
 		return
 
+	UserSettings.path = tmp_dir().path_join("shell_settings.cfg")  # the radios below store their settings
 	_press(shell, "main", "Settings")
 	var settings := _screen(shell, "optionsmenu")
 	if settings != null:
-		check(settings.widget("radial", 0).disabled, "graphics detail radios are disabled")
+		check(settings.widget("radial", 3).disabled, "the colour depth radios are disabled")
 		settings.widget("radial", 8).pressed.emit()
-		check(settings.widget("radial", 8).selected, "vertex lighting stays selected")
+		check(settings.widget("radial", 8).selected, "vertex lighting is selected")
 	_press(shell, "optionsmenu", "done")
 	_press(shell, "main", "Play")
 	_press(shell, "playselect", "InstantAction")
@@ -85,6 +86,7 @@ func test_instant_action_opens_beach() -> void:
 		var world: World = view.call("get_world")
 		check_eq(String(world.get_settings().get("unique_name", "")).to_lower(), "beach", "Beach is loaded")
 		check(not world.shadows, "the chosen shadow setting applies to the new world")
+	UserSettings.path = _SETTINGS
 	shell.free()
 
 

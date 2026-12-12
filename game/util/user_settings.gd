@@ -1,21 +1,151 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name UserSettings
-## The player's own settings, kept in a ConfigFile (nothing else in ST-Neo persists settings yet).
+## The player's own settings, kept in a ConfigFile. Every getter falls back to its default for a missing or
+## bad value; `apply()` puts them into effect (at startup, and after the settings screens change one).
+
+enum WindowMode { WINDOWED, FULLSCREEN, BORDERLESS }
 
 ## Tests point this at a scratch file.
 static var path := "user://settings.cfg"
 
+## The original's three "Screen Size" radios, as windowed sizes. Any other size works too: resize the window,
+## or set `[display] width` and `height` in the file.
+const RESOLUTIONS: Array[Vector2i] = [Vector2i(800, 600), Vector2i(1024, 768), Vector2i(1280, 960)]
+## What the original's "Detail" radios (Low, Medium, High) control in ST-Neo: the sun's shadow map size.
+const SHADOW_MAP_SIZES: Array[int] = [1024, 2048, 4096]
+const VOLUME_CHANNELS: Array[String] = ["sound_effects", "music", "ambient"]
+const _MIN_WINDOW := Vector2i(320, 240)
 
-## Whether the shell plays the original game's intro (its logos, then the intro cartoon) from the player's
-## import before the main menu. Off by default; set `[intro] play_original=true` in the file.
-static func original_intro() -> bool:
+
+static func _read(section: String, key: String, default: Variant) -> Variant:
 	var cfg := ConfigFile.new()
 	cfg.load(path)  # a missing file keeps the defaults
-	return cfg.get_value("intro", "play_original", false) == true
+	return cfg.get_value(section, key, default)
+
+
+static func _write(section: String, key: String, value: Variant) -> Error:
+	var cfg := ConfigFile.new()
+	cfg.load(path)  # keep the file's other settings
+	cfg.set_value(section, key, value)
+	return cfg.save(path)
+
+
+static func _flag(section: String, key: String, default := false) -> bool:
+	var v: Variant = _read(section, key, default)
+	return v if v is bool else default
+
+
+## Whether the shell plays the original game's intro (its logos, then the intro cartoon) from the player's
+## import before the main menu. Off by default.
+static func original_intro() -> bool:
+	return _flag("intro", "play_original")
 
 
 static func set_original_intro(on: bool) -> Error:
-	var cfg := ConfigFile.new()
-	cfg.load(path)  # keep the file's other settings
-	cfg.set_value("intro", "play_original", on)
-	return cfg.save(path)
+	return _write("intro", "play_original", on)
+
+
+static func window_mode() -> WindowMode:
+	var v: Variant = _read("display", "mode", WindowMode.WINDOWED)
+	return v as WindowMode if v is int and v >= 0 and v <= WindowMode.BORDERLESS else WindowMode.WINDOWED
+
+
+static func set_window_mode(mode: WindowMode) -> Error:
+	return _write("display", "mode", int(mode))
+
+
+## The windowed size, or (0, 0) when the player never chose one (the window keeps whatever size it has).
+static func window_size() -> Vector2i:
+	var w: Variant = _read("display", "width", 0)
+	var h: Variant = _read("display", "height", 0)
+	if not (w is int and h is int) or w < _MIN_WINDOW.x or h < _MIN_WINDOW.y:
+		return Vector2i.ZERO
+	return Vector2i(w, h)
+
+
+static func set_window_size(size: Vector2i) -> Error:
+	var err := _write("display", "width", size.x)
+	return err if err != OK else _write("display", "height", size.y)
+
+
+## 0 Low, 1 Medium, 2 High (the default).
+static func detail() -> int:
+	var v: Variant = _read("display", "detail", 2)
+	return v if v is int and v >= 0 and v < SHADOW_MAP_SIZES.size() else 2
+
+
+static func set_detail(level: int) -> Error:
+	return _write("display", "detail", clampi(level, 0, SHADOW_MAP_SIZES.size() - 1))
+
+
+## Sun shadows on ("Shadow Maps", the default) or off ("Vertex Lighting").
+static func shadows() -> bool:
+	return _flag("display", "shadows", true)
+
+
+static func set_shadows(on: bool) -> Error:
+	return _write("display", "shadows", on)
+
+
+## Volume 0..1 of one of VOLUME_CHANNELS (default 1). Stored only until the audio buses exist (M8).
+static func volume(channel: String) -> float:
+	var v: Variant = _read("volume", channel, 1.0)
+	return clampf(float(v), 0.0, 1.0) if v is float or v is int else 1.0
+
+
+static func set_volume(channel: String, value: float) -> Error:
+	return _write("volume", channel, clampf(value, 0.0, 1.0))
+
+
+## UI scale "Original size": the original UI is never enlarged. Off = "Scale up" (fit the window).
+static func ui_original_size() -> bool:
+	return _flag("ui", "original_size")
+
+
+static func set_ui_original_size(on: bool) -> Error:
+	return _write("ui", "original_size", on)
+
+
+## With "Scale up": only whole-number scales, drawn with sharp (nearest) filtering.
+static func ui_sharp_scaling() -> bool:
+	return _flag("ui", "sharp_scaling")
+
+
+static func set_ui_sharp_scaling(on: bool) -> Error:
+	return _write("ui", "sharp_scaling", on)
+
+
+## Stored only: ST-Neo's own interface comes later (M9).
+static func modern_ui() -> bool:
+	return _flag("ui", "modern")
+
+
+static func set_modern_ui(on: bool) -> Error:
+	return _write("ui", "modern", on)
+
+
+## Puts the settings into effect: the display ones, then the window.
+static func apply(window: Window) -> void:
+	apply_display()
+	apply_window(window)
+
+
+## UI scale and shadow detail. A UiScreen already on screen needs `relayout()` to pick up a scale change.
+static func apply_display() -> void:
+	UiScreen.original_size = ui_original_size()
+	UiScreen.whole_numbers = ui_sharp_scaling()
+	RenderingServer.directional_shadow_atlas_set_size(SHADOW_MAP_SIZES[detail()], true)
+
+
+## Fullscreen is the exclusive kind; "borderless" is a window covering the desktop, which Godot calls MODE_FULLSCREEN.
+static func apply_window(window: Window) -> void:
+	match window_mode():
+		WindowMode.FULLSCREEN:
+			window.mode = Window.MODE_EXCLUSIVE_FULLSCREEN
+		WindowMode.BORDERLESS:
+			window.mode = Window.MODE_FULLSCREEN
+		_:
+			window.mode = Window.MODE_WINDOWED
+			var size := window_size()
+			if size != Vector2i.ZERO and window.size != size:
+				window.size = size

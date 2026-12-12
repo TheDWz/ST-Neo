@@ -1,0 +1,22 @@
+# Settings
+
+Stored by `game/util/user_settings.gd` in `user://settings.cfg` (a ConfigFile); applied at startup by the importer
+scene and again whenever a settings screen changes one. A missing or bad value falls back to its default.
+
+| Section / key | Default | What it does |
+|---|---|---|
+| `display/mode` | 0 | 0 windowed, 1 fullscreen (exclusive), 2 borderless (a window covering the desktop) |
+| `display/width`, `height` | unset | Windowed size; any size of at least 320x240 (e.g. 2560x1080). Unset keeps the window's size. The original's three "Screen Size" radios (800x600, 1024x768, 1280x960) set it. Dragging the window's edge does not store a size |
+| `display/detail` | 2 | The original's Detail radios (Low, Medium, High): the sun's shadow map size, 1024 / 2048 / 4096 |
+| `display/shadows` | true | "Shadow Maps" (true) or "Vertex Lighting" (false) |
+| `volume/sound_effects`, `music`, `ambient` | 1.0 | The volume sliders, 0..1. Stored only; M8 connects the audio buses |
+| `ui/original_size` | false | UI scale: true never enlarges the original UI (more world shows); false scales it up to fit the window |
+| `ui/sharp_scaling` | false | With scale up: whole-number scales only, with nearest-neighbour filtering |
+| `ui/modern` | false | Stored only; ST-Neo's own interface comes later in M9 |
+| `intro/play_original` | false | Play the original's intro before the main menu |
+
+The original's Color Depth radios have nothing to control (every display is true colour) and stay disabled. The
+in-game options menu only has Save and Exit; its `settings` widget is unused in the original.
+
+The settings screen's second page (ST-Neo's own settings) is `game/scenes/shell/neo_settings.gd`, built from the
+options screen's art; its text and layout are ours, not measured.

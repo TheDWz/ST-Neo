@@ -37,6 +37,7 @@ var _task_report: Dictionary = {}
 
 
 func _ready() -> void:
+	UserSettings.apply(get_window())  # the first scene, so the player's settings hold from the start
 	set_process(false)
 	_choose_folder_button.pressed.connect(_on_choose_folder_pressed)
 	_choose_image_button.pressed.connect(_on_choose_image_pressed)

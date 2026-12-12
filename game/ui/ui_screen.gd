@@ -12,6 +12,11 @@ signal widget_pressed(widget_name: String, instance: int)
 
 const CANVAS := Vector2(800, 600)
 
+## UI scale settings (UserSettings.apply sets them): never enlarge the canvas past 1:1 ("Original size"), or,
+## when scaling up, use whole numbers only and draw them with sharp filtering.
+static var original_size := false
+static var whole_numbers := false
+
 var screen_key := ""
 var _widgets := {}  # name -> Array[UiWidget] (one per instance)
 var _texts := {}  # name -> Label, from the layout's measured text fields
@@ -183,7 +188,10 @@ func visible_canvas_width() -> float:
 func _scale() -> float:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return 1.0
-	return minf(size.x / CANVAS.x, size.y / CANVAS.y)
+	var fit := minf(size.x / CANVAS.x, size.y / CANVAS.y)
+	if original_size:
+		return minf(fit, 1.0)
+	return floorf(fit) if whole_numbers and fit >= 1.0 else fit
 
 
 func _notification(what: int) -> void:
@@ -195,6 +203,8 @@ func _notification(what: int) -> void:
 func relayout() -> void:
 	ScreenFixups.before_place(self)
 	var s := _scale()
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if whole_numbers and not original_size and s >= 1.0 \
+			else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	for list in _widgets.values():
 		for w: UiWidget in list:
 			_place_widget(w, s)

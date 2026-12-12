@@ -14,11 +14,26 @@ const _ROUTES := {
 	"shell/loadgame": {"Back": "playselect"},
 	"shell/tutorial": {"quit": "playselect"},
 	"shell/optionsmenu": {"done": "main"},
+	NeoSettingsPage.KEY: {"done": "main"},
 	"shell/creditsscreen": {"Back": "main"},
 }
 const _CHALLENGE_ROWS := 8
 const _VERTEX_LIGHTING := 8
 const _SHADOW_MAPS := 9
+# The options screen's radios, in layout order: Detail (3), Color Depth (2), Screen Size (3), Shadow Detail (2).
+const _DETAIL_RADIOS := 0
+const _COLOR_RADIOS := 3
+const _SIZE_RADIOS := 5
+# The volume sliders' widgets and where the slider runs on the canvas: the fill starts at x 35 and is 216 wide,
+# and the tab sits so its left edge is 14 px short of the fill's end.
+const _VOLUME_WIDGETS := {
+	"sound_effects": ["soundeffectsnub", "soundeffectsbknd", "soundeffectfill"],
+	"music": ["musicnub", "musicbknd", "musicfill"],
+	"ambient": ["ambientnub", "ambientbknd", "ambientfill"],
+}
+const _SLIDER_START := 35.0
+const _SLIDER_LENGTH := 216.0
+const _SLIDER_TAB_LEAD := 14.0
 # The tutorial's overlay pictures (Tutorial.ini's [Tutorial] Sprites). The layout's measured origins of the
 # box, arrow and hint: a page's position moves them from these.
 const _TUTORIAL_SPRITES := ["builddropdown", "buildslideout", "builddrop2", "builddialog", "placebuilding",
@@ -47,7 +62,6 @@ var _levels: Array[Dictionary] = []
 var _strings: StringTable
 var _hints: StringTable
 var _map_index := 0
-var _shadows := true
 var _saves: SaveList
 var _tutorial: Array[Dictionary] = []
 var _tutorial_page := 0
@@ -78,7 +92,8 @@ func _on_intro_finished(intro: OriginalIntro) -> void:
 
 
 func _show_screen(key: String) -> bool:
-	var next := UiScreen.load_screen(import_dir, "shell/" + key)
+	var next := NeoSettingsPage.build(import_dir) if key == "neosettings" \
+			else UiScreen.load_screen(import_dir, "shell/" + key)
 	if next == null:
 		return false
 	_close_screen()
@@ -103,14 +118,16 @@ func _show_screen(key: String) -> bool:
 			_screen.widget("Start").disabled = _levels.is_empty()
 			_select_map(0)
 		"optionsmenu":
-			for i in _VERTEX_LIGHTING:
-				_screen.widget("radial", i).disabled = true
-			for channel: String in ["ambient", "music", "soundeffects"]:
-				_screen.widget(channel + "bknd").disabled = true
-				_screen.widget(channel + "nub").disabled = true
-			for artwork: String in ["ambientfill", "musicfill", "soundeffectfill"]:
-				_screen.widget(artwork).hide()
-			_refresh_shadows()
+			_screen.widget("radial", _COLOR_RADIOS).disabled = true  # every display is true colour
+			_screen.widget("radial", _COLOR_RADIOS + 1).disabled = true
+			_screen.widget("radial", _COLOR_RADIOS + 1).selected = true
+			for channel: String in _VOLUME_WIDGETS:
+				_setup_volume_slider(channel)
+			_refresh_options()
+			_add_page_button("ST-Neo settings...", "neosettings")
+		"neosettings":
+			NeoSettingsPage.refresh(_screen)
+			_add_page_button("< Original settings", "optionsmenu")
 		"creditsscreen":
 			_start_credits()
 		"challenge":
@@ -270,9 +287,54 @@ func _start_selected_challenge() -> void:
 	_start_world("", {}, run)
 
 
-func _refresh_shadows() -> void:
-	_screen.widget("radial", _VERTEX_LIGHTING).selected = not _shadows
-	_screen.widget("radial", _SHADOW_MAPS).selected = _shadows
+func _refresh_options() -> void:
+	for i in 3:
+		_screen.widget("radial", _DETAIL_RADIOS + i).selected = i == UserSettings.detail()
+	var size := UserSettings.window_size()
+	for i in UserSettings.RESOLUTIONS.size():
+		_screen.widget("radial", _SIZE_RADIOS + i).selected = UserSettings.RESOLUTIONS[i] == size
+	_screen.widget("radial", _VERTEX_LIGHTING).selected = not UserSettings.shadows()
+	_screen.widget("radial", _SHADOW_MAPS).selected = UserSettings.shadows()
+
+
+## A volume slider: its tab and fill follow the stored value, and clicking or dragging the bar sets it.
+func _setup_volume_slider(channel: String) -> void:
+	var names: Array = _VOLUME_WIDGETS[channel]
+	for artwork: String in [names[0], names[2]]:
+		_screen.widget(artwork).mouse_filter = Control.MOUSE_FILTER_IGNORE  # the bar takes the clicks
+	_show_volume(channel, UserSettings.volume(channel))
+	_screen.widget(names[1]).gui_input.connect(_on_volume_input.bind(channel))
+
+
+func _show_volume(channel: String, value: float) -> void:
+	var names: Array = _VOLUME_WIDGETS[channel]
+	var tab: UiWidget = _screen.widget(names[0])
+	_screen.offset_widget(names[0], Vector2(_SLIDER_START + _SLIDER_LENGTH * value - _SLIDER_TAB_LEAD - tab.canvas_origin.x, 0))
+	_screen.widget(names[2]).fill_fraction = value
+
+
+func _on_volume_input(event: InputEvent, channel: String) -> void:
+	var button := event as InputEventMouseButton
+	var motion := event as InputEventMouseMotion
+	if not (button != null and button.button_index == MOUSE_BUTTON_LEFT) \
+			and not (motion != null and motion.button_mask & MOUSE_BUTTON_MASK_LEFT != 0):
+		return
+	var bar: UiWidget = _screen.widget(_VOLUME_WIDGETS[channel][1])
+	var at: float = (event as InputEventMouse).position.x + bar.canvas_origin.x  # bar-local, unscaled: canvas units
+	var value := clampf((at - _SLIDER_START) / _SLIDER_LENGTH, 0.0, 1.0)
+	_show_volume(channel, value)
+	if button != null and not button.pressed:  # saved on release, not on every drag step
+		UserSettings.set_volume(channel, value)
+
+
+# The options screen's two pages are switched by a button under the art; the original has no second page.
+func _add_page_button(text: String, target: String) -> void:
+	var button := Button.new()
+	button.name = "PageButton"
+	button.text = text
+	_screen.add_child(button)
+	button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	button.pressed.connect(_show_screen.bind(target))
 
 
 func _on_widget_pressed(widget_name: String, instance: int) -> void:
@@ -305,12 +367,26 @@ func _on_widget_pressed(widget_name: String, instance: int) -> void:
 				_start_saved_world()
 		"shell/optionsmenu":
 			if widget_name == "radial":
-				_shadows = instance == _SHADOW_MAPS
-				_refresh_shadows()
+				_on_options_radio(instance)
+		NeoSettingsPage.KEY:
+			if widget_name == "radial":
+				NeoSettingsPage.press(_screen, instance, get_window())
 		"shell/tutorial":
 			if widget_name == "next" or widget_name == "prev":
 				_tutorial_page += 1 if widget_name == "next" else -1
 				_show_tutorial_page()
+
+
+func _on_options_radio(instance: int) -> void:
+	if instance < _COLOR_RADIOS:
+		UserSettings.set_detail(instance - _DETAIL_RADIOS)
+		UserSettings.apply_display()
+	elif instance >= _SIZE_RADIOS and instance < _VERTEX_LIGHTING:
+		UserSettings.set_window_size(UserSettings.RESOLUTIONS[instance - _SIZE_RADIOS])
+		UserSettings.apply_window(get_window())
+	elif instance >= _VERTEX_LIGHTING:
+		UserSettings.set_shadows(instance == _SHADOW_MAPS)
+	_refresh_options()
 
 
 func _on_save_selected(info: Dictionary) -> void:
@@ -385,7 +461,7 @@ func _start_world(level_name: String, save := {}, challenge: ChallengeRun = null
 
 	var view := _WORLD_SCENE.instantiate()
 	view.set_import_dir(import_dir)
-	view.get_world().shadows = _shadows
+	view.get_world().shadows = UserSettings.shadows()
 	view.autosave = true
 	var opened: bool
 	if challenge != null:
