@@ -342,6 +342,8 @@ func test_a_save_made_during_a_disaster_or_fire_restarts_its_visuals() -> void:
 	var event_view: EventView = view2.call("get_event_view")
 	check(event_view.get_disaster_node() != null, "the tornado's visual is back straight after the load")
 	check(event_view.get_fire_node(id) != null, "the fire's visual is back straight after the load")
+	var sounds: Node = view2.get_node("WorldSounds")
+	check(is_instance_valid(sounds.get("_tornado")), "the tornado's sound is back straight after the load")
 	view.free()
 	view2.free()
 	SaveGame.dir = "user://saves"

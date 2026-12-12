@@ -481,6 +481,8 @@ func load_game(save: Dictionary, challenge: ChallengeRun = null) -> bool:
 	_on_people_changed(null)
 	# EventView restarts a saved disaster and its fires on its next advance(); 0 seconds makes that now.
 	_events_view.advance(0.0)
+	if not _sim.events.kind.is_empty():
+		_world_sounds.disaster_started(_sim.events.kind)  # a saved disaster's sound restarts with it (fires: on tick)
 	_refresh_havoc_menu()
 	_refresh_events_menu()
 	if _sim.bankrupt:
