@@ -10,6 +10,12 @@ and this repository will never host or link to game files.
 ST-Neo is an unofficial fan project. It isn't affiliated with or endorsed by the original
 developer or publisher. "School Tycoon" is used only to say which game's files ST-Neo reads.
 
+## Playing ST-Neo
+
+Download ST-Neo for Windows, Linux or macOS, start it, and point it at your School Tycoon disc (or a copy of it
+you made). The first run imports the game files, which takes about a minute. [docs/PLAYING.md](docs/PLAYING.md)
+covers each system, the import, settings, controls and troubleshooting.
+
 ## Status
 
 Instant Action opens Farmland, Beach or City from the main menu. See [ROADMAP.md](ROADMAP.md) for the

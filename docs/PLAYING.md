@@ -1,0 +1,147 @@
+# Playing ST-Neo
+
+ST-Neo is a free remake of the engine of School Tycoon (2004). It runs on Windows, Linux and macOS.
+
+ST-Neo does not contain any of the game's files. You need your own copy of School Tycoon. We do not condone piracy: use a disc you own, or a copy you made of your own disc.
+
+## What you need
+
+- Your own School Tycoon disc, or a copy you made of it. A copy can be:
+  - a folder with the disc's files (the folder has a file called `data1.hdr`),
+  - an `.iso` file,
+  - a `.bin` file with its `.cue` file. Keep both in the same folder.
+- Or an installed copy of the game: the folder where it is installed (the folder has a folder called `Data`).
+- A 64-bit computer.
+
+## Download and start
+
+Download the ST-Neo build for your system. If the download is a `.zip` file, unzip it first.
+
+### Windows
+
+1. Double-click `ST-Neo.exe`.
+2. Windows may say it protected your PC. Click **More info**, then **Run anyway**. ST-Neo is not signed, so Windows asks.
+
+### Linux
+
+1. Open a terminal in the folder with `ST-Neo.x86_64`.
+2. Make it runnable: `chmod +x ST-Neo.x86_64`
+3. Start it: `./ST-Neo.x86_64`
+
+### macOS
+
+1. Unzip the download. You get `ST-Neo.app`.
+2. The first time only: right-click (or Control-click) `ST-Neo.app` and choose **Open**. Then click **Open** again. ST-Neo is not signed, so macOS asks.
+
+## First run: import your game
+
+The first screen asks for your game files.
+
+1. Click **Choose folder...** (for your disc drive, a disc folder or an installed copy), or **Choose disc image...** (for an `.iso`, `.bin` or `.cue`).
+2. Click **Import**.
+3. Wait. The import takes about a minute on a modern computer. A bar shows the progress. **Cancel** stops it.
+4. When the import finishes with no errors, the main menu opens. After that, ST-Neo opens straight to the menu while the import is current.
+
+ST-Neo reads the files it made from your game. You need the disc again only to import it again.
+
+### Where ST-Neo keeps its files
+
+ST-Neo keeps everything in Godot's user folder for the app named ST-Neo:
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\Godot\app_userdata\ST-Neo` |
+| Linux | `~/.local/share/godot/app_userdata/ST-Neo` |
+| macOS | `~/Library/Application Support/Godot/app_userdata/ST-Neo` |
+
+Inside it:
+
+- `import/`: the files ST-Neo made from your game, and `report.json`, the import's report.
+- `saves/`: your saved schools (`.stsave` files).
+- `settings.cfg`: your settings.
+- `progress.cfg`: your best times in challenges.
+
+### Import again
+
+Use this to import a new disc or copy. Open **Settings** on the main menu, click **ST-Neo settings...**, then **Re-import the game files**. Choose your files and click **Import again**. Your current import stays in place until the new one starts.
+
+## Settings
+
+Open **Settings** on the main menu. It has two pages. The first is the original's options page. The second is **ST-Neo settings...**.
+
+Original options page:
+
+- **Detail** (Low, Medium, High): how sharp the sun's shadows are. Medium and High also play the stereo versions
+  of the sounds.
+- **Color Depth**: greyed out. Every display shows full colour.
+- **Screen Size** (800x600, 1024x768, 1280x960): the size of the window.
+- **Shadow Detail**: Shadow Maps or Vertex Lighting.
+- **Sound Effects**, **Music** and **Ambient** sliders: the volume of each, changed as you drag.
+
+ST-Neo settings page:
+
+- **UI size**: **Scale up to fit the window** (the original's screens grow to fit), or **Original size, never enlarged** (the screens keep their size, and more of the school shows around them). **Sharp whole-number scaling** keeps the edges sharp when scaling up.
+- **Window**: Windowed, Fullscreen or Borderless window.
+- **Interface**: click to change it. The choices are Original, Glass, Aero, Chunky and Notebook. The modern ones change the main screen only. A school you open after the change uses the new look.
+- **Play the original intro**: off by default. When on, ST-Neo plays the original's logos and intro film from your game before the main menu.
+- **Re-import the game files**: see "Import again" above.
+
+Settings are saved as soon as you change them.
+
+## Controls
+
+Mouse:
+
+- **Left-click** a building, student or staff member to select it. Click empty ground to clear the selection.
+- **Double-click** a building with an inside to go in.
+- **Mouse wheel**: zoom in and out.
+- **Middle button, drag**: move the view.
+- Move the mouse to the **edge of the window** to move the view.
+- **Right-click**: turns a building you are placing. It also cancels a hire, a move or painting.
+
+Keyboard:
+
+- **Arrow keys** or **W, A, S, D**: move the view (while the mouse is over the school).
+- **Q** and **E**: turn the view 90 degrees. Inside a building, they switch camera.
+- **Space**: pause or resume the game.
+- **Esc**: closes the open window, or cancels what you are placing.
+- **H**: message history. **O**: objectives.
+- **M**: move the selected building or student. **Backspace**: sell the selected building or fire the selected student, when the panel offers it.
+
+Gamepad (Xbox, PlayStation and Switch layouts):
+
+- **Left stick** moves the pointer. **A** is a left click, **B** a right click, **Start** is Esc.
+- **Right stick** or **d-pad**: move the view. **LB** and **RB**: turn the view. **LT** and **RT**: zoom out and in.
+- Moving the mouse hands the pointer back to the mouse.
+
+## Known differences from the original
+
+ST-Neo is not finished. Things we know are missing or different:
+
+- **Sound**: disasters and fires are still silent apart from the hurricane and the alarm.
+- **Modern interface**: the themes change the main screen only. The other windows still look like the original's.
+- **Challenges** open a little further away than in the original. The Day 0 bus is not drawn.
+
+## Troubleshooting
+
+### The import fails
+
+- **"Failed to open source"** or **Errors** in the box: you picked the wrong thing. A disc folder has `data1.hdr`. An installed copy has a `Data` folder. An image must be an `.iso`, a `.bin`, or a `.cue` with its `.bin` beside it.
+- **A damaged image**: the box lists the files that failed. The full list is in `import/report.json` (see "Where ST-Neo keeps its files"). Copy the disc again, or make a new image, then import again.
+- With errors, the main menu does not open by itself. Fix the cause, then click **Import again**.
+
+### Linux: the game does not start
+
+ST-Neo uses Godot's default renderer, which needs Vulkan. Install your graphics card's Vulkan driver. If you cannot, start ST-Neo with the OpenGL renderer:
+
+```
+./ST-Neo.x86_64 --rendering-method gl_compatibility
+```
+
+### Windows or macOS blocks the start
+
+See the steps in "Download and start" for your system. The build is not signed, so you only need to confirm once.
+
+### Report a bug
+
+Report bugs on the project's GitHub issues page. Say what you did, what you expected to happen, your system, and any error text on the screen. Do not attach game files: send only the text.
