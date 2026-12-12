@@ -112,10 +112,11 @@ Mouse:
 
 Keyboard:
 
-- **Arrow keys** or **W, A, S, D**: move the view (while the mouse is over the school).
+- **Arrow keys**: move the view (while the mouse is over the school).
 - **Q** and **E**: turn the view 90 degrees. Inside a building, they switch camera.
 - **Space**: pause or resume the game.
-- **Esc**: closes the open window, or cancels what you are placing.
+- **Esc**: closes the open window (in a modern interface, the open building card too), or cancels what you are placing. With nothing open it opens Options (the Settings window in a modern interface).
+- **B** Buildings, **D** Objects, **T** Landscape, **P** Paths, **S** Hire Staff: the original's menu letters. In a modern interface B opens the building cards, D, T and P the Grounds card, and S the hire window. **1**, **2** and **3**: the three game speeds.
 - **H**: message history. **O**: objectives.
 - **M**: move the selected building or student. **Backspace**: sell the selected building or fire the selected student, when the panel offers it.
 

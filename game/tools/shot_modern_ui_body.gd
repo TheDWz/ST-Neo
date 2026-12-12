@@ -43,8 +43,8 @@ func _ready() -> void:
 		view.call("set_ui_theme", id)
 		for _i in 40:
 			await get_tree().process_frame
-		if window.is_empty():
-			(view.find_child("ModernHud", true, false) as ModernHud).open_category("academic")
+		if window.is_empty() or window == "grounds":
+			(view.find_child("ModernHud", true, false) as ModernHud).open_category("grounds" if window == "grounds" else "academic")
 		else:
 			_select(view, window)
 		for _i in 20:

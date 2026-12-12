@@ -341,12 +341,29 @@ func _on_volume_input(event: InputEvent, channel: String) -> void:
 
 # The options screen's two pages are switched by a button under the art; the original has no second page.
 func _add_page_button(text: String, target: String) -> void:
-	var button := Button.new()
-	button.name = "PageButton"
-	button.text = text
-	_screen.add_child(button)
-	button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	var button := _add_shell_button("PageButton", text, Control.PRESET_BOTTOM_LEFT)
 	button.pressed.connect(_show_screen.bind(target))
+
+
+# A button of ours on the shell's screens (the original has none there): the modern look, sized for the window
+# and for fingers, kept in its corner as the window changes.
+func _add_shell_button(button_name: String, text: String, preset: Control.LayoutPreset) -> Button:
+	var button := Button.new()
+	button.name = button_name
+	button.text = text
+	button.theme_type_variation = &"AccentButton"
+	_screen.add_child(button)
+	var restyle := func() -> void:
+		var scale := UiMetrics.scale_for(get_viewport_rect().size.y)
+		var look := ModernTheme.setting()
+		button.theme = ModernTheme.make(ModernTheme.IDS[2] if look == ModernTheme.ORIGINAL else look,
+				ModernTheme.accent_setting(), scale)
+		button.custom_minimum_size = Vector2(0.0, 44.0 * scale)
+		button.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, roundi(16.0 * scale))
+	restyle.call()
+	get_viewport().size_changed.connect(restyle)
+	button.tree_exiting.connect(get_viewport().size_changed.disconnect.bind(restyle))
+	return button
 
 
 func _on_widget_pressed(widget_name: String, instance: int) -> void:
@@ -419,11 +436,7 @@ func _on_save_selected(info: Dictionary) -> void:
 # The original's own saves (.sts): a small button under the list opens a file dialog; the chosen save is converted
 # into user://saves and listed. The original's screen has no such button, so this one is ours.
 func _add_sts_import() -> void:
-	var button := Button.new()
-	button.name = "ImportSts"
-	button.text = "Import .sts..."
-	_screen.add_child(button)
-	button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 8)
+	var button := _add_shell_button("ImportSts", "Import .sts...", Control.PRESET_CENTER_BOTTOM)
 	var dialog := FileDialog.new()
 	dialog.name = "StsDialog"
 	dialog.title = "Import a School Tycoon save"

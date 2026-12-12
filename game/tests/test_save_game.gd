@@ -231,6 +231,25 @@ func _build_school(view: Control) -> void:
 				break
 
 
+func test_two_new_games_are_different_schools() -> void:
+	if _import_dir().is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var seen: Array = []
+	for i in 2:
+		var view := _open_world()
+		if view == null:
+			check(false, "load Farmland")
+			return
+		var sim: SchoolSim = view.call("get_school_sim")
+		var crowd: Crowd = view.call("get_crowd")
+		seen.append([sim.candidates("Teacher", 5).map(func(p: Person) -> Dictionary: return p.to_dict()),
+				crowd.to_dict()["rng"]])
+		view.free()
+	check(seen[0][0] != seen[1][0], "the first two new games offer different teachers")
+	check(seen[0][1] != seen[1][1], "and seed the crowd differently")
+
+
 func test_a_reloaded_farmland_school_carries_on_identically() -> void:
 	if _import_dir().is_empty():
 		skip("ST_IMPORT is not set")

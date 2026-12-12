@@ -33,7 +33,7 @@ current state of the simulation.
   It has four tabs: **Models** (all 306 models with part visibility toggles and the original build-menu renders),
   **Audio** (sounds, `.sndt` tables and music), **Particles** (live preview of all 94 `.psys` systems) and
   **World** (the Beach, City and Farmland maps with the game's camera: wheel or buttons to zoom, Q/E to rotate
-  in 90° steps, arrow keys, WASD, screen edges or middle-drag to pan).
+  in 90° steps, arrow keys, screen edges or middle-drag to pan).
 - **From the command line** (the first command is needed once per checkout, to build Godot's script class cache):
   ```
   godot --headless --path game --import
@@ -45,7 +45,7 @@ current state of the simulation.
 
 | | Mouse and keyboard | Gamepad |
 |---|---|---|
-| Pan | arrow keys, WASD, screen edges, middle-drag | right stick (analog), d-pad |
+| Pan | arrow keys, screen edges, middle-drag | right stick (analog), d-pad |
 | Rotate | Q / E | LB / RB |
 | Zoom | mouse wheel | LT out / RT in (hold to repeat) |
 | Pointer | mouse | left stick |

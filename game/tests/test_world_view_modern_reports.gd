@@ -252,3 +252,20 @@ func test_challenge_result_panel_in_the_modern_theme() -> void:
 	check(session.clock.speed > 0, "and the game goes on")
 	check(not view.get("_objectives_dialog").is_forced(), "the original dialog is released too")
 	view.free()
+
+
+func test_modern_hotkeys_and_escape() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var hud := _hud(view)
+	var session: BuildSession = view.call("get_build_session")
+	check(_send(view, KEY_3) and session.clock.speed == 4, "3 sets 3x")
+	check(_send(view, KEY_B) and hud.category() == "academic", "B opens the building cards")
+	check(_send(view, KEY_ESCAPE) and hud.category() == "", "Esc closes the card first")
+	check(_send(view, KEY_T) and hud.category() == "grounds", "T opens Grounds")
+	check(_send(view, KEY_D) and hud.category() == "", "D toggles it")
+	check(_send(view, KEY_ESCAPE) and hud.dialog() != null, "Esc with nothing open opens Settings")
+	check(_send(view, KEY_ESCAPE) and hud.dialog() == null, "and closes it")
+	check(_send(view, KEY_S) and hud.dialog() != null, "S opens the hire window")
+	view.free()

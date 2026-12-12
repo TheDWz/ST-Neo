@@ -230,12 +230,14 @@ static func _kit(theme: Theme, t: Dictionary, ac: Color, scale: float) -> void:
 	theme.set_icon("grabber", "HSlider", knob)
 	theme.set_icon("grabber_highlight", "HSlider", knob)
 	theme.set_icon("grabber_disabled", "HSlider", knob)
-	var bar := StyleBoxEmpty.new()
+	var bar := _flat(Color(t["muted"], 0.18), roundi(5 * scale))  # a visible track, so a long list shows it scrolls
+	bar.content_margin_left = 5 * scale
+	bar.content_margin_right = 5 * scale
 	for part in ["scroll", "scroll_focus"]:
 		theme.set_stylebox(part, "VScrollBar", bar)
-	theme.set_stylebox("grabber", "VScrollBar", _flat(Color(t["muted"], 0.5), roundi(3 * scale)))
-	theme.set_stylebox("grabber_highlight", "VScrollBar", _flat(Color(t["muted"], 0.7), roundi(3 * scale)))
-	theme.set_stylebox("grabber_pressed", "VScrollBar", _flat(t["muted"], roundi(3 * scale)))
+	theme.set_stylebox("grabber", "VScrollBar", _flat(Color(t["muted"], 0.7), roundi(5 * scale)))
+	theme.set_stylebox("grabber_highlight", "VScrollBar", _flat(Color(t["muted"], 0.85), roundi(5 * scale)))
+	theme.set_stylebox("grabber_pressed", "VScrollBar", _flat(t["muted"], roundi(5 * scale)))
 
 
 ## A round `px` knob in `color` (the slider's grabber), with a thin dark rim so it shows on any panel.

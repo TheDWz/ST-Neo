@@ -4,7 +4,7 @@ extends SceneTree
 ## classroom) instead and renders its window, as <window>_<theme>_<height>.png. Needs a GPU renderer, so not
 ## --headless; `window=finances|finances_history|newspaper|objectives|history` opens that report window (a school
 ## a few days old, with a teacher and a classroom, and two coupons in the paper), and
-## `window=settings|save|hire|sure|bankrupt` opens that modal window (Options, Save Game, Staff, Are You Sure,
+## `window=grounds` opens the Grounds card; `window=settings|save|hire|sure|bankrupt` opens that modal window (Options, Save Game, Staff, Are You Sure,
 ## bankruptcy); without a display run it under
 ## `gamescope --backend headless -W 1920 -H 1080 -- godot --path game --rendering-driver vulkan -s ...`:
 ##   godot --path game -s res://tools/shot_modern_ui.gd -- <import_dir> <out_dir> <height> [options] [theme ...]

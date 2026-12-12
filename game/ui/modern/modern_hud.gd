@@ -407,6 +407,15 @@ func _set_category(id: String) -> void:
 	_layout()
 
 
+# The chip list is as tall as its chips, up to 250 (at scale 1) or 45% of the card: a long one (Grounds has ~80)
+# shows many rows and scrolls with a visible bar.
+func _fit_items() -> void:
+	if _items_scroll == null:
+		return
+	var cap := minf(250.0 * ui_scale, _card.max_height * 0.45)
+	_items_scroll.custom_minimum_size.y = clampf(_items.get_combined_minimum_size().y, minf(66.0 * ui_scale, cap), cap)
+
+
 func _rebuild_items() -> void:
 	_clear(_items)
 	for i in _families.size():
@@ -473,6 +482,7 @@ func _layout() -> void:
 	var bottom := safe.end.y - m
 	_rail.max_height = bottom - below
 	_card.max_height = bottom - below
+	_fit_items()
 	if _window != null:
 		var ws := _fit_window(_window, safe)
 		_window.max_height = bottom - below
@@ -622,12 +632,12 @@ func _build_card() -> void:
 
 	_items_scroll = ScrollContainer.new()
 	_items_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_sized[_items_scroll] = Vector2(0, 66)
 	_items = FlowContainer.new()
 	_items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_items.add_theme_constant_override("h_separation", 5)
 	_items.add_theme_constant_override("v_separation", 5)
 	_items_scroll.add_child(_items)
+	_items.minimum_size_changed.connect(_fit_items)
 	content.add_child(_items_scroll)
 
 	var name_label := _label("HeadingLabel", "name")

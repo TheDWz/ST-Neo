@@ -304,13 +304,13 @@ func _trigger_step(axis: int) -> void:
 
 func _read_pan_direction() -> Vector2:
 	var dir := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A):
+	if Input.is_physical_key_pressed(KEY_LEFT):
 		dir.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D):
+	if Input.is_physical_key_pressed(KEY_RIGHT):
 		dir.x += 1.0
-	if Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_W):
+	if Input.is_physical_key_pressed(KEY_UP):
 		dir.y += 1.0
-	if Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S):
+	if Input.is_physical_key_pressed(KEY_DOWN):
 		dir.y -= 1.0
 
 	if not _dragging and edge_pan_active and edge_pan_margin > 0.0 and is_inside_tree():

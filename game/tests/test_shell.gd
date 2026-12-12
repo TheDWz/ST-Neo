@@ -257,7 +257,10 @@ func test_load_game_imports_an_original_save() -> void:
 	_press(shell, "playselect", "LoadGame")
 	var load_screen := _screen(shell, "loadgame")
 	if load_screen != null:
-		check(load_screen.get_node_or_null("ImportSts") is Button, "the screen has the import button")
+		var import_button := load_screen.get_node_or_null("ImportSts") as Button
+		check(import_button != null, "the screen has the import button")
+		check(import_button != null and import_button.theme != null and import_button.custom_minimum_size.y > 0.0,
+				"styled and sized, not the engine's default")
 		var sts := TestCase.st_data().path_join("Data/CHALLENGES/GAMES/e0010.sts")
 		check(shell.call("import_sts", sts), "an original save imports")
 		check(shell.call("import_sts", sts), "and again, beside the first")

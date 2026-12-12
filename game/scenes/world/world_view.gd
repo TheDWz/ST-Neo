@@ -384,6 +384,9 @@ func handle_key_input(event: InputEvent) -> bool:
 		if _ghost != null or _bulldozing:
 			cancel_placement()
 			return true
+		if _modern_active() and _modern_hud.category() != "":
+			_modern_hud.close_card()
+			return true
 		if [_build_screen, _hire_screen, _objects_screen, _paths_screen].any(func(m: UiScreen) -> bool: return m != null and m.visible):
 			_close_imported_menus()
 			return true
@@ -396,6 +399,12 @@ func handle_key_input(event: InputEvent) -> bool:
 			return true
 		if _graphs_menu != null and _graphs_menu.is_open():
 			_graphs_menu.set_open(false)
+			return true
+		if _session != null and _hud_usable():
+			if _modern_active():
+				_open_modern_settings()
+			else:
+				_on_hud_widget_pressed("SaveButton", 0)
 			return true
 		return false
 	if ke.pressed and not ke.echo and (ke.keycode == KEY_H or ke.physical_keycode == KEY_H) \
@@ -423,6 +432,8 @@ func handle_key_input(event: InputEvent) -> bool:
 			return _stats_panels.perform_action("move") or _stats_panels.perform_action("pickUp")
 		if ke.keycode == KEY_BACKSPACE or ke.physical_keycode == KEY_BACKSPACE:
 			return _stats_panels.perform_action("sell") or _stats_panels.perform_action("fire")
+	if ke.pressed and not ke.echo and _hud_usable() and _hotkey(ke):
+		return true
 	if _camera == null or not _is_view_hovered():
 		return false
 	if ke.pressed and not ke.echo and (ke.keycode == KEY_Q or ke.keycode == KEY_E
@@ -430,6 +441,32 @@ func handle_key_input(event: InputEvent) -> bool:
 		_camera.handle_input(event)
 		return true
 	return false
+
+
+# The original's HUD letters: B Buildings, D Objects, T Landscape, P Paths, S Hire Staff, 1/2/3 the speeds. A modern
+# HUD has no Objects, Landscape or Paths of its own: D, T and P all open its Grounds card.
+func _hotkey(ke: InputEventKey) -> bool:
+	if (_are_you_sure_dialog != null and _are_you_sure_dialog.is_open()) or (_save_dialog != null and _save_dialog.is_open()):
+		return false
+	var code := ke.keycode if ke.keycode != KEY_NONE else ke.physical_keycode
+	if code >= KEY_1 and code <= KEY_3:
+		_select_speed(_HUD_SPEEDS[code - KEY_1])
+		return true
+	var original: Dictionary = {KEY_B: "StucturesButton", KEY_D: "ObjectsButton", KEY_T: "LandscapeButton",
+			KEY_P: "PathsButton", KEY_S: "HireStaffButton"}
+	if not original.has(code):
+		return false
+	if not _modern_active():
+		_on_hud_widget_pressed(original[code], 0)
+		return true
+	var category := _modern_hud.category()
+	if code == KEY_B:  # opens the first building card, or closes the one that is open
+		_modern_hud.open_category("academic" if category.is_empty() or category == "grounds" else category)
+	elif code == KEY_S:
+		_modern_hud.open_category(ModernBuildModel.STAFF)
+	else:
+		_modern_hud.open_category("grounds")
+	return true
 
 
 static func _is_space(key: InputEventKey) -> bool:
@@ -1873,7 +1910,7 @@ func _load_level_at(index: int) -> bool:
 			if DirAccess.dir_exists_absolute(_resolved_import_dir.path_join("people")) \
 			else PeopleCatalog.new()
 	_sim = SchoolSim.new()
-	_sim.setup(_session, people_catalog)
+	_sim.setup(_session, people_catalog, randi())  # a fresh school each game; a save restores its own dice
 	_sim.events.started.connect(_on_disaster_started)
 	_sim.events.ended.connect(_on_disaster_ended)
 	_world_sounds.camera = _camera
@@ -1897,7 +1934,7 @@ func _load_level_at(index: int) -> bool:
 	_crowd = Crowd.new()
 	_crowd.name = "People"
 	_world.add_child(_crowd)
-	_crowd.setup(_resolved_import_dir, _world, _session, _sim, _nav)
+	_crowd.setup(_resolved_import_dir, _world, _session, _sim, _nav, randi())
 
 	_events_view = EventView.new()
 	_events_view.name = "Events"

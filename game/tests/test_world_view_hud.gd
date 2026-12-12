@@ -87,3 +87,35 @@ func test_imported_hud_follows_world_state() -> void:
 	check_eq(stars.frame, 9, "five stars fill the tray")
 	check_eq(hud.text_label("students").text, "1 Students", "student count follows the sim")
 	view.free()
+
+
+func _key(view: Control, code: Key) -> bool:
+	var ke := InputEventKey.new()
+	ke.keycode = code
+	ke.pressed = true
+	return bool(view.call("handle_key_input", ke))
+
+
+func test_original_hotkeys_and_escape() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var view: Control = preload("res://scenes/world/world_view.tscn").instantiate()
+	view.call("set_import_dir", import_dir)
+	check(bool(view.call("select_level", "Farmland")), "load Farmland")
+	var session: BuildSession = view.call("get_build_session")
+	for pair in [[KEY_1, 1], [KEY_2, 2], [KEY_3, 4]]:
+		check(_key(view, pair[0]) and session.clock.speed == pair[1], "key %d sets speed %d" % [pair[0] - KEY_0, pair[1]])
+	var menus := {KEY_B: "ingameui_buildmenu", KEY_D: "ingameui_objectsmenu", KEY_P: "ingameui_pathsmenu", KEY_S: "ingameui_hiremenu"}
+	for code: Key in menus:
+		var screen := view.find_child(menus[code], true, false) as Control
+		if screen == null:
+			continue
+		check(_key(view, code) and screen.visible, "%s opens %s" % [OS.get_keycode_string(code), menus[code]])
+		check(_key(view, KEY_ESCAPE) and not screen.visible, "Esc closes it")
+	var options: Object = view.get("_options_menu")
+	check(not options.call("is_open"), "Options starts closed")
+	check(_key(view, KEY_ESCAPE) and options.call("is_open"), "Esc with nothing open opens Options")
+	check(_key(view, KEY_ESCAPE) and not options.call("is_open"), "and Esc closes it again")
+	view.free()
