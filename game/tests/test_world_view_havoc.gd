@@ -77,15 +77,18 @@ func test_day_fades_and_the_emergency_theme() -> void:
 		view.free()
 		return
 	Music.stop_everything()
+	Music.reset_duck_fade()  # an earlier test may have left the music faded
 	Music.mode = MusicDirector.Mode.MENU
 	Music.map_music("farm")  # the shell's call once the world is loaded
 	session.clock.start()
 	var steps := func(seconds: float) -> void:
 		for _i in roundi(seconds * 2.0):
 			view.call("step", 0.5)
-	steps.call(35.0)
+	steps.call(5.0)
 	check(not Music.faded, "day 0 has no day fades")
-	steps.call(65.5)  # day 1, 0.5 s in
+	while session.clock.day == 0 and session.clock.total_seconds < 200.0:  # Day 0 lasts the bus trip (THE-131)
+		view.call("step", 0.5)
+	steps.call(0.5)  # day 1, 0.5 s in
 	check_eq(session.clock.day, 1, "day 1")
 	check(Music.faded, "the Day 0 -> 1 change fades the music out")
 	steps.call(19.0)
