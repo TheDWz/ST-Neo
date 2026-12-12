@@ -34,13 +34,23 @@ Download the ST-Neo build for your system. If the download is a `.zip` file, unz
 1. Unzip the download. You get `ST-Neo.app`.
 2. The first time only: right-click (or Control-click) `ST-Neo.app` and choose **Open**. Then click **Open** again. ST-Neo is not signed, so macOS asks.
 
+### Android (phones and tablets)
+
+1. Copy `ST-Neo.apk` to the device and open it. Android asks to allow installing from that app (your browser or file
+   manager): allow it, then tap **Install**. ST-Neo is not in an app store.
+2. Copy your disc image to the device's **Download** folder: an `.iso`, a `.bin` with its `.cue`, or one `.zip` with
+   either inside (the easiest: one file). A USB cable or any file-sharing app works.
+3. Start ST-Neo. The first time you choose a file, ST-Neo asks for **All files access** and opens Android's settings
+   page for it: turn it on and go back. ST-Neo needs it only to read your disc image.
+
 ## First run: import your game
 
 The first screen asks for your game files.
 
 1. Click **Choose folder...** (for your disc drive, a disc folder or an installed copy), or **Choose disc image...** (for an `.iso`, `.bin`, `.cue` or `.zip`).
 2. Click **Import**.
-3. Wait. The import takes about five minutes on a modern computer. A bar shows the progress. **Cancel** stops it.
+3. Wait. The import takes about five minutes on a modern computer, and longer on a phone. Keep ST-Neo open: the screen
+   stays on during the import. If the import is interrupted, ST-Neo imports again on the next start. A bar shows the progress. **Cancel** stops it.
 4. When the import finishes with no errors, the main menu opens. After that, ST-Neo opens straight to the menu while the import is current.
 
 ST-Neo reads the files it made from your game. You need the disc again only to import it again.
@@ -114,6 +124,17 @@ Gamepad (Xbox, PlayStation and Switch layouts):
 - **Left stick** moves the pointer. **A** is a left click, **B** a right click, **Start** is Esc.
 - **Right stick** or **d-pad**: move the view. **LB** and **RB**: turn the view. **LT** and **RT**: zoom out and in.
 - Moving the mouse hands the pointer back to the mouse.
+
+Touch (Android and touchscreens):
+
+- **Tap**: what a left click does. **Double-tap** a building to go in.
+- **One finger, drag**: move the view. **Two fingers**: pinch to zoom, drag to move the view, twist to turn it 90 degrees.
+- **Long press**: what a right click does (turn a building you are placing, cancel a hire or a move). On a button of
+  the original screens, it shows the button's tip.
+- **Placing a building**: tap where it should go, then **Place**. **Rotate** turns it, **Cancel** stops, and **Keep
+  placing** places one after another.
+- **Back** (Android): the same as Esc.
+- On Android, ST-Neo starts in the modern Chunky look, which has the biggest buttons. Settings changes it.
 
 ## Known differences from the original
 
