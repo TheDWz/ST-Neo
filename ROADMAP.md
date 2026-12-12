@@ -181,8 +181,12 @@ UI size on large screens (owner's decision, 2026-12-11: no upscaling of the orig
 - **Scale up**: the original UI enlarged to fit the window (soft on 1440p/4K, as today);
 - **Original size**: the original UI kept at its own pixel size (never enlarged), with more world showing
   around it.
-Whole-number scaling with sharp filtering when scaling up is a cheap extra. A separate, optional modern UI
-built to scale cleanly is listed under Later.
+Whole-number scaling with sharp filtering when scaling up is a cheap extra.
+
+A modern UI (owner's decision, 2026-12-11), part of 1.0: ST-Neo's own interface, drawn to scale cleanly to any
+resolution, that the player can switch on in the settings instead of the original's. The original UI stays the
+default. It covers every screen the original has, works with the same game logic, and carries no original
+art or branding.
 
 Small-text fidelity (found by M6's final side-by-side). Wherever the original's small text is bold, its
 letters also sit about 1 px further apart, so ST-Neo's fields use larger sizes to compensate and wrap at
@@ -195,7 +199,6 @@ have no colons; the credits don't scroll; settings show no selected radio until 
 all three platforms.
 
 ## Later
-- An optional modern UI (ST-Neo's own, built to scale cleanly to any resolution), beside the original one
 - LAN multiplayer (the original has it)
 - Mod support (new buildings and scenarios)
 - Quality-of-life features the original lacked
