@@ -63,5 +63,21 @@ buildings in good condition reach 5 stars.
 - Right after a load the tooltip of some schools reads low and climbs over 10-15 s to this value (the original
   seems to refresh an input gradually). The formula gives the settled value.
 - Tree conditions above 1 (up to 1.25) occur in saves and fit as-is; capping them at 1 fits as well.
-- **Daily income** was calibrated in M5 assuming income = 2000 + 250 × students × stars; ratings implied that
-  way disagree with this formula (0.42 where the formula gives ~0.85), so that income rule is being re-measured.
+
+## Daily income
+
+Measured over 107 paying days (1-127 students, 0.29-3.81 stars; challenge saves h001, h003, h007, m002, m005,
+e006 and Instant Action runs), and checked against the Finance Summary's Total Income:
+
+    income = BaseDailyIncome + n x DailyIncomePerStudent x (0.25 + 0.2 x stars)
+           = 2000 + 62.5 n + 50 n stars        (shipped values)
+
+- n is the number of students enrolled at the moment of the day change, before the new morning's arrivals;
+  stars is the formula above on that same state. With no students there is **no income at all**, not even the
+  base.
+- 0.2 is 1 / PointsForOneStar's star (stars / 5); 0.25 is a measured constant. RMS error $11.9; 97% of days
+  within $25. A free fit gives 2003.9 / 62.0 / 50.1.
+- Running costs are each building's INI operating cost, charged in full even when worn; salaries as hired.
+- The INI's comment ("scaled by star_rating + 1.0") does not match the game.
+- Not tested: above 3.8 stars, or with a rating part at its cap.
+

@@ -170,6 +170,17 @@ time is set to (new day − 1) × 100. So Day 1 runs from sim time 0, Day 2 from
 
 The panel does not pause the game; the clock keeps running while it is open.
 
+## Day 0
+
+Day 0 ends when the **first school bus reaches the school**, and the bus is sent when the first **building** is
+placed (a decoration, path tiles or hiring don't send it). The trip takes a per-map time: 11 game-seconds on
+Farmland, 21 on Beach and City, whenever the building is placed. Day 1 is then a full 100 game-seconds.
+The change from Day 0 to Day 1 is an ordinary day end: salaries and running costs are charged, no income is paid
+(there are no students yet), then the students arrive (1, then the rest a moment later). It writes no
+autosave and no newspaper. In a challenge, Time Left starts counting at Day 1 (Get Rich Quick!!: 21.00, then
+19.99 one second into Day 1). Not tested: a building far from the bus stop, a second building during the trip,
+and Time Left during the trip.
+
 ## Pass and fail screens
 
 On pass or fail, the game forces the objectives panel open in its result form:
@@ -267,7 +278,7 @@ All of them apply only in challenges.
 | Run | What happened |
 |---|---|
 | Cheapskate Challenge (limit 14 days, StartingCash 1000) | Day 0 with $1,000 (the `.sts` holds $1,341, Day 9). Day 1: Time Left 12.72. Debt of −$14,751 on Day 2. Bankruptcy notices on Days 2, 3 and 4, the loss on Day 5. QUIT went to the Challenge screen. Autosave at each day change from Day 2. |
-| Get Rich Quick!! (limit 21, cash ≥ $50,000, StartingCash 10000, empty school) | Day 0, Time Left 21.00 until a Port-O-Potty was placed, then Day 1 began at once. A day took about 12.5 s at the top speed. Day 20 showed 0.04 left. The fail came at the end of Day 21, with Your Time 21.00, and the game paused. PLAY resumed the game; Your Time on reopening was live. QUIT went to the Challenge screen. No `BestTimes.his` was created. |
+| Get Rich Quick!! (limit 21, cash ≥ $50,000, StartingCash 10000, empty school) | Day 0, Time Left 21.00 until a Port-O-Potty was placed; Day 1 began when the school bus arrived (about 1.4 s at top speed, so it looked immediate; see "Day 0" below). A day took about 12.5 s at the top speed. Day 20 showed 0.04 left. The fail came at the end of Day 21, with Your Time 21.00, and the game paused. PLAY resumed the game; Your Time on reopening was live. QUIT went to the Challenge screen. No `BestTimes.his` was created. |
 
 Shots, in `~/.local/share/st-neo-oracle/shots/`:
 
