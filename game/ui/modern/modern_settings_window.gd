@@ -140,6 +140,10 @@ func _neo_page(theme_id: String) -> Control:
 	themes.select(ids.find(theme_id), false)
 	themes.selected.connect(func(i: int) -> void: theme_requested.emit(ids[i]))
 	page_box.add_child(themes)
+	if OS.has_feature("android"):
+		var note := label(&"MutedLabel", " ".join(NeoSettingsPage.ANDROID_NOTE))
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		page_box.add_child(note)
 	page_box.add_child(label(&"MutedLabel", "UI SCALE"))
 	var scale := tabs(PackedStringArray(_SCALE_LABELS), _radio_sounds(_SCALE_LABELS.size()), _SCREEN_KEY)
 	scale.select(1 if UserSettings.ui_original_size() else 0, false)

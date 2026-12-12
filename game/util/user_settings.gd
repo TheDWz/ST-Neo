@@ -160,10 +160,11 @@ static func apply(window: Window) -> void:
 	apply_window(window)
 
 
-## UI scale and shadow detail. A UiScreen already on screen needs `relayout()` to pick up a scale change.
+## UI scale and shadow detail. Screens already on screen are relaid out.
 static func apply_display() -> void:
 	UiScreen.original_size = ui_original_size()
 	UiScreen.whole_numbers = ui_sharp_scaling()
+	UiScreen.relayout_all()
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_MAP_SIZES[detail()], true)
 
 

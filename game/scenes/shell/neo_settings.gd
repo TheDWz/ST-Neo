@@ -18,6 +18,8 @@ const _DOT_CENTRE := Vector2(14.5, 14.0)
 const _DOT_RING := 13.0
 const _DOT_FILL := 9.5
 const _NOT_AVAILABLE := "Re-import is not available here."
+## Shown on Android only, under the interface row (two lines: a text field does not wrap).
+const ANDROID_NOTE := ["The original interface is small on", "phones. Chunky is easier to tap."]
 ## The interface row cycles through these (docs/modern_ui.md).
 const _THEMES: PackedStringArray = ["original", "glass", "aero", "chunky", "notebook"]
 ## One radio button per row: where it sits on the 800x600 canvas, its text, and what pressing it does.
@@ -92,6 +94,9 @@ static func build(import_dir: String) -> UiScreen:
 		screen.set_text("row%d" % row, _ROWS[row]["text"])
 	for i in _HEADINGS.size():
 		screen.set_text("heading%d" % i, _HEADINGS[i][0])
+	if OS.has_feature("android"):
+		for i in ANDROID_NOTE.size():
+			screen.set_text("note%d" % i, ANDROID_NOTE[i])
 	return screen
 
 
@@ -131,6 +136,9 @@ static func _texts() -> Array:
 		var at: Vector2 = _HEADINGS[i][1]
 		out.append({"name": "heading%d" % i, "rect": [at.x, at.y, 340, 30], "font": _FONT, "size": 24,
 				"color": "#0c1f66", "bold": true, "align": "left"})
+	for i in ANDROID_NOTE.size():
+		out.append({"name": "note%d" % i, "rect": [36, 410 + i * 24, 360, 24], "font": _FONT, "size": 16,
+				"color": "#14286e", "align": "left"})
 	out.append({"name": "status", "rect": [420, 370, 340, 60], "font": _FONT, "size": 16, "color": "#14286e",
 			"align": "left"})
 	return out

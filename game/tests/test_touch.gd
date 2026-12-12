@@ -286,6 +286,42 @@ func test_tap_moves_the_ghost_and_the_bar_places() -> void:
 	view.free()
 
 
+func test_pause_banner_asks_for_a_tap_and_a_tap_resumes() -> void:
+	var view: Control = await _world_view()
+	if view == null:
+		return
+	var session: BuildSession = view.call("get_build_session")
+	var hud := view.find_child("ingameui_hud", true, false) as UiScreen
+	if hud == null:
+		skip("no original HUD in this import")
+		view.free()
+		return
+	var touch: Node = TouchInput
+	var subtitle := hud.text_label("pause_subtitle")
+	var overlay := hud.widget("pause_overlay")
+	touch.active = false
+	hud.widget("radial", 0).pressed.emit()
+	hud.widget("pause").pressed.emit()
+	check(overlay.visible and subtitle.text.contains("SPACEBAR"), "a mouse sees the original's text: " + subtitle.text)
+	check_eq(overlay.mouse_filter, Control.MOUSE_FILTER_STOP, "...and the banner takes its clicks")
+	touch.active = true
+	view.call("_refresh_hud_speed", 0)
+	check_eq(subtitle.text, "tap to continue", "a finger sees ours")
+	check_eq(overlay.mouse_filter, Control.MOUSE_FILTER_IGNORE, "...and a tap on the banner reaches the world")
+	var spot := Vector2(view.get("_viewport_container").size) * 0.3
+	touch._input(_click(MOUSE_BUTTON_LEFT, spot, true, InputEvent.DEVICE_ID_EMULATION))
+	touch._input(_touch(0, spot, true))
+	view.call("_on_viewport_gui_input", _click(MOUSE_BUTTON_LEFT, spot, true, InputEvent.DEVICE_ID_EMULATION))
+	check_eq(session.clock.speed, 0, "the press alone does not resume")
+	touch._input(_click(MOUSE_BUTTON_LEFT, spot, false, InputEvent.DEVICE_ID_EMULATION))
+	view.call("_on_viewport_gui_input", _click(MOUSE_BUTTON_LEFT, spot, false, InputEvent.DEVICE_ID_EMULATION))
+	touch._input(_touch(0, spot, false))
+	check(session.clock.speed > 0, "a tap on the world resumes")
+	check(not overlay.visible and subtitle.text.is_empty(), "...and takes the banner down")
+	touch.active = false
+	view.free()
+
+
 func test_long_press_rotates_the_ghost_and_mouse_still_places() -> void:
 	var view: Control = await _world_view()
 	if view == null:

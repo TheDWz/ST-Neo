@@ -201,6 +201,8 @@ var _level_name := ""  # unique name of the loaded level, which a save records
 ## Writes the "autosave" save at every day change from Day 2 on (the shell turns it on; tests leave it off).
 var autosave := false
 var _challenge: ChallengeRun = null
+## Our own line for the pause banner under touch (the original's text names the space bar). Not an imported string.
+const _TAP_TO_CONTINUE := "tap to continue"
 var _result_pause := false  # the game is paused for the challenge's result panel
 const _DAY1_MUSIC_DELAY := 20.0  # measured "about 20 s" after the Day 0 -> 1 change (docs/audio.md 2.4)
 var _music_emergency := false  # the emergency theme was asked for and nothing has called it off yet
@@ -2176,8 +2178,26 @@ func _refresh_hud_speed(speed: int) -> void:
 	if pause.selected != paused:
 		pause.selected = paused
 	var show_pause := paused and (_bankruptcy_dialog == null or not _bankruptcy_dialog.is_open())
+	var touch := _touch_in_use()
 	_hud.widget("pause_overlay").visible = show_pause
-	_hud.set_text("pause_subtitle", _hud_text.lookup("press SPACEBAR to continue") if show_pause else "")
+	# A finger's tap on the banner goes through to the world, which resumes the game (_tap_resumes).
+	_hud.widget("pause_overlay").mouse_filter = Control.MOUSE_FILTER_IGNORE if touch else Control.MOUSE_FILTER_STOP
+	_hud.set_text("pause_subtitle", ("" if not show_pause else _TAP_TO_CONTINUE if touch \
+			else _hud_text.lookup("press SPACEBAR to continue")))
+
+
+## Whether the player is on a touch screen: the last input was touch, or this is a phone or tablet (no space bar).
+func _touch_in_use() -> bool:
+	return TouchInput.active or OS.has_feature("android")
+
+
+## A tap on the world while the pause banner is up resumes the game, unless a tool is using the tap.
+func _tap_resumes() -> bool:
+	if _hud == null or not _hud.widget("pause_overlay").visible or _ghost != null or _bulldozing \
+			or not _paint_kind.is_empty() or _hiring_candidate != null or _moving_staff != null:
+		return false
+	_toggle_pause()
+	return true
 
 
 func _ground_point_at(vp_pos: Vector2) -> Variant:
@@ -2211,7 +2231,10 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 		var press := _touch_press
 		_touch_press = null
 		if press != null and TouchInput.is_tap():
-			_handle_viewport_input(press)
+			if _tap_resumes():
+				_viewport_container.accept_event()
+			else:
+				_handle_viewport_input(press)
 		else:
 			_viewport_container.accept_event()
 		return

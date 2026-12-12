@@ -43,6 +43,19 @@ func test_letterboxed_screen_scales_and_centres_the_canvas() -> void:
 	s.free()
 
 
+func test_relayout_all_applies_a_changed_scale_setting_to_screens_in_the_tree() -> void:
+	var s := _screen("ingameui/hud", Vector2(1500, 900))
+	(Engine.get_main_loop() as SceneTree).root.add_child(s)
+	check_eq(s.widget("Go").scale, Vector2(1.5, 1.5), "scaled up to fit")
+	UiScreen.whole_numbers = true
+	UiScreen.relayout_all()
+	check_eq(s.widget("Go").scale, Vector2(1, 1), "whole numbers only, with no relayout of its own")
+	UiScreen.whole_numbers = false
+	UiScreen.relayout_all()
+	check_eq(s.widget("Go").scale, Vector2(1.5, 1.5), "and back")
+	s.free()
+
+
 func test_anchored_screen_pins_pieces_to_edges() -> void:
 	var s := _screen("ingameui/hud", Vector2(1920, 1080))
 	check_eq(s.widget("Go").position, Vector2(180, 90), "top-left piece stays left")

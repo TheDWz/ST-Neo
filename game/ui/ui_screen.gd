@@ -13,6 +13,8 @@ signal widget_pressed(widget_name: String, instance: int)
 signal widget_hovered(widget_name: String, instance: int)
 
 const CANVAS := Vector2(800, 600)
+## Every built screen is in this group, so a change of the scale settings can reach the ones on screen.
+const GROUP := &"ui_screens"
 
 ## UI scale settings (UserSettings.apply sets them): never enlarge the canvas past 1:1 ("Original size"), or,
 ## when scaling up, use whole numbers only and draw them with sharp filtering.
@@ -55,6 +57,7 @@ static func load_screen(import_root: String, key: String, container := "") -> Ui
 ## Builds the widgets from a parsed layout; `textures` maps a screen-relative image path to a texture,
 ## `fonts` an import-relative font path to a Font (text fields use the default font without it).
 func build(layout: Dictionary, textures: Callable, fonts := Callable()) -> void:
+	add_to_group(GROUP)
 	screen_key = String(layout.get("screen", ""))
 	name = screen_key.replace("/", "_").validate_node_name()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -215,6 +218,15 @@ func _scale() -> float:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		relayout()
+
+
+## Relays out every screen in the tree: a screen built before the scale settings changed would otherwise keep its
+## old scale, while a widget moved later (a build menu's slide-out row) gets the new one.
+static func relayout_all() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		for screen: UiScreen in tree.get_nodes_in_group(GROUP):
+			screen.relayout()
 
 
 ## Places every widget for the current size (call after resizing outside the scene tree).

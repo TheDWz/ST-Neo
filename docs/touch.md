@@ -18,6 +18,14 @@ already works. `game/util/touch_input.gd` (autoload `TouchInput`, like `PadCurso
   touch hovers never show it.
 - While placing and touching, `TouchBuildBar` (`game/ui/touch_build_bar.gd`) shows Rotate, Place, Cancel and a "Keep
   placing" toggle (shift-click). It takes the modern theme's panel and buttons, or plain flat ones under the original.
+- The original HUD's pause banner says "tap to continue" (ST-Neo's own line, not the import's) while touch is in use
+  (the last input was touch, or this is Android); a tap on the world or the banner resumes the game, unless a
+  placement, paint, hire or staff drop is using the tap. Under a mouse it keeps the original's "press SPACEBAR".
+- A UI scale setting changed in a running game (Original size, Sharp whole-number scaling) relays out every
+  `UiScreen` at once (`UiScreen.relayout_all`, called by `UserSettings.apply_display`). Before, a build menu's
+  slide-out row (placed on opening) took the new scale while the rest of the HUD kept the old one: blank slots,
+  stray locks and a loose bar on a phone (THE-159). The original UI is still small on a phone with those on; the
+  settings say so on Android.
 - Interior view and the asset viewer's orbit camera: pinch zooms; the orbit camera's one finger orbits (its emulated
   left drag) and two fingers pan. Gestures only count when the first finger landed on that view, not on a HUD control.
 
