@@ -20,7 +20,7 @@ plan in `docs/plans/` first. Last updated 2026-12-11, during M6.
 - Repo `~/Projects/ST-Neo` (private GitHub `TheDWz/ST-Neo`), branch `main`, push after each merged piece.
 - Godot: `G="$HOME/.local/share/Steam/steamapps/common/Godot Engine/godot.x11.opt.tools.64"`.
 - Tests: `"$G" --headless --path game -s res://tests/run.gd`, then again with game data:
-  `ST_DATA=$S/g3 ST_IMPORT=$S/imp_v16` where `S=/home/dw/.local/share/st-neo-data` (the extracted
+  `ST_DATA=$S/g3 ST_IMPORT=$S/imp_v17` where `S=/home/dw/.local/share/st-neo-data` (the extracted
   disc, a full import and the original's reference shots `uiref/`; kept outside any repo. If lost: re-extract with `tools/` per the README and
   re-import with `"$G" --headless --path game -s res://importer/import_cli.gd -- <disc dir> <out dir>`, ~40 s).
   Both runs must print `0 failed`. At M6's close: 199 passed without data; 303 with.
