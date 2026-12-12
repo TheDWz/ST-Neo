@@ -61,9 +61,15 @@ needs a version bump and a re-import into a new folder (`imp_v18`, ...).
 because artifact storage is small), settings (the original's options wired plus an ST-Neo page, THE-136), and the
 modern UI foundation (four themes, Glass / Aero / Chunky / Notebook, and the in-game HUD, THE-137;
 `docs/modern_ui.md`, which also specifies the window kit for the remaining screens). Also on main: small text (THE-133),
-controller support (THE-143), player docs (`docs/PLAYING.md`, THE-144). On the board: modern UI screens (THE-145 kit
-and panels, THE-146 reports, THE-147 settings and dialogs). Left after those: the close-out (download-to-playing on each OS, every
-screen in both UIs at 1080p and 4K, tag `v1.0`).
+controller support (THE-143), player docs (`docs/PLAYING.md`, THE-144). Also the modern window kit with the student, staff and building
+windows (THE-145). On the board: THE-146 (reports) and THE-147 (settings and dialogs). Left after those: the close-out
+(download-to-playing on Windows and macOS, every screen in both UIs at 1080p and 4K, tag `v1.0`).
+
+Download-to-playing on Linux, measured 2026-12-12: the `tools/build.sh` export started with an empty user folder,
+`SchoolV1.cue` was chosen in the file dialog, and the import took 5 min 10 s to the main menu (306 meshes) on the
+desktop GPU. On a software-rendered nested display the mesh pass is about 15 times slower, so time it on a real GPU.
+CI: tests pass on all three OSes (the macOS editor download is per architecture since 4.8). The `export` job's
+upload fails while the owner's account-wide artifact storage is full, which other repositories fill; not ours to delete.
 
 The importer runs its workers on threads of its own, not `WorkerThreadPool`: with a pool of 1-2 threads (2-core
 machines, CI runners) the pool version deadlocked.
