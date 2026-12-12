@@ -183,19 +183,20 @@ static func fix_text(key: String, t: Dictionary) -> Array[Dictionary]:
 	return [students, t]
 
 
-# The paper's side columns hold two stories each (second headlines at y 188 on the left and 258 on the
-# right, measured), the layout only one: the first story's article stops above the second headline.
+# The paper's side columns hold two stories each (the second headline's capitals start at y 184 on the
+# left and 254 on the right, measured; its article 22 px lower), the layout only one: the first story's
+# article stops above the rule over the second headline.
 static func _newspaper_text(t: Dictionary) -> Array[Dictionary]:
-	var second_y := 188 if String(t["name"]).ends_with("col1") else 258
+	var caps_y := 184 if String(t["name"]).ends_with("col1") else 254
 	var rect: Array = t["rect"]
 	var second := t.duplicate()
 	second["name"] = String(t["name"]) + "b"
 	var first := t.duplicate()
 	if String(t["name"]).begins_with("headline"):
-		second["rect"] = [rect[0], second_y, rect[2], rect[3]]
+		second["rect"] = [rect[0], caps_y - 7, rect[2], rect[3]]
 	else:
-		first["rect"] = [rect[0], rect[1], rect[2], second_y - 3 - int(rect[1])]
-		second["rect"] = [rect[0], second_y + 23, rect[2], int(rect[1]) + int(rect[3]) - second_y - 23]
+		first["rect"] = [rect[0], rect[1], rect[2], caps_y - 8 - int(rect[1])]
+		second["rect"] = [rect[0], caps_y + 22, rect[2], int(rect[1]) + int(rect[3]) - caps_y - 22]
 	return [first, second]
 
 
@@ -218,10 +219,15 @@ static func style_text(key: String, field: String, label: Label) -> void:
 	if key in _STATS_LIST_SCREENS and field == "thoughts_rows":
 		# The original wraps long thoughts onto a second line at a tighter pitch.
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_text_row_pitch(label, 13)
+		_text_row_pitch(label, 14)
 	if key == "ingameui/staffstats" and field == "comments":
 		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Measured line pitches of the original's wrapped small text.
+	if key == "ingameui/newspapermenu" and field.begins_with("article_col"):
+		_text_row_pitch(label, 14)
+	if (key == "ingameui/objectives" and field.begins_with("description")) or field == "card_description":
+		_text_row_pitch(label, 11)
 	if key == "ingameui/commandstudentmenu" and field == "command_rows":
 		_text_row_pitch(label, 21)
 	if key == "ingameui/financesmenu" and (field.ends_with("_labels") or field.ends_with("_values")):

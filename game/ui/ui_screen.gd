@@ -138,6 +138,12 @@ func _add_text(t: Dictionary, fonts: Callable) -> void:
 	if fonts.is_valid():
 		var font: Font = fonts.call(String(t.get("font", "")))
 		if font != null:
+			var spacing := int(t.get("spacing", 0))
+			if spacing != 0:
+				var spaced := FontVariation.new()
+				spaced.base_font = font
+				spaced.spacing_glyph = spacing
+				font = spaced
 			label.add_theme_font_override("font", font)
 	ScreenFixups.style_text(screen_key, field, label)
 	label.visible = false

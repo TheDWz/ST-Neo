@@ -617,4 +617,15 @@ func test_all_screens_match_screenshots_and_coverage() -> void:
 	_check_rect_near(_text_by_name(layouts["ingameui/hud"], "pause_subtitle").get("rect", []), [256, 326, 287, 18], "HUD pause subtitle rect")
 	_check_rect_near(_text_by_name(layouts["ingameui/buildmenu"], "card_title").get("rect", []), [222, 95, 165, 18], "Build card title rect")
 	check(_text_by_name(layouts["ingameui/eventdescription"], "description").get("bold", false), "Event description is bold")
+	# Small text: the original's letters sit further apart than ours (docs/ui_text_fidelity.md).
+	for field: Array in [["ingameui/buildmenu", "card_description", 9], ["ingameui/allstudentsmenu", "thoughts_rows", 9],
+			["ingameui/newspapermenu", "article_col1", 9], ["ingameui/newspapermenu", "headline_col1", 11],
+			["ingameui/objectives", "description", 12], ["ingameui/buildingstats", "name", 11]]:
+		var small := _text_by_name(layouts[field[0]], field[1])
+		check_eq([small.get("size", 0), small.get("spacing", 0)], [field[2], 1], "%s/%s: measured size, 1 px spacing" % [field[0], field[1]])
+	check_eq(_text_by_name(layouts["shell/tutorial"], "dialog_text").get("size", 0), 13, "tutorial text fits page 5's last word")
+	for field: Array in [["ingameui/buildingstats", "name"], ["ingameui/buildingstats", "value"], ["ingameui/staffstats", "name"],
+			["ingameui/staffstats", "salary"], ["ingameui/studentstats", "name"], ["ingameui/decorationstats", "name"],
+			["ingameui/objectives", "description"]]:
+		check(_text_by_name(layouts[field[0]], field[1]).get("bold", false), "%s/%s is bold" % field)
 	check_eq(_text_by_name(layouts["shell/creditsscreen"], "credits_scroll").get("align", ""), "center", "Credits scroll centered")

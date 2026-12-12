@@ -194,6 +194,19 @@ func test_bold_text_is_a_one_pixel_x_copy() -> void:
 	s.free()
 
 
+func test_spaced_text_uses_a_font_variation() -> void:
+	var s := UiScreen.new()
+	var fonts := func(_rel: String) -> Font: return ThemeDB.fallback_font
+	s.build({"screen": "x/y", "widgets": [], "texts": [
+		{"name": "sp", "rect": [0, 0, 50, 10], "spacing": 1}, {"name": "r", "rect": [0, 0, 50, 10]}]}, _textures, fonts)
+	var spaced := s.text_label("sp").get_theme_font("font")
+	check(spaced is FontVariation and (spaced as FontVariation).spacing_glyph == 1, "a spacing field gets 1 px between glyphs")
+	var plain := s.text_label("r").get_theme_font("font")
+	check(not plain is FontVariation, "a field without spacing keeps the font as it is")
+	check(spaced.get_string_size("abcd").x == plain.get_string_size("abcd").x + 3, "four glyphs, three gaps, three pixels wider")
+	s.free()
+
+
 # Variants with frame durations (the HUD's star tray) hold their frame; only animations cycle.
 func test_variants_hold_their_frame() -> void:
 	var entry := {"name": "Tray", "kind": "variants", "rect": [0, 0, 4, 4], "frames": [

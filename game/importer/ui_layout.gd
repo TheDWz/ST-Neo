@@ -681,6 +681,8 @@ const FONT_UI := "fonts/comixheavy_1.res"
 ##   color — "#rrggbb" hex ink colour
 ##   align — "left", "center", or "right"
 ##   bold  — optional; true where the original's small text looks heavy (drawn with a 1 px offset copy)
+##   spacing — optional; extra px between glyphs (the original's small text sits further apart than our font)
+##   A one-line field centred in a box under 23 px tall grows to 23 (a Label's minimum height), so give those 23.
 const TEXT_FIELDS := {
 	"shell/challenge": [
 		# 8 visible rows at y=160..448, 36 px row step (matches hilite at y=154 + 36*row).
@@ -707,7 +709,8 @@ const TEXT_FIELDS := {
 	],
 	"shell/tutorial": [
 		# Multi-line blue tutorial text inside dialog (default origin [253, 358]; rel [10, 10, 222, 130], 13 px step).
-		{"name": "dialog_text", "rect": [263, 368, 222, 130], "font": FONT_UI, "size": 14, "color": "#1818de", "align": "left"},
+		# 208 wide so lines break at the original's words (it is Arial-like, ours a little wider per size).
+		{"name": "dialog_text", "rect": [263, 368, 208, 130], "font": FONT_UI, "size": 13, "color": "#1818de", "align": "left"},
 	],
 	"ingameui/hud": [
 		# Top-centre cash box, bottom ticker/day/students, report card (5 rows, 16 px step),
@@ -727,7 +730,7 @@ const TEXT_FIELDS := {
 		# Anchored to default _builddialog.bin origin [131, 90] (rel offsets: title [91, 5],
 		# description [147, 31], cost [70, 128]); shift by (card_x - 131, card_y - 90) per card.
 		{"name": "card_title", "rect": [222, 95, 165, 18], "font": FONT_UI, "size": 13, "color": "#f1f6a9", "bold": true, "align": "left"},
-		{"name": "card_description", "rect": [278, 121, 138, 114], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
+		{"name": "card_description", "rect": [278, 124, 133, 114], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000", "align": "left"},
 		{"name": "card_cost", "rect": [201, 215, 66, 18], "font": FONT_UI, "size": 16, "color": "#2d1b8a", "bold": true, "align": "left"},
 	],
 	"ingameui/hiremenu": [
@@ -735,24 +738,24 @@ const TEXT_FIELDS := {
 		{"name": "candidate_stats", "rect": [263, 246, 112, 76], "font": FONT_UI, "size": 12, "color": "#000000", "bold": true, "align": "left"},
 	],
 	"ingameui/staffstats": [
-		{"name": "name", "rect": [649, 190, 140, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
-		{"name": "salary", "rect": [722, 341, 66, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "name", "rect": [649, 186, 140, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "salary", "rect": [722, 338, 66, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
 		{"name": "comments", "rect": [649, 227, 142, 168], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
 	],
 	"ingameui/studentstats": [
-		{"name": "name", "rect": [648, 190, 140, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
-		{"name": "status", "rect": [715, 397, 76, 16], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "name", "rect": [648, 185, 140, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "status", "rect": [715, 392, 76, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
 		{"name": "comments", "rect": [649, 227, 142, 168], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
 	],
 	"ingameui/buildingstats": [
-		{"name": "name", "rect": [648, 190, 140, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
-		{"name": "capacity", "rect": [722, 228, 66, 16], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
-		{"name": "value", "rect": [722, 265, 66, 16], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "name", "rect": [648, 185, 140, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "capacity", "rect": [722, 223, 66, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "value", "rect": [722, 260, 66, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
 		{"name": "occupants", "rect": [649, 227, 142, 168], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
 	],
 	"ingameui/decorationstats": [
-		{"name": "name", "rect": [649, 190, 140, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
-		{"name": "value", "rect": [722, 265, 66, 16], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "name", "rect": [649, 186, 140, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "value", "rect": [722, 262, 66, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
 	],
 	"ingameui/allstaffmenu": [
 		# 10 rows per page, 17 px vertical spacing.
@@ -761,7 +764,7 @@ const TEXT_FIELDS := {
 	"ingameui/allstudentsmenu": [
 		# 10 student rows (17 px step); 12 thought rows (14 px step).
 		{"name": "list_rows", "rect": [451, 91, 142, 170], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
-		{"name": "thoughts_rows", "rect": [450, 91, 146, 168], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
+		{"name": "thoughts_rows", "rect": [450, 92, 148, 168], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000", "align": "left"},
 	],
 	"ingameui/allbuildingsmenu": [
 		# 10 rows per page, 17 px vertical spacing.
@@ -817,16 +820,16 @@ const TEXT_FIELDS := {
 	],
 	"ingameui/newspapermenu": [
 		{"name": "school_day", "rect": [159, 54, 40, 14], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
-		{"name": "headline_col1", "rect": [83, 80, 195, 16], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "headline_col2", "rect": [302, 80, 195, 16], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "headline_col3", "rect": [511, 80, 206, 16], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "article_col1", "rect": [83, 103, 195, 325], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
-		{"name": "article_col2", "rect": [302, 306, 195, 122], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
-		{"name": "article_col3", "rect": [511, 103, 206, 325], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
-		{"name": "event_button_1", "rect": [156, 460, 178, 20], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "event_button_2", "rect": [475, 460, 178, 20], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "event_button_3", "rect": [156, 503, 178, 20], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "event_button_4", "rect": [475, 503, 178, 20], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "headline_col1", "rect": [83, 75, 195, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "headline_col2", "rect": [302, 75, 195, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "headline_col3", "rect": [511, 75, 206, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "article_col1", "rect": [83, 104, 206, 325], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000", "align": "left"},
+		{"name": "article_col2", "rect": [302, 307, 186, 122], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000", "align": "left"},
+		{"name": "article_col3", "rect": [511, 104, 209, 325], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000", "align": "left"},
+		{"name": "event_button_1", "rect": [156, 454, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "event_button_2", "rect": [475, 454, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "event_button_3", "rect": [156, 497, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "event_button_4", "rect": [475, 497, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
 	],
 	"ingameui/eventdescription": [
 		{"name": "description", "rect": [266, 225, 268, 54], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true, "align": "left"},
@@ -842,8 +845,8 @@ const TEXT_FIELDS := {
 	],
 	"ingameui/objectives": [
 		# Challenge mode (origin [252, 187]) and Instant Action (origin [252, 212]).
-		{"name": "description", "rect": [269, 223, 262, 134], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
-		{"name": "description_instant_action", "rect": [269, 248, 262, 130], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "description", "rect": [269, 223, 268, 134], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "description_instant_action", "rect": [269, 248, 268, 130], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
 		{"name": "time_limit", "rect": [268, 385, 80, 16], "font": FONT_UI, "size": 15, "color": "#f1f6a9", "align": "left"},
 		{"name": "time_left", "rect": [362, 385, 80, 16], "font": FONT_UI, "size": 15, "color": "#f1f6a9", "align": "left"},
 		{"name": "best_time", "rect": [456, 385, 80, 16], "font": FONT_UI, "size": 15, "color": "#f1f6a9", "align": "left"},
@@ -973,6 +976,8 @@ static func build_screen(screen_id: String, container_specs: Array[Dictionary]) 
 		})
 		if t.get("bold", false):
 			out_texts[-1]["bold"] = true
+		if t.has("spacing"):
+			out_texts[-1]["spacing"] = int(t["spacing"])
 
 	return {
 		"screen": screen_key,
