@@ -125,6 +125,7 @@ var _objects_menu: _ObjectsMenu
 var _paths_menu: _PathsMenu
 var _stats_panels: _StatsPanels
 var _stats_lists: _StatsLists
+var _world_sounds: WorldSounds
 var _graphs_menu: _GraphsMenu
 var _stats_preview: InteriorView
 var _stats_preview_room := 0
@@ -381,6 +382,7 @@ func set_import_dir(path: String) -> void:
 	_dir_set = true
 	import_dir = path
 	_resolved_import_dir = _resolve_path(path)
+	_world_sounds.setup(_resolved_import_dir)
 	_clear_session()
 	_world.clear_scenario()
 	_load_imported_hud()
@@ -602,6 +604,7 @@ func select_building(building_id: int) -> bool:
 		return false
 	clear_building_selection()
 	_selected_building_id = building_id
+	_world_sounds.building_selected(def)  # a list pick, a world click, a placement or a move alike (audio.md 4.3)
 	if _stats_panels != null and _stats_panels.select_building(building_id, def):
 		_stats_lists.set_selected(building_id)
 		_sync_stats_preview()
@@ -662,6 +665,9 @@ func select_person(person: Person) -> bool:
 		return false
 	if not (person in _sim.staff or person in _sim.students):
 		return false
+	# A student speaks on a new selection only, not again while they stay selected (audio.md Q13).
+	if not person.is_staff and not is_same(person, _stats_panels.person):
+		_world_sounds.student_selected(person)
 	clear_building_selection()
 	_stats_panels.select_person(person)
 	_stats_lists.set_selected(person)
@@ -686,6 +692,7 @@ func open_interior(building_id: int) -> bool:
 	if _sim != null:
 		_interior_view.bind_sim(_resolved_import_dir, _sim, building_id, _crowd)
 	_interior_building_id = building_id
+	_world_sounds.interior_opened(def)
 	_build_panel.visible = false
 	_viewport_container.visible = false
 	_interior_view.visible = true
@@ -704,6 +711,7 @@ func close_interior() -> void:
 	if _interior_building_id == 0 and not _interior_view.visible:
 		return
 	_interior_building_id = 0
+	_world_sounds.interior_closed()
 	_interior_view.clear()
 	_interior_view.visible = false
 	if _fullscreen_viewport != null:
@@ -739,7 +747,10 @@ func create_havoc(kind: String) -> bool:
 	_bind()
 	if _sim == null:
 		return false
-	var ok := _sim.events.start(kind.strip_edges().to_lower())
+	var kind_name := kind.strip_edges().to_lower()
+	var ok := _sim.events.start(kind_name)
+	if ok and kind_name == "hurricane":
+		_world_sounds.hurricane_started()
 	_refresh_havoc_menu()
 	return ok
 
@@ -1014,6 +1025,7 @@ func confirm_placement(keep_tool: bool) -> int:
 	if id <= 0:
 		return 0
 	_ui_sound("place_building")  # buildings and decorations alike (docs/audio.md Q7, measured)
+	_world_sounds.building_selected(_placing_def)  # the original auto-selects a placed building (audio.md Q7)
 	if keep_tool:
 		set_ghost_ground_point(_last_ground_point)
 	else:
@@ -1138,6 +1150,9 @@ func _bind() -> void:
 	if _bound:
 		return
 	_bound = true
+	_world_sounds = WorldSounds.new()
+	_world_sounds.name = "WorldSounds"
+	add_child(_world_sounds)
 	_top_bar = $MarginContainer/VBoxContainer/TopBar
 	_level_select = $MarginContainer/VBoxContainer/TopBar/LevelSelect
 	_zoom_in_button = $MarginContainer/VBoxContainer/TopBar/ZoomInButton
@@ -1919,6 +1934,8 @@ func _clear_session() -> void:
 
 func _clear_hire_ghost() -> void:
 	_moving_staff = null
+	if is_instance_valid(_world_sounds):  # also reached from NOTIFICATION_PREDELETE
+		_world_sounds.end_carry()
 	if _hire_ghost != null:
 		if is_instance_valid(_hire_ghost):
 			if _hire_ghost.get_parent() != null:
@@ -2235,6 +2252,7 @@ func _on_stats_action(action: String) -> void:
 			clear_building_selection()
 			_close_imported_menus()
 			_moving_staff = member
+			_world_sounds.begin_carry(member, _crowd.view_of(member))
 			_status_label.text = "Choose where to move %s" % member.name
 
 
