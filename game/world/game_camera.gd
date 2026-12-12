@@ -11,6 +11,8 @@ const _START_FOV_BY_MAP := {"city": 0.059}
 const _MIN_GODOT_FOV_DEG := 1.0
 const _SLICE_MARGIN := 150.0  # metres of depth around the visible ground kept in the view and shadows
 const _MAX_GODOT_FOV_DEG := 179.0
+const _PAD_DEAD_ZONE := 0.2
+const _TRIGGER_REPEAT := 0.18  # seconds between zoom steps while a trigger is held
 
 @export var pitch_deg := 35.0  # gameplay video of Farmland's spawn view: the lot fences slope 0.573 = sin(35°)
 @export var distance := 2500.0  # estimate: at max zoom (0.09) about the 200 m school lot fills the view
@@ -38,13 +40,18 @@ var start_zoom_fov := 0.032
 var yaw_deg := _DEFAULT_YAW_DEG
 ## Enables continuous keyboard and screen-edge panning in _process().
 var pan_input_active := true
-## Enables handling key events directly in _unhandled_input().
+## Enables handling key and gamepad events directly in _unhandled_input().
 var accept_unhandled_keys := true
+## Gamepad panning, rotating and zooming (unlike pan_input_active it ignores where the mouse pointer is).
+var pad_input_active := true
 
 var _target_yaw_deg := _DEFAULT_YAW_DEG
 var _yaw_tween: Tween = null
 var _dragging := false
 var _shadow_far := 0.0
+var _pad_axes := {}  # joypad axis -> last value
+var _pad_dpad := {}  # d-pad button -> held
+var _trigger_wait := {}  # trigger axis -> seconds until the next repeat step
 
 
 func _ready() -> void:
@@ -60,15 +67,19 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not pan_input_active or delta <= 0.0:
+	if delta <= 0.0:
 		return
-	var dir := _read_pan_direction()
-	if dir != Vector2.ZERO:
-		pan_step(dir, delta)
+	if pan_input_active:
+		var dir := _read_pan_direction()
+		if dir != Vector2.ZERO:
+			pan_step(dir, delta)
+	if pad_input_active:
+		_pad_process(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and not accept_unhandled_keys:
+	if (event is InputEventKey or event is InputEventJoypadMotion or event is InputEventJoypadButton) \
+			and not accept_unhandled_keys:
 		return
 	handle_input(event)
 
@@ -171,6 +182,21 @@ func handle_input(event: InputEvent) -> void:
 		target += _horizontal_forward() * (mm.relative.y * units_per_px / pitch_sin)
 		_clamp_target()
 		_update_transform()
+	elif event is InputEventJoypadMotion:
+		var jm := event as InputEventJoypadMotion
+		var was_held := _trigger_held(jm.axis)
+		_pad_axes[jm.axis] = jm.axis_value
+		if pad_input_active and not was_held and _trigger_held(jm.axis):
+			_trigger_step(jm.axis)
+			_trigger_wait[jm.axis] = _TRIGGER_REPEAT
+	elif event is InputEventJoypadButton:
+		var jb := event as InputEventJoypadButton
+		_pad_dpad[jb.button_index] = jb.pressed
+		if pad_input_active and jb.pressed:
+			if jb.button_index == JOY_BUTTON_LEFT_SHOULDER:
+				rotate_left()
+			elif jb.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+				rotate_right()
 	elif event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo:
@@ -224,6 +250,35 @@ func _on_rotation_finished() -> void:
 	_target_yaw_deg = fposmod(_target_yaw_deg, 360.0)
 	yaw_deg = _target_yaw_deg
 	_update_transform()
+
+
+# Right stick (analog, dead zone, rescaled so speed grows from zero at the rim) plus the d-pad.
+func _pad_process(delta: float) -> void:
+	var stick := Vector2(float(_pad_axes.get(JOY_AXIS_RIGHT_X, 0.0)), -float(_pad_axes.get(JOY_AXIS_RIGHT_Y, 0.0)))
+	var mag := stick.length()
+	var dir := Vector2.ZERO if mag < _PAD_DEAD_ZONE else stick / mag * minf((mag - _PAD_DEAD_ZONE) / (1.0 - _PAD_DEAD_ZONE), 1.0)
+	dir.x += float(_pad_dpad.get(JOY_BUTTON_DPAD_RIGHT, false)) - float(_pad_dpad.get(JOY_BUTTON_DPAD_LEFT, false))
+	dir.y += float(_pad_dpad.get(JOY_BUTTON_DPAD_UP, false)) - float(_pad_dpad.get(JOY_BUTTON_DPAD_DOWN, false))
+	pan_step(dir, delta)
+	for axis: int in _trigger_wait.keys():
+		if not _trigger_held(axis):
+			_trigger_wait.erase(axis)
+			continue
+		_trigger_wait[axis] -= delta
+		if _trigger_wait[axis] <= 0.0:
+			_trigger_wait[axis] += _TRIGGER_REPEAT
+			_trigger_step(axis)
+
+
+func _trigger_held(axis: int) -> bool:
+	return (axis == JOY_AXIS_TRIGGER_LEFT or axis == JOY_AXIS_TRIGGER_RIGHT) and float(_pad_axes.get(axis, 0.0)) > 0.5
+
+
+func _trigger_step(axis: int) -> void:
+	if axis == JOY_AXIS_TRIGGER_LEFT:
+		zoom_out()
+	else:
+		zoom_in()
 
 
 func _read_pan_direction() -> Vector2:

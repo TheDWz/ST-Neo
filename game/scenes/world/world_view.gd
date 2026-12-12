@@ -224,6 +224,7 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	if _camera != null:
 		_camera.pan_input_active = not is_interior_open() and is_visible_in_tree() and _is_view_hovered() and not _is_text_focused()
+		_camera.pad_input_active = not is_interior_open() and is_visible_in_tree() and not _is_text_focused()
 	step(delta)
 	if _hud != null and _hud.is_visible_in_tree():
 		_update_hud_tooltip(delta)
@@ -268,6 +269,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# The camera tracks pad state always and decides itself whether to act on it (pad_input_active).
+	if _camera != null and (event is InputEventJoypadMotion or event is InputEventJoypadButton):
+		_camera.handle_input(event)
 	# Take Space before a focused panel button can treat it as ui_accept.
 	if event is InputEventKey and _is_space(event) and is_visible_in_tree() and not _is_text_focused():
 		if handle_key_input(event):
@@ -702,6 +706,7 @@ func open_interior(building_id: int) -> bool:
 	_sync_hud_visibility()
 	if _camera != null:
 		_camera.pan_input_active = false
+		_camera.pad_input_active = false
 	return true
 
 

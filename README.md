@@ -35,6 +35,20 @@ current state of the simulation.
   ```
 - **Research tools:** in `tools/`; they are also the test oracles. Format notes are in [docs/formats.md](docs/formats.md).
 
+## Controls
+
+| | Mouse and keyboard | Gamepad |
+|---|---|---|
+| Pan | arrow keys, WASD, screen edges, middle-drag | right stick (analog), d-pad |
+| Rotate | Q / E | LB / RB |
+| Zoom | mouse wheel | LT out / RT in (hold to repeat) |
+| Pointer | mouse | left stick |
+| Click / right-click | left / right button | A / B |
+| Escape | Esc | Start |
+
+Any standard gamepad works (Xbox, PlayStation and Switch layouts, through Godot's joypad mapping). The pad pointer
+wakes on the first gamepad input and steps aside as soon as the mouse moves.
+
 ## Playing the original today
 
 On Windows 10/11, the original game can run with a few tweaks: see [windows-kit/](windows-kit/README.md).

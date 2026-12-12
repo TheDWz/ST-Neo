@@ -6,3 +6,7 @@ config_version=5
 config/name="ST-Neo"
 run/main_scene="res://scenes/importer/importer.tscn"
 config/features=PackedStringArray("4.7")
+
+[autoload]
+
+PadCursor="*res://util/pad_cursor.gd"
