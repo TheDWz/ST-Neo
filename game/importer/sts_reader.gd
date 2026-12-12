@@ -115,7 +115,7 @@ static func to_state(sts: Dictionary, session: BuildSession, sim: SchoolSim, cro
 				"built_at": total - age})
 		var cond := clampf(float(e["condition"]), 0.0, 1.0)
 		if def.is_decoration:
-			decos[str(id)] = cond if GroundsKeeping.wears(def) else 1.0  # fences, walls and signs store 0
+			decos[str(id)] = cond  # fences and walls that never wear keep theirs too, often 0 (docs/star_rating.md)
 		elif def.decay > 0.0:
 			# SchoolSim.condition(): 1 - decay x (age - repaired_at), floored at WORN_OUT, minus disaster damage.
 			repaired[str(id)] = age - (1.0 - maxf(cond, Ledger.WORN_OUT)) / def.decay
@@ -355,7 +355,7 @@ func _person_head() -> Dictionary:
 # From the v11 block to the end of [PATH]: animations, the AI block and the walking path, all skipped.
 func _person_tail(ver: int) -> void:
 	if ver >= 11:
-		_skip(5)
+		_lstr()  # "" or "Run" (docs/formats.md)
 	_lstr()  # current animation
 	if ver >= 10:
 		_skip(16)

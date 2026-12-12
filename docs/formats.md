@@ -571,7 +571,7 @@ periodic part. Treat `P` as a sine of that period, amplitude and phase multiplyi
 
 | Ext | Count | Notes |
 |---|---|---|
-| `.sts` | 27 | Saved simulation state (challenges in `Data/CHALLENGES/GAMES`): the layout below is complete; `game/importer/sts_reader.gd` reads all 27 with no leftover bytes (save versions 7 and 8, person records 7, 10 and 11; version 9 is only in autosaves and untested there). Some fields are still unexplained. What ST-Neo keeps: `docs/saves.md`, "From .sts" |
+| `.sts` | 27 | Saved simulation state (challenges in `Data/CHALLENGES/GAMES`): the layout below is complete; `game/importer/sts_reader.gd` reads all 27 with no leftover bytes (save versions 7 and 8, person records 7, 10 and 11), and 29 version-9 autosaves of challenge runs. Some fields are still unexplained. What ST-Neo keeps: `docs/saves.md`, "From .sts" |
 | `.nvo` | 7 | Shader fragments for the NVIDIA `nvlinker.dll` (skinning) |
 
 ### Save files (`.sts`)
@@ -605,7 +605,7 @@ Preceded in `[STUDENT_LIST]` by a `u32` student-type tag (`1, 2, 4, 5, 6, 7, 8, 
 | `0x0C` | `12 × f32` | 3×4 row-vector world transform matrix (same convention as `.mesh`); translation `(x, y, z)` at `0x30..0x3B` is the student's world position (Z-up, metres). |
 | `0x3C` | `u32` | Unique `obj_id` (shared namespace with structures, action points, and staff; persists across days). |
 | `0x40` | `u32` | Always `1`. |
-| `0x44` | `u32` | Record format version: `11` in all retail gameplay autosaves; `10` in 15 challenge saves (omits the 5-byte v11 block at `post+0x37`); `7` in `h003.sts` and `m006.sts` (single animation string and 9 fewer bytes in the post-animation block). |
+| `0x44` | `u32` | Record format version: `11` in all retail gameplay autosaves; `10` in 15 challenge saves (omits the v11 string at `post+0x37`); `7` in `h003.sts` and `m006.sts` (single animation string and 9 fewer bytes in the post-animation block). |
 | `0x48..0x5B` | `5 × u32` | Constants `1, 1, 0, 1, 1` across all 2234 v11 records. |
 | `0x5C` | `lstr`, `i32`, `lstr` | `"OLDFOOD"`, `-1`, `"OLDFOOD"` in every inspected save (legacy placeholder). |
 | next | `lstr` | Student full name (e.g. `"Chris Johnson"`). |
@@ -615,7 +615,7 @@ Preceded in `[STUDENT_LIST]` by a `u32` student-type tag (`1, 2, 4, 5, 6, 7, 8, 
 | Offset | Type | Meaning & evidence |
 |---|---|---|
 | `0x00..0x0F` | `4 × u32` | Constants `1, 2, 1, 1` (all 2234 v11 records). |
-| `0x10..0x15` | `6 × u8` | Static traits: `IQ`, `Athletic`, `Friendly`, `Cute`, `Rowdy`, `Clutz` (1–10). Confirmed against `Data/People/studenttraits.ini` ranges per archetype: `MaleNerd` (`pre=4`) has `[4]` in 1–3 (`Rowdy`) and `[5]` in 1–5 (`Clutz`); `Rocker` (`pre=7`) has `[4]` in 5–10; `Bully` (`pre=9`) has `[4]` in 7–10; `Jock`/`Cheerleader` (`pre=5,6`) have `[5]` in 1–2 (`Clutz`). |
+| `0x10..0x15` | `6 × u8` | Static traits: `IQ`, `Athletic`, `Friendly`, `Cute`, `Rowdy`, `Clutz` (0–10: a few students of the retail `e008`, `h007`, `m004` and `m005` have one trait at `0`). Confirmed against `Data/People/studenttraits.ini` ranges per archetype: `MaleNerd` (`pre=4`) has `[4]` in 1–3 (`Rowdy`) and `[5]` in 1–5 (`Clutz`); `Rocker` (`pre=7`) has `[4]` in 5–10; `Bully` (`pre=9`) has `[4]` in 7–10; `Jock`/`Cheerleader` (`pre=5,6`) have `[5]` in 1–2 (`Clutz`). |
 | `0x16` | `u8` | Student archetype id (`1, 2, 3, 5, 6, 7, 8, 9`), paired 1-to-1 with the `pre_u32` before `[STUDENT_ENTRY]` across all autosaves and all 27 challenge saves: `(1,1)` MaleNormal, `(2,2)` FemaleNormal, `(4,5)` MaleNerd, `(5,3)` female athletic (Jock/Cheerleader trait range), `(6,6)` Cheerleader, `(7,7)` Rocker, `(8,8)` Snob, `(9,9)` Bully. |
 | `0x17..0x19` | `3 × u8` | Always `0, 0, 0`. |
 | `0x1A..0x29` | `4 × f32` | Dynamic stats `0..100`: `obedience`, `academics`, `athletics`, `happiness`. |
@@ -623,7 +623,7 @@ Preceded in `[STUDENT_LIST]` by a `u32` student-type tag (`1, 2, 4, 5, 6, 7, 8, 
 | `0x2B` | `f32` | **Hunger** (`NeedToEat`, `0.0` = just ate, `1.0` = hungry). Rises at `+0.005/s` (`+0.50/day`, matching `BaseNeedToEatTickFactor` in `Data/simulation.ini`). Confirmed: stays `1.0` in `saves3/` (which has `Port_o_potty` + `SodaMachineA`, no cafeteria), and drops near `0.0` immediately on visiting `Classic` cafeteria in `events/saves/` (e.g. `id=185` `0.14 → 0.64 → 1.00` Days 28–30; `id=156` `1.00 → 0.11 → 0.61 → 1.00` Days 28–31). |
 | `0x2F` | `f32` | **Bladder** (`NeedToWee`, `0.0` = relieved, `1.0` = desperate). Rises at `+0.005/s` (`+0.50/day`, matching `BaseNeedToWeeTickFactor`). Confirmed: in `saves3/` (has `Port_o_potty`, no cafeteria), drops to `0.139..0.395` while `hunger` stays `1.0` (e.g. `id=144` `0.139 → 0.639` Days 14–15, `8.6 m` from `Port_o_potty`; `id=112` `0.306 → 0.806` Days 8–9). |
 | `0x33` | `u32` | **Illness / injury state**: `0` = healthy, `1` = injured, `2` = flu, `3` = lice, `4` = food poisoning. Confirmed: `1` jumps from `0 → 3` students across the earthquake (`havoc3/eq_before.sts → eq_after.sts`) and appears in `GenericGym` (Days 20–21); `2` appears with `anim1="Sit_Flu"` (`id=307`, Day 20 in `NursesOfficeSmall`) and persists 4 days without a nurse (`id=401`, Days 56–59); `3` spreads contagiously (`arcade/` Days 2–15: `1 → 2 → 3 → 4` students; `events/saves/` Day 15→16: `1 → 2`) and is cured at `NursesOfficeSmall` (Day 20→21); `4` appears exclusively on Days 30 (14 students) and 31 (3 students) after `"Food poisoning in the cafeteria!"` on Days 28–30 (`events/saves/`). Each non-zero value pairs 1-to-1 with a persistent emoticon (`aa+0x38`: `1→6`, `2→7`, `3→4`, `4→3` with duration `-1.0`). All 17 food-poisoned students have `aa+0x0A = 1` (leaving immediately), suffer normal 1-day stat decay (`Δob ≈ -5, Δac ≈ -7.5, Δat ≈ -7, Δha ≈ -5.5..-6.4`, no class gains), and vanish by the next day's save. |
-| `0x37` | `u32`, `u8` | Present only when `ver >= 11` (always `1, 0` across all 2234 v11 records). |
+| `0x37` | `lstr` | Present only when `ver >= 11`: a second animation name, `""` (bytes `1, 0`) in all 2234 v11 records above, but `"Run"` in 48 of 2376 student records in 15 of 29 autosaves of challenge runs (from `h001`, `h003`, `m002` and a few others). `anim1` is then `Run`, `Walk`, `Cafe_Idle`, `Sit_Learn` or other clips. Readers that skipped 5 fixed bytes here broke on those files with "file ends early". |
 | next | `lstr` | `anim1`: current animation clip name (e.g. `Walk`, `Sit_Learn`, `Sit_Flu`, `Eat_Cafe`, `Bad_Action`, `SchoolMap`). |
 | next | `3×u32, f32` | Present when `ver >= 10` (values typically `1, 16, 4096, <f32 phase/speed>`). |
 | next | `lstr` | `anim2` (present when `ver >= 10`): movement/fallback clip name (`Walk`, or `Pizza_Walk` in `h001.sts`). |
@@ -720,7 +720,7 @@ Verified strictly across all 1,241 staff records in 307 saves (all 27 challenge 
    - `+0x00`: `u32 1`, `+0x04`: `u32 1`.
    - `+0x08..+0x0A`: `3 × u8` (`skill`, `fun`, `strict`; `0, 0, 0` on Janitor/Maintenance/Landscaper/Lunch Lady).
    - `+0x0B`: `f32 salary` (`0.0` on Principal).
-   - `+0x0F`: (when `ver >= 11`) `u32 1`, `u8 0`.
+   - `+0x0F`: (when `ver >= 11`) the same `lstr` as `[STUDENT_ENTRY]` `post+0x37`; always `""` for staff so far.
    - `lstr anim1`, then (when `ver >= 10`) 16-byte anim state + `lstr anim2` (`"Walk"`).
    - Same **post-animation block** (`aa`) as `[STUDENT_ENTRY]` (`122` bytes when `ver >= 10`; `113` bytes when `ver == 7`, omitting `aa+0x34..0x3B` and `aa+0x5C`).
 5. `[PATH]` (`u32 n_wp`, `n_wp × 20 B` goal-first waypoints, `lstr "[/PATH]"`).

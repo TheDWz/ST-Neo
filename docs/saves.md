@@ -93,7 +93,8 @@ any of them a valid time of day.
   first holder or the map, so such an object can't be picked on them.
 - `built_at` is the sim time minus the saved age. A building's saved condition becomes `repaired_at` and disaster
   `damage`, so `SchoolSim.condition()` gives it back (conditions above 1.0 in three retail schools count as 1.0). A
-  decoration's condition goes to `GroundsKeeping`; decorations that never wear (walls, fences, signs store 0) get 1.0.
+  decoration's condition goes to `GroundsKeeping`, also for those that never wear: the retail schools store many
+  fences and walls at 0, and the original loads them so (docs/star_rating.md).
 
 **Ground.** `[PATH_DATA]` tiles 0-15 are path tiles of that style with their condition (v1 data has none: 1.0), also in
 `GroundsKeeping`'s path conditions. Tile 16 is grass and 17-23 show as flowers (we paint one flower swatch; only 16 occurs

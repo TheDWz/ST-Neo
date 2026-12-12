@@ -109,10 +109,34 @@ func test_reads_every_challenge_school() -> void:
 	check_eq(versions.keys().size(), 5, "save versions 7 and 8 and person records 7, 10 and 11 all read")
 
 
+## Autosaves of challenge runs in the original, kept next to ST_DATA in `sts-failing/` (never in the repo); some
+## carry a running person's extra animation name (docs/formats.md, [STUDENT_ENTRY] +0x37).
+func test_reads_the_original_autosaves() -> void:
+	var dir := TestCase.st_data().path_join("../sts-failing")
+	if TestCase.st_data().is_empty() or not DirAccess.dir_exists_absolute(dir):
+		skip("no sts-failing folder next to ST_DATA")
+		return
+	var files := Array(DirAccess.get_files_at(dir)).filter(func(f: String) -> bool:
+		return f.get_extension().to_lower() == "sts")
+	check(not files.is_empty(), "the folder has autosaves")
+	for f: String in files:
+		var d := StsReader.read_file(dir.path_join(f))
+		check(not d.is_empty(), "%s reads to the end" % f)
+		if d.is_empty():
+			continue
+		check_eq(d["save_ver"], 9, "%s is an autosave" % f)
+		check(d["structures"].size() in range(1, 200) and d["staff"].size() in range(1, 100)
+				and d["students"].size() in range(0, 500), "%s: plausible counts" % f)
+		for s: Dictionary in d["students"]:
+			check(not String(s["name"]).is_empty() and (s["traits"] as Array).all(func(t: int) -> bool:
+				return t >= 0 and t <= 10), "%s: %s has a name and traits 0-10" % [f, s["name"]])
+
+
 func test_challenge_schools_convert_to_our_state() -> void:
 	if TestCase.st_data().is_empty() or _import_dir().is_empty():
 		skip("ST_DATA or ST_IMPORT is not set")
 		return
+	var kept_at_zero := 0
 	for f: String in DirAccess.get_files_at(_games()):
 		var sts := StsReader.read_file(_games().path_join(f))
 		var view := _world_for(sts)
@@ -132,7 +156,17 @@ func test_challenge_schools_convert_to_our_state() -> void:
 			var decos: Array = s["placed"].filter(func(p: Dictionary) -> bool:
 				return (view.call("get_build_session") as BuildSession).catalog.get_def(p["def"]).is_decoration)
 			check_eq(decos.size(), sts["decorations"].size(), "%s: decorations are decorations" % f)
+			# Every decoration keeps its stored condition, fences and walls that never wear included.
+			var conds: Dictionary = m["grounds"]["decorations"]
+			for i in mini(decos.size(), sts["decorations"].size()):
+				var stored := clampf(float(sts["decorations"][i]["condition"]), 0.0, 1.0)
+				var def := (view.call("get_build_session") as BuildSession).catalog.get_def(decos[i]["def"])
+				check(is_equal_approx(float(conds[str(decos[i]["id"])]), stored),
+						"%s: %s keeps condition %.2f" % [f, def.id, stored])
+				if stored == 0.0 and not GroundsKeeping.wears(def):
+					kept_at_zero += 1
 		view.free()
+	check(kept_at_zero > 0, "some retail fences or walls stay at condition 0 (%d)" % kept_at_zero)
 
 
 func test_challenge_schools_load_and_run_a_day() -> void:
