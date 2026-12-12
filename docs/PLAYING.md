@@ -49,7 +49,7 @@ The first screen asks for your game files.
 
 1. Click **Choose folder...** (for your disc drive, a disc folder or an installed copy), or **Choose disc image...** (for an `.iso`, `.bin`, `.cue` or `.zip`).
 2. Click **Import**.
-3. Wait. The import takes about five minutes on a modern computer, and longer on a phone. Keep ST-Neo open: the screen
+3. Wait. The import takes under a minute on a modern computer and a few minutes on a phone. Keep ST-Neo open: the screen
    stays on during the import. If the import is interrupted, ST-Neo imports again on the next start. A bar shows the progress. **Cancel** stops it.
 4. When the import finishes with no errors, the main menu opens. After that, ST-Neo opens straight to the menu while the import is current.
 

@@ -225,6 +225,34 @@ and reaches the main menu in 5 min 10 s; the Windows export starts under Proton 
 gaps (owner, 2026-12-12: not high priority): no hands-on run on Windows or macOS or with a physical gamepad, macOS
 unsigned, the main menu stays in the original's look. Details: `docs/plans/m9-release.md`.
 
+## M10 — Android and touch (1.1) ✅
+Android phones and tablets (a sideloaded APK, signed with ST-Neo's own key) and touch input everywhere, including
+Windows and Linux touchscreens. The player imports their own disc image on the device, as on a PC.
+
+**Done when** a player can install the APK, import their disc image (or a `.zip` of it) on the phone and play a
+school by touch.
+
+**Done.**
+- **Android build:** arm64 and x86_64, landscape, ST-Neo's own icon, release-signed. `tools/build.sh` adds the APK
+  when the SDK is present.
+- **Importing on the device:** the importer asks for All files access, opens in Download, imports from a `.zip` of
+  the disc image or of an installed copy (also on desktop), keeps the screen on, and re-imports cleanly after an
+  interruption. Back acts as Escape.
+- **Touch:** pan, pinch, twist, long press as right click, and tap to move a building with a Place bar.
+- **Phone and tablet layout:** the Chunky theme by default on Android, scaled from the screen's DPI, inside the safe
+  area, with the main buttons pinned in view.
+- **Fixes from play:** the building preview sits inside the report card on wide windows, and characters no longer
+  keep the previous animation's pose (a teacher walked bent over).
+- **Faster import:** the mesh pass no longer goes through the GPU (importer 18). On the Android emulator the import
+  went from 20 minutes to 90 seconds; on the desktop, 41 s to 30 s.
+
+**Accepted gaps:**
+- Only the emulator has been used: no real phone yet, and no real two-finger gestures.
+- Phones reach about 5-8 mm buttons, not 9 mm, because the top bar's width caps the scale.
+- The building lightmaps are missing from every `.glb` (an old gap found here; THE-157).
+
+Details: `docs/plans/m10-android-touch.md`.
+
 ## Later
 - LAN multiplayer (the original has it)
 - Mod support (new buildings and scenarios)
