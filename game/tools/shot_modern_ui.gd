@@ -3,7 +3,9 @@ extends SceneTree
 ## world_<theme>_<height>.png; with `window=student|staff|building` it selects one (a student, a teacher, a
 ## classroom) instead and renders its window, as <window>_<theme>_<height>.png. Needs a GPU renderer, so not
 ## --headless; `window=finances|finances_history|newspaper|objectives|history` opens that report window (a school
-## a few days old, with a teacher and a classroom, and two coupons in the paper); without a display run it under
+## a few days old, with a teacher and a classroom, and two coupons in the paper), and
+## `window=settings|save|hire|sure|bankrupt` opens that modal window (Options, Save Game, Staff, Are You Sure,
+## bankruptcy); without a display run it under
 ## `gamescope --backend headless -W 1920 -H 1080 -- godot --path game --rendering-driver vulkan -s ...`:
 ##   godot --path game -s res://tools/shot_modern_ui.gd -- <import_dir> <out_dir> <height> [window=<kind>] [theme ...]
 ## The shots show the player's own game files: keep them out of the repo.
@@ -87,5 +89,15 @@ func _select(view: Control, kind: String) -> void:
 			teacher.name = teacher.name if not teacher.name.is_empty() else "Mrs Sample"
 			sim.hire(teacher)
 			view.call("select_person", teacher)
+		"settings", "save", "hire", "sure", "bankrupt":
+			# The modal windows: the HUD's Options and Staff buttons, the save window of its Save Game, the
+			# Are You Sure question and the bankruptcy notice.
+			view.call("_on_modern_action", "staff" if kind == "hire" else "options")
+			if kind == "save":
+				view.call("_open_modern_save")
+			elif kind == "sure":
+				view.call("_ask_sure", Callable())
+			elif kind == "bankrupt":
+				view.call("_open_modern_bankruptcy", 2)
 		"building":
 			view.call("select_building", room)

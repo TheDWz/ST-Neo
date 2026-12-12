@@ -210,6 +210,16 @@ static func _kit(theme: Theme, t: Dictionary, ac: Color, scale: float) -> void:
 	theme.set_stylebox("grabber_area", "HSlider", _flat(ac, roundi(4 * scale)))
 	theme.set_stylebox("grabber_area_highlight", "HSlider", _flat(ac, roundi(4 * scale)))
 	theme.set_constant("center_grabber", "HSlider", 0)
+	# Text field (the save name): the control's fill, the body font and text colour.
+	var field := _flat_button(t, t["ctl_fill"], int(t["ctl_radius"]), scale)
+	_margins(field, roundi(10 * scale), roundi(6 * scale))
+	for state: String in ["normal", "focus", "read_only"]:
+		theme.set_stylebox(state, "LineEdit", field)
+	theme.set_font("font", "LineEdit", font(t["body_font"], t["regular"]))
+	theme.set_font_size("font_size", "LineEdit", roundi(14 * scale))
+	theme.set_color("font_color", "LineEdit", t["text"])
+	theme.set_color("font_placeholder_color", "LineEdit", t["muted"])
+	theme.set_color("caret_color", "LineEdit", ac)
 	var knob := knob_texture(ac, roundi(20 * scale))
 	theme.set_icon("grabber", "HSlider", knob)
 	theme.set_icon("grabber_highlight", "HSlider", knob)

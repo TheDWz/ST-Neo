@@ -257,3 +257,32 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
   slot) of `newspapermenu`; the finances' tabs are the Graphs column's own buttons (`Summary`, `History`,
   `academic_button`, ...); the objectives' and message history's close and buttons name their
   originals too, though the original plays nothing for them.
+
+## Status (THE-147: settings, save, hire and the pop-ups)
+
+- **Windows** (`game/ui/modern/`): `ModernSettingsWindow` (tabs Game, Display, Sound, ST-Neo), `ModernSaveWindow`,
+  `ModernHireWindow` and `ModernPopupWindow` (are you sure, bankruptcy). They are modal and go in `ModernHud`'s
+  dialog slot (`open_dialog` / `dialog` / `close_dialog`), separate from the selection window, which the HUD refreshes
+  and would otherwise close.
+- **HUD buttons:** with a modern theme, Options opens the Settings window and Staff opens the hire window (not the
+  original screens). Newspaper, Finances and Objectives open the report windows (THE-146). The hire window's Create
+  student and Havoc buttons close it and open the original hire menu on that page (`HireMenu.open_on`).
+- **Settings:** Game has the original's Options menu (Save Game, Exit Game). Display: screen size, window mode, detail,
+  shadows. Sound: the three volumes (live while dragging, stored on release). ST-Neo: Interface (Original and the four
+  modern themes; switches live, the window stays open), UI scale, sharp scaling, the original intro, and Re-import
+  (after an Are You Sure, as it closes the school). Each option goes through `UserSettings` and `apply_display` /
+  `apply_window` / `apply_volume`, as the shell's options screen does.
+- **Shared logic:** the hire menu's job list (`HireMenu.ROLES`, `ROLE_BUTTONS`), its stat rule (`shows_stats`), the
+  bankruptcy text (`BankruptcyDialog.message`), `StaffPanel.select_candidate` / `current_type`. The modern windows call
+  the same functions the original screens do (`begin_hire`, `save_game`, `_on_bankruptcy_continued` / `_quit`,
+  `request_fire_staff`'s confirm path).
+- **Are You Sure** under a modern theme is a modern pop-up for every question (fire, sell, Exit). The original's
+  dialog is still used with the original theme.
+- **Sounds:** each button, tab and toggle with an original counterpart names it: Options' Save and Exit (`optionsmenu`),
+  the settings radios and Done (`optionsmenu` on the shell), the save window's Save and Back (`savedialog`), the hire
+  tabs, Hire, close, Create student and Havoc (`hiremenu`), Yes and No (`areyousurescreen`). Tabs and toggles without one are silent.
+- **Left out:** Load and Delete in the save window (the original's in-game Save Game screen has neither; Load is on
+  the main menu's Load Game screen). The message history and objectives are THE-146's report windows. Keyboard shortcuts are not blocked while a modern window is open (mouse input is, by
+  the dim layer).
+- **Text:** the bankruptcy notice's lead-in ("You have N days left") is ST-Neo's own; the original has it as art. The
+  "Are You Sure?" question is the import's own text.

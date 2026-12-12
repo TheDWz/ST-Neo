@@ -8,7 +8,10 @@ signal hire_refused
 signal havoc_requested(kind: String)
 signal havoc_fallback_requested(anchor: UiWidget)
 
-const _ROLES := {
+## The job buttons in the original's order, each with the staff type it hires (the modern hire window's tabs follow).
+const ROLE_BUTTONS := ["teacher_button", "coach_button", "food_button", "maintainance_button", "janitor_button",
+		"landscaper_button"]
+const ROLES := {
 	"teacher_button": "Teacher", "coach_button": "Coach", "food_button": "Food",
 	"maintainance_button": "Maintainance", "janitor_button": "Janitor", "landscaper_button": "Landscaper",
 }
@@ -74,6 +77,17 @@ func set_open(open: bool) -> void:
 		_select("")
 
 
+## Opens the menu and presses its button `wname` (a job, "createStudent_button" or "Havok_Button"), as the player does.
+func open_on(wname: String) -> void:
+	set_open(true)
+	_on_pressed(wname, 0)
+
+
+## The button whose page is showing ("" for none).
+func selected() -> String:
+	return _selected
+
+
 func set_havoc_available(available: bool) -> void:
 	if _havoc != null:
 		for kind: String in SchoolEvents.KINDS:
@@ -81,7 +95,7 @@ func set_havoc_available(available: bool) -> void:
 
 
 func refresh() -> void:
-	if not _ROLES.has(_selected):
+	if not ROLES.has(_selected):
 		return
 	var candidate := _staff.current_candidate()
 	var has_candidate := candidate != null
@@ -102,10 +116,10 @@ func refresh() -> void:
 	_screen.text_label("candidate_stats").add_theme_constant_override(
 		"line_spacing", _stats_line_spacing if refusal.is_empty() else 0)
 	if not refusal.is_empty():
-		var role: String = _ROLES[_selected]
+		var role: String = ROLES[_selected]
 		stats.append(_strings.lookup(String(_REFUSAL_KEYS.get(role, "")), refusal))
 	elif has_candidate:
-		var show_stats := candidate.type.type in ["Teacher", "Coach"]
+		var show_stats := shows_stats(candidate.type.type)
 		var values := [candidate.fun, candidate.strictness, candidate.skill]
 		for i in _STATS.size():
 			if show_stats:
@@ -114,6 +128,11 @@ func refresh() -> void:
 				stats.append(_strings.lookup(_STATS[i] + ": -"))
 		stats.append("%s %s" % [_strings.lookup("Salary:"), Ledger.format_money(candidate.salary)])
 	_screen.set_text("candidate_stats", "\n".join(stats))
+
+
+## Whether the candidates of staff type `staff_type` show their Fun, Strictness and Skill (the others show "-").
+static func shows_stats(staff_type: String) -> bool:
+	return staff_type in ["Teacher", "Coach"]
 
 
 func _load_submenu(import_dir: String, key: String) -> UiScreen:
@@ -131,7 +150,7 @@ func _select(wname: String) -> void:
 	_selected = wname
 	for button: String in _POPUP_KEYS:
 		_screen.widget(button).selected = button == wname
-	var show_card := _ROLES.has(wname)
+	var show_card := ROLES.has(wname)
 	for element in _CARD:
 		_screen.widget(element).visible = show_card
 	_screen.set_text("candidate_stats", "")
@@ -140,7 +159,7 @@ func _select(wname: String) -> void:
 	if _student != null:
 		_student_menu.set_open(wname == "createStudent_button")
 	if show_card:
-		_staff.select_staff_type(_ROLES[wname])
+		_staff.select_staff_type(ROLES[wname])
 		refresh()
 
 
@@ -156,7 +175,7 @@ func _on_pressed(wname: String, _instance: int) -> void:
 		else:
 			_select("" if wname == _selected else wname)
 		return
-	if not _ROLES.has(_selected):
+	if not ROLES.has(_selected):
 		return
 	match wname:
 		"close":
@@ -173,7 +192,7 @@ func _on_pressed(wname: String, _instance: int) -> void:
 
 
 func _on_hire_disabled_pressed() -> void:
-	if _ROLES.has(_selected) and not _staff.hire_refusal().is_empty():
+	if ROLES.has(_selected) and not _staff.hire_refusal().is_empty():
 		hire_refused.emit()
 
 

@@ -46,9 +46,14 @@ func show_warning(days_left: int) -> void:
 	var quit_btn := _screen.widget("Quit")
 	if quit_btn != null:
 		quit_btn.visible = true
-	var text := _strings.lookup(_WARNING_KEY) if _days_left > 0 else _strings.lookup(_LOST_KEY)
+	var text := message(_days_left, _strings)
 	_screen.set_text("message", text)
 	_screen.visible = true
+
+
+## The notice's text for `days_left` (0 = the game is lost), from the import's random dialog texts.
+static func message(days_left: int, strings: StringTable) -> String:
+	return strings.lookup(_WARNING_KEY) if days_left > 0 else strings.lookup(_LOST_KEY)
 
 
 func set_open(open: bool) -> void:

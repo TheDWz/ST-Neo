@@ -47,9 +47,10 @@ const _HUD_HIDDEN_ART := [
 ## Coupons the Events menu lists: one item per SchoolOffers.slots entry.
 const _EVENT_SLOT_COUNT := 4
 # What the modern HUD's buttons do, as the original HUD widget that does the same.
+# The modern HUD's buttons that open the original's screen. "options" and "staff" open modern windows instead.
 const _MODERN_ACTIONS := {
 	"newspaper": "newspaper", "finances": "GraphsButton", "objectives": "ObjectivesButton",
-	"options": "SaveButton", "staff": "HireStaffButton", "history": "HistoryButton",
+	"history": "HistoryButton",
 }
 ## The five school events' names, by SchoolOffers event id, as the ticker and menu show them.
 const EVENT_NAMES := {
@@ -112,6 +113,7 @@ var _modern_news_shown := -1  # index in the news archive of the issue the moder
 var _modern_news: SchoolNews = null  # the archive whose `issued` the modern newspaper listens to
 var _news_texts: StringTable = null  # the newspaper's text tables, loaded when the modern newspaper first opens
 var _news_stories: StringTable = null
+var _modern_bankrupt := false  # the modern bankruptcy notice is the open dialog (it blocks the world, as the original)
 var _school_title := ""
 ## Building and decoration names ("Portable_Math_Name" -> "Portable Math").
 var _name_text: StringTable = null
@@ -321,7 +323,7 @@ func _input(event: InputEvent) -> void:
 func handle_key_input(event: InputEvent) -> bool:
 	if not event is InputEventKey:
 		return false
-	if (_bankruptcy_dialog != null and _bankruptcy_dialog.is_open()) \
+	if (_bankruptcy_dialog != null and _bankruptcy_dialog.is_open()) or _modern_bankrupt_open() \
 			or (_objectives_dialog != null and _objectives_dialog.is_forced()):
 		return true
 	var ke := event as InputEventKey
@@ -338,6 +340,9 @@ func handle_key_input(event: InputEvent) -> bool:
 			_toggle_pause()
 		return true
 	if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
+		if _modern_hud != null and _modern_hud.dialog() != null:
+			_modern_hud.close_dialog()
+			return true
 		if _are_you_sure_dialog != null and _are_you_sure_dialog.is_open():
 			_are_you_sure_dialog.close()
 			return true
@@ -991,8 +996,8 @@ func request_fire_staff(member: Person) -> bool:
 	_bind()
 	if _sim == null or member == null or not _sim.staff.has(member):
 		return false
-	if _are_you_sure_dialog != null:
-		_are_you_sure_dialog.ask(fire_staff.bind(member))
+	if _are_you_sure_dialog != null or _modern_theme_on():
+		_ask_sure(fire_staff.bind(member))
 		return true
 	return fire_staff(member)
 
@@ -1141,8 +1146,8 @@ func request_sell_building(building_id: int) -> bool:
 	_bind()
 	if _session == null or building_id <= 0 or _session.def_of(building_id) == null:
 		return false
-	if _are_you_sure_dialog != null:
-		_are_you_sure_dialog.ask(_sell_building.bind(building_id))
+	if _are_you_sure_dialog != null or _modern_theme_on():
+		_ask_sure(_sell_building.bind(building_id))
 		return true
 	return _sell_building(building_id) >= 0
 
@@ -1766,10 +1771,7 @@ func _on_save_chosen(save_name: String) -> void:
 
 func _on_exit_requested() -> void:
 	_sync_hud_menu_buttons()
-	if _are_you_sure_dialog != null:
-		_are_you_sure_dialog.ask(_on_bankruptcy_quit)
-	else:
-		_on_bankruptcy_quit()
+	_ask_sure(_on_bankruptcy_quit)
 
 
 func _update_hud_tooltip(delta: float) -> void:
@@ -1932,6 +1934,9 @@ func _clear_session() -> void:
 		_banner_history_dialog.set_open(false)
 	if _are_you_sure_dialog != null:
 		_are_you_sure_dialog.close()
+	if _modern_hud != null:
+		_modern_hud.close_dialog()
+	_modern_bankrupt = false
 	_close_hud_dialogs()
 	if _bankruptcy_dialog != null:
 		_bankruptcy_dialog.set_open(false)
@@ -2561,7 +2566,10 @@ func _on_bankruptcy_changed(days_left: int) -> void:
 		if _are_you_sure_dialog != null:
 			_are_you_sure_dialog.close()
 		_select_speed(0)
-		_bankruptcy_dialog.show_warning(days_left)
+		if _modern_theme_on():
+			_open_modern_bankruptcy(days_left)
+		else:
+			_bankruptcy_dialog.show_warning(days_left)
 	else:
 		if days_left <= 0:
 			_select_speed(0)
@@ -2713,6 +2721,8 @@ func set_ui_theme(id: String, accent: int = 0) -> void:
 	_bind()
 	_ui_theme_set = true
 	_ui_theme = ModernTheme.normalize(id)
+	if _ui_theme == ModernTheme.ORIGINAL and _modern_hud != null:
+		_modern_hud.close_dialog()  # the modern windows belong to the modern HUD, which is hidden now
 	if _ui_theme != ModernTheme.ORIGINAL:
 		if _modern_hud == null:
 			_modern_hud = ModernHud.new()
@@ -2790,6 +2800,7 @@ func _refresh_modern_hud() -> void:
 		return
 	_sync_modern_window()
 	_sync_modern_report()
+	_sync_modern_hire()
 	var money := _session.ledger.money
 	if _session.clock.day != _modern_day:
 		_modern_day = _session.clock.day
@@ -2817,6 +2828,12 @@ func _on_modern_action(action: String) -> void:
 			_toggle_objectives()
 		"history":
 			_toggle_history()
+
+
+		"options":
+			_open_modern_settings()
+		"staff":
+			_open_modern_hire()
 		_:
 			_on_hud_widget_pressed(_MODERN_ACTIONS[action], 0)
 
@@ -2951,6 +2968,166 @@ func _on_modern_report_action(id: String) -> void:
 		elif id == "quit":
 			_objectives_dialog.press_quit()
 	_sync_modern_report(true)
+# The modern windows (docs/modern_ui.md "Windows"): each does what the original screen it replaces does, through the
+# same functions, in the modern HUD's dialog slot.
+func _modern_theme_on() -> bool:
+	return _ui_theme != ModernTheme.ORIGINAL and _modern_hud != null
+
+
+func _modern_bankrupt_open() -> bool:
+	return _modern_bankrupt and _modern_hud != null and _modern_hud.dialog() != null
+
+
+## The Options button: the original's Options menu (Save Game, Exit Game) is the Game tab; the rest of the settings
+## (display, sound, ST-Neo) are the original options screens' and ST-Neo's, through UserSettings.
+func _open_modern_settings() -> void:
+	var win := ModernSettingsWindow.new(_ui_theme)
+	win.save_requested.connect(_open_modern_save)
+	win.exit_requested.connect(func() -> void:
+		_modern_hud.close_dialog()
+		_ask_sure(_on_bankruptcy_quit))
+	win.theme_requested.connect(_on_modern_theme_requested)
+	win.reimport_requested.connect(func() -> void:
+		_modern_hud.close_dialog()
+		_ask_sure(_reimport))
+	_modern_hud.open_dialog(win)
+
+
+func _reimport() -> void:
+	ImporterScreen.reimport(get_tree())
+
+
+func _on_modern_theme_requested(id: String) -> void:
+	UserSettings.set_ui_theme(id)
+	set_ui_theme(id, ModernTheme.accent_setting())
+
+
+func _open_modern_save() -> void:
+	var texts := StringTable.load_from(_resolved_import_dir, ["ui/shell_text.json"])
+	var win := ModernSaveWindow.new(texts.lookup("NewSave", "NewSave"))
+	win.set_state({"saves": SaveGame.list(), "heading": texts.lookup("Saved Game Info:", "Saved Game Info:")})
+	win.save_requested.connect(_on_modern_save_chosen)
+	_modern_hud.open_dialog(win)
+
+
+func _on_modern_save_chosen(save_name: String) -> void:
+	var err := save_game(save_name)
+	if err != OK:
+		_set_status("Could not save: %s" % error_string(err))
+		return
+	_modern_hud.close_dialog()
+
+
+## The Staff button: the hire menu. Its candidates come from the staff panel, as the original's do.
+func _open_modern_hire() -> void:
+	if _staff_panel == null:
+		return
+	var win := ModernHireWindow.new()
+	win.type_requested.connect(_on_modern_hire_type)
+	win.candidate_requested.connect(func(index: int) -> void:
+		_staff_panel.select_candidate(index)
+		_sync_modern_hire())
+	win.hire_requested.connect(_on_modern_hire_requested)
+	win.menu_requested.connect(_on_modern_hire_menu)
+	_modern_hud.open_dialog(win)
+	_on_modern_hire_type(_HireMenu.ROLES[_HireMenu.ROLE_BUTTONS[0]])
+
+
+## Create Student and Havoc have no modern window: they open the original hire menu on that page, as Newspaper and
+## Finances open the original screens.
+func _on_modern_hire_menu(wname: String) -> void:
+	_modern_hud.close_dialog()
+	if _hire_menu == null:
+		if wname == "Havok_Button":
+			_on_havoc_pressed(null)
+		return
+	_close_imported_menus()
+	_build_panel.hide()
+	set_staff_panel_visible(false)
+	_hire_menu.open_on(wname)
+	_sync_hud_menu_buttons()
+
+
+func _on_modern_hire_type(staff_type: String) -> void:
+	_staff_panel.select_staff_type(staff_type)
+	_sync_modern_hire()
+
+
+func _on_modern_hire_requested() -> void:
+	var candidate := _staff_panel.current_candidate()
+	if candidate != null and begin_hire(candidate):
+		_modern_hud.close_dialog()
+
+
+func _modern_hire_state() -> Dictionary:
+	var candidates := _staff_panel.candidates_list()
+	var rows: Array = []
+	for c: Person in candidates:
+		rows.append({"name": c.name, "shows_stats": _HireMenu.shows_stats(c.type.type),
+				"stats": [c.fun, c.strictness, c.skill], "wage": "%s / day" % Ledger.format_money(c.salary)})
+	var current := _staff_panel.current_candidate()
+	var refusal := _staff_panel.hire_refusal()
+	return {"type": _staff_panel.current_type(), "candidates": rows, "selected": candidates.find(current),
+			"refusal": refusal, "can_hire": current != null and refusal.is_empty()}
+
+
+func _sync_modern_hire() -> void:
+	var win := _modern_hud.dialog() as ModernHireWindow if _modern_hud != null else null
+	if win != null:
+		win.set_state(_modern_hire_state())
+
+
+## Asks "Are You Sure?" and runs `on_yes` on Yes: a modern pop-up with a modern theme, else the imported dialog
+## (or at once when the import has none).
+func _ask_sure(on_yes: Callable) -> void:
+	if not _modern_theme_on():
+		if _are_you_sure_dialog != null:
+			_are_you_sure_dialog.ask(on_yes)
+		else:
+			on_yes.call()
+		return
+	var texts := StringTable.load_from(_resolved_import_dir, ["ui/art text/ingame_text.json"])
+	var win := ModernPopupWindow.new("", texts.lookup("Are You Sure?", "Are You Sure?"))
+	win.set_content("", [
+		{"id": "no", "label": "No", "sound": ["ingameui/areyousurescreen", "No"]},
+		{"id": "yes", "label": "Yes", "primary": true, "sound": ["ingameui/areyousurescreen", "Yes"]},
+	])
+	win.action_requested.connect(func(id: String) -> void:
+		_modern_hud.close_dialog()
+		if id == "yes":
+			on_yes.call())
+	_modern_hud.open_dialog(win)
+
+
+## The bankruptcy notice (BankruptcyDialog's text and buttons): Continue while days are left, Quit always.
+func _open_modern_bankruptcy(days_left: int) -> void:
+	var texts := StringTable.load_from(_resolved_import_dir, ["ui/random_dialog_pupup_text.json"])
+	var win := ModernPopupWindow.new("Notice", "Bankruptcy")
+	var buttons: Array = [{"id": "quit", "label": "Quit"}]
+	if days_left > 0:
+		buttons.append({"id": "continue", "label": "Continue", "primary": true})
+	else:
+		buttons[0]["primary"] = true
+	# The original's notice starts with art ("You have N days"); the modern one says the count itself.
+	var lead := "You have %d %s left " % [days_left, "day" if days_left == 1 else "days"] if days_left > 0 else ""
+	win.set_content(lead + _BankruptcyDialog.message(days_left, texts), buttons)
+	win.action_requested.connect(func(id: String) -> void:
+		_modern_bankrupt = false
+		_modern_hud.close_dialog()
+		if id == "continue":
+			_on_bankruptcy_continued()
+		else:
+			_on_bankruptcy_quit())
+	# Its close button: with days left it continues, a lost school is shown again (deferred: the close is still
+	# running and would close the new window).
+	win.closed.connect(func() -> void:
+		_modern_bankrupt = false
+		if days_left > 0:
+			_on_bankruptcy_continued()
+		else:
+			_open_modern_bankruptcy.call_deferred(0))
+	_modern_bankrupt = true
+	_modern_hud.open_dialog(win)
 
 
 func _on_modern_place(def_id: String) -> void:

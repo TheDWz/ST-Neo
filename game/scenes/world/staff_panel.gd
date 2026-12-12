@@ -115,6 +115,19 @@ func candidates_list() -> Array[Person]:
 	return _candidates.duplicate()
 
 
+## Shows candidate `index` of the rolled pool (the modern hire window's rows pick one).
+func select_candidate(index: int) -> void:
+	_ensure_ui()
+	if index >= 0 and index < _candidates.size():
+		_candidate_index = index
+		_update_candidate_card()
+
+
+## The staff type of the rolled pool ("Teacher", ...), or "" before one is selected.
+func current_type() -> String:
+	return _current_type
+
+
 ## Refreshes the hired staff list from `sim.staff`, and replaces any already-hired candidate.
 func refresh_hired() -> void:
 	_ensure_ui()

@@ -72,6 +72,8 @@ var _locked_note: Label
 var _window: ModernWindow = null  # the open window, see open_window
 var _modal := false
 var _dim: ColorRect
+var _dialog: ModernWindow = null  # the open modal window (settings, save, hire, pop-ups), see open_dialog
+var _dialog_dim: ColorRect
 
 
 ## Five stars, `value` (0-5) of them filled (the last one partly), in the accent colour.
@@ -287,6 +289,40 @@ func close_selection() -> void:
 		_drop_window()
 
 
+## Shows `win` as a modal window: centred near the top over a dimmed world. It has its own slot, so the
+## selection window (refreshed as the world changes) leaves it alone. Replaces the dialog already open.
+func open_dialog(win: ModernWindow) -> void:
+	close_dialog()
+	_dialog = win
+	win.import_dir = import_dir
+	win.closed.connect(close_dialog)
+	_dialog_dim = ColorRect.new()
+	_dialog_dim.name = "DialogDim"
+	_dialog_dim.color = Color(0, 0, 0, 0.28)
+	_dialog_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dialog_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_dialog_dim)
+	add_child(win)
+	win.minimum_size_changed.connect(func() -> void: win.size.y = 0.0)
+	_layout()
+
+
+## The open modal window, or null.
+func dialog() -> ModernWindow:
+	return _dialog
+
+
+## Closes the modal window, if one is open (nothing is reported: its own signals say what happened).
+func close_dialog() -> void:
+	if _dialog == null:
+		return
+	_dialog.hide()
+	_dialog.queue_free()
+	_dialog = null
+	_dialog_dim.queue_free()
+	_dialog_dim = null
+
+
 ## Picks building family number `index` of the open category.
 func select_family(index: int) -> void:
 	if index < 0 or index >= _families.size():
@@ -412,6 +448,10 @@ func _layout() -> void:
 		_window.size = Vector2(_window.width_px * s, 0.0)
 		_window.position = Vector2((size.x - _window.size.x) * 0.5, 96.0 * s) if _modal \
 				else Vector2(size.x - m - _window.size.x, below)
+	if _dialog != null:
+		_dialog.custom_minimum_size.x = _dialog.width_px * s
+		_dialog.size = Vector2(_dialog.width_px * s, 0.0)
+		_dialog.position = Vector2((size.x - _dialog.size.x) * 0.5, 96.0 * s)
 	_ticker.size = Vector2.ZERO
 	_ticker.position = Vector2((size.x - _ticker.size.x) * 0.5, size.y - m - _ticker.size.y)
 	# The ticker's own size follows its text on the next frame; keep it centred then.
