@@ -3,7 +3,7 @@ extends RefCounted
 ## Imports School Tycoon assets from a disc image, disc folder, or installed copy into user://import/.
 ## Runs synchronously in run(), on worker threads of its own for parallel conversion.
 
-const IMPORTER_VERSION := 16
+const IMPORTER_VERSION := 17
 ## The original shows terrain textures at no more than 256 px: gameplay videos of Farmland show its
 ## 1024 px field texture without the 2 px crop rows, matching a 256 px downscale and not a 512 one.
 # shortcut: capped for terrain only (the only evidence); extend to buildings/people if videos show it.
@@ -29,6 +29,7 @@ var _resolved_source: String
 var _resolved_out_dir: String
 
 var _mutex := Mutex.new()
+var _music_jobs: Array[Dictionary] = []  # {"wav", "path"}: QOA copies to write after pass 1, under _mutex
 var _dir_mutex := Mutex.new()
 var _ui_bin_mutex := Mutex.new()
 var _cancelled := false
@@ -145,6 +146,7 @@ func run() -> Dictionary:
 	_skipped = {}
 	_unsupported = []
 	_errors = []
+	_music_jobs = []
 	_mutex.unlock()
 	_created_dirs = {}
 
@@ -214,11 +216,22 @@ func run() -> Dictionary:
 		if UiLayout.emit_all(_resolved_out_dir) < 0:
 			_record_error("ui", "UiLayout.emit_all failed")
 
+	# Music conversion is the slowest CPU work (~1.5 s a minute of music); it runs beside the mesh pass, on
+	# threads of its own for the reason _run_workers gives.
+	var music_threads: Array[Thread] = []
+	for i in mini(_worker_count, _music_jobs.size()):
+		var t := Thread.new()
+		t.start(_music_worker.bind(i, mini(_worker_count, _music_jobs.size())))
+		music_threads.append(t)
+
 	if not pass2.is_empty() and not _is_cancelled():
 		_run_mesh_pass(pass2)
 
 	if not saves.is_empty() and not _is_cancelled():
 		_convert_saves(saves)
+	for t in music_threads:
+		t.wait_to_finish()
+	_music_jobs = []
 
 	_pass_files = []
 	_mesh_batch = []
@@ -592,7 +605,21 @@ func _import_sgt(bytes: PackedByteArray, out_dir: String) -> String:
 		var werr := _write_bytes_raw(out_dir.path_join(fname), wave["wav"])
 		if not werr.is_empty():
 			return werr
+		_mutex.lock()
+		_music_jobs.append({"wav": wave["wav"], "path": out_dir.path_join(fname.get_basename() + ".res")})
+		_mutex.unlock()
 	return ""
+
+
+# The music director plays a QOA copy of each music WAV (MusicDirector._stream); the WAV stays for the audio browser.
+func _music_worker(first: int, stride: int) -> void:
+	for index in range(first, _music_jobs.size(), stride):
+		if _is_cancelled():
+			return
+		var job: Dictionary = _music_jobs[index]
+		var qoa := MsAdpcm.to_qoa(job["wav"])
+		if qoa == null or ResourceSaver.save(qoa, job["path"]) != OK:
+			_record_error(job["path"], "Music conversion failed")
 
 
 func _import_ui_bin(orig_path: String, bytes: PackedByteArray, out_dir: String) -> String:

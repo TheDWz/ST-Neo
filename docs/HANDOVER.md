@@ -49,9 +49,9 @@ the oracle's own saves is allowed; never in the repo.
 ## Where things stand (M7 done; M8 and M9 under way, 2026-12-12)
 M6 (UI and text) and M7 (content and saves) are done: see their paragraphs in `ROADMAP.md` and
 `docs/plans/m6-ui-text.md`, `docs/plans/m7-content-saves.md`. The UI is built from the player's import by
-`game/importer/ui_layout.gd` and `game/ui/ui_screen.gd`. The importer is at version 16 (14 converts the challenge
-schools' `.sts`; 15 keeps their fences' stored condition; 16 adds `spacing` to text fields): any change to layouts, text tables or converted files
-needs a version bump and a re-import into a new folder (`imp_v17`, ...).
+`game/importer/ui_layout.gd` and `game/ui/ui_screen.gd`. The importer is at version 17 (14 converts the challenge
+schools' `.sts`; 15 keeps their fences' stored condition; 16 adds `spacing` to text fields; 17 writes QOA copies of the music): any change to layouts, text tables or converted files
+needs a version bump and a re-import into a new folder (`imp_v18`, ...).
 
 **M8 (audio)**: the spec is `docs/audio.md` (studies plus a follow-up that answered most open questions in section 6).
 On main: interface sounds (`UiSounds`, THE-140) and people's `.sndt` triggers (`SoundTriggers`, THE-141). On the

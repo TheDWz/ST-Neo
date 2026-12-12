@@ -120,6 +120,7 @@ static func parse_scenario(rows: Array, import_dir: String) -> Dictionary:
 		"fog_constant": false,
 		"fog_zero_visibility_distance": _DEFAULT_ZERO_VISIBILITY_DISTANCE,
 		"light_multiplier": Color.WHITE,
+		"music": "",  # the map's music ("city", "farm" or "beach") from [AUDIO] InGameSound "DM_<map>_music"
 	}
 
 	var has_num_terrain := false
@@ -139,6 +140,9 @@ static func parse_scenario(rows: Array, import_dir: String) -> Dictionary:
 		if val is Array:
 			if key_lower == "fog":
 				_parse_fog_block(settings, val as Array)
+			elif key_lower == "audio":
+				var call := _clean_string(String(_pairs_to_dict(val as Array).get("ingamesound", "")))
+				settings["music"] = call.to_lower().trim_prefix("dm_").trim_suffix("_music")
 			continue
 		if not val is String:
 			continue

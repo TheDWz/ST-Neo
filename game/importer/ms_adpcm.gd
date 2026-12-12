@@ -84,6 +84,31 @@ static func decode(wav: PackedByteArray) -> AudioStreamWAV:
 	return _decode_adpcm(wav, data_start, data_size, channels, mix_rate, block_align, coefs)
 
 
+## decode(), then compressed to QOA (Godot's own lossy format): loads in a millisecond where decode() takes over a
+## second per minute of music, and is smaller than the ADPCM. Null (with an error) as for decode().
+static func to_qoa(wav: PackedByteArray) -> AudioStreamWAV:
+	var pcm := decode(wav)
+	if pcm == null:
+		return null
+	var channels := 2 if pcm.stereo else 1
+	var header := PackedByteArray()
+	header.resize(44)
+	header.encode_u32(0, _RIFF)
+	header.encode_u32(4, 36 + pcm.data.size())
+	header.encode_u32(8, _WAVE)
+	header.encode_u32(12, _FMT)
+	header.encode_u32(16, 16)
+	header.encode_u16(20, 1)
+	header.encode_u16(22, channels)
+	header.encode_u32(24, pcm.mix_rate)
+	header.encode_u32(28, pcm.mix_rate * channels * 2)
+	header.encode_u16(32, channels * 2)
+	header.encode_u16(34, 16)
+	header.encode_u32(36, _DATA)
+	header.encode_u32(40, pcm.data.size())
+	return AudioStreamWAV.load_from_buffer(header + pcm.data, {"compress/mode": 2})
+
+
 static func _make_stream(data: PackedByteArray, channels: int, mix_rate: int) -> AudioStreamWAV:
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS

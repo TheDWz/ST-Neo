@@ -77,8 +77,9 @@ func _ready() -> void:
 	_levels = Scenario.levels(import_dir)
 	_strings = StringTable.load_from(import_dir, ["ui/shell_text.json"])
 	_hints = StringTable.load_from(import_dir, ["ui/hints.json"])
+	Music.import_dir = import_dir
 	if not UserSettings.original_intro():
-		_show_screen("main")
+		_open_main_menu()
 		return
 	var intro := OriginalIntro.new()
 	intro.import_dir = import_dir
@@ -88,7 +89,14 @@ func _ready() -> void:
 
 func _on_intro_finished(intro: OriginalIntro) -> void:
 	intro.queue_free()
+	_open_main_menu()
+
+
+# The menu music starts when the main menu first appears (docs/audio.md 2.3), not on later visits.
+func _open_main_menu() -> void:
 	_show_screen("main")
+	Music.volume()
+	Music.music_menu()
 
 
 func _show_screen(key: String) -> bool:
@@ -124,6 +132,7 @@ func _show_screen(key: String) -> bool:
 			for channel: String in _VOLUME_WIDGETS:
 				_setup_volume_slider(channel)
 			_refresh_options()
+			Music.reset_duck_fade()
 			_add_page_button("ST-Neo settings...", "neosettings")
 		"neosettings":
 			NeoSettingsPage.reimport = ImporterScreen.reimport.bind(get_tree())
@@ -150,6 +159,7 @@ func _show_screen(key: String) -> bool:
 			_tutorial = TutorialStages.load_from(import_dir)
 			_tutorial_page = 0
 			_show_tutorial_page()
+			Music.music_tutorial()
 	return true
 
 
@@ -343,6 +353,8 @@ func _on_widget_pressed(widget_name: String, instance: int) -> void:
 	var button := _screen.widget(widget_name, instance)
 	if button == null or button.disabled or not button.visible:
 		return
+	if _screen.screen_key == "shell/tutorial" and widget_name == "quit":
+		Music.music_menu()
 	var next: String = _ROUTES.get(_screen.screen_key, {}).get(widget_name, "")
 	if not next.is_empty():
 		_show_screen(next)
@@ -455,6 +467,7 @@ func _start_saved_world() -> void:
 # With `save` (a SaveGame.load_save() result) the saved school is put back into the level; with `challenge` that
 # challenge's school is started.
 func _start_world(level_name: String, save := {}, challenge: ChallengeRun = null) -> void:
+	Music.music_load()
 	var showing_progress := _show_screen("loadprogress")
 	if showing_progress:
 		# Synchronous world setup can block the next draw. Give the loading screen one frame first.
@@ -483,6 +496,7 @@ func _start_world(level_name: String, save := {}, challenge: ChallengeRun = null
 	_close_screen()
 	view.quit_requested.connect(_on_world_quit.bind(view))
 	add_child(view)
+	Music.map_music(String(view.get_world().get_settings().get("music", "")))
 
 
 func _on_world_quit(view: Node) -> void:
@@ -493,3 +507,4 @@ func _on_world_quit(view: Node) -> void:
 			remove_child(view)
 		view.queue_free()
 	_show_screen("challenge" if was_challenge else "main")
+	Music.music_menu()

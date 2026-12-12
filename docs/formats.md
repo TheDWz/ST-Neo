@@ -513,7 +513,13 @@ have different shapes and styling from either atlas.
   (e.g. `FF_beach.sgt` contains `beach_FF_1.wav`…`beach_FF_3.wav`). No MIDI/DLS synthesis needed.
 - `SchoolTycoon.spt` is a DirectMusic script that drives the transitions (intro/menu/in-game/
   transition segments per scenario). `SchoolTycoon.aud` is an audiopath config.
-- To do: pull out the WAVs, and work out the script's transition rules.
+- The importer writes each embedded WAV to `sounds/music/<segment>.sgt/<wav name>.wav` (all 53 from the 23
+  segments; the waves are 44.1 kHz stereo MS-ADPCM). From importer 16 it also writes `<wav name>.res`, the same
+  sound decoded and stored as a Godot `AudioStreamWAV` in QOA: the music director plays these, since decoding
+  MS-ADPCM in GDScript takes over a second per minute of music and a QOA resource loads in about a millisecond.
+- Segment timing (length, markers, tempo) and the script's rules are in `docs/audio.md` section 2. The marker track
+  is a `DMTK` with track header id `MARK`: `LIST MARK` chunks each holding a `play` chunk of a u32 item size (4)
+  then one u32 tick time per marker (768 ticks a beat).
 
 ## Plain-text formats
 

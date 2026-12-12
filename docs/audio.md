@@ -100,9 +100,9 @@ the segment length even when the WAV is longer.
 | `ingame_city` | 54.857 s | loops | marker, else end | 140 bpm, 32 bars, 18 variations (table below). Markers every bar (1.714 s). |
 | `ingame_farm` | 316.000 s | loops | marker, else end | 120 bpm, 8 variations (table below). Markers every bar (2 s). |
 | `ingame_beach_1` | 90.201 s | loops | marker, else end | `beach_a`, 149 bpm. Markers every bar (1.611 s). |
-| `ingame_beach_2` | 96.644 s | loops | marker, else end | `beach_b` |
-| `ingame_beach_3` | 70.872 s | loops | marker, else end | `beach_c` |
-| `ingame_beach_4` | 141.745 s | loops | marker, else end | `beach_d` |
+| `ingame_beach_2` | 96.644 s | loops | marker, else end | `beach_b`. Markers every bar, as beach 1. |
+| `ingame_beach_3` | 70.872 s | loops | marker, else end | `beach_c`. Markers every bar. |
+| `ingame_beach_4` | 141.745 s | loops | marker, else end | `beach_d`. Markers every bar. |
 | `trans_city_1` | 1.714 s | once | marker, else bar | `city_T_1` (one bar) |
 | `trans_city_2` | 6.000 s | once | marker, else bar | `city_T_2`, whose WAV is 6.857 s long (see Open questions). |
 | `trans_farm_1` | 8.000 s | once | marker, else bar | `Farm_T_1` |
@@ -205,7 +205,7 @@ starting it cancels a fade, so it always plays at the slider's full volume.
 | Tutorial (Play > Tutorial), first page shown | `DM_music_tutorial` | menu D at B's next marker, then the tutorial loop | call measured; sound likely |
 | Tutorial pages, and its game view | none (the tutorial has no map music) | the tutorial loop continues | measured |
 | QUIT on a tutorial page | `DM_music_menu` | menu A, then B | measured |
-| Each new school day (see 2.4) | `DM_volume_fade_in` at the day change, `DM_volume_fade_out` 30.0 s later | 3 s fade up, 30 s of music, 5 s fade down, silent until the next day | measured, with an exception (Open questions) |
+| Each new school day (see 2.4) | from Day 2: `DM_volume_fade_in` at the day change, `DM_volume_fade_out` 30.0 s later. Day 1 is shifted (2.4) | 3 s fade up, 30 s of music, 5 s fade down, silent until the next day | measured |
 | Speed lamps 1x/2x/4x, Pause button, Space, PAUSE overlay | none | music unaffected by speed and pause | measured |
 | Disaster starts (tornado, fire, food poisoning seen) | `DM_FF_music`, often twice in the same instant, then every ~5 s while it lasts | `trans_*_1` at the in-game loop's next bar marker, then the `FF_*` loop at full slider volume. Video A: `Farm_FF_1` from 0:46:52, tornado at about 0:47:00. | calls measured; sound likely |
 | Disaster over | the map's `DM_*_music`, 2-3 times within about 10 s; only the first does anything | `trans_*_2` at the FF loop's next marker (farm every 8 s, city every 3.43 s; beach has none, so at the end of the current 12.9 s pass), then the in-game loop (Beach: a new random pick). Video A: `Farm_T_2` at 0:47:40.2, exactly 48.0 s (6 markers) after `FF_farm` began. A whole episode lasted about 55 s. | calls measured; sound partly measured |
@@ -239,11 +239,21 @@ students):
 These are the `simulation.ini` lengths: `LengthOfDay` 100, `LengthOfBreaks` 30, `LengthOfClasses` 70.
 Whether the music window is the break and the silence the classes is **likely** (only the timing is
 measured). At higher speeds the same calls come on the faster schedule, sometimes as out/in pairs a few
-ms apart. Day 0 of a new game (time stopped until the first classroom) makes no calls. This fits the
-near-silent in-game music in videos A and B.
+ms apart. This fits the near-silent in-game music in videos A and B.
 
-Video C (challenge "Relaxing 1st Day", a fresh school, days 0-2) disagrees: there the music stays at one
-level for 100 s across two day changes. See Open questions.
+A new school **measured** (the original with the disc's own DirectMusic, heard, not only the call log):
+
+- Day 0 makes no day-fade calls: the in-game theme plays at full level through Day 0.
+- The first building sends the school bus, and Day 0 ends when it arrives (`challenges.md`, Day 0: 11 s on
+  Farmland). Measured on Farmland: first classroom at 57.1 s, `DM_volume_fade_in` at 59.2 s (nothing is
+  faded, so nothing changes), `DM_volume_fade_out` at 68.2 s, which is the Day 0 -> 1 change.
+- Day 1 is shifted: fade out at the Day 0 -> 1 change, fade in about 20 s later, fade out 30 s after that,
+  then silent until Day 2.
+- From Day 2 on: the rule above.
+
+Video C (challenge "Relaxing 1st Day", a fresh school, days 0-2) kept the music at one level for 100 s
+across two day changes. That does not happen on the disc build (probably another build or DirectX
+version); ST-Neo follows the disc build.
 
 ### 2.5 Music slider curve
 
@@ -543,6 +553,15 @@ as the spec, with inverse-distance falloff: full inside Min, silent beyond Radiu
 
 **Already there**
 
+- `game/audio/music_director.gd` (M8-2): the music player of section 2, autoloaded as `Music`. It carries the
+  segment table of 2.2 as constants and has one method per call of 2.3 (`music_menu()`, `map_music("farm")`,
+  `ff_music()`, `volume_fade_out()`...). The volume is relative to the MUSIC slider, which the "Music" bus carries.
+  The shell calls it when the main menu first appears, for SETTINGS, the tutorial and its QUIT, START, the world
+  loaded (the map comes from the scenario's `[AUDIO] InGameSound`) and the exit to the menu. `world_view.gd` adds
+  the day fades and the emergency theme: a Create Havoc disaster, a burning building or food poisoning's victims
+  still at school; fires and food poisoning are over at the day end, when the burnt buildings and the sick are gone.
+  The day fades follow `SchoolClock`'s day change, whose Day 0 ends when the bus arrives (THE-131). It plays the
+  importer's QOA copies (`docs/formats.md`, Music); an import older than 17 stays silent.
 - `game/importer/sgt_extract.gd`: dumps the WAVs embedded in each `.sgt` (`import_job.gd` `_import_sgt`).
   It does not read segment length, start boundary, markers, tempo or the city and farm variation
   layouts. Section 2.2 gives all of these, so the director can carry them as a constant table, or the
@@ -615,7 +634,8 @@ as the spec, with inverse-distance falloff: full inside Min, silent beyond Radiu
    on at full level). On the first day the music fades out at the Day 0→1 change, returns about 20 s later for 30 s,
    then is silent until Day 2; from Day 2 the usual rhythm (in at the day change, out 30 s later). Heard with the
    disc's own DirectMusic, not only logged. Video C's flat Day 1 is likely another build or DirectX runtime: follow
-   the oracle. Student count, day number, challenge mode and "first days" are ruled out. **measured**
+   the oracle. Student count, day number, challenge mode and "first days" are ruled out. **measured** Still
+   unknown: what the 20 s Day 1 offset is tied to. The music director follows this (2.4).
 2. **Is the 30 s music window the break?** Only the timing (fade in at the day change, out 30 s later)
    is measured.
 3. **Variation re-picks.** Do `ingame_city`, `ingame_farm` and `FF_beach` pick a new variation on every

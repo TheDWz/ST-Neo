@@ -169,6 +169,11 @@ func treat(student: Person) -> void:
 		_sim.banners.post(SchoolBanners.NEED_NURSE, false)
 
 
+## True while food poisoning's victims are still at school (they leave at the day end).
+func outbreak() -> bool:
+	return _sim.students.any(func(s: Person) -> bool: return s.illness == FOOD_POISONING)
+
+
 ## True with a working nurse's office placed.
 func has_nurse() -> bool:
 	return _nurse()

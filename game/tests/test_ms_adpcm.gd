@@ -70,6 +70,11 @@ func test_adpcm_matches_ffmpeg() -> void:
 	check(stereo_stream.stereo, "stereo flag is set")
 	var samples := stereo_stream.data.size() / 2
 	print("MsAdpcm: %.1f M samples/s (stereo, %d samples)" % [float(samples) / float(maxi(elapsed, 1)), samples])
+	var qoa := MsAdpcm.to_qoa(FileAccess.get_file_as_bytes(files[0]))
+	check(qoa != null and qoa.format == AudioStreamWAV.FORMAT_QOA, "to_qoa compresses to QOA")
+	if qoa != null:
+		check(qoa.stereo and qoa.mix_rate == 44100 and absf(qoa.get_length() - 3.0) < 0.01,
+				"the QOA copy keeps the channels, rate and length")
 
 	var mono_stream := MsAdpcm.decode(FileAccess.get_file_as_bytes(files[2]))
 	if mono_stream == null:

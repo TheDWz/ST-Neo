@@ -189,6 +189,8 @@ var _level_name := ""  # unique name of the loaded level, which a save records
 var autosave := false
 var _challenge: ChallengeRun = null
 var _result_pause := false  # the game is paused for the challenge's result panel
+const _DAY1_MUSIC_DELAY := 20.0  # measured "about 20 s" after the Day 0 -> 1 change (docs/audio.md 2.4)
+var _music_emergency := false  # the emergency theme was asked for and nothing has called it off yet
 
 
 func _ready() -> void:
@@ -236,8 +238,11 @@ func step(real_delta: float) -> void:
 	if _session == null:
 		return
 	var prev_total := _session.clock.total_seconds
+	var prev_day := _session.clock.day
+	var prev_time_of_day := _session.clock.time_of_day
 	var waiting := not _session.clock.started
 	_session.clock.advance(real_delta)
+	_sync_music(prev_day, prev_time_of_day)
 	var game_dt := _session.clock.total_seconds - prev_total
 	if waiting:
 		# The calendar waits for the first building, but banners and decorations still go on.
@@ -259,6 +264,33 @@ func step(real_delta: float) -> void:
 		_sync_stats_preview()
 		_sync_preview_occupants(game_dt)
 	_refresh_hud()
+
+
+# docs/audio.md 2.3-2.4: day 0 makes no calls. Day 1 is shifted: out at the change, in 20 s later, out after a
+# break's length (30 s). From day 2 each day fades in at the change and out 30 s later. A disaster, a fire or food
+# poisoning plays the emergency theme; the map's music comes back once all are over (fires and food poisoning end
+# at the day end, when the burnt buildings and the sick are gone).
+func _sync_music(prev_day: int, prev_time_of_day: float) -> void:
+	var clock := _session.clock
+	if clock.day >= 1:
+		var since := -1.0 if clock.day != prev_day else prev_time_of_day
+		var opens := _DAY1_MUSIC_DELAY if clock.day == 1 else 0.0
+		var closes := opens + clock.break_length
+		if clock.day == 1 and since < 0.0:
+			Music.volume_fade_out()
+		if since < opens and clock.time_of_day >= opens:
+			Music.volume_fade_in()
+		if since < closes and clock.time_of_day >= closes:
+			Music.volume_fade_out()
+	if _sim == null:
+		return
+	var emergency := not _sim.events.kind.is_empty() or not _sim.events.burning.is_empty() or _sim.health.outbreak()
+	if emergency != _music_emergency:
+		_music_emergency = emergency
+		if emergency:
+			Music.ff_music()
+		else:
+			Music.map_music(String(_world.get_settings().get("music", "")))
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -1834,6 +1866,7 @@ func _load_level_at(index: int) -> bool:
 
 
 func _clear_session() -> void:
+	_music_emergency = false
 	_challenge = null
 	_result_pause = false
 	if _objectives_dialog != null:

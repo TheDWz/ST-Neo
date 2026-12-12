@@ -76,6 +76,9 @@ func test_scenario_parsing_synthetic() -> void:
 			["insideFogColor", "40,50,60"],
 			["outsideFogColor", "50,60,70"],
 		]],
+		["AUDIO", [
+			["InGameSound", "DM_farm_music"],
+		]],
 	]
 
 	check(_write_text(dir.path_join("terrain/levels.json"), JSON.stringify(levels_rows)), "write levels.json")
@@ -105,6 +108,7 @@ func test_scenario_parsing_synthetic() -> void:
 		check(_approx(float(s["fog_end_elevation"]), 25.0), "fog_end_elevation")
 		check(_approx_color(s["fog_color"], Color(50.0 / 255.0, 60.0 / 255.0, 70.0 / 255.0, 1.0)), "fog_color")
 		check(_approx_color(s["light_multiplier"], Color(0.9, 0.8, 0.7, 1.0)), "light_multiplier")
+		check_eq(s["music"], "farm", "[AUDIO] InGameSound names the map's music")
 
 	ImportJob.remove_dir_recursive(dir)
 
