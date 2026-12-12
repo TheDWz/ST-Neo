@@ -1,7 +1,7 @@
 extends TestCase
 ## Checks WorldSounds on a synthetic import: the select voice 0.5 s after a pick, the dangle repeat and
 ## its stop on the drop, the Select click (_hi and random picks), the LoopWindow loop and its
-## cancel, and the hurricane. Time runs on a fake clock through tick(). With ST_IMPORT, checks that the
+## cancel, and the disasters (hurricane and tornado loops, one earthquake) and the fire loops. Time runs on a fake clock through tick(). With ST_IMPORT, checks that the
 ## people folders and building keys of the real import resolve.
 
 const _SAMPLE_RATE := 22050
@@ -63,6 +63,9 @@ static func _prepare_import() -> String:
 		"sounds/buildings/vendingmachine_2_click.wav",
 		"sounds/buildings/computer_large_loop.wav",
 		"sounds/general/hurricane.wav",
+		"sounds/general/tornado.wav",
+		"sounds/general/earthquake.wav",
+		"sounds/general/fire_level_2.wav",
 	]:
 		_write_file(dir.path_join(rel), wav)
 	return dir
@@ -246,10 +249,20 @@ func test_loop_window_cancelled_when_closed_before_it_starts() -> void:
 	sounds.free()
 
 
-func test_hurricane_starts_after_point_two_seconds() -> void:
+func check_near(actual: float, expected: float, tolerance: float, message: String) -> void:
+	check(absf(actual - expected) <= tolerance, "%s (%s vs %s)" % [message, actual, expected])
+
+
+func _loop_players(sounds: WorldSounds) -> Array:
+	return sounds.get_children().filter(func(c: Node) -> bool: return c is AudioStreamPlayer3D)
+
+
+func test_hurricane_loops_from_point_two_seconds_until_it_ends() -> void:
 	var dir := _prepare_import()
 	var sounds := _new_sounds(dir, 9)
-	sounds.hurricane_started()
+	var events := SchoolEvents.new()
+	sounds.bind_events(events)
+	events.started.emit("hurricane")
 	_run(sounds, 0.1)
 	check_eq(_events("hurricane").size(), 0, "silent in the first 0.1 s")
 	_run(sounds, 0.2)
@@ -257,7 +270,120 @@ func test_hurricane_starts_after_point_two_seconds() -> void:
 	check_eq(winds.size(), 1, "the hurricane starts once, 0.2 s after the click")
 	if winds.size() == 1:
 		check(String(winds[0][2]).ends_with("sounds/general/hurricane.wav"), "the hurricane file")
+	var stream := sounds._disaster.stream as AudioStreamWAV
+	check(stream != null and stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "it loops")
+	events.ended.emit("hurricane")
+	check(not sounds._disaster.playing, "it stops when the hurricane ends")
+	events.started.emit("hurricane")
+	_run(sounds, 0.1)
+	events.ended.emit("hurricane")
+	_run(sounds, 1.0)
+	check_eq(_events("hurricane").size(), 1, "ending before the 0.2 s means no second start")
+	sounds.unbind_events()
 	ImportJob.remove_dir_recursive(dir)
+	sounds.free()
+
+
+func test_earthquake_plays_once_at_a_third() -> void:
+	var dir := _prepare_import()
+	var sounds := _new_sounds(dir, 3)
+	var events := SchoolEvents.new()
+	sounds.bind_events(events)
+	events.started.emit("earthquake")
+	_run(sounds, 2.0)
+	var quakes := _events("earthquake")
+	check_eq(quakes.size(), 1, "one earthquake sound")
+	check_near(db_to_linear(sounds._disaster.volume_db), 0.3, 0.001, "at gain 0.3")
+	var stream := sounds._disaster.stream as AudioStreamWAV
+	check(stream != null and stream.loop_mode == AudioStreamWAV.LOOP_DISABLED, "it does not loop")
+	sounds.unbind_events()
+	ImportJob.remove_dir_recursive(dir)
+	sounds.free()
+
+
+func test_tornado_loops_at_the_tornado_and_follows_the_zoom() -> void:
+	var dir := _prepare_import()
+	var sounds := _new_sounds(dir, 4)
+	var cam := GameCamera.new()
+	cam.start_zoom_fov = cam.zoom_fov  # the default zoom
+	cam.target = Vector3.ZERO
+	sounds.camera = cam
+	var events := SchoolEvents.new()
+	events.tornado_xz = Vector2(3.0, 4.0)
+	sounds.bind_events(events)
+	events.kind = "tornado"
+	events.started.emit("tornado")
+	check_eq(_events("tornado").size(), 1, "the tornado loop starts with the event")
+	var players := _loop_players(sounds)
+	check_eq(players.size(), 1, "one positional player")
+	var player := players[0] as AudioStreamPlayer3D
+	check_eq((player.stream as AudioStreamWAV).loop_mode, AudioStreamWAV.LOOP_FORWARD, "it loops")
+	check_near(db_to_linear(player.volume_db), 0.04, 0.007, "gain 0.04 at the default zoom")
+	events.tornado_xz = Vector2(6.0, 8.0)
+	_run(sounds, 0.1)
+	check_near(player.position.x, 6.0, 0.001, "it follows the tornado")
+	check_near(player.position.z, 8.0, 0.001, "it follows the tornado in z")
+	cam.zoom_fov = cam.start_zoom_fov / (cam.zoom_step * cam.zoom_step)  # two steps in
+	_run(sounds, 0.1)
+	var near := db_to_linear(player.volume_db)
+	check(near > 0.12 and near < 0.18, "two zoom steps in it is 0.13-0.17 (%.3f)" % near)
+	events.kind = ""
+	events.ended.emit("tornado")
+	check(_loop_players(sounds).is_empty(), "the loop is gone when the tornado ends")
+	events.started.emit("tornado")
+	sounds.unbind_events()
+	check(_loop_players(sounds).is_empty(), "unbinding (a load, the school closing) stops it")
+	cam.free()
+	ImportJob.remove_dir_recursive(dir)
+	sounds.free()
+
+
+func test_fire_loops_at_the_burning_building_until_it_is_out() -> void:
+	var dir := _prepare_import()
+	var sounds := _new_sounds(dir, 5)
+	sounds.fire_position = func(id: int) -> Vector3: return Vector3(float(id), 0.0, 0.0)
+	var events := SchoolEvents.new()
+	sounds.bind_events(events)
+	events.burning[7] = true
+	events.fire_started.emit(7)
+	var fires := _events("fire")
+	check_eq(fires.size(), 1, "a fire loop starts with the fire")
+	if fires.size() == 1:
+		check(String(fires[0][2]).ends_with("sounds/general/fire_level_2.wav"), "fire_level_2")
+	var players := _loop_players(sounds)
+	check_eq(players.size(), 1, "one player")
+	if players.size() == 1:
+		check_near((players[0] as AudioStreamPlayer3D).position.x, 7.0, 0.001, "at the building")
+		check(db_to_linear((players[0] as AudioStreamPlayer3D).volume_db) < 0.2, "a weak loop")
+	events.burning[9] = true  # a fire a loaded save brought, no signal
+	_run(sounds, 0.1)
+	check_eq(_loop_players(sounds).size(), 2, "tick picks up a fire no signal announced")
+	events.burning.erase(7)
+	_run(sounds, 0.1)
+	check_eq(_loop_players(sounds).size(), 1, "the fire that is out stops")
+	events.burning.clear()
+	_run(sounds, 0.1)
+	check(_loop_players(sounds).is_empty(), "all out, all quiet")
+	sounds.unbind_events()
+	ImportJob.remove_dir_recursive(dir)
+	sounds.free()
+
+
+func test_disaster_sounds_without_files_stay_silent() -> void:
+	var sounds := WorldSounds.new()
+	sounds.setup("")
+	sounds.played.connect(_on_played)
+	_log.clear()
+	var events := SchoolEvents.new()
+	sounds.bind_events(events)
+	for kind: String in SchoolEvents.KINDS:
+		events.started.emit(kind)
+	events.burning[1] = true
+	events.fire_started.emit(1)
+	_run(sounds, 1.0)
+	check(_log.is_empty(), "nothing plays without the files")
+	check(_loop_players(sounds).is_empty(), "and no player is made")
+	sounds.unbind_events()
 	sounds.free()
 
 

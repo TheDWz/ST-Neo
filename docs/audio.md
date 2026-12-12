@@ -498,9 +498,9 @@ All three are on the SOUND EFFECTS slider. **measured**
 | Event | Sound | Mark |
 |---|---|---|
 | Hurricane (Create Havoc) | `General/hurricane` starts 0.2 s after the click, then about 15 s of loud wind and rain that matches no disc WAV (perhaps layered or synthesised). SOUND EFFECTS slider. | likely |
-| Tornado | `General/tornado` never heard, although a tornado was on screen with SFX on (and set a building on fire). The ticker `popup` plays. | measured not heard |
-| Earthquake | `earthquake` never heard; the ticker `popup` plays about 2 s after the click. | likely |
-| Building fire | `fire_level_1`..`3` never heard; `fire_alarm` once (3.5). | see Open questions |
+| Tornado | `General/tornado` loops back to back (6.6 s) while the tornado is on the map, positional, gain 0.04 at the default zoom and 0.13-0.17 two steps in (section 6, answer 10). The ticker `popup` plays. | measured |
+| Earthquake | `earthquake` once from the "EARTHQUAKE!!!" line, gain about 0.3, not positional; the ticker `popup` plays about 2 s after the click. | likely |
+| Building fire | `fire_alarm` once (3.5); `fire_level_2` as a weak positional loop at each burning building (`_3` and `_1` not used: which level when is unknown, section 6, answer 9). | likely |
 | School events (dance, pep rally, science fair) | `event_dance`, `event_pep_rally`, `event_science_fair` never heard. A bought Pep Rally played nothing in the next ~2 game minutes at 4x. | not measured |
 | Ticker line | `UI/popup` (3.5) | likely |
 | Class bell | `UI/ringing_bell` (3.5), SOUND EFFECTS slider | likely |
@@ -626,6 +626,9 @@ as the spec, with inverse-distance falloff: full inside Min, silent beyond Radiu
    - `LoopWindow=` while the full-screen interior is open.
    - The `.sndt` exterior loops.
    - `hurricane` on Create Havoc.
+6. **Disaster and fire sounds** (done in `WorldSounds`, driven by `SchoolEvents`): the tornado loop at the
+   tornado, the earthquake once, the hurricane loop until it ends, a `fire_level_2` loop per burning building.
+   The tornado and fire loops use `SoundTriggers.gain()` and `zoom_gain()`; their radii and the fire's level are guesses.
 
 ## 6 Open questions
 

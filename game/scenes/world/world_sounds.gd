@@ -4,11 +4,13 @@ extends Node
 ## Voices and building sounds from the player's import (docs/audio.md 4.1, 4.3-4.5): a student's select
 ## voice when selected (Student List or world click); a staff member's dangle loop while carried; a
 ## building's Select click when selected (Building List, world click, placement); its LoopWindow loop
-## while the full-screen interior is open; and the hurricane when Create Havoc starts one. The place
-## sound on a staff drop is the interface sounds' (UiSounds), not this node's.
+## while the full-screen interior is open; and the disasters and fires (4.4, section 6 answers 9 and 10),
+## driven by SchoolEvents through bind_events(). The place sound on a staff drop is the interface
+## sounds' (UiSounds), not this node's.
 ## Timing runs in tick(), so tests drive a fake clock. Birds and ambience are AmbientSound's (4.5).
 
-## A sound was chosen and started. [param kind] is "select", "dangle", "click", "loop" or "hurricane";
+## A sound was chosen and started. [param kind] is "select", "dangle", "click", "loop", "hurricane",
+## "earthquake", "tornado" or "fire";
 ## [param path] is the WAV file. Emitted only when the file loaded.
 signal played(kind: String, path: String)
 
@@ -20,6 +22,17 @@ const _CARRY_RADIUS := 100.0  # guess: positional radius, not measured (4.6 give
 const _LOOP_DELAY := 2.0  # a LoopWindow starts about 2 s after the interior opens
 const _LOOP_GAIN := 0.55  # LoopWindow gains measured at 0.5-0.6
 const _HURRICANE_DELAY := 0.2  # the hurricane starts 0.2 s after the click
+const _EARTHQUAKE_GAIN := 0.3  # measured about 0.3, not positional (it is the whole map)
+## Volume scalars of the positional disaster loops, run through SoundTriggers.gain() with the map zoom.
+## The tornado's 0.23 gives 0.044 at the default zoom (0.19, measured 0.04) and 0.126 two steps in (0.13-0.17).
+## shortcut: the radius pair is the .sndt default (100 / 20), the fire's 0.2 is a guess ("weak"); measure both.
+const _TORNADO_SOUND := {"volume": 0.23, "ortho": Vector2(100, 20), "persp": Vector2(100, 20)}
+const _FIRE_SOUND := {"volume": 0.2, "ortho": Vector2(100, 20), "persp": Vector2(100, 20)}
+
+## Where a burning building is, by id; set by the view (the building's node position).
+var fire_position: Callable = func(_id: int) -> Vector3: return Vector3.ZERO
+## The map camera the positional loops are heard from; null hears them at distance 0 and the start zoom.
+var camera: GameCamera = null
 
 ## Person model (the mesh's file name, lower case) -> folder under sounds/people, from the people data
 ## and audio.md 4.1. Jock has no folder, so jocks stay silent.
@@ -52,6 +65,9 @@ var _disaster: AudioStreamPlayer
 var _carrying := false
 var _carry_dir := ""
 var _carry_player: AudioStreamPlayer3D = null
+var _events: SchoolEvents = null
+var _tornado: AudioStreamPlayer3D = null
+var _fires := {}  # building id -> AudioStreamPlayer3D
 
 
 ## Creates the players and sets the import folder. Sounds stay silent until this is called.
@@ -88,7 +104,7 @@ func interior_opened(def: BuildingDef) -> void:
 	interior_closed()
 	var path := _building_file(def, "loopwindow")
 	if not path.is_empty() and _loop != null:
-		_later("loop", _LOOP_DELAY, _start_loop.bind(path))
+		_later("loop", _LOOP_DELAY, _start_loop.bind(_loop, _LOOP_GAIN, path, "loop"))
 
 
 ## The interior view closed: the loop stops and a pending start is dropped.
@@ -128,15 +144,65 @@ func end_carry() -> void:
 		_carry_player = null
 
 
-## Create Havoc started a hurricane: its sound after 0.2 s.
-func hurricane_started() -> void:
+## Follows `events` (SchoolEvents): started and ended drive the tornado, earthquake and hurricane sounds,
+## fire_started the fire loops. Replaces an earlier binding.
+func bind_events(events: SchoolEvents) -> void:
+	unbind_events()
+	_events = events
+	events.started.connect(disaster_started)
+	events.ended.connect(disaster_ended)
+	events.fire_started.connect(_on_fire_started)
+
+
+## Stops every disaster and fire sound and lets go of the events (a new load, the school closing).
+func unbind_events() -> void:
+	if _events != null:
+		_events.started.disconnect(disaster_started)
+		_events.ended.disconnect(disaster_ended)
+		_events.fire_started.disconnect(_on_fire_started)
+		_events = null
+	stop_disasters()
+
+
+## A disaster began: the hurricane loops from 0.2 s after the click, the earthquake plays once, the
+## tornado loops at the tornado until it ends.
+func disaster_started(kind: String) -> void:
+	match kind:
+		"hurricane":
+			if _disaster != null:
+				_later("hurricane", _HURRICANE_DELAY, _start_loop.bind(_disaster, 1.0, _sound_file("general/hurricane"), "hurricane"))
+		"earthquake":
+			if _disaster != null:
+				_play_flat(_disaster, "earthquake", _sound_file("general/earthquake"), _EARTHQUAKE_GAIN)
+		"tornado":
+			_free_3d(_tornado)
+			_tornado = _start_3d_loop(_sound_file("general/tornado"), "tornado",
+					Vector3(_events.tornado_xz.x, 0.0, _events.tornado_xz.y) if _events != null else Vector3.ZERO, _TORNADO_SOUND)
+
+
+## The disaster ended: its loop stops.
+func disaster_ended(_kind: String) -> void:
+	_cancel("hurricane")
 	if _disaster != null:
-		_later("hurricane", _HURRICANE_DELAY, _play_flat.bind(_disaster, "hurricane", _sound_file("general/hurricane")))
+		_disaster.stop()
+	_free_3d(_tornado)
+	_tornado = null
+
+
+## Stops the disaster and fire sounds.
+func stop_disasters() -> void:
+	disaster_ended("")
+	for id: int in _fires.keys():
+		_free_3d(_fires[id])
+	_fires.clear()
 
 
 ## Advances the pending starts and the repeats by [param delta] seconds.
 func tick(delta: float) -> void:
-	if delta <= 0.0 or _due.is_empty():
+	if delta <= 0.0:
+		return
+	_sync_loops()
+	if _due.is_empty():
 		return
 	var remaining: Array = []
 	var ready: Array = []
@@ -170,27 +236,95 @@ func _dangle() -> void:
 	_later("dangle", rng.randf_range(_DANGLE_MIN, _DANGLE_MAX), _dangle)
 
 
-func _start_loop(path: String) -> void:
-	var source := _stream(path) as AudioStreamWAV
-	if source == null or _loop == null:
+func _start_loop(player: AudioStreamPlayer, gain: float, path: String, kind: String) -> void:
+	var looped := _looped(_stream(path))
+	if looped == null or player == null:
 		return
-	# Loop a copy so the stream cached for other sources stays unlooped.
+	player.stream = looped
+	player.volume_db = linear_to_db(gain)
+	if player.is_inside_tree():
+		player.play()
+	played.emit(kind, path)
+
+
+## A looping copy of a WAV stream, so the stream cached for other sources stays unlooped. Null when `source` is not a WAV.
+func _looped(source: AudioStream) -> AudioStreamWAV:
+	if not source is AudioStreamWAV:
+		return null
 	var looped := source.duplicate() as AudioStreamWAV
 	looped.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	looped.loop_begin = 0
 	looped.loop_end = roundi(looped.get_length() * float(looped.mix_rate))
-	_loop.stream = looped
-	_loop.volume_db = linear_to_db(_LOOP_GAIN)
-	if _loop.is_inside_tree():
-		_loop.play()
-	played.emit("loop", path)
+	return looped
 
 
-func _play_flat(player: AudioStreamPlayer, kind: String, path: String) -> void:
+# A looping player of `path` at `at`, its level set from `sound`; null when the file is missing.
+func _start_3d_loop(path: String, kind: String, at: Vector3, sound: Dictionary) -> AudioStreamPlayer3D:
+	var looped := _looped(_stream(path))
+	if looped == null:
+		return null
+	var player := AudioStreamPlayer3D.new()
+	player.bus = _SFX_BUS
+	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+	player.stream = looped
+	add_child(player)
+	_set_3d(player, at, sound)
+	if player.is_inside_tree():
+		player.play()
+	played.emit(kind, path)
+	return player
+
+
+func _free_3d(player: AudioStreamPlayer3D) -> void:
+	if is_instance_valid(player):
+		if player.get_parent() != null:
+			player.get_parent().remove_child(player)
+		player.free()
+
+
+# Keeps the tornado and fire loops at their places and the camera's zoom, drops fires that are out and
+# starts the ones the events list but no signal announced (a loaded save).
+func _sync_loops() -> void:
+	if _events == null:
+		return
+	if is_instance_valid(_tornado):
+		_set_3d(_tornado, Vector3(_events.tornado_xz.x, 0.0, _events.tornado_xz.y), _TORNADO_SOUND)
+	for id: int in _fires.keys():
+		if not _events.burning.has(id):
+			_free_3d(_fires[id])
+			_fires.erase(id)
+	for id: int in _events.burning:
+		if not _fires.has(id):
+			_on_fire_started(id)
+		elif is_instance_valid(_fires[id]):
+			_set_3d(_fires[id], fire_position.call(id), _FIRE_SOUND)
+
+
+func _on_fire_started(id: int) -> void:
+	if _fires.has(id) or _events == null:
+		return
+	# shortcut: level 2 throughout; the fire model has no spread stage that would call for _3.
+	# A missing file leaves null here, so the fire is not retried every tick.
+	_fires[id] = _start_3d_loop(_sound_file("general/fire_level_2"), "fire", fire_position.call(id), _FIRE_SOUND)
+
+
+# Moves a positional loop and sets its level from the distance and zoom, as SoundTriggers does.
+func _set_3d(player: AudioStreamPlayer3D, at: Vector3, sound: Dictionary) -> void:
+	player.position = at
+	var zoom := SoundTriggers.ZOOM_GAIN_AT_START
+	var dist := 0.0
+	if camera != null:
+		dist = Vector2(at.x - camera.target.x, at.z - camera.target.z).length()
+		zoom = SoundTriggers.zoom_gain(camera.start_zoom_fov, camera.zoom_fov, camera.zoom_step)
+	player.volume_db = linear_to_db(maxf(SoundTriggers.gain(sound, true, dist, zoom), 0.0001))
+
+
+func _play_flat(player: AudioStreamPlayer, kind: String, path: String, gain := 1.0) -> void:
 	var stream := _stream(path)
 	if stream == null:
 		return
 	player.stream = stream
+	player.volume_db = linear_to_db(gain)
 	if player.is_inside_tree():
 		player.play()
 	played.emit(kind, path)

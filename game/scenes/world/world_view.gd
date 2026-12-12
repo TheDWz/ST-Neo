@@ -786,8 +786,6 @@ func create_havoc(kind: String) -> bool:
 		return false
 	var kind_name := kind.strip_edges().to_lower()
 	var ok := _sim.events.start(kind_name)
-	if ok and kind_name == "hurricane":
-		_world_sounds.hurricane_started()
 	_refresh_havoc_menu()
 	return ok
 
@@ -1805,6 +1803,11 @@ func _load_level_at(index: int) -> bool:
 	_sim.setup(_session, people_catalog)
 	_sim.events.started.connect(_on_disaster_started)
 	_sim.events.ended.connect(_on_disaster_ended)
+	_world_sounds.camera = _camera
+	_world_sounds.fire_position = func(id: int) -> Vector3:
+		var node := _session.node_of(id) if _session != null else null
+		return node.position if node != null else Vector3.ZERO
+	_world_sounds.bind_events(_sim.events)
 	_sim.enrolled.connect(_on_people_changed)
 	_sim.left.connect(_on_people_changed)
 	_sim.hired.connect(_on_staff_changed)
@@ -1920,6 +1923,8 @@ func _clear_session() -> void:
 				_crowd.get_parent().remove_child(_crowd)
 			_crowd.free()
 		_crowd = null
+	if is_instance_valid(_world_sounds):  # also reached from NOTIFICATION_PREDELETE
+		_world_sounds.unbind_events()
 	if _sim != null:
 		if _sim.enrolled.is_connected(_on_people_changed):
 			_sim.enrolled.disconnect(_on_people_changed)
