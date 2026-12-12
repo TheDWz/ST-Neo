@@ -27,7 +27,7 @@ var _hire: Button
 
 
 func _init() -> void:
-	super._init("Staff", "Hire staff", 720.0)
+	super._init("Staff", "Hire staff", 860.0)
 	name = "HireWindow"
 	set_close_sound(_SCREEN_KEY, "close")
 	_tabs = tabs(PackedStringArray(_TAB_LABELS), PackedStringArray(_HireMenu.ROLE_BUTTONS), _SCREEN_KEY)
@@ -35,7 +35,7 @@ func _init() -> void:
 	body.add_child(_tabs)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sized(scroll, Vector2(0, 280))
+	sized(scroll, Vector2(0, 390))  # two candidates in full
 	body.add_child(scroll)
 	_rows = vbox(8)
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
