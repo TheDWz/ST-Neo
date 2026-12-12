@@ -7,12 +7,12 @@ any resolution and scales with the window.
 
 ## Themes (owner's decision, 2026-12-11)
 
-One layout, four themes the player chooses between: **Liquid Glass**, **Aero**, **Chunky**, **Notebook**.
-The setting is a single choice: Original (default) / Liquid Glass / Aero / Chunky / Notebook. Each theme also
+One layout, four themes the player chooses between: **Glass**, **Aero**, **Chunky**, **Notebook**.
+The setting is a single choice: Original (default) / Glass / Aero / Chunky / Notebook. Each theme also
 offers its three accent colours (the first is the default).
 
 Mockups (owner's design canvas): https://claude.ai/artifact/89kWdjZNNZtbd5kUKB7rPt, boards F (Aero),
-G (Liquid Glass), C (Chunky), E (Notebook). Boards A, B and D were rejected.
+G (Glass; first drafted as "Liquid glass"), C (Chunky), E (Notebook). Boards A, B and D were rejected.
 
 ## Layout (in-game, all themes)
 
@@ -32,7 +32,7 @@ G (Liquid Glass), C (Chunky), E (Notebook). Boards A, B and D were rejected.
 
 - One set of Control scenes for the modern UI; each theme is a Godot `Theme` resource (StyleBoxFlat for
   panels and controls: fill, border, corner radius, shadow) plus a few theme-specific extras:
-  - **Glass (Liquid Glass, Aero):** a panel shader that blurs and tints what is behind it (screen texture,
+  - **Glass (Glass, Aero):** a panel shader that blurs and tints what is behind it (screen texture,
     `blur` and `saturate` as below), plus the gradient sheen and the 1 px light rim.
   - **Aero gel buttons:** the gloss is a second layer: white fading from 75 % to 25 % over the top half, a
     hard edge at the middle, clear below.
@@ -45,7 +45,7 @@ G (Liquid Glass), C (Chunky), E (Notebook). Boards A, B and D were rejected.
 
 ## Theme tokens
 
-### Liquid Glass
+### Glass
 
 Fonts: Inter:wght@400;500;600;700
 
