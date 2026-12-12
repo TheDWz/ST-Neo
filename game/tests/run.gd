@@ -1,6 +1,7 @@
 extends SceneTree
 ## Test runner: godot --headless --path game -s res://tests/run.gd
-## Runs every test_* method in res://tests/test_*.gd (SHARD=i/n: a share of the tests). Exit code 1 if anything fails.
+## Runs every test_* method in res://tests/test_*.gd (SHARD=i/n: a share of the tests; ONLY=a,b: only test files whose
+## name contains a or b). Exit code 1 if anything fails. Tests slower than 5 s print their time.
 ## GDScript has no exceptions, so engine/script errors raised during a test count as failures.
 
 
@@ -24,9 +25,12 @@ func _initialize() -> void:
 	await process_frame  # the root enters the tree on the first frame: before it, nothing a test adds is in the tree
 	# SHARD=i/n runs every n-th test from the i-th (tools/test_parallel.sh starts the n shards).
 	var shard := OS.get_environment("SHARD").split("/")
+	var only := OS.get_environment("ONLY").split(",", false)
 	var index := -1
 	for file in DirAccess.get_files_at("res://tests"):
 		if not (file.begins_with("test_") and file.ends_with(".gd")) or file == "test_case.gd":
+			continue
+		if not only.is_empty() and not Array(only).any(func(o: String) -> bool: return o.strip_edges() in file):
 			continue
 		var before := errors.count
 		var script: GDScript = load("res://tests/" + file)
@@ -43,7 +47,9 @@ func _initialize() -> void:
 				continue
 			var suite: TestCase = script.new()
 			before = errors.count
+			var started := Time.get_ticks_msec()
 			await suite.call(name)
+			var secs := (Time.get_ticks_msec() - started) / 1000.0
 			if errors.count - before != suite.expected_errors:
 				suite.failures.append("%d engine/script error(s), expected %d; see log above" % [errors.count - before, suite.expected_errors])
 			var label := "%s::%s" % [file, name]
@@ -57,7 +63,7 @@ func _initialize() -> void:
 				print("SKIP ", label, " (", suite.skipped, ")")
 			else:
 				passed += 1
-				print("ok   ", label)
+				print("ok   ", label, " (%.1f s)" % secs if secs > 5.0 else "")
 	if DirAccess.dir_exists_absolute(TestCase.tmp_dir()):
 		ImportJob.remove_dir_recursive(TestCase.tmp_dir())
 	print("\n%d passed, %d failed, %d skipped" % [passed, failed, skipped])

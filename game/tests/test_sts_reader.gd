@@ -169,12 +169,21 @@ func test_challenge_schools_convert_to_our_state() -> void:
 	check(kept_at_zero > 0, "some retail fences or walls stay at condition 0 (%d)" % kept_at_zero)
 
 
-func test_challenge_schools_load_and_run_a_day() -> void:
+# Split in three so tools/test_parallel.sh spreads the schools over its shards.
+func test_challenge_schools_load_and_run_a_day_0() -> void: _load_and_run(0)
+func test_challenge_schools_load_and_run_a_day_1() -> void: _load_and_run(1)
+func test_challenge_schools_load_and_run_a_day_2() -> void: _load_and_run(2)
+
+
+func _load_and_run(part: int) -> void:
 	if TestCase.st_data().is_empty() or _import_dir().is_empty():
 		skip("ST_DATA or ST_IMPORT is not set")
 		return
 	var dir := TestCase.tmp_dir().path_join("sts_%d" % Time.get_ticks_usec())
-	for school: String in _LOADED:
+	for k in _LOADED.size():
+		if k % 3 != part:
+			continue
+		var school: String = _LOADED[k]
 		var sts := StsReader.read_file(_games().path_join(school + ".sts"))
 		check_eq(StsReader.save_as(sts, school, _import_dir(), dir), OK, "%s saved as ours" % school)
 		var save := SaveGame.load_file(SaveGame.path_of(school, dir))
