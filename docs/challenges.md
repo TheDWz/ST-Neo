@@ -177,7 +177,11 @@ placed (a decoration, path tiles or hiring don't send it). The trip takes a per-
 Farmland, 21 on Beach and City, whenever the building is placed. Day 1 is then a full 100 game-seconds.
 The change from Day 0 to Day 1 is an ordinary day end: salaries and running costs are charged, no income is paid
 (there are no students yet), then the students arrive (1, then the rest a moment later). It writes no
-autosave and no newspaper. In a challenge, Time Left starts counting at Day 1 (Get Rich Quick!!: 21.00, then
+autosave and no newspaper. **A challenge school that starts built is different:** its Day 0 -> 1 change moves no
+money at all. Cheapskate (22 staff, 11 students, 61 buildings) kept exactly $1,000 into Day 1, then fell to
+-$14,739 at Day 1 -> 2, about one day of an 11-student school (ST-Neo's model: -$17,436), so that change enrols no
+one either. ST-Neo skips the whole day end there (`BuildSession.quiet_day0_end`). Not measured: why (a fresh school
+built during Day 0 is charged), and a building placed during a built school's Day 0 (placing failed in the test). In a challenge, Time Left starts counting at Day 1 (Get Rich Quick!!: 21.00, then
 19.99 one second into Day 1). Not tested: a building far from the bus stop, a second building during the trip,
 and Time Left during the trip.
 
@@ -277,7 +281,7 @@ All of them apply only in challenges.
 
 | Run | What happened |
 |---|---|
-| Cheapskate Challenge (limit 14 days, StartingCash 1000) | Day 0 with $1,000 (the `.sts` holds $1,341, Day 9). Day 1: Time Left 12.72. Debt of −$14,751 on Day 2. Bankruptcy notices on Days 2, 3 and 4, the loss on Day 5. QUIT went to the Challenge screen. Autosave at each day change from Day 2. |
+| Cheapskate Challenge (limit 14 days, StartingCash 1000) | Day 0 with $1,000 (the `.sts` holds $1,341, Day 9). Day 1: Time Left 12.72, still $1,000 (re-measured: the Day 0 -> 1 change charged nothing). Debt of −$14,751 on Day 2. Bankruptcy notices on Days 2, 3 and 4, the loss on Day 5. QUIT went to the Challenge screen. Autosave at each day change from Day 2. |
 | Get Rich Quick!! (limit 21, cash ≥ $50,000, StartingCash 10000, empty school) | Day 0, Time Left 21.00 until a Port-O-Potty was placed; Day 1 began when the school bus arrived (about 1.4 s at top speed, so it looked immediate; see "Day 0" below). A day took about 12.5 s at the top speed. Day 20 showed 0.04 left. The fail came at the end of Day 21, with Your Time 21.00, and the game paused. PLAY resumed the game; Your Time on reopening was live. QUIT went to the Challenge screen. No `BestTimes.his` was created. |
 
 Shots, in `~/.local/share/st-neo-oracle/shots/`:

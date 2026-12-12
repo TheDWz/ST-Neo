@@ -84,6 +84,7 @@ static func to_state(sts: Dictionary, session: BuildSession, sim: SchoolSim, cro
 	clock["total_seconds"] = total
 	clock["started"] = day > 0 or not (sts["structures"] as Array).is_empty()
 	s["ledger"] = {"money": cash if challenge else int(sts["money"]), "entries": []}
+	s["quiet_day0_end"] = challenge and not (sts["structures"] as Array).is_empty()
 
 	# Buildings, then decorations, take lot ids 1, 2, ... in file order, as placing them would. Each holds the free
 	# cells under it: the original sets fences and lamps on cell edges, where neighbours share cells, and its lot can

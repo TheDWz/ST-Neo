@@ -19,6 +19,9 @@ var clock := SchoolClock.new()
 ## Tests that place buildings without their prerequisites turn this off.
 var unlocks_enforced := true
 var sales_scalar := 0.5
+## A challenge school that starts built moves no money at its Day 0 -> 1 change (measured: Cheapskate kept
+## its $1,000 into Day 1; a school built during Day 0 is charged, docs/challenges.md).
+var quiet_day0_end := false
 var import_dir := ""
 var _root: Node3D
 var _footprints := {}  # def id -> Footprint
@@ -70,6 +73,7 @@ func to_dict() -> Dictionary:
 		items.append({"id": id, "def": (e["def"] as BuildingDef).id, "cell": [cell.x, cell.y],
 				"rot": e["rot"], "built_at": e["built_at"]})
 	return {"ledger": ledger.to_dict(), "clock": clock.to_dict(), "sales_scalar": sales_scalar,
+			"quiet_day0_end": quiet_day0_end,
 			"grid": grid.to_dict(), "ground": ground.to_dict(), "placed": items}
 
 
@@ -87,6 +91,7 @@ func from_dict(d: Dictionary) -> bool:
 	ledger.from_dict(d["ledger"])
 	clock.from_dict(d["clock"])
 	sales_scalar = float(d["sales_scalar"])
+	quiet_day0_end = bool(d.get("quiet_day0_end", false))
 	ground.from_dict(d["ground"])
 	for item: Dictionary in d["placed"]:
 		var def := catalog.get_def(String(item["def"]))
@@ -320,7 +325,9 @@ func _instance(def: BuildingDef) -> Node3D:
 # Each building's OperatingCost is charged at the end of every day (measured: one $800 soda
 # machine, 0 students, costs $10 a day and nothing is earned).
 # shortcut: income at 0 students is 0 as measured; student income and salaries come with M5.
-func _on_day_ended(_day: int) -> void:
+func _on_day_ended(day: int) -> void:
+	if day == 1 and quiet_day0_end:
+		return
 	var total := 0
 	for e: Dictionary in _placed.values():
 		total += (e["def"] as BuildingDef).operating_cost

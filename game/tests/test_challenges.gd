@@ -137,9 +137,11 @@ func test_a_challenge_school_pays_its_day_end_income() -> void:
 		sim.health.disable()
 		sim.events.fire_chance_per_day = 0.0
 		session.clock.started = true
+		while session.clock.day == 0:  # a built school's Day 0 -> 1 change pays nothing
+			session.clock.advance(0.5)
 		var n := sim.students.size()
 		var before := session.ledger.entries.size()
-		var day_len := session.clock.day_length if session.clock.day > 0 else session.clock.day0_length
+		var day_len := session.clock.day_length
 		session.clock.advance(day_len - session.clock.time_of_day - 0.01)
 		var want := 0 if n == 0 else roundi(sim.rules.base_daily_income + n * sim.rules.daily_income_per_student
 				* (0.25 + sim.star_rating() / sim.rules.points_for_one_star))  # buildings wear as the day runs
@@ -545,3 +547,30 @@ func test_challenge_screen() -> void:
 	shell.free()
 	DirAccess.remove_absolute(ChallengeProgress.path)
 	ChallengeProgress.path = "user://progress.cfg"
+
+
+func test_a_built_challenge_school_moves_no_money_at_its_day_0_end() -> void:
+	if _import().is_empty() or not FileAccess.file_exists(_import().path_join("challenges/challenges.json")):
+		skip("ST_IMPORT is not set or predates importer version 14")
+		return
+	_scratch_progress()
+	var view: Control = _WORLD.instantiate()
+	view.call("set_import_dir", _import())
+	for row in ChallengeRun.list(_import()):
+		if not String(row["game"]).contains("e004"):  # Cheapskate Challenge, measured in the original
+			continue
+		var run := ChallengeRun.load_from(_import(), row["key"], row["game"])
+		check(bool(view.call("start_challenge", run)), "Cheapskate starts")
+		var session: BuildSession = view.call("get_build_session")
+		var sim: SchoolSim = view.call("get_school_sim")
+		sim.health.disable()
+		sim.events.fire_chance_per_day = 0.0
+		while session.clock.day == 0:
+			view.call("step", 0.5)
+		check_eq(session.ledger.money, 1000, "no salaries, running costs or income at the Day 0 -> 1 change")
+		check(not sim.bankrupt, "so no bankruptcy notice on Day 1")
+		while session.clock.day == 1:
+			view.call("step", 0.5)
+		check(session.ledger.money < -14000 and session.ledger.money > -18000,
+				"Day 1 -> 2 is charged as an 11-student day (the original: -$14,739): %d" % session.ledger.money)
+	view.free()

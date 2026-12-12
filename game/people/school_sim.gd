@@ -569,7 +569,9 @@ func facilities() -> int:
 # Day end: income (docs/star_rating.md "Daily income": BaseDailyIncome + n x DailyIncomePerStudent x
 # (0.25 + stars / PointsForOneStar), n the students before the new arrivals; none at all with no students),
 # salaries, the class/gym swap, then the next morning's enrolment.
-func _on_day_ended(_day: int) -> void:
+func _on_day_ended(day: int) -> void:
+	if day == 1 and session.quiet_day0_end:
+		return  # no money and no intake: Cheapskate's Day 1 -> 2 then matches an 11-student day (docs/challenges.md)
 	if not students.is_empty():
 		session.ledger.earn(roundi(rules.base_daily_income + students.size() * rules.daily_income_per_student
 				* (INCOME_STAR_BASE + star_rating() / rules.points_for_one_star)), "income")
