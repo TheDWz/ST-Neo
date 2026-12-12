@@ -35,6 +35,8 @@ With the shipped values (`PointsForOneStar` 5):
     condition **lowers** the rating (a fresh challenge school full of fences at condition 0 rates lower than
     the same school without them). Only the total is floored at 0.
   - The 0.15 is fitted (0.145-0.155 fit equally well); no INI key holds it.
+  - Never-wearing decorations (fences, walls) keep their condition: a placed one is 1.0 for good; the retail
+    challenge saves store many fences at 0, and the original uses that 0 when it loads them.
   - Duplicate buildings carry no penalty (every `Duplicate*Scalar` is 1.0).
 - **P_count** (`NumStudentScaler` 0.05, `NumStudentLimit` 0) and **P_staff_structure**
   (`StaffStructureRatioLimit` 0) are always 0 with the shipped INI.
