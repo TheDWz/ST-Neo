@@ -3,7 +3,7 @@ extends RefCounted
 ## Imports School Tycoon assets from a disc image, disc folder, or installed copy into user://import/.
 ## Runs synchronously in run() using WorkerThreadPool for parallel conversion.
 
-const IMPORTER_VERSION := 14
+const IMPORTER_VERSION := 15
 ## The original shows terrain textures at no more than 256 px: gameplay videos of Farmland show its
 ## 1024 px field texture without the 2 px crop rows, matching a 256 px downscale and not a 512 one.
 # shortcut: capped for terrain only (the only evidence); extend to buildings/people if videos show it.

@@ -406,8 +406,9 @@ func test_star_rating_matches_the_original() -> void:
 		skip("ST_DATA or ST_IMPORT is not set")
 		return
 	var games := import_dir.path_join("challenges/games")
-	if not FileAccess.file_exists(games.path_join("e002.stsave")):
-		skip("this import predates importer version 14")
+	# Imports before 15 hold the challenge fences at 1.0 instead of their stored condition.
+	if ImportJob._current_manifest(import_dir).is_empty():
+		skip("this import predates importer version 15")
 		return
 	# The original's tooltip readings (docs/star_rating.md).
 	var want := {"e002": 1.27, "e004": 1.59, "e006": 0.40, "h001": 2.49, "h003": 3.54, "h004": 0.52}
@@ -416,11 +417,6 @@ func test_star_rating_matches_the_original() -> void:
 		view.call("set_import_dir", import_dir)
 		check(bool(view.call("load_game", SaveGame.load_file(games.path_join(school + SaveGame.EXTENSION)))), "%s loads" % school)
 		var sim: SchoolSim = view.call("get_school_sim")
-		# The saves hold fences, walls and signs at condition 0; StsReader converts them to 1 (they never wear), which
-		# would add +0.85 x bonus each (e002: 262 fences, 1.74 stars instead of 1.27). Put the saved 0 back to compare.
-		for id in sim.grounds.decoration_ids():
-			if not GroundsKeeping.wears(sim.session.def_of(id)):
-				sim.grounds.set_decoration_condition(id, 0.0)
 		var parts := sim.star_parts()
 		check(absf(sim.star_rating() - float(want[school])) < 0.03,
 				"%s: %.3f, want %.2f (students %.2f, teachers %.2f, buildings %.2f)" % [school, sim.star_rating(),
