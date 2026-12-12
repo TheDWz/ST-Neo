@@ -4,6 +4,9 @@ extends TestCase
 
 
 func _has_ffmpeg() -> bool:
+	# On Windows, executing a program that isn't there is an engine error (a test failure here), so ask where.exe.
+	if OS.get_name() == "Windows":
+		return OS.execute("where", ["ffmpeg"]) == 0
 	return OS.execute("ffmpeg", ["-version"]) == 0
 
 
