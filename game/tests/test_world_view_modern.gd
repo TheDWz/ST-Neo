@@ -162,6 +162,7 @@ func test_modern_staff_and_building_windows_call_the_original_actions() -> void:
 		# Switching to the original UI and back keeps the selection, and shows it in the right place.
 		view.call("set_ui_theme", ModernTheme.ORIGINAL)
 		check(_original(view, "buildingstats").visible and not hud.visible, "the original's panel shows again")
+		(_original(view, "buildingstats") as UiScreen).widget("tab2").pressed.emit()  # Occupants, then back to modern
 		view.call("set_ui_theme", "notebook")
 		check(not _original(view, "buildingstats").visible and hud.visible and hud.window() != null, "and the modern one after")
 		building = hud.window() as ModernBuildingWindow

@@ -57,6 +57,9 @@ func set_screens_visible(shown: bool) -> void:
 		_screen.visible = shown
 	if not shown:
 		close_commands()
+		if _tab != 0:  # the modern windows act through tab 0's widgets (perform_action)
+			_tab = 0
+			refresh()
 
 
 func has_person_panel(member: Person) -> bool:
