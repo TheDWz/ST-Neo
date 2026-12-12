@@ -245,6 +245,9 @@ func relayout() -> void:
 func _place_widget(w: UiWidget, s: float) -> void:
 	var origin := w.canvas_origin + w.canvas_offset
 	w.scale = Vector2(s, s)
+	if ScreenFixups.fills_window(screen_key, w.name):
+		w.position = Vector2.ZERO
+		return
 	w.position = (size - CANVAS * s) * 0.5 + origin * s if ScreenFixups.letterboxed(w.name) \
 			else to_screen(origin, Rect2(origin, w.size))
 

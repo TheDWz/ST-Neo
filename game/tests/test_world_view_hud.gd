@@ -38,6 +38,12 @@ func test_imported_hud_follows_world_state() -> void:
 	hud.widget("pause").pressed.emit()
 	check_eq(session.clock.speed, 0, "pause button stops the clock")
 	check(overlay.visible and hud.text_label("pause_subtitle").visible, "paused HUD shows overlay and subtitle")
+	var sure := view.find_child("ingameui_areyousurescreen", true, false) as UiScreen
+	var dialog: Node = view.get("_are_you_sure_dialog")
+	dialog.call("ask", func() -> void: pass)
+	check(not overlay.visible and not hud.text_label("pause_subtitle").visible, "Are You Sure hides the pause banner")
+	sure.widget("No").pressed.emit()
+	check(overlay.visible and hud.text_label("pause_subtitle").visible, "closing it brings the banner back")
 	var space := InputEventKey.new()
 	space.keycode = KEY_SPACE
 	space.pressed = true

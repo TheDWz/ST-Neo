@@ -83,9 +83,10 @@ func _hud_bars(size: Vector2) -> UiScreen:
 	return s
 
 
-func test_hud_bottom_bar_uses_the_widest_art_that_fits() -> void:
-	for case in [[Vector2(800, 600), "bg_center_bot"], [Vector2(1920, 1080), "bg_center_bot2"],
-			[Vector2(2560, 1080), "bg_center_bot3"], [Vector2(1024, 600), "bg_center_bot2"]]:
+func test_hud_bottom_bar_uses_the_narrowest_art_that_covers_the_gap() -> void:
+	for case in [[Vector2(800, 600), "bg_center_bot"], [Vector2(1920, 1080), "bg_center_bot3"],
+			[Vector2(2560, 1080), "bg_center_bot3"], [Vector2(1024, 600), "bg_center_bot2"],
+			[Vector2(1920, 1200), "bg_center_bot2"]]:
 		var s := _hud_bars(case[0])
 		check_eq(ScreenFixups.bottom_bar_art(s), case[1], "art at %s" % case[0])
 		for n in ["bg_center_bot", "bg_center_bot2", "bg_center_bot3"]:
@@ -155,15 +156,48 @@ func test_imported_hud_bottom_bar_art() -> void:
 		skip("needs ST_IMPORT with UI layouts (importer 9)")
 		return
 	var s := UiScreen.load_screen(root, "ingameui/hud")
-	for case in [[Vector2(800, 600), "bg_center_bot"], [Vector2(1920, 1080), "bg_center_bot2"],
-			[Vector2(2560, 1080), "bg_center_bot3"]]:
+	for case in [[Vector2(800, 600), "bg_center_bot"], [Vector2(1920, 1080), "bg_center_bot3"],
+			[Vector2(1920, 1200), "bg_center_bot2"], [Vector2(2560, 1440), "bg_center_bot3"],
+			[Vector2(2560, 1600), "bg_center_bot2"], [Vector2(2560, 1080), "bg_center_bot3"]]:
 		s.size = case[0]
 		s.relayout()
 		check_eq(ScreenFixups.bottom_bar_art(s), case[1], "imported art at %s" % case[0])
 		check(s.widget(case[1]).visible, "the chosen bar shows at %s" % case[0])
+		var bar := s.widget(case[1])
+		var left := s.widget("bg_left_bot")
+		var right := s.widget("bg_right_bot")
+		var scale := s._scale()
+		if case[0].x / case[0].y < 1.9:  # 21:9 keeps its accepted gap
+			check(bar.position.x <= left.position.x + left.size.x * scale + 0.5
+					and bar.position.x + bar.size.x * scale + 0.5 >= right.position.x, "no gap beside the bar at %s" % case[0])
+		if case[1] != "bg_center_bot":
+			check(bar.get_index() < left.get_index() and bar.get_index() < right.get_index(),
+					"the bar draws under the side pieces at %s" % case[0])
 		for n in ["pause", "ObjectivesButton", "HistoryButton"]:
 			if s.widget(n) != null:
 				check(s.widget(case[1]).get_index() < s.widget(n).get_index(), "%s draws over the bar at %s" % [n, case[0]])
+	s.free()
+
+
+func test_full_screen_frame_follows_the_window_edges() -> void:
+	var root := OS.get_environment("ST_IMPORT")
+	if root.is_empty() or not FileAccess.file_exists(root.path_join("ui/ingameui/fullscreenviewport/layout.json")):
+		skip("needs ST_IMPORT with UI layouts")
+		return
+	var s := UiScreen.load_screen(root, "ingameui/fullscreenviewport")
+	for window in [Vector2(800, 600), Vector2(1920, 1080), Vector2(1920, 1200), Vector2(2560, 1080), Vector2(1000, 900)]:
+		s.size = window
+		s.relayout()
+		var k := s._scale()
+		var frame := s.widget("800x600")
+		check_eq(frame.position, Vector2.ZERO, "frame starts at the window's corner at %s" % window)
+		check(frame.size.is_equal_approx(window / k), "frame covers the window at %s" % window)
+		var camera := s.widget("camera")
+		check(is_equal_approx(camera.position.x, 6.0 * k) and is_equal_approx(camera.position.y + 57.0 * k, window.y),
+				"camera button sits in the bottom-left corner at %s" % window)
+		var expand := s.widget("expand")
+		check(is_equal_approx(expand.position.x + 20.0 * k, window.x) and is_equal_approx(expand.position.y + 20.0 * k, window.y),
+				"shrink button sits in the bottom-right corner at %s" % window)
 	s.free()
 
 

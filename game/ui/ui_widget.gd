@@ -27,6 +27,9 @@ var fill_fraction := 1.0:
 	set(value):
 		fill_fraction = clampf(value, 0.0, 1.0)
 		queue_redraw()
+## Margins (left, top, right, bottom) of the art that keep their size while the rest stretches to `size` (zero: draw
+## the art as it is). The full-screen interior's frame follows the window's edges this way.
+var nine_margins := Vector4.ZERO
 ## "button", "toggle", "variants", "animation", "image", "region" (from layout.json).
 var kind := "image"
 ## Shown frame for non-button widgets (variants such as report-card grades or star counts).
@@ -113,6 +116,16 @@ func _draw() -> void:
 		draw_texture_rect(content_texture, Rect2(Vector2.ZERO, size), false)
 		return
 	for lay in current_layers():
+		if nine_margins != Vector4.ZERO:
+			var box := StyleBoxTexture.new()
+			box.texture = lay["tex"]
+			box.region_rect = lay["src"]
+			box.texture_margin_left = nine_margins.x
+			box.texture_margin_top = nine_margins.y
+			box.texture_margin_right = nine_margins.z
+			box.texture_margin_bottom = nine_margins.w
+			draw_style_box(box, Rect2(Vector2.ZERO, size))
+			continue
 		var dest: Rect2 = lay["rect"]
 		var src: Rect2 = lay["src"]
 		dest.size.x *= fill_fraction

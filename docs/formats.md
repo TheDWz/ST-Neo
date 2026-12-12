@@ -293,7 +293,8 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
       `bg_left_bot`/`nav_box (0, 487)`, `bg_center_bot (137, 528)`, `bg_right_bot (611, 449)`;
       speed radio circles (`13×13`, inner `9×9` at `dst=(2, 2)`) at `(147, 580)` (1×), `(163, 580)` (2×),
       `(179, 580)` (4×), `pause` at `(198, 567)`, and centered `pause_overlay` (`287×123`) at `(256, 238)`
-      (`ff0`–`ff2` and `bg_center_bot2`/`3` for 1024/1280 are unused on 800×600);
+      (`ff0`–`ff2` and `bg_center_bot2`/`3` for 1024/1280 are unused on 800×600; ST-Neo uses the narrowest bar that covers
+      the gap between the side pieces in a wider window, its extra wood tucked under them);
       `bg_center_bot` children (`newspaper`, `ObjectivesButton`, `HistoryButton`, `Focus*`) sit at
       `(137, 528) + dst`; `bg_right_bot` children sit at `(611, 449) + dst` (`reportcard (623, 464)`,
       `expand (780, 580)`, `ReportCardGreen`/`Red` at `x = 697`); `trash (698, 347)`.
@@ -395,7 +396,9 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
     - **Save and Objectives:** the in-game Options button drops down Save Game and Exit Game
       (`optionsmenu.bin`); the Instant Action objectives panel holds one fixed sentence in
       `random_dialog_pupup_text`. The full-screen viewport (`viewport.bin`) is a frame drawn over the interior
-      with a camera button (cycles the room's cameras) and a shrink button.
+      with a camera button (cycles the room's cameras) and a shrink button. The art is 800x600, but ST-Neo
+      draws it as a nine-patch (margins 74/19/8/63 px, measured) over the whole window, so the frame follows a wide
+      window's edges and the buttons sit in its corners.
     - **Dynamic text fields (`UiLayout.TEXT_FIELDS` → `layout.json` `"texts"`):** all runtime dynamic UI text
       across all 208 reference screenshots (HUD cash/ticker/day/students/report card/pause subtitle/tooltips,
       build cards, hire stats, stats panels, list rows, finances/graphs, newspaper, events, objectives, history,

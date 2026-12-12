@@ -30,10 +30,15 @@ const _TOP_LEFT_SCREENS := [
 ## Screens pinned by band (the rest of the anchored ones), and where their pieces split into left,
 ## centre and right (canvas x of the centre piece's left and right edges, for the top and the bottom
 ## half). From the HUD's measured bars.
-const _BAND_SCREENS := ["ingameui/hud", "ingameui/optionsmenu"]
+const _BAND_SCREENS := ["ingameui/hud", "ingameui/optionsmenu", "ingameui/fullscreenviewport"]
 const ANCHOR_BANDS := {
 	"ingameui/hud": {"top": [323, 545], "bottom": [137, 611]},
+	"ingameui/fullscreenviewport": {"top": [400, 400], "bottom": [400, 400]},  # left and right corners only
 }
+## The full-screen interior frame's art and the margins (left, top, right, bottom; measured on the art) that keep
+## their size while the border stretches along the window's edges. The camera button sits in the corner block.
+const _FRAME_ART := "800x600"
+const _FRAME_MARGINS := Vector4(74, 19, 8, 63)
 ## The HUD's bottom bar art, narrowest first. The original ships the two wider ones for 1024- and
 ## 1280-wide windows (they fill the gap between the side pieces exactly) but its layout never places them.
 const _BOTTOM_BARS := ["bg_center_bot", "bg_center_bot2", "bg_center_bot3"]
@@ -64,22 +69,29 @@ static func keep_unused(key: String, wname: String) -> bool:
 	return key == "ingameui/hud" and wname in _BOTTOM_BARS
 
 
-## The name of the widest bottom-bar art that fits the HUD's bottom centre gap in `screen`'s window ("" off the HUD).
+## The name of the narrowest bottom-bar art that covers the HUD's bottom centre gap in `screen`'s window (the widest
+## when none does; "" off the HUD). The art is wood around the original bar, so the overhang hides under the side pieces.
 static func bottom_bar_art(screen) -> String:
 	var bands := bands("ingameui/hud", true)
 	if screen.screen_key != "ingameui/hud" or bands.is_empty() or screen.widget(_BOTTOM_BARS[0]) == null:
 		return ""
-	var gap: float = screen.visible_canvas_width() - UiScreen.CANVAS.x + float(bands[1]) - float(bands[0]) + 0.5
-	var chosen: String = _BOTTOM_BARS[0]  # the original bar, whatever the gap
+	var gap: float = screen.visible_canvas_width() - UiScreen.CANVAS.x + float(bands[1]) - float(bands[0])
+	var chosen := ""
 	for n: String in _BOTTOM_BARS:
 		var w: UiWidget = screen.widget(n)
-		if w != null and w.size.x <= gap:
+		if w != null:
 			chosen = n
+			if w.size.x + 0.5 >= gap:
+				break
 	return chosen
 
 
 ## Before each placement: show the chosen bottom bar, centred on the original one (the gap's centre).
 static func before_place(screen) -> void:
+	if screen.screen_key == "ingameui/fullscreenviewport" and screen.widget(_FRAME_ART) != null:
+		var frame: UiWidget = screen.widget(_FRAME_ART)
+		frame.size = screen.size / screen._scale()
+		frame.nine_margins = _FRAME_MARGINS
 	var chosen := bottom_bar_art(screen)
 	if chosen.is_empty():
 		return
@@ -89,6 +101,11 @@ static func before_place(screen) -> void:
 		if w != null:
 			w.visible = n == chosen
 			w.canvas_offset = Vector2(ref.canvas_origin.x + (ref.size.x - w.size.x) / 2.0, ref.canvas_origin.y) - w.canvas_origin
+
+
+## True for the widget that covers the whole window (the full-screen interior's frame), from its top-left corner.
+static func fills_window(key: String, name: String) -> bool:
+	return key == "ingameui/fullscreenviewport" and name == _FRAME_ART
 
 
 ## True for a widget or text field that stays letterboxed on a wide, anchored screen.
@@ -250,11 +267,13 @@ static func after_build(screen) -> void:  # untyped: UiScreen refers to this cla
 	if key == "ingameui/hud" and screen.widget("stars") != null and screen.widget("startray") != null:
 		screen.move_child(screen.widget("startray"), screen.widget("stars").get_index())
 	if key == "ingameui/hud" and screen.widget(_BOTTOM_BARS[0]) != null:
-		# The wider bars are layout-last, so they'd cover the bar's buttons; they're background art.
+		# The wider bars are layout-last, so they'd cover the bar's buttons; they're background art, drawn under the
+		# side pieces (a bar wider than the gap tucks its wood under them).
 		for n: String in _BOTTOM_BARS.slice(1):
 			var bar: Control = screen.widget(n)
 			if bar != null:
-				screen.move_child(bar, screen.widget(_BOTTOM_BARS[0]).get_index() + 1)
+				var left: Control = screen.widget("bg_left_bot")
+				screen.move_child(bar, left.get_index() if left != null else screen.widget(_BOTTOM_BARS[0]).get_index() + 1)
 				bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if key.begins_with("shell/"):
 		_order_shell_art(screen)

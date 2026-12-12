@@ -39,6 +39,13 @@ func setup(load_screen: Callable, import_dir: String, building_name: Callable) -
 		commands.set_text("command_rows", "\n".join(labels))
 
 
+## Draws the panels above their siblings, in their order: the lists and the graphs column loaded after them would
+## otherwise cover the panel's left side (name, tabs) and take its clicks.
+func raise_screens() -> void:
+	for screen: UiScreen in _screens.values():
+		screen.get_parent().move_child(screen, -1)
+
+
 ## Frees the screens it made; the caller frees this node (a node can't free itself inside its own call).
 func dispose() -> void:
 	for screen: UiScreen in _screens.values():

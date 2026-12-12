@@ -1408,6 +1408,7 @@ func _load_imported_hud() -> void:
 		if not _graphs_menu.setup(_load_world_screen, _hud, _resolved_import_dir):
 			_graphs_menu.free()
 			_graphs_menu = null
+		_stats_panels.raise_screens()
 		_stats_preview = _INTERIOR_SCENE.instantiate() as InteriorView
 		_hud.add_child(_stats_preview)
 		_stats_preview.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
@@ -1537,6 +1538,9 @@ func _load_imported_menus() -> void:
 		_are_you_sure_dialog = _AreYouSureDialog.new()
 		_are_you_sure_screen.add_child(_are_you_sure_dialog)
 		_are_you_sure_dialog.setup(_are_you_sure_screen)
+		_are_you_sure_screen.visibility_changed.connect(func() -> void:
+			if _session != null:
+				_refresh_hud_speed(_session.clock.speed))
 	_bankruptcy_screen = _load_world_screen("ingameui/bankrupcywarning")
 	if _bankruptcy_screen != null:
 		_bankruptcy_dialog = _BankruptcyDialog.new()
@@ -2177,7 +2181,8 @@ func _refresh_hud_speed(speed: int) -> void:
 	var pause := _hud.widget("pause")
 	if pause.selected != paused:
 		pause.selected = paused
-	var show_pause := paused and (_bankruptcy_dialog == null or not _bankruptcy_dialog.is_open())
+	var show_pause := paused and (_bankruptcy_dialog == null or not _bankruptcy_dialog.is_open()) \
+			and (_are_you_sure_dialog == null or not _are_you_sure_dialog.is_open())
 	var touch := _touch_in_use()
 	_hud.widget("pause_overlay").visible = show_pause
 	# A finger's tap on the banner goes through to the world, which resumes the game (_tap_resumes).

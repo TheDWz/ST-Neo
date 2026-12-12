@@ -57,6 +57,20 @@ func test_building_click_shows_name_condition_and_preview() -> void:
 	holder.free()
 
 
+func test_stats_panels_draw_over_the_lists_and_graphs() -> void:
+	var view := _load_world()
+	if view == null:
+		return
+	var panels: Array[int] = []
+	for key in ["buildingstats", "decorationstats", "staffstats", "studentstats", "commandstudentmenu"]:
+		panels.append(_screen(view, key).get_index())
+	var lowest: int = panels.min()
+	for key in ["allbuildingsmenu", "allstaffmenu", "allstudentsmenu", "graphsmenu", "financesmenu", "buildinglistmenu"]:
+		var other := view.find_child("ingameui_" + key, true, false) as UiScreen
+		check(other != null and other.get_index() < lowest, "%s draws under the stats panels" % key)
+	view.free()
+
+
 func test_hired_staff_list_opens_staff_panel_and_fires() -> void:
 	var view := _load_world()
 	if view == null:
