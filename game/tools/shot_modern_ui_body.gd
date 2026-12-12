@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Node
+## The body of shot_modern_ui.gd (see there), run as a node so the autoloads exist when its scripts compile.
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() < 3:
+		printerr("usage: -- <import_dir> <out_dir> <height> [window=<kind>] [theme ...]")
+		get_tree().quit(2)
+		return
+	DirAccess.make_dir_recursive_absolute(args[1])
+	var height := int(args[2])
+	var rest: Array = Array(args.slice(3))
+	var window := ""
+	var width := height * 16 / 9
+	var dpi := 0
+	var inset := PackedStringArray()
+	while not rest.is_empty() and "=" in String(rest[0]):
+		var kv := String(rest.pop_front()).split("=")
+		match kv[0]:
+			"window": window = kv[1]
+			"width": width = int(kv[1])
+			"dpi": dpi = int(kv[1])
+			"inset": inset = kv[1].split(",")
+	if dpi > 0:  # the desktop's own safe area says nothing about the simulated screen
+		UiMetrics.touch_override = 1
+		UiMetrics.dpi_override = float(dpi)
+		inset = inset if inset.size() == 4 else PackedStringArray(["0", "0", "0", "0"])
+		UiMetrics.safe_override = Rect2(float(inset[0]), float(inset[1]),
+				width - float(inset[0]) - float(inset[2]), height - float(inset[1]) - float(inset[3]))
+	var themes: PackedStringArray = PackedStringArray(rest) if not rest.is_empty() else ModernTheme.IDS
+	for id in themes:
+		var vp := SubViewport.new()
+		vp.size = Vector2i(width, height)
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		get_tree().root.add_child(vp)
+		var view: Control = load("res://scenes/world/world_view.tscn").instantiate()
+		vp.add_child(view)
+		view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		view.call("set_import_dir", args[0])
+		view.call("select_level", "Farmland")
+		view.call("set_ui_theme", id)
+		for _i in 40:
+			await get_tree().process_frame
+		if window.is_empty():
+			(view.find_child("ModernHud", true, false) as ModernHud).open_category("academic")
+		else:
+			_select(view, window)
+		for _i in 20:
+			await get_tree().process_frame
+		var shot := "world" if window.is_empty() else window
+		vp.get_texture().get_image().save_png(args[1].path_join("%s_%s_%d%s.png" % [shot, id, height,
+				"_dpi%d" % dpi if dpi > 0 else ""]))
+		vp.queue_free()
+		await get_tree().process_frame
+	get_tree().quit()
+
+
+# Selects a student, a teacher or a classroom, so the modern HUD shows its window.
+func _select(view: Control, kind: String) -> void:
+	var sim: SchoolSim = view.call("get_school_sim")
+	var session: BuildSession = view.call("get_build_session")
+	session.unlocks_enforced = false
+	var room := session.place(session.catalog.get_def("Math_Small"), session.grid.size / 2, 0)
+	var hud := view.find_child("ModernHud", true, false) as ModernHud
+	match kind:
+		"finances", "finances_history":
+			sim.hire(sim.candidates("Teacher", 1)[0])
+			for _day in 8:
+				session.ledger.earn(300 * (_day % 3 + 1), "sample")
+				view.call("step", session.rules.day_length)
+			hud.action_requested.emit("finances")
+			if kind == "finances_history":
+				(hud.window() as ModernFinancesWindow).select_page(1)
+		"newspaper":
+			sim.offers.slots[0] = SchoolOffers.PEP_RALLY
+			sim.offers.slots[2] = SchoolOffers.SCIENCE_FAIR
+			for i in 12:
+				sim.create_student(sim.people.students()[0], "Pupil %d" % i, PackedInt32Array([2, 3, 4, 5, 6, 7]), 0)
+			view.call("step", session.rules.day_length)
+			hud.action_requested.emit("newspaper")
+		"objectives":
+			hud.action_requested.emit("objectives")
+		"history":
+			for i in 14:
+				sim.banners.ticker.history.insert(0, "Sample message %d" % i)
+			hud.action_requested.emit("history")
+		"student":
+			sim.create_student(sim.people.students()[0], "Alex Sample", PackedInt32Array([3, 7, 5, 8, 4, 2]), 0)
+			sim.students[0].illness = SchoolHealth.FLU
+			sim.banners.comments.remark(sim.students[0], SchoolComments.LUNCH)
+			view.call("select_person", sim.students[0])
+		"staff":
+			var teacher := sim.candidates("Teacher", 1)[0]
+			teacher.name = teacher.name if not teacher.name.is_empty() else "Mrs Sample"
+			sim.hire(teacher)
+			view.call("select_person", teacher)
+		"settings", "save", "hire", "sure", "bankrupt":
+			# The modal windows: the HUD's Options and Staff buttons, the save window of its Save Game, the
+			# Are You Sure question and the bankruptcy notice.
+			view.call("_on_modern_action", "staff" if kind == "hire" else "options")
+			if kind == "save":
+				view.call("_open_modern_save")
+			elif kind == "sure":
+				view.call("_ask_sure", Callable())
+			elif kind == "bankrupt":
+				view.call("_open_modern_bankruptcy", 2)
+		"building":
+			view.call("select_building", room)

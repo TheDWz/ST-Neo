@@ -131,7 +131,7 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and _top != null:
-		var s := maxf(size.y / 720.0, 0.25)
+		var s := _wanted_scale()
 		if absf(s - ui_scale) > 0.001:
 			apply_theme(theme_id, accent)
 		else:
@@ -143,7 +143,7 @@ func apply_theme(id: String, accent_index: int = 0) -> void:
 	assert(id in ModernTheme.IDS, "unknown modern theme: " + id)
 	theme_id = id
 	accent = accent_index
-	ui_scale = maxf(size.y / 720.0, 0.25) if size.y > 0.0 else 1.0
+	ui_scale = _wanted_scale() if size.y > 0.0 else 1.0
 	theme = ModernTheme.make(id, accent_index, ui_scale)
 	for control: Control in _sized:
 		control.custom_minimum_size = (_sized[control] as Vector2) * ui_scale
@@ -159,6 +159,12 @@ func apply_theme(id: String, accent_index: int = 0) -> void:
 			(control as TextureRect).self_modulate = ModernTheme.tokens(id)["ticker_text"]  # the ticker's icon
 	_stars.star_px = 14.0 * ui_scale
 	_stars.update_minimum_size()
+	for key in ["money_change", "stars"]:  # the top bar's extras: a touch screen's width goes to bigger buttons
+		(_labels[key] as Label).visible = not UiMetrics.is_touch()
+	for win: ModernWindow in [_window, _dialog]:
+		if win != null:  # back to the HUD's theme; _layout gives it its own again if it must be smaller
+			win.theme = null
+			win.remove_meta("fit_scale")
 	_refresh_rail()
 	_refresh_speeds()
 	_layout()
@@ -428,39 +434,72 @@ func _set_text(key: String, text: String) -> void:
 		label.text = text
 
 
+func _wanted_scale() -> float:
+	return UiMetrics.scale_for(size.y, UiMetrics.safe_rect(size).size)
+
+
 # Places the four panels for the current size and scale.
 func _layout() -> void:
 	if _top == null or size.x <= 0.0:
 		return
 	var s := ui_scale
 	var m := _MARGIN * s
-	_top.position = Vector2(m, m)
-	_top.size = Vector2(size.x - 2.0 * m, _BAR_HEIGHT * s)
-	var below := m + _BAR_HEIGHT * s + 12.0 * s
-	_rail.position = Vector2(m, below)
+	var safe := UiMetrics.safe_rect(size)  # inside camera cutouts and rounded corners
+	var left := safe.position.x
+	var right := safe.end.x
+	_top.position = Vector2(left + m, safe.position.y + m)
+	_top.size = Vector2(safe.size.x - 2.0 * m, _BAR_HEIGHT * s)
+	var below := safe.position.y + m + _BAR_HEIGHT * s + 12.0 * s
+	_rail.position = Vector2(left + m, below)
 	_rail.custom_minimum_size.x = _RAIL_WIDTH * s
 	_rail.size = Vector2(_RAIL_WIDTH * s, 0.0)
 	_card.custom_minimum_size.x = _CARD_WIDTH * s
 	_card.size = Vector2(_CARD_WIDTH * s, 0.0)
-	_card.position = Vector2(size.x - m - _card.size.x, below)
+	_card.position = Vector2(right - m - _card.size.x, below)
+	var centre := (left + right) * 0.5
+	var bottom := safe.end.y - m
+	var modal_top := safe.position.y + 96.0 * maxf(size.y / UiMetrics.BASE_HEIGHT, 0.25)  # not 96 x a raised touch scale
+	_rail.max_height = bottom - below
+	_card.max_height = bottom - below
 	if _window != null:
-		_window.custom_minimum_size.x = _window.width_px * s
-		_window.size = Vector2(_window.width_px * s, 0.0)
-		_window.position = Vector2((size.x - _window.size.x) * 0.5, 96.0 * s) if _modal \
-				else Vector2(size.x - m - _window.size.x, below)
+		var ws := _fit_window(_window, safe)
+		_window.max_height = bottom - (modal_top if _modal else below)
+		_window.custom_minimum_size.x = _window.width_px * ws
+		_window.size = Vector2(_window.width_px * ws, 0.0)
+		_window.position = Vector2(centre - _window.size.x * 0.5, modal_top) if _modal \
+				else Vector2(right - m - _window.size.x, below)
 	if _dialog != null:
-		_dialog.custom_minimum_size.x = _dialog.width_px * s
-		_dialog.size = Vector2(_dialog.width_px * s, 0.0)
-		_dialog.position = Vector2((size.x - _dialog.size.x) * 0.5, 96.0 * s)
+		var ds := _fit_window(_dialog, safe)
+		_dialog.max_height = bottom - modal_top
+		_dialog.custom_minimum_size.x = _dialog.width_px * ds
+		_dialog.size = Vector2(_dialog.width_px * ds, 0.0)
+		_dialog.position = Vector2(centre - _dialog.size.x * 0.5, modal_top)
 	_ticker.size = Vector2.ZERO
-	_ticker.position = Vector2((size.x - _ticker.size.x) * 0.5, size.y - m - _ticker.size.y)
+	_centre_ticker()
 	# The ticker's own size follows its text on the next frame; keep it centred then.
 	if not _ticker.resized.is_connected(_centre_ticker):
 		_ticker.resized.connect(_centre_ticker)
 
 
+# A window wider than the safe area at the HUD's scale gets a smaller scale of its own (its own theme) so it fits;
+# returns the scale it has.
+func _fit_window(win: ModernWindow, safe: Rect2) -> float:
+	var ws := minf(ui_scale, (safe.size.x - 2.0 * _MARGIN * ui_scale) / win.width_px)
+	if ws >= ui_scale - 0.001:
+		if win.has_meta("fit_scale"):  # the screen grew back: drop the smaller theme
+			win.theme = null
+			win.remove_meta("fit_scale")
+		return ui_scale
+	if not win.has_meta("fit_scale") or absf(float(win.get_meta("fit_scale")) - ws) > 0.001:
+		win.set_meta("fit_scale", ws)
+		win.theme = ModernTheme.make(theme_id, accent, ws)
+	return ws
+
+
 func _centre_ticker() -> void:
-	_ticker.position = Vector2((size.x - _ticker.size.x) * 0.5, size.y - _MARGIN * ui_scale - _ticker.size.y)
+	var safe := UiMetrics.safe_rect(size)
+	_ticker.position = Vector2((safe.position.x + safe.end.x - _ticker.size.x) * 0.5,
+			safe.end.y - _MARGIN * ui_scale - _ticker.size.y)
 
 
 # ---- building blocks ----
@@ -531,7 +570,7 @@ func _build_rail() -> void:
 	_rail.name = "BuildRail"
 	_rail.set_padding(8, 10)
 	var column := _vbox(6)
-	_rail.add_child(column)
+	_rail.add_child(_rail.scroll_content(column))  # scrolls when the buttons are taller than the screen
 	for cat in ModernBuildModel.CATEGORIES:
 		var btn := _button("RailButton", cat["label"])
 		btn.name = String(cat["id"]).capitalize()
@@ -566,6 +605,8 @@ func _build_card() -> void:
 	close.pressed.connect(close_card)
 	head.add_child(close)
 	column.add_child(head)
+	var content := _vbox(10)  # everything but the header scrolls when the card is taller than the screen
+	column.add_child(_card.scroll_content(content))
 
 	_items_scroll = ScrollContainer.new()
 	_items_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -575,17 +616,17 @@ func _build_card() -> void:
 	_items.add_theme_constant_override("h_separation", 5)
 	_items.add_theme_constant_override("v_separation", 5)
 	_items_scroll.add_child(_items)
-	column.add_child(_items_scroll)
+	content.add_child(_items_scroll)
 
 	var name_label := _label("HeadingLabel", "name")
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(name_label)
+	content.add_child(name_label)
 	_size_row = _hbox(6)
-	column.add_child(_size_row)
+	content.add_child(_size_row)
 
 	_preview = BuildingPreview.new()
 	_sized[_preview] = Vector2(0, 120)
-	column.add_child(_preview)
+	content.add_child(_preview)
 
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -607,17 +648,17 @@ func _build_card() -> void:
 		v.add_child(value)
 		cell.add_child(v)
 		grid.add_child(cell)
-	column.add_child(grid)
+	content.add_child(grid)
 
 	_description = _label("BodyLabel", "description")
 	_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_description.max_lines_visible = 4
 	_description.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	column.add_child(_description)
+	content.add_child(_description)
 	_locked_note = Label.new()
 	_locked_note.theme_type_variation = &"BoldLabel"
 	_locked_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_locked_note)
+	content.add_child(_locked_note)
 
 	_place = _button("AccentButton", "Place building")
 	_place.name = "PlaceButton"
@@ -626,7 +667,7 @@ func _build_card() -> void:
 	_place.pressed.connect(func() -> void:
 		if _def != null:
 			place_requested.emit(_def.id))
-	column.add_child(_place)
+	content.add_child(_place)
 
 
 func _build_ticker() -> void:

@@ -57,4 +57,18 @@ import on the device is still to be seen with the release build.
 ## Screen
 - Landscape (`display/window/handheld/orientation=0`). The system bars still show with `screen/immersive_mode`;
   check after the phone layout work.
-- The menus draw at 1:1 pixels and are tiny on a phone: phase C scales them (the importer already is).
+- The importer scales itself on a phone (phase A).
+- Phone and tablet layout (`game/util/ui_metrics.gd`, `UiMetrics`): a player who never chose a UI theme gets the
+  modern UI in **Chunky** on Android (`ModernTheme.setting()`); the original stays selectable and the desktop's default
+  is unchanged. On a touch device (Android or `DisplayServer.is_touchscreen_available()`) the modern UI's scale is
+  `height / 720`, raised so a standard button (32 px at scale 1) is 9 mm high from `screen_get_dpi()`, and capped by
+  what the **top bar** needs (932 logical px of width, 240 of height; it drops the money's "+$ today" and the stars'
+  number on touch). The build rail and the building card scroll when taller than the screen, and a window wider than
+  the safe area at that scale gets a smaller scale of its own (`ModernHud._fit_window`) and scrolls when taller; none of
+  these limit the scale. The width cap binds on phones (2400x1080 at 420 dpi: scale 2.37, text 33 px = 2 mm, rail
+  buttons 8 mm, top bar buttons 5.7 mm); a tablet at 2560x1600 and 274 dpi reaches the full 9 mm. Getting a phone
+  to 9 mm everywhere needs a different top bar (two rows, or fewer controls), which is a design decision.
+  The HUD, its windows and the ticker sit inside `get_display_safe_area()`
+  (touch devices only: a desktop's safe area leaves out its taskbar); the 3D view still fills the screen. The finger slop
+  is 1.5 mm; `TouchBuildBar`'s buttons are at least 9 mm high, flat theme included.
+- Renders: `tools/shot_modern_ui.gd ... width=2400 dpi=420 inset=96,0,96,0` (phone) and `width=2560 dpi=274` (tablet).

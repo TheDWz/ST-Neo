@@ -92,11 +92,12 @@ static func normalize(value: String) -> String:
 	return id if id in IDS else ORIGINAL
 
 
-## The player's choice: `ui/theme` in the user settings (ORIGINAL when unset or unknown).
-static func setting() -> String:
+## The player's choice: `ui/theme` in the user settings (ORIGINAL when unset or unknown; Chunky, the one with the
+## largest targets, when unset on a phone or tablet).
+static func setting(on_android: bool = OS.has_feature("android")) -> String:
 	var cfg := ConfigFile.new()
 	cfg.load(UserSettings.path)
-	return normalize(String(cfg.get_value("ui", "theme", ORIGINAL)))
+	return normalize(String(cfg.get_value("ui", "theme", "chunky" if on_android else ORIGINAL)))
 
 
 ## The accent (0-2) the player picked for the theme: `ui/accent` in the user settings.

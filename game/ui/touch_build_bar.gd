@@ -13,6 +13,7 @@ var keep_placing := false
 
 var _keep: Button
 var _flat: Theme
+var _flat_scale := 0.0
 
 
 func _init() -> void:
@@ -33,21 +34,23 @@ func _init() -> void:
 		keep_placing = on
 		_keep.theme_type_variation = &"SelectedButton" if on else &"")
 	row.add_child(_keep)
-	for b in row.get_children():
-		(b as Control).custom_minimum_size = Vector2(0, 44)
 	hide()
 
 
 ## Takes the modern HUD's theme, or null for the original's flat look.
-func set_modern_theme(modern: Theme) -> void:
+## `ui_scale` is the HUD's, which sizes the modern theme's buttons; the buttons are at least TOUCH_BUTTON_MM high either way.
+func set_modern_theme(modern: Theme, ui_scale: float = 1.0) -> void:
+	var tall := maxf(44.0 * ui_scale, UiMetrics.mm_to_px(UiMetrics.TOUCH_BUTTON_MM))
+	for b in (get_child(0) as Control).get_children():
+		(b as Control).custom_minimum_size = Vector2(0, tall)
 	if modern != null:
 		remove_theme_stylebox_override("panel")
 		theme = modern
 		return
-	theme = _flat_theme()
+	theme = _flat_theme(ui_scale)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Color(0.1, 0.1, 0.12, 0.85)
-	fill.set_content_margin_all(6)
+	fill.set_content_margin_all(roundi(6 * ui_scale))
 	add_theme_stylebox_override("panel", fill)
 
 
@@ -58,12 +61,14 @@ func _button(label: String, pressed_signal: Signal) -> Button:
 	return b
 
 
-func _flat_theme() -> Theme:
-	if _flat == null:
+func _flat_theme(ui_scale: float) -> Theme:
+	if _flat == null or _flat_scale != ui_scale:
+		_flat_scale = ui_scale
 		_flat = Theme.new()
+		_flat.set_font_size("font_size", "Button", roundi(16 * ui_scale))
 		for state in ["normal", "hover", "pressed"]:
 			var box := StyleBoxFlat.new()
 			box.bg_color = {"normal": Color(0.3, 0.3, 0.34), "hover": Color(0.4, 0.4, 0.45), "pressed": Color(0.2, 0.5, 0.3)}[state]
-			box.set_content_margin_all(8)
+			box.set_content_margin_all(roundi(8 * ui_scale))
 			_flat.set_stylebox(state, "Button", box)
 	return _flat

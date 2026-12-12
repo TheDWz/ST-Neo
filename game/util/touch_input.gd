@@ -17,10 +17,10 @@ signal long_pressed(position: Vector2)
 signal ended
 
 const LONG_PRESS_SECONDS := 0.5
-const SLOP := 10.0  # px a finger may move and still be a tap or a long press
 const TWIST_DEGREES := 30.0
 
 var active := false
+
 ## Where synthesised events go; tests replace it to capture them.
 var sink: Callable = Input.parse_input_event
 
@@ -35,6 +35,11 @@ var _long := false
 var _held := 0.0
 var _twist := 0.0
 var _twisted := false
+
+
+## Px a finger may move and still be a tap or a long press: UiMetrics.SLOP_MM from the screen's DPI.
+static func slop() -> float:
+	return UiMetrics.mm_to_px(UiMetrics.SLOP_MM)
 
 
 ## How many fingers are down.
@@ -103,7 +108,7 @@ func _drag(d: InputEventScreenDrag) -> void:
 	if _touches.size() == 1:
 		if _moved:
 			pan.emit(d.relative, 1)
-		elif d.position.distance_to(_start[d.index]) > SLOP:
+		elif d.position.distance_to(_start[d.index]) > slop():
 			_moved = true
 			pan.emit(d.position - _start[d.index], 1)  # no jump: the travel so far comes with the first report
 	elif _touches.size() == 2:

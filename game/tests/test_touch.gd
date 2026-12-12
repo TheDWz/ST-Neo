@@ -54,6 +54,7 @@ class Recorder extends RefCounted:
 
 
 func test_one_finger_pans_only_past_the_slop() -> void:
+	UiMetrics.dpi_override = 170.0  # 1.5 mm is 10 px
 	var r := Recorder.new()
 	r.input(_touch(0, Vector2(100, 100), true))
 	r.input(_drag(0, Vector2(105, 100), Vector2(5, 0)))
@@ -67,6 +68,8 @@ func test_one_finger_pans_only_past_the_slop() -> void:
 	check(not r.touch.is_tap(), "a pan is not a tap")
 	r.input(_touch(0, Vector2(130, 110), false))
 	check_eq(r.ended, 1, "lifting the last finger ends the gesture")
+	check(is_equal_approx(_TouchScript.slop(), 10.0 * 170.0 / 169.33333), "the slop is 1.5 mm")
+	UiMetrics.dpi_override = 0.0
 	r.touch.free()
 
 

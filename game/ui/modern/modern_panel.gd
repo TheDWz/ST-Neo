@@ -12,6 +12,13 @@ var _material := ShaderMaterial.new()
 var _padding := Vector2(-1.0, -1.0)  # px at scale 1; negative keeps the theme's own margins
 var _bottom := -1.0  # the bottom margin when it differs from the vertical one (px at scale 1)
 var _applying := false
+## The tallest the panel may be (px); with `scroll_content`, a taller content scrolls instead.
+var max_height := INF:
+	set(value):
+		max_height = value
+		refit()
+var _fit_scroll: ScrollContainer
+var _fit_content: Control
 
 
 ## Draws the glass or ruled layer for its ModernPanel.
@@ -47,6 +54,27 @@ func set_padding(horizontal: float, vertical: float, bottom: float = -1.0) -> vo
 	_padding = Vector2(horizontal, vertical)
 	_bottom = bottom
 	_apply_padding(ModernTheme.info_of(self))
+
+
+## Puts `content` (already a child, or not yet) in a vertical scroll container that is as tall as the content, or
+## shorter so the panel is at most `max_height` high; returns it for the caller to add where the content was.
+func scroll_content(content: Control) -> ScrollContainer:
+	_fit_scroll = ScrollContainer.new()
+	_fit_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_fit_content = content
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fit_scroll.add_child(content)
+	content.minimum_size_changed.connect(refit)
+	return _fit_scroll
+
+
+func refit() -> void:
+	if _fit_scroll == null or not is_inside_tree():
+		return
+	var want := _fit_content.get_combined_minimum_size().y
+	_fit_scroll.custom_minimum_size.y = want
+	var chrome := get_combined_minimum_size().y - want  # padding and whatever is outside the scroll
+	_fit_scroll.custom_minimum_size.y = clampf(max_height - chrome, minf(want, 64.0), want)
 
 
 func _apply_padding(info: Dictionary) -> void:

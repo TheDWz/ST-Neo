@@ -2358,7 +2358,9 @@ func _sync_touch_bar() -> void:
 		return
 	var show_bar := TouchInput.active and _ghost != null and is_visible_in_tree()
 	if show_bar and not _touch_bar.visible:
-		_touch_bar.set_modern_theme(_modern_hud.theme if _modern_active() else null)
+		_touch_bar.set_modern_theme(_modern_hud.theme if _modern_active() else null,
+				_modern_hud.ui_scale if _modern_active() else UiMetrics.scale_for(
+					_viewport_container.size.y, UiMetrics.safe_rect(_viewport_container.size).size))
 		_touch_bar.reset_size()
 		_touch_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE,
 				roundi(_viewport_container.size.y * 0.16))

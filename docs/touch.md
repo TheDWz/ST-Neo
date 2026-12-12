@@ -12,7 +12,7 @@ already works. `game/util/touch_input.gd` (autoload `TouchInput`, like `PadCurso
 - One finger dragging on the view pans the camera (not while painting a path or fence: then it paints). Two fingers:
   pinch zooms continuously, the midpoint pans, a twist past 30 degrees rotates 90 degrees once per gesture
   (clockwise = `rotate_left`). A second finger ends a paint stroke.
-- Long press (0.5 s, under 10 px of travel) sends a right click, so rotating the ghost, cancelling a hire, ending a
+- Long press (0.5 s, under 1.5 mm of travel) sends a right click, so rotating the ghost, cancelling a hire, ending a
   paint and cancelling a staff drop work as with the mouse. On the original HUD it also shows the button's tooltip
   (`_touch_tip`), and lifting that finger does not press the button (`UiWidget` presses only on a tap); taps and
   touch hovers never show it.

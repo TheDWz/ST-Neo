@@ -359,7 +359,7 @@ func _init(kicker_text := "", title_text := "", width := 440.0) -> void:
 	head.add_child(close)
 	column.add_child(head)
 	body = vbox(14)
-	column.add_child(body)
+	column.add_child(scroll_content(body))  # a body taller than the host allows (max_height) scrolls
 
 
 func _notification(what: int) -> void:
