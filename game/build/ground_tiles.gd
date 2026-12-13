@@ -4,7 +4,7 @@ extends Node3D
 ## MultiMeshInstance3D per texture. BuildSession charges for the painting; this only draws it.
 ##
 ## Path tiles join their 4-neighbours and pick a 64x64 piece per tile: solo, end (open at the
-## image top), corner (open at the image top and right) or full. Mapping a tile quad with u along
+## image top), corner (open at the image top and left) or full. Mapping a tile quad with u along
 ## +x and v along +z puts the image top at -z and its right at +x; a quarter turn about the cell
 ## centre then faces the open sides at their neighbours.
 
@@ -160,14 +160,14 @@ static func path_piece(n: bool, e: bool, s: bool, w: bool) -> Dictionary:
 		# n -> w -> s -> e.
 		return {"piece": "end", "rot": 0 if n else (3 if e else (2 if s else 1))}
 	if neighbours == 2 and not ((n and s) or (e and w)):
-		# The corner is open at the image top (-z) and right (+x); turns move the pair
-		# (n, e) -> (w, n) -> (s, w) -> (e, s).
+		# The corner is open at the image top (-z) and left (-x): its rounded corner is the bottom right. Turns move
+		# the pair as they move the end's opening: (n, w) -> (w, s) -> (s, e) -> (e, n).
 		var rot := 0
-		if n and w:
+		if s and w:
 			rot = 1
-		elif s and w:
-			rot = 2
 		elif s and e:
+			rot = 2
+		elif n and e:
 			rot = 3
 		return {"piece": "corner", "rot": rot}
 	return {"piece": "full", "rot": 0}

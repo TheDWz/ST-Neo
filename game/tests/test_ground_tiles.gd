@@ -17,14 +17,14 @@ func test_path_piece_covers_all_neighbour_combinations() -> void:
 			# The end piece is open at the image top, which the base quad puts at -z.
 			want = {"piece": "end", "rot": 0 if n else (3 if e else (2 if s else 1))}
 		elif neighbours == 2 and not ((n and s) or (e and w)):
-			# The corner is open at the image top (-z) and right (+x); turns move that pair
-			# (n, e) -> (w, n) -> (s, w) -> (e, s).
+			# The corner is open at the image top (-z) and left (-x); turns move that pair
+			# (n, w) -> (w, s) -> (s, e) -> (e, n).
 			var rot := 0
-			if n and w:
+			if s and w:
 				rot = 1
-			elif s and w:
-				rot = 2
 			elif s and e:
+				rot = 2
+			elif n and e:
 				rot = 3
 			want = {"piece": "corner", "rot": rot}
 		else:
@@ -35,10 +35,31 @@ func test_path_piece_covers_all_neighbour_combinations() -> void:
 	check_eq(GroundTiles.path_piece(true, false, false, false), {"piece": "end", "rot": 0}, "north end")
 	check_eq(GroundTiles.path_piece(false, true, false, false), {"piece": "end", "rot": 3}, "east end")
 	check_eq(GroundTiles.path_piece(false, false, false, true), {"piece": "end", "rot": 1}, "west end")
-	check_eq(GroundTiles.path_piece(true, true, false, false), {"piece": "corner", "rot": 0}, "north-east corner")
-	check_eq(GroundTiles.path_piece(false, true, true, false), {"piece": "corner", "rot": 3}, "south-east corner")
+	check_eq(GroundTiles.path_piece(true, false, false, true), {"piece": "corner", "rot": 0}, "north-west corner")
+	check_eq(GroundTiles.path_piece(true, true, false, false), {"piece": "corner", "rot": 3}, "north-east corner")
+	check_eq(GroundTiles.path_piece(false, true, true, false), {"piece": "corner", "rot": 2}, "south-east corner")
 	check_eq(GroundTiles.path_piece(true, false, true, false), {"piece": "full", "rot": 0}, "north-south is full")
 	check_eq(GroundTiles.path_piece(true, true, true, true), {"piece": "full", "rot": 0}, "all four is full")
+
+
+func test_path_piece_art_is_open_where_path_piece_assumes() -> void:
+	# The pieces' rounded (transparent) corners, as path_piece() turns them: the end is round at the image bottom,
+	# the corner at the bottom right only. A corner drawn a quarter turn off showed a bump at every turn.
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	for style in [0, 3, 8]:
+		var dir := import_dir.path_join("textures/pathtextures")
+		var corner := Image.load_from_file(dir.path_join("walkway_%02d_corner.png" % style))
+		var end := Image.load_from_file(dir.path_join("walkway_%02d_end.png" % style))
+		var w := corner.get_width() - 2
+		var h := corner.get_height() - 2
+		var round_at := func(img: Image) -> Array:
+			return [img.get_pixel(1, 1).a < 0.5, img.get_pixel(w, 1).a < 0.5, img.get_pixel(1, h).a < 0.5,
+					img.get_pixel(w, h).a < 0.5]
+		check_eq(round_at.call(corner), [false, false, false, true], "walkway %d: the corner is round bottom right" % style)
+		check_eq(round_at.call(end), [false, false, true, true], "walkway %d: the end is round at the bottom" % style)
 
 
 func test_tiles_on_a_bare_grid() -> void:
