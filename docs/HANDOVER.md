@@ -77,6 +77,12 @@ not drag under a finger that lands on a button. A follow-up fixed two things the
 original's radio buttons kept their hover art under a finger, so the last tapped one looked on, and the Options
 page's "ST-Neo settings..." button went back to the bottom-left. Next on the board: THE-157 (shared textures, building lightmaps), on hold.
 
+M12 (controller support, version 1.1, Android code 7) is done: `docs/plans/m12-controller.md`. A pad plays both
+interfaces without the pointer (`PadMenus`: X / Y groups, bumpers, d-pad highlight, chords), places / hires / paints
+at the view's centre, shows its controls when paused, and opens Steam's or Android's keyboard for save names.
+`tests/test_pad_only_play.gd` plays a game with pad input only. After applying a patch that adds a `class_name` file,
+run `godot --headless --path game --import` before the tests, or the class cache misses it and world_view fails.
+
 The repository is public. Tag `v1.0` is the first public release (2026-12-13), with Windows, Linux, macOS and Android
 builds on its GitHub release page. The private builds' tags (`v1.0` to `v1.2.1`) were deleted when it went public;
 their Android version codes ran to 5, so the public 1.0 is code 6 and installs over them. Since the private builds:
@@ -86,7 +92,7 @@ original's white walkway apron, drawn by `GroundTiles.set_aprons`. The building 
 (`held_cells`); the apron is open ground that decorations and neighbouring aprons may share. Builds: `GODOT=... tools/build.sh [out_dir]` (exports all three, smoke-tests Linux).
 Tests: `GODOT=... tools/test_parallel.sh [shards]` (with `ST_DATA` / `ST_IMPORT` for the data suite), or `run.gd`
 in one process. **CI is disabled**: the owner has no GitHub Actions minutes; never start a run or re-enable it.
-Open checks: Windows and macOS on real machines, a physical gamepad, a normal windowed import under Proton (a
+Open checks: Windows and macOS on real machines, a physical gamepad and a Steam Deck, a normal windowed import under Proton (a
 headless `import_cli` run by the Windows build wrote nothing in 23 minutes).
 
 The importer runs its workers on threads of its own, not `WorkerThreadPool`: with a pool of 1-2 threads (2-core
