@@ -192,4 +192,4 @@ See the steps in "Download and start" for your system. The build is not signed, 
 
 ### Report a bug
 
-Report bugs on the [GitHub issues page](https://github.com/TheDWz/ST-Neo/issues). Say what you did, what you expected to happen, your system, and any error text on the screen. ST-Neo writes a log of each run to `logs/godot.log` in its user folder (see "Where ST-Neo keeps its files"): attach it. Do not attach game files.
+Report bugs on the [GitHub issues page](https://github.com/TheDWz/ST-Neo/issues). Say what you did, what you expected to happen, your system, and any error text on the screen. ST-Neo writes a log of each session to `logs/latest.log` in its user folder (see "Where ST-Neo keeps its files"), with a line at the end of every school day. When it starts, the previous session's log becomes `logs/log-<date and time it started>.log`, and the five newest of those are kept. Attach the log of the session where the bug happened. Do not attach game files.
