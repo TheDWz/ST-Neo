@@ -224,3 +224,39 @@ func test_refusal_text_is_for_the_player() -> void:
 	check_eq(BuildSession.refusal_text("blocked"), "Can't build there", "blocked")
 	check_eq(BuildSession.refusal_text("money"), "Not enough money", "money")
 	check_eq(BuildSession.refusal_text(""), "", "no refusal stays empty")
+
+
+func test_buildings_stand_on_the_lot_ground_with_a_white_apron() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Beach"), "load Beach")
+	check(world.start_point().y > 0.5 and is_zero_approx(world.ground_height()),
+			"Beach's start point is on the raised road; the lot's ground is at 0")
+	var s := BuildSession.new()
+	s.setup(import_dir, world)
+	s.ledger.money = 100000
+	var def := s.catalog.by_unique_name("MathSmall")
+	var cell := Vector2i(-1, -1)
+	for y in range(0, s.grid.size.y, 4):
+		for x in range(0, s.grid.size.x, 4):
+			if cell.x < 0 and s.check(def, Vector2i(x, y), 0).is_empty():
+				cell = Vector2i(x, y)
+	check(cell.x >= 0, "a free spot for a portable")
+	var id := s.place(def, cell, 0)
+	check(is_zero_approx(s.node_of(id).transform.origin.y), "it stands on the ground, not the road's height")
+	var apron := s.apron_cells(def, cell, 0)
+	var fp := {}
+	for c: Vector2i in s.plan(def, cell, 0)["cells"]:
+		fp[c] = true
+	check_eq(apron.size(), 44, "the portable's apron is a one-cell ring round its 11 x 13 footprint")
+	check(apron.all(func(c: Vector2i) -> bool:
+		return [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(d: Vector2i) -> bool:
+			return not fp.has(c + d))), "every apron cell is on the footprint's edge")
+	check_eq(s.ground.get("_aprons").size(), 44, "the ground draws it")
+	s.remove(id)
+	check(s.ground.get("_aprons").is_empty(), "and drops it with the building")
+	s.free()
+	world.free()

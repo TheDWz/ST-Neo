@@ -25,6 +25,8 @@ var quiet_day0_end := false
 var import_dir := ""
 var _root: Node3D
 var _footprints := {}  # def id -> Footprint
+var _bodies := {}  # def id -> Footprint of its unwalkable areas
+var _aprons := {}  # placed id -> Array[Vector2i] of white apron cells
 var _placed := {}  # grid id -> {"def": BuildingDef, "node": Node3D, "built_at": float, "cell": Vector2i, "rot": int}
 
 
@@ -42,7 +44,7 @@ func setup(dir: String, the_world: World, the_catalog: BuildingCatalog = null) -
 	ground = GroundTiles.new()
 	ground.name = "Ground"
 	world.add_child(ground)
-	ground.setup(import_dir, grid, world.start_point().y)
+	ground.setup(import_dir, grid, world.ground_height())
 	_root = Node3D.new()
 	_root.name = "Placed"
 	world.add_child(_root)
@@ -105,6 +107,7 @@ func from_dict(d: Dictionary) -> bool:
 		_placed[int(item["id"])] = {"def": def, "node": node, "built_at": float(item["built_at"]), "rot": rot,
 				"cell": cell}
 	for id: int in _placed:
+		_sync_apron(id)
 		placed.emit(id)
 	return true
 
@@ -115,10 +118,50 @@ func footprint(def: BuildingDef) -> Footprint:
 	return _footprints[def.id]
 
 
+## The cells of `def`'s footprint outside its body at `cell`/`rot`: the original lays its first walkway style
+## there for every building, so a building stands on a white apron. A portable placed here gets a one-cell ring. In
+## the challenge saves 265 of 338 buildings' aprons are exactly these cells; the rest leave out one more row at the
+## back, which depends on the original's off-grid placement.
+## Decorations and bodiless meshes get none.
+func apron_cells(def: BuildingDef, cell: Vector2i, rot: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if def.is_decoration:
+		return out
+	if not _bodies.has(def.id):
+		_bodies[def.id] = Footprint.unwalkable_for(import_dir, def)
+	var body := _bodies[def.id] as Footprint
+	if body.is_empty():
+		return out
+	var p := plan(def, cell, rot)
+	var inside := {}
+	for c: Vector2i in grid.cells_under(body.placed_rects(p["transform"])):
+		inside[c] = true
+	for c: Vector2i in p["cells"]:
+		if not inside.has(c):
+			out.append(c)
+	return out
+
+
+# Recomputes building `id`'s apron (or drops it when `id` is gone) and hands every apron to the ground.
+func _sync_apron(id: int) -> void:
+	if _placed.has(id):
+		var e: Dictionary = _placed[id]
+		_aprons[id] = apron_cells(e["def"], e["cell"], int(e["rot"]))
+	else:
+		_aprons.erase(id)
+	if ground == null:
+		return
+	var cells := {}
+	for cs: Array in _aprons.values():
+		for c: Vector2i in cs:
+			cells[c] = true
+	ground.set_aprons(cells)
+
+
 ## Transform and cells for `def` with its footprint's min corner on `cell`, turned `rot` quarters.
 func plan(def: BuildingDef, cell: Vector2i, rot: int) -> Dictionary:
 	var fp := footprint(def)
-	var xf := fp.placement(grid.corner_of(cell), rot, world.start_point().y)
+	var xf := fp.placement(grid.corner_of(cell), rot, world.ground_height())
 	return {"transform": xf, "cells": grid.cells_under(fp.placed_rects(xf))}
 
 
@@ -193,6 +236,7 @@ func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
 		_root.add_child(node)
 		world.add_shadow_pass(node)
 	_placed[id] = {"def": def, "node": node, "built_at": clock.total_seconds, "rot": rot, "cell": cell}
+	_sync_apron(id)
 	placed.emit(id)
 	return id
 
@@ -210,6 +254,7 @@ func relocate(id: int, cell: Vector2i, rot: int) -> bool:
 		node.transform = placement["transform"]
 	_placed[id]["rot"] = rot
 	_placed[id]["cell"] = cell
+	_sync_apron(id)
 	relocated.emit(id)
 	return true
 
@@ -277,6 +322,7 @@ func remove(id: int, sell := true) -> int:
 		(e["node"] as Node).queue_free()
 	grid.release(id)
 	_placed.erase(id)
+	_sync_apron(id)
 	removed.emit(id, refund)
 	return refund
 

@@ -41,6 +41,12 @@ static func for_def(import_dir: String, def: BuildingDef) -> Footprint:
 	return fp
 
 
+## The building's body (its "unwalkable" areas), from the same sidecar as for_def().
+static func unwalkable_for(import_dir: String, def: BuildingDef) -> Footprint:
+	var glb := BuildingCatalog.glb_path(import_dir, def.mesh_exterior)
+	return Footprint.new() if glb.is_empty() else load_nodes(glb.get_basename() + ".nodes.json", "unwalkable")
+
+
 ## An area node's box (node-space min/max, file axes) as a Godot XZ rect, through its full matrix.
 static func box_to_rect(entry: Dictionary) -> Rect2:
 	var mn: Array = entry.get("min", [])

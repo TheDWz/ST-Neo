@@ -525,12 +525,12 @@ func _sync_tornado_position() -> void:
 	if _disaster_root == null or _sim == null or _world == null:
 		return
 	var xz := _sim.events.tornado_xz
-	_disaster_root.position = Vector3(xz.x, _world.start_point().y, xz.y)
+	_disaster_root.position = Vector3(xz.x, _world.ground_height(), xz.y)
 
 
 func _build_earthquake() -> void:
 	var lot := _lot_rect()
-	var ground_y := _world.start_point().y
+	var ground_y := _world.ground_height()
 	var lot_center := lot.get_center()
 
 	# Place earthquake.json emitters from earthquake.nodes.json (every 3rd point to stay light),
@@ -656,7 +656,7 @@ func _reset_camera_shake() -> void:
 
 func _build_hurricane() -> void:
 	var lot := _lot_rect()
-	var ground_y := _world.start_point().y
+	var ground_y := _world.ground_height()
 	var lot_center := lot.get_center()
 
 	# Load hurricane.glb: its Idle clip sweeps 6 dummy joints across the lot at y~26.

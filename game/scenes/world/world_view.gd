@@ -1008,7 +1008,7 @@ func begin_hire(candidate: Person) -> bool:
 	_hire_ghost_mat = mat
 
 	var mid := _session.grid.corner_of(_session.grid.size / 2)
-	var start := Vector3(mid.x, _world.start_point().y, mid.y)
+	var start := Vector3(mid.x, _world.ground_height(), mid.y)
 	if _modern_theme_on():  # the lot's middle can be off screen: start under the view's centre
 		var centre: Variant = _ground_point_at(_viewport.get_visible_rect().size * 0.5)
 		if centre is Vector3 and _session.grid.in_bounds(_session.grid.cell_at(Vector2(centre.x, centre.z))):
@@ -1028,7 +1028,7 @@ func set_hire_ground_point(p: Vector3) -> void:
 		_status_label.text = ""  # the bar's refusal goes once the ghost moves on
 	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
 	var centre := _session.grid.corner_of(cell) + Vector2(0.5, 0.5)
-	_hire_ghost.position = Vector3(centre.x, _world.start_point().y, centre.y)
+	_hire_ghost.position = Vector3(centre.x, _world.ground_height(), centre.y)
 	var walkable := _session.grid.in_bounds(cell) and _session.grid.state(cell) == LotGrid.FREE
 	if _hire_ghost_mat != null:
 		_hire_ghost_mat.albedo_color = _GHOST_OK_COLOR if walkable else _GHOST_BAD_COLOR
@@ -1125,7 +1125,7 @@ func begin_placement(def_id: String) -> bool:
 	_ghost_rot = 0
 
 	var mid := _session.grid.corner_of(_session.grid.size / 2)
-	set_ghost_ground_point(Vector3(mid.x, _world.start_point().y, mid.y))
+	set_ghost_ground_point(Vector3(mid.x, _world.ground_height(), mid.y))
 	return true
 
 
@@ -2295,7 +2295,7 @@ func _ground_point_at(vp_pos: Vector2) -> Variant:
 	var dir := _camera.project_ray_normal(vp_pos)
 	if absf(dir.y) < 1e-6:
 		return null
-	var t := (_world.start_point().y - origin.y) / dir.y
+	var t := (_world.ground_height() - origin.y) / dir.y
 	if t < 0.0:
 		return null
 	return origin + dir * t

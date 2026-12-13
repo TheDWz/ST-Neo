@@ -26,6 +26,7 @@ var _import_dir := ""
 var _grid: LotGrid
 var _height := 0.0
 var _tiles := {}  # Vector2i -> {"kind": String, "style": int}
+var _aprons := {}  # Vector2i -> true: buildings' white aprons, drawn as walkway 0 (BuildSession.apron_cells)
 var _path_conds := {}  # Vector2i -> float (0.0..1.0)
 var _textures := {}  # file path -> Texture2D, or null when the file is missing
 var _materials := {}  # file path -> StandardMaterial3D, or null when the texture is missing
@@ -40,6 +41,13 @@ func setup(import_dir: String, grid: LotGrid, height: float) -> void:
 	_grid = grid
 	_height = height
 	_rebuild()
+
+
+## Draws `cells` (Vector2i -> true) as the first walkway style: the aprons under buildings. They are not tiles:
+## nothing paints, erases or saves them, and they go when their building does.
+func set_aprons(cells: Dictionary) -> void:
+	_aprons = cells
+	_mark_dirty()
 
 
 ## Paints `cell` as `kind`. Returns false for an off-grid or non-free cell (blocked, or under a
@@ -183,8 +191,12 @@ func _rebuild() -> void:
 		child.free()
 	var batches := {}  # texture path -> {"transforms": Array[Transform3D], "cut": bool}
 	var trash_batches := {}  # texture path -> Array[Transform3D]
-	for cell: Vector2i in _tiles:
-		var tile := _tiles[cell] as Dictionary
+	var drawn := _tiles.duplicate()
+	for cell: Vector2i in _aprons:
+		if not drawn.has(cell):
+			drawn[cell] = {"kind": PATH, "style": 0}
+	for cell: Vector2i in drawn:
+		var tile := drawn[cell] as Dictionary
 		var info := _draw_info(cell, tile)
 		var tex_path := String(info["texture"])
 		if not batches.has(tex_path):
@@ -303,6 +315,8 @@ func _draw_info(cell: Vector2i, tile: Dictionary) -> Dictionary:
 
 
 func _path_at(cell: Vector2i) -> bool:
+	if _aprons.has(cell):
+		return true
 	var tile: Dictionary = _tiles.get(cell, {}) as Dictionary
 	return not tile.is_empty() and String(tile["kind"]) == PATH
 

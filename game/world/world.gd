@@ -52,6 +52,7 @@ var _environment_node: WorldEnvironment = null
 var _sun: DirectionalLight3D = null
 var _has_camera_bounds := false
 var _start_point = null  # Vector3 of the map's "spawn" point (the school gate), or null
+var _ground_height = null  # float once ground_height() has measured it
 var _sun_dir = null  # Vector3 the map's sunlight travels along in Godot space, or null
 var _shadow_level := DEFAULT_SHADOW_LEVEL
 var _camera_bounds := AABB()
@@ -113,6 +114,7 @@ func clear_scenario() -> void:
 	_has_camera_bounds = false
 	_camera_bounds = AABB()
 	_start_point = null
+	_ground_height = null
 	_sun_dir = null
 	for node in [_terrain_root, _attachments_root, _sky_root, _environment_node, _sun]:
 		if node != null:
@@ -158,6 +160,46 @@ func start_point() -> Vector3:
 	return camera_bounds().get_center()
 
 
+## The height of the school lot's ground: the most common terrain vertex height over the lot's free cells (0.0 on
+## all three maps). Buildings, people and painted ground stand on it. The start point is on the raised road (Beach
+## 0.6 m, City 0.3 m above the lot), so standing things on its height made them float. Falls back to it.
+func ground_height() -> float:
+	if _ground_height == null:
+		_ground_height = _lot_ground_height()
+	return _ground_height
+
+
+func _lot_ground_height() -> float:
+	if _terrain_root == null:
+		return start_point().y
+	var grid := LotGrid.for_world(self)
+	var counts := {}  # height in 5 cm steps -> vertices
+	var stack: Array = [[_terrain_root, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var node: Node = item[0]
+		var xf: Transform3D = item[1]
+		if node is Node3D:
+			xf = xf * (node as Node3D).transform
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+			var mesh := (node as MeshInstance3D).mesh
+			for s in mesh.get_surface_count():
+				for v: Vector3 in mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+					var g := xf * v
+					if grid.state(grid.cell_at(Vector2(g.x, g.z))) == LotGrid.FREE:
+						var key := roundi(g.y * 20.0)
+						counts[key] = int(counts.get(key, 0)) + 1
+		for child in node.get_children():
+			stack.append([child, xf])
+	if counts.is_empty():
+		return start_point().y
+	var best: int = counts.keys()[0]
+	for key: int in counts:
+		if int(counts[key]) > int(counts[best]):
+			best = key
+	return best / 20.0
+
+
 ## Direction the map's sunlight travels in Godot space (it only casts shadows), or a generic
 ## downward default if the map has no sun node.
 func sun_direction() -> Vector3:
@@ -182,6 +224,7 @@ func add_attachments() -> void:
 	_has_camera_bounds = false
 	_camera_bounds = AABB()
 	_start_point = null
+	_ground_height = null
 	_sun_dir = null
 	_shadow_level = DEFAULT_SHADOW_LEVEL
 	if _settings.is_empty():
