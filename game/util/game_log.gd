@@ -39,6 +39,7 @@ func _init() -> void:
 		return
 	file.store_string("ST-Neo log, session started %s\nGodot %s on %s\n" % [_stamp(Time.get_datetime_string_from_system()),
 			Engine.get_version_info()["string"], OS.get_name()])
+	file.flush()
 	OS.add_logger(FileLog.new(file))
 
 
@@ -51,7 +52,8 @@ static func rotate(dir: String, keep: int) -> void:
 		f = null
 		var stamp := first.get_slice("session started ", 1).strip_edges()
 		if stamp.is_empty():
-			stamp = _stamp(Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(latest)))
+			var local := FileAccess.get_modified_time(latest) + int(Time.get_time_zone_from_system()["bias"]) * 60
+			stamp = _stamp(Time.get_datetime_string_from_unix_time(local))
 		var target := dir.path_join("log-%s.log" % stamp)
 		if FileAccess.file_exists(target):
 			DirAccess.remove_absolute(target)
