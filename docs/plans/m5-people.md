@@ -57,6 +57,9 @@ Results go into `docs/plans/m5-people.md` as numbers a headless test can replay,
 **D. Navigation (→ DS, after C)**
 - `game/people/nav_grid.gd`: `AStarGrid2D` over `LotGrid`. Building cells are blocked except their
   `gridentrance` cell. Path cells cost less, so people prefer paths. Paths run to the gate.
+  A building's white walkway (the apron: footprint outside its "unwalkable" body) is walkable and costs as much as a
+  path (`BuildSession.walkable` / `is_walkway`); only the body is solid. 1.0.1: a door behind the walkway was once
+  sealed in, `route()` came back empty and the crowd's straight-line fallback walked through buildings.
 - Rebuild when the lot changes (BuildSession's `placed`/`removed` signals and painting).
 - Tests: routes around a building, prefer a path, reach an entrance.
 - shortcut: off-lot walking uses a straight line from the gate; decode `Path.dat` only if the oracle shows

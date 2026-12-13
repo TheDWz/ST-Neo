@@ -51,6 +51,14 @@ static func _plain_def() -> BuildingDef:
 	])
 
 
+static func _body_def() -> BuildingDef:
+	return BuildingDef.from_pairs("BodyBlock", "food", false, [
+		["MeshExterior", "Data\\Buildings\\Test\\BodyBlock.mesh"],
+		["UniqueName", "BodyBlock"],
+		["Cost", "100"],
+	])
+
+
 ## A 100 m lot at the world origin with a 4x4 m unwalkable patch (cells 48..51 x 55..58), plus a
 ## 4x4 m test building whose sidecar carries a footprint and an interior gridentrance.
 func _make_fixture() -> Dictionary:
@@ -99,11 +107,31 @@ func _make_fixture() -> Dictionary:
 		},
 	]
 
+	# An 8x8 footprint around a 4x4 body (two rings of apron), its door in the inner ring.
+	var body_nodes := [
+		{
+			"kind": "area", "name": "footprint",
+			"min": [-4, -4, 0], "max": [4, 4, 1],
+			"world": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+		},
+		{
+			"kind": "area", "name": "unwalkable",
+			"min": [-2, -2, 0], "max": [2, 2, 1],
+			"world": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+		},
+		{
+			"kind": "point", "text": "gridentrance\n",
+			"world": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.5, 0],
+		},
+	]
+
 	var ok := _write_text(dir.path_join("terrain/levels.json"), JSON.stringify(levels_rows))
 	ok = _write_text(dir.path_join("scenario/tiny.json"), JSON.stringify(scenario_rows)) and ok
 	ok = _write_text(dir.path_join("terrain/tiny/terrain.nodes.json"), JSON.stringify(terrain_nodes)) and ok
 	ok = _write_text(dir.path_join("buildings/test/testblock.nodes.json"), JSON.stringify(block_nodes)) and ok
 	ok = _write_text(dir.path_join("buildings/test/plainblock.nodes.json"), JSON.stringify(plain_nodes)) and ok
+	ok = _write_text(dir.path_join("buildings/test/bodyblock.nodes.json"), JSON.stringify(body_nodes)) and ok
+	ok = _save_box_glb(dir.path_join("buildings/test/bodyblock.glb"), Vector3(8.0, 2.0, 8.0)) == OK and ok
 	ok = _save_box_glb(dir.path_join("terrain/tiny/terrain.glb"), _TERRAIN_SIZE) == OK and ok
 	ok = _save_box_glb(dir.path_join("buildings/test/testblock.glb"), Vector3(4.0, 2.0, 4.0)) == OK and ok
 	ok = _save_box_glb(dir.path_join("buildings/test/plainblock.glb"), Vector3(4.0, 2.0, 4.0)) == OK and ok
@@ -263,6 +291,42 @@ func test_removing_a_building_opens_the_direct_route() -> void:
 	check(through > 0, "the route crosses the freed cells")
 	for c in cells:
 		check_eq(session.grid.state(c), LotGrid.FREE, "cell %s is free again" % str(c))
+	_drop(fixture)
+
+
+func test_people_walk_the_apron_to_a_door_but_never_the_body() -> void:
+	var fixture := _make_fixture()
+	check(not fixture.is_empty(), "synthetic lot and session")
+	if fixture.is_empty():
+		return
+	var session: BuildSession = fixture["session"]
+	var nav := NavGrid.new()
+	nav.setup(session)
+
+	var def := _body_def()
+	var id := session.place(def, Vector2i(20, 60), 0)
+	check(id > 0, "place the 8x8 building with a 4x4 body")
+	var door := nav.entrance_cell(id)
+	check_eq(door, Vector2i(24, 66), "the door is in the inner apron ring")
+	var body: Array[Vector2i] = []
+	for y in range(62, 66):
+		for x in range(22, 26):
+			body.append(Vector2i(x, y))
+	for c in body:
+		check(not session.walkable(c), "body cell %s is solid" % str(c))
+	check(session.walkable(Vector2i(20, 60)) and session.walkable(Vector2i(21, 63)), "the apron is walkable")
+	check(not nav.route(Vector2i(24, 70), door).is_empty(), "the door behind the outer apron ring is reachable")
+	# From the far side of the body, to the door and back: the route goes round the body.
+	var round_trip := nav.route(Vector2i(24, 58), door)
+	check(not round_trip.is_empty(), "a route from behind the building reaches its door")
+	var hits := 0
+	for p: Vector2 in round_trip:
+		if body.has(session.grid.cell_at(p)):
+			hits += 1
+	check_eq(hits, 0, "the route never enters the body")
+
+	check(session.remove(id) >= 0, "sell it")
+	check(session.walkable(Vector2i(24, 63)), "the body's cells are open ground again")
 	_drop(fixture)
 
 
