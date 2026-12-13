@@ -283,6 +283,31 @@ Buildings, people and painted ground stand on the lot's own ground (they stood a
 Beach and 0.3 m on City), and every building stands on the original's white walkway apron. Builds for Windows,
 Linux, macOS and Android (signed APK) are on the GitHub release.
 
+## M12 — Controller support (1.1)
+The game plays with an Xbox pad or on a Steam Deck, the original interface included. The owner chose the layout:
+**X** opens the top-left buttons' menus and **Y** the top-right ones, the bumpers switch menus in a group, the d-pad
+or left stick moves a highlight, d-pad down + **X** / **Y** cycles the bottom buttons, and the paused game lists the
+pad's controls.
+
+**Done when** a school can be played start to finish with a pad and no mouse, in both interfaces.
+
+- [x] **A. Icons:** Xbox and Steam Deck button icons (Xelu's CC0 prompts, credited), `PadGlyphs`, and the Controller
+  icons setting (Auto / Xbox / Steam Deck) on both settings pages.
+- [x] **B. Pad menus, original UI:** `PadMenus`: X / Y groups, bumpers, d-pad highlight with tooltip, the two d-pad-down
+  chords, View pauses, icon badges on the HUD.
+- [x] **C. Pad menus, modern UI:** the same groups through Godot focus, with a focus ring per theme and icon badges.
+- [x] **D. Placing, hiring and painting at the view's centre** (A place, B cancel, Y turn, X keep placing, hold A to
+  paint); the controls popup while paused; Steam's and Android's on-screen keyboards for save names.
+- [x] **E. Docs:** PLAYING's Controller section and `docs/plans/m12-controller.md`.
+- [x] **No-mouse play-through:** `test_pad_only_play` builds, hires, paints, pauses and saves with only pad input,
+  in the original UI and Chunky, at 1920x1080 and 1280x800.
+- [ ] **1.1 release:** version 1.1, tag, builds, signed APK.
+
+**Accepted gaps:** no real Xbox pad or Steam Deck has been tried; input is synthesized and the Deck is a 1280x800
+render.
+
+Details: `docs/plans/m12-controller.md`.
+
 ## Later
 - LAN multiplayer (the original has it)
 - Mod support (new buildings and scenarios)

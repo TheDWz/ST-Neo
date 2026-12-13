@@ -138,13 +138,85 @@ Keyboard:
   place the ticker's message is about.
 - **M**: move the selected building or student. **Backspace**: sell the selected building or fire the selected student, when the panel offers it.
 
-Gamepad (Xbox, PlayStation and Switch layouts):
+### Controller
 
-- **Left stick** moves the pointer. **A** is a left click, **B** a right click, **Start** is Esc.
-- **Right stick** or **d-pad**: move the view. **LB** and **RB**: turn the view. **LT** and **RT**: zoom out and in.
-- Moving the mouse hands the pointer back to the mouse.
+Xbox and Steam Deck controllers are supported. Any other pad (PlayStation, Switch, generic) works too and shows Xbox
+button icons. Pads also work on Android phones. Button icons show while you play with the pad and go away as soon as
+you move the mouse or press a key.
 
-Touch (Android and touchscreens):
+The pad plays the whole HUD. Tables below name the original interface's buttons; a modern interface has the same layout (see below):
+
+| Button | What it does |
+|---|---|
+| **X** | Opens the top-left buttons' menus: Buildings, Objects, Landscape, Paths, Hire Staff. Press **X** again to close the menu. |
+| **Y** | Opens the top-right buttons' menus: Staff, Students, Buildings list, Graphs, Options. |
+| **LB** / **RB** | With a menu from X or Y open: close it and open the previous or next menu in that group. |
+| **D-pad** or **left stick** | Moves the highlight through the open menu. |
+| **A** | Presses the highlighted item. |
+| **B** | Back: closes a drop-down (a building's sizes, a landscape family), then the menu. |
+| **D-pad down + X** | Cycles a highlight through the bottom-right buttons: Objectives, History, and Full Screen when a building is selected. **A** presses the highlighted one, **B** drops the highlight. |
+| **D-pad down + Y** | Cycles a highlight through Pause, 1x, 2x, 4x and Newspaper. **A** presses, **B** drops. |
+| **View** (Back) | Pause or resume, as Space does. |
+| **Menu** (Start) | Esc: closes the open window, or opens Options. |
+
+The highlighted item shows its tooltip. Small icons by the buttons show which pad button opens a group, and **LB** /
+**RB** and **A** / **B** appear by the open menu.
+
+In the world, with no menu open:
+
+| Button | What it does |
+|---|---|
+| **Right stick** or **d-pad** | Move the view. |
+| **LB** / **RB** | Turn the view. |
+| **LT** / **RT** | Zoom out and in (hold to repeat). |
+| **Left stick** | Moves the pointer (see below). |
+| **A** / **B** | Left click / right click at the pointer. |
+
+While a menu is open, or a highlight shows, the pad belongs to the menu: the d-pad, bumpers, **A**, **B** and the
+left stick do not move the view or the pointer.
+
+**Placing, hiring and painting.** When a menu item starts placing a building or decoration, hiring a teacher or other
+staff, painting a path, lawn or flowers, moving a building or a person, or the bulldozer, the pad works at the **centre of the screen**, marked by a
+small cross. The stick and d-pad move the view under it, and the ghost follows.
+
+| Button | Placing | Hiring | Painting | Moving, bulldozer |
+|---|---|---|---|---|
+| **A** | Place | Hire here | Hold it and move the view to paint | Drop it, or sell what is under the cross |
+| **B** | Cancel | Cancel | End painting | Cancel |
+| **Y** | Turn the building | | | |
+| **X** | Place and keep placing | | | |
+
+The left stick moves the view too, while a tool is on. The bumpers and triggers still turn and zoom.
+
+**Other details**
+
+- **Controls popup.** Whenever the game is paused with a controller connected, a panel lists these controls with your
+  pad's icons (in the original interface, a dark green box on the right; in a modern interface, a window). **B**
+  hides it until the next pause, and resuming closes it. The pause banner reads "press [View icon] to continue".
+- **Button icons.** Settings, on the **ST-Neo settings** page (**Controller icons** in the original-style page, **Controller
+  button icons** in a modern one): **Auto**, **Xbox** or **Steam Deck**. Auto uses Steam Deck icons on a Steam Deck
+  or for a pad that calls itself one, and Xbox icons otherwise.
+- **Save names.** With a pad, the Save Game name starts as the next free name ("NewSave", "NewSave 2" and so on), so
+  **A** saves. To type your own: run through Steam and picking the name field opens Steam's on-screen keyboard; on an
+  Android phone Android's keyboard opens; otherwise use a real keyboard.
+- **Pointer.** The left stick moves a pointer that works everywhere the menus above don't: selecting buildings and
+  people in the world, and every screen of the main menu and the modern interface. It wakes on the first pad input
+  and steps aside as soon as the mouse moves.
+- **Modern interface.** The same layout works there. **X** opens the rail's categories (Staff is the hire window) and
+  **Y** the top bar's five buttons (School, Newspaper, Finances, Objectives, Options). The bumpers step through them,
+  the d-pad or left stick moves a focus ring (in each theme's accent) through the open card or window, **A** presses and
+  **B** closes it. D-pad down + **X** cycles Objectives and the message history; d-pad down + **Y** the pause and speed
+  buttons and Newspaper. Icon badges sit by the rail, the top bar and the open card. The ring and badges only show once
+  you use the pad, and go when the mouse moves. Windows for a clicked student, staff member or building are still
+  the pointer's: **A** on the world opens them and the left stick reaches their buttons.
+
+**Steam Deck.** Run ST-Neo through Steam, in Game Mode or as a non-Steam shortcut (add it to your library). Steam
+Input then gives it an Xbox-style pad, which is what the layout above expects, and Steam's keyboard opens for save
+names. The Deck's trackpads move the mouse, which also works. There was no real Steam Deck to test on: the layout is
+checked with simulated pad input and renders at 1280x800.
+
+### Touch (Android and touchscreens)
+
 
 - **Tap**: what a left click does. **Double-tap** a building to go in.
 - **One finger, drag**: move the view. **Two fingers**: pinch to zoom, drag to move the view, twist to turn it 90 degrees.

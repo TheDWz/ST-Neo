@@ -27,12 +27,15 @@ each system, the import, settings, controls and troubleshooting.
 | Zoom | mouse wheel | LT out / RT in (hold to repeat) |
 | Pointer | mouse | left stick |
 | Click / right-click | left / right button | A / B |
-| Escape | Esc | Start |
+| Escape | Esc | Menu (Start) |
 
-Any standard gamepad works (Xbox, PlayStation and Switch layouts, through Godot's joypad mapping). The pad pointer
-wakes on the first gamepad input and steps aside as soon as the mouse moves. On a touchscreen (phones, tablets, and
-Windows or Linux touch screens) a tap clicks, one finger pans, two fingers pinch to zoom and twist to turn, and a long
-press is a right click: see [docs/touch.md](docs/touch.md).
+Any standard gamepad works (Xbox, PlayStation and Switch layouts, through Godot's joypad mapping). In both the original
+and the modern interfaces the pad plays the whole HUD: X and Y open its menus, the bumpers switch between them and the d-pad moves a
+highlight (full layout in [docs/PLAYING.md](docs/PLAYING.md)); it has Steam Deck button icons and runs on a Steam Deck
+through Steam. The pad pointer wakes on the first gamepad input and steps aside as soon as the mouse moves. On a
+touchscreen (phones, tablets, and Windows or Linux touch screens) a tap clicks, one finger pans, two fingers pinch to
+zoom and twist to turn, and a long press is a right
+click: see [docs/touch.md](docs/touch.md).
 
 ## Status
 
