@@ -111,6 +111,9 @@ func from_dict(d: Dictionary) -> bool:
 		_placed[int(item["id"])] = {"def": def, "node": node, "built_at": float(item["built_at"]), "rot": rot,
 				"cell": cell}
 	for id: int in _placed:
+		# Saves before 1.0.1 held the apron too: let it go, so it is open ground as now.
+		var e: Dictionary = _placed[id]
+		grid.keep_only(id, held_cells(e["def"], e["cell"], int(e["rot"])))
 		_sync_apron(id)
 		placed.emit(id)
 	return true
@@ -145,6 +148,18 @@ func apron_cells(def: BuildingDef, cell: Vector2i, rot: int) -> Array[Vector2i]:
 	return out
 
 
+## The cells `def` holds at `cell`/`rot`: its footprint less its apron. The apron stays open ground, as in the original:
+## decorations stand on it and a neighbour's apron may overlap it, but no building's body may.
+func held_cells(def: BuildingDef, cell: Vector2i, rot: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = plan(def, cell, rot)["cells"]
+	if def.is_decoration:
+		return cells
+	var apron := {}
+	for c: Vector2i in apron_cells(def, cell, rot):
+		apron[c] = true
+	return cells.filter(func(c: Vector2i) -> bool: return not apron.has(c))
+
+
 # Recomputes building `id`'s apron (or drops it when `id` is gone) and hands every apron to the ground.
 func _sync_apron(id: int) -> void:
 	if _placed.has(id):
@@ -160,9 +175,10 @@ func _sync_apron(id: int) -> void:
 		ground.set_aprons(_walkway)
 
 
-## True where a person can stand: a free cell, or the white walkway round a building (its body is not).
+## True where a person can stand: a free cell, which includes the white walkway round a building (its body holds
+## the rest) but not a decoration standing on it.
 func walkable(cell: Vector2i) -> bool:
-	return grid.in_bounds(cell) and (grid.state(cell) == LotGrid.FREE or _walkway.has(cell))
+	return grid.in_bounds(cell) and grid.state(cell) == LotGrid.FREE
 
 
 ## True on painted path and on a building's walkway, which people prefer.
@@ -192,9 +208,25 @@ func check(def: BuildingDef, cell: Vector2i, rot: int, moving_id := 0) -> String
 		return "locked"
 	if footprint(def).is_empty():
 		return "no footprint"
-	var cells: Array[Vector2i] = plan(def, cell, rot)["cells"]
+	var cells := held_cells(def, cell, rot)
 	if not grid.can_take(cells, moving_id):
 		return "blocked"
+	if not def.is_decoration:
+		# Its body can't go on another building's walkway; its own walkway can lie on open ground, decorations and
+		# other walkways, but not on a building or the map's blocked cells.
+		var others := {}
+		for id: int in _aprons:
+			if id != moving_id:
+				for c: Vector2i in _aprons[id]:
+					others[c] = true
+		for c in cells:
+			if others.has(c):
+				return "blocked"
+		for c: Vector2i in apron_cells(def, cell, rot):
+			var s := grid.state(c)
+			if not grid.in_bounds(c) or s == LotGrid.BLOCKED or (s != moving_id and _placed.has(s) \
+					and not (_placed[s]["def"] as BuildingDef).is_decoration):
+				return "blocked"
 	if moving_id == 0 and not ledger.can_afford(def.cost):
 		return "money"
 	return ""
@@ -237,7 +269,8 @@ func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
 	if not check(def, cell, rot).is_empty():
 		return 0
 	var p := plan(def, cell, rot)
-	var id := grid.take(p["cells"])
+	var held := held_cells(def, cell, rot)
+	var id := grid.take(held)
 	ledger.spend(def.cost, "build", def.id)
 	if not def.is_decoration:
 		clock.start()  # only a building sends the bus; decorations and paths don't
@@ -247,14 +280,14 @@ func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
 		_root.add_child(node)
 		world.add_shadow_pass(node)
 	_placed[id] = {"def": def, "node": node, "built_at": clock.total_seconds, "rot": rot, "cell": cell}
-	_clear_paths(def, p["cells"])
+	_clear_paths(def, held)
 	_sync_apron(id)
 	placed.emit(id)
 	return id
 
 
-# Painted path under a placed building goes (its apron draws its own walkway); decorations stand on path and
-# lawns stay, as in the original.
+# Painted path under a placed building's body goes; on its apron it stays and shows instead of the apron's own walkway
+# (the original's school authors repainted aprons). Decorations stand on path and lawns stay, as in the original.
 func _clear_paths(def: BuildingDef, cells: Array) -> void:
 	if ground == null or def.is_decoration:
 		return
@@ -269,14 +302,15 @@ func relocate(id: int, cell: Vector2i, rot: int) -> bool:
 	if def == null or not check(def, cell, rot, id).is_empty():
 		return false
 	var placement := plan(def, cell, rot)
-	if not grid.relocate(id, placement["cells"]):
+	var held := held_cells(def, cell, rot)
+	if not grid.relocate(id, held):
 		return false
 	var node := node_of(id)
 	if node != null:
 		node.transform = placement["transform"]
 	_placed[id]["rot"] = rot
 	_placed[id]["cell"] = cell
-	_clear_paths(def, placement["cells"])
+	_clear_paths(def, held)
 	_sync_apron(id)
 	relocated.emit(id)
 	return true

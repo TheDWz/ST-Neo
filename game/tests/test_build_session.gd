@@ -321,3 +321,49 @@ func test_placed_buildings_get_their_lightmaps_and_mipmapped_textures() -> void:
 	for lod in lods:
 		check(not (lod as Node3D).visible, "%s is hidden: drawn too, it z-fought and cast doubled shadows" % lod.name)
 	node.free()
+
+
+func test_a_buildings_walkway_is_open_ground_shared_with_neighbours_and_decorations() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Beach"), "Beach loads")
+	var s := BuildSession.new()
+	s.setup(import_dir, world)
+	s.unlocks_enforced = false
+	s.ledger.earn(1000000, "test")
+	var port := s.catalog.by_unique_name("MathSmall")
+	var c := s.grid.size / 2
+	var a := s.place(port, c, 0)
+	check(a > 0, "a portable")
+	var apron := s.apron_cells(port, c, 0)
+	var right := apron.filter(func(x: Vector2i) -> bool: return x.x == apron.map(func(y: Vector2i) -> int: return y.x).max())
+	var width: int = right[0].x - c.x  # its walkway's right column, counted from its left one
+	# The original lets two buildings share a walkway row, but no building's body goes on a walkway.
+	check_eq(s.check(port, c + Vector2i(width - 1, 0), 0), "blocked", "one row closer and a body would be on its walkway")
+	var b := s.place(port, c + Vector2i(width, 0), 0)
+	check(b > 0, "a second portable shares its walkway's right column")
+	var trash := s.catalog.get_def("Trash1")
+	var spot: Vector2i = right[right.size() / 2]
+	var t := s.place(trash, spot, 0)
+	check(t > 0, "a trash can stands on the walkway")
+	check(not s.walkable(spot), "and people walk round it")
+	check(s.is_walkway(right[0]), "the shared walkway is still walkway")
+	s.remove(b)
+	check(s.is_walkway(right[0]), "and stays when the neighbour is sold")
+	# A save from before 1.0.1 held the apron with the building: loading lets it go.
+	var d := s.to_dict()
+	var held: Array = d["grid"]["held"][str(a)]
+	for x: Vector2i in apron:
+		if x != spot:
+			held.append(x.y * s.grid.size.x + x.x)
+	var s2 := BuildSession.new()
+	s2.setup(import_dir, world)
+	check(s2.from_dict(d), "the old save loads")
+	check(s2.walkable(apron[0]) and s2.grid.state(apron[0]) == LotGrid.FREE, "its walkway is open ground again")
+	check_eq(s2.grid.state(spot), t, "the trash can keeps its cell")
+	s2.free()
+	s.free()
+	world.free()

@@ -82,7 +82,8 @@ builds on its GitHub release page. The private builds' tags (`v1.0` to `v1.2.1`)
 their Android version codes ran to 5, so the public 1.0 is code 6 and installs over them. Since the private builds:
 the engine is on Godot 4.8 with its re-saved scenes; `World.ground_height()` is the lot's ground, which everything
 stands on (not the start point, which is on the raised road); `BuildSession.apron_cells` gives each building the
-original's white walkway apron, drawn by `GroundTiles.set_aprons`. Builds: `GODOT=... tools/build.sh [out_dir]` (exports all three, smoke-tests Linux).
+original's white walkway apron, drawn by `GroundTiles.set_aprons`. The building holds only its body
+(`held_cells`); the apron is open ground that decorations and neighbouring aprons may share. Builds: `GODOT=... tools/build.sh [out_dir]` (exports all three, smoke-tests Linux).
 Tests: `GODOT=... tools/test_parallel.sh [shards]` (with `ST_DATA` / `ST_IMPORT` for the data suite), or `run.gd`
 in one process. **CI is disabled**: the owner has no GitHub Actions minutes; never start a run or re-enable it.
 Open checks: Windows and macOS on real machines, a physical gamepad, a normal windowed import under Proton (a

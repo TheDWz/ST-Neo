@@ -153,6 +153,22 @@ func _hold(id: int, cells: Array[Vector2i]) -> void:
 	_held[id] = idx
 
 
+## Frees the cells `id` holds that are not in `cells` (it never takes new ones).
+func keep_only(id: int, cells: Array[Vector2i]) -> void:
+	if not _held.has(id):
+		return
+	var keep := {}
+	for c in cells:
+		keep[c.y * size.x + c.x] = true
+	var idx := PackedInt32Array()
+	for i in _held[id] as PackedInt32Array:
+		if keep.has(i):
+			idx.append(i)
+		else:
+			_cells[i] = FREE
+	_held[id] = idx
+
+
 ## Frees an object's cells. Returns false if the id is unknown.
 func release(id: int) -> bool:
 	if not _held.has(id):

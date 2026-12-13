@@ -92,6 +92,7 @@ static func to_state(sts: Dictionary, session: BuildSession, sim: SchoolSim, cro
 	var grid := LotGrid.for_world(session.world)
 	var held := {}
 	var taken := {}  # cell -> true once an object holds it
+	var apron := {}  # cell -> true on a building's walkway: its path tiles are the apron's, not painted ones
 	var placed := []
 	var repaired := {}
 	var damage := {}
@@ -106,10 +107,13 @@ static func to_state(sts: Dictionary, session: BuildSession, sim: SchoolSim, cro
 		var at := _placement(e, def, session)
 		var id := placed.size() + 1
 		var cells := []
-		for cell: Vector2i in session.plan(def, at["cell"], at["rot"])["cells"]:
+		for cell: Vector2i in session.held_cells(def, at["cell"], at["rot"]):
 			if grid.state(cell) == LotGrid.FREE and not taken.has(cell):
 				taken[cell] = true
 				cells.append(cell.y * grid.size.x + cell.x)
+		if not def.is_decoration:
+			for cell: Vector2i in session.apron_cells(def, at["cell"], at["rot"]):
+				apron[cell] = true
 		held[str(id)] = cells
 		var age := float(e["age"])
 		placed.append({"id": id, "def": def.id, "cell": [at["cell"].x, at["cell"].y], "rot": at["rot"],
@@ -139,7 +143,7 @@ static func to_state(sts: Dictionary, session: BuildSession, sim: SchoolSim, cro
 		if tile > LAST_TILE:
 			push_error("StsReader: unknown ground tile %d" % tile)
 			return {}
-		if grid.state(cell) != LotGrid.FREE or (tile < GRASS_TILE and taken.has(cell)):
+		if grid.state(cell) != LotGrid.FREE or (tile < GRASS_TILE and (taken.has(cell) or apron.has(cell))):
 			continue
 		if tile < GRASS_TILE:
 			tiles.append([cell.x, cell.y, GroundTiles.PATH, tile])
