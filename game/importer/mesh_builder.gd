@@ -1108,8 +1108,17 @@ static func load_glb(path: String) -> Node3D:
 			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.vertex_color_use_as_albedo = false
+	_hide_lods(scene)
 	_restore_animations(scene)
 	return scene
+
+
+# Models carry lower-detail copies (LOD1..LOD9) in the same place as the full mesh. Drawn together they z-fought
+# (hatched walls) and cast doubled, odd-shaped shadows; only the full-detail mesh shows.
+static func _hide_lods(root: Node) -> void:
+	for n in root.find_children("*", "Node3D", true, false):
+		if RegEx.create_from_string("(?i)lod[1-9]").search(n.name) != null:
+			(n as Node3D).visible = false
 
 
 # Lightmap page `page` of the .glb at `glb_path` (<name>_ltmap.mob/<page>.png beside it), loaded once per model.

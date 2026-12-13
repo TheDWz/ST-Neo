@@ -315,4 +315,8 @@ func test_placed_buildings_get_their_lightmaps_and_mipmapped_textures() -> void:
 				mipmapped += 1
 	check(lit > 0, "its baked lightmaps are back on (UV2, multiplied): %d surfaces" % lit)
 	check(mipmapped > 0, "its textures have mipmaps: %d surfaces" % mipmapped)
+	var lods := node.find_children("*LOD1*", "Node3D", true, false)
+	check(not lods.is_empty(), "the model carries a low-detail copy")
+	for lod in lods:
+		check(not (lod as Node3D).visible, "%s is hidden: drawn too, it z-fought and cast doubled shadows" % lod.name)
 	node.free()
