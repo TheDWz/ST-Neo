@@ -15,8 +15,12 @@ var active := false
 var suspended := false
 ## Where synthesised events go; tests replace it to capture them.
 var sink: Callable = Input.parse_input_event
+## (event: InputEvent, or null for the left stick) -> bool: true while the pad menus (PadMenus) use A, B and the left
+## stick, which then send no click and move no pointer.
+var claims: Callable
 
 var _stick := Vector2.ZERO
+var _down := {}  # mouse buttons we sent a press for: only those get a release
 
 
 func _input(event: InputEvent) -> void:
@@ -43,7 +47,13 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_START:
 				_send_key(KEY_ESCAPE, jb.pressed)
 		_wake()
-		if mouse_button != 0 and not suspended:
+		# Suspended (a pad tool owns A / B) or claimed by the menus: no press; a release still ends a press we sent.
+		if mouse_button != 0 and (not jb.pressed or (not suspended and not _claimed(jb))) \
+				and _down.has(mouse_button) != jb.pressed:
+			if jb.pressed:
+				_down[mouse_button] = true
+			else:
+				_down.erase(mouse_button)
 			_send_button(mouse_button, jb.pressed)
 		if (mouse_button != 0 or jb.button_index == JOY_BUTTON_START) and is_inside_tree():
 			# A and B are also ui_accept / ui_cancel: without this a focused button would act twice.
@@ -57,7 +67,7 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if not active or suspended or _stick.length() < DEAD_ZONE:
+	if not active or suspended or _stick.length() < DEAD_ZONE or _claimed(null):
 		return
 	var rect := get_viewport().get_visible_rect() if is_inside_tree() else Rect2(0, 0, 1920, 1080)
 	var tilt := minf((_stick.length() - DEAD_ZONE) / (1.0 - DEAD_ZONE), 1.0)
@@ -72,6 +82,10 @@ func _process(delta: float) -> void:
 	motion.global_position = position
 	motion.relative = position - old
 	sink.call(motion)
+
+
+func _claimed(event: InputEvent) -> bool:
+	return claims.is_valid() and claims.call(event)
 
 
 func _wake() -> void:

@@ -90,6 +90,14 @@ func set_open(open: bool) -> void:
 		_show_group(-1)
 
 
+## Closes the open icon's size choices and card (a pad's B); false when none is open.
+func close_dropdown() -> bool:
+	if _icon.is_empty():
+		return false
+	_clear_choices()
+	return true
+
+
 func refresh() -> void:
 	if _group < 0:
 		return

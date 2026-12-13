@@ -78,6 +78,14 @@ func open_mode() -> String:
 	return _mode if _screen.visible else ""
 
 
+## Closes the open family's drop-down (a pad's B); false when none is open.
+func close_dropdown() -> bool:
+	if _family == null:
+		return false
+	_close_family()
+	return true
+
+
 func _on_pressed(wname: String, instance: int) -> void:
 	if not _screen.visible or _catalog == null:
 		return

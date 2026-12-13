@@ -118,6 +118,11 @@ func dispose() -> void:
 			screen.free()
 
 
+## The column, finance and rating screens.
+func screens() -> Array:
+	return [_menu, _finances, _dialog]
+
+
 func set_sim(sim: SchoolSim) -> void:
 	if _sim != null and _sim.session.clock.day_ended.is_connected(_record):
 		_sim.session.clock.day_ended.disconnect(_record)

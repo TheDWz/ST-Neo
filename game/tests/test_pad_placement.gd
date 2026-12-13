@@ -443,3 +443,26 @@ func test_a_suspended_pad_cursor_neither_clicks_nor_moves() -> void:
 	cursor._input(_button(JOY_BUTTON_A, true))
 	check_eq(sent.size(), 1, "and A clicks again once it is back")
 	cursor.free()
+
+
+func test_original_ui_pad_tool_takes_x_and_y_from_the_menus() -> void:
+	var view: Control = await _world("original")
+	if view == null:
+		return
+	var session: BuildSession = view.call("get_build_session")
+	var menus: Node = view.get("_pad_menus")
+	check(bool(view.call("begin_placement", "SodaMachineA")), "placing a soda machine")
+	_centre_on(view, session, _open_cell(session))
+	view.call("_pad_follow_centre")
+	var rot := int(view.get("_ghost_rot"))
+	_press(view, JOY_BUTTON_Y)
+	check(int(view.get("_ghost_rot")) == (rot + 1) % 4, "Y turns the building while placing")
+	check(not menus.busy(), "Y does not open the right-hand menus while placing")
+	_press(view, JOY_BUTTON_X)
+	check(view.get("_ghost") != null and not menus.busy(), "X keeps placing and opens no menu")
+	_press(view, JOY_BUTTON_B)
+	check(view.get("_ghost") == null, "B cancels placing")
+	view.call("_pad_follow_centre")
+	_press(view, JOY_BUTTON_X)
+	check(menus.busy(), "with no tool on, X opens the left-hand menus again")
+	_done(view)

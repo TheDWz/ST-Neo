@@ -55,6 +55,28 @@ const _HUD_ZOOM_IMAGES := {
 	"zoom_out_z0": [0, 6], "zoom_out_z1": [4, 5],
 }
 
+## The widgets a pad highlight moves through on each menu (PadMenus), so it skips the decorative art. A name ending in
+## "*" stands for every button whose name starts with the rest ("*" alone: every button).
+const PAD_ITEMS := {
+	"ingameui/buildmenu": ["academic_button", "admin_button", "athletic_button", "fun_button", "food_button",
+			"toilet_button", "Acad_*", "Admin_*", "Athletic_*", "Fun_*", "Food_*", "Rest_*", "locked_icon",
+			"build_small", "build_med", "build_large", "locked_size", "build_button"],
+	"ingameui/hiremenu": ["teacher_button", "coach_button", "food_button", "maintainance_button", "janitor_button",
+			"landscaper_button", "scroll_left", "scroll_right", "hire", "close"],
+	"ingameui/objectsmenu": ["fences", "fountains", "statues", "objects", "editSigns", "trees", "bushes", "*"],
+	"ingameui/pathsmenu": ["paths", "terrain", "dozer", "Path1"],
+	"ingameui/allstaffmenu": ["list", "principals", "teachers", "coaches", "janitors", "cafeteria", "maintainence",
+			"landscapers", "highlight", "up", "down", "close"],
+	"ingameui/allstudentsmenu": ["list", "averages", "thoughts", "highlight", "up", "down", "close"],
+	"ingameui/buildinglistmenu": ["full_list", "academic_list", "athletic_list", "entertainment_list", "other_list"],
+	"ingameui/allbuildingsmenu": ["highlight", "up", "down", "close"],
+	"ingameui/graphsmenu": ["Summary", "History", "academic_button", "athletic_button", "morale_button",
+			"obedience_button", "condition_button"],
+	"ingameui/financesmenu": ["summary_close", "time_close"],
+	"ingameui/graphsdialog": ["Close"],
+	"ingameui/optionsmenu": ["save", "exit"],
+}
+
 
 ## How `key` is placed in the window (LETTERBOX: scaled whole into it).
 static func anchor(key: String) -> Anchor:
@@ -408,3 +430,38 @@ static func _repeat_menu_entry(entry: Dictionary, wname: String, count: int) -> 
 	instances.fill(entry["rect"])
 	repeated["instances"] = instances
 	return repeated
+
+
+## The widgets of `screen` (a UiScreen) the pad highlight can rest on now: its PAD_ITEMS that are shown and enabled,
+## every instance, in the list's order.
+static func pad_items(screen) -> Array[UiWidget]:
+	var out: Array[UiWidget] = []
+	if not shown(screen):
+		return out
+	var seen := {}
+	for item: String in PAD_ITEMS.get(screen.screen_key, []):
+		var names: Array = [item]
+		if item.ends_with("*"):
+			var prefix := item.trim_suffix("*")
+			names = screen.widget_names().filter(func(n: String) -> bool:
+				return n.begins_with(prefix) and screen.widget(n).kind == "button")
+		for wname: String in names:
+			var i := 0
+			var w: UiWidget = screen.widget(wname)
+			while w != null:
+				if w.visible and not w.disabled and not seen.has(w):
+					seen[w] = true
+					out.append(w)
+				i += 1
+				w = screen.widget(wname, i)
+	return out
+
+
+## Visible itself and in every parent (is_visible_in_tree is false outside a tree, as in the tests).
+static func shown(item: CanvasItem) -> bool:
+	var node: Node = item
+	while node is CanvasItem:
+		if not (node as CanvasItem).visible:
+			return false
+		node = node.get_parent()
+	return true

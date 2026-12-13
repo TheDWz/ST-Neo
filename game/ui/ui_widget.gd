@@ -42,6 +42,11 @@ var selected := false:
 	set(v):
 		selected = v
 		queue_redraw()
+## The pad's highlight (PadMenus) is on this widget: it shows its hover art, as under the mouse.
+var pad_focused := false:
+	set(v):
+		pad_focused = v
+		queue_redraw()
 ## A disabled button ignores clicks and draws dimmed.
 var disabled := false:
 	set(v):
@@ -103,7 +108,8 @@ func current_layers() -> Array:
 	if kind == "button" and not _states.is_empty():
 		if not disabled and (selected or (_held and _hovered)):
 			return _states.get("pressed", [])
-		if not disabled and _hovered and not TouchInput.active:  # a finger never leaves, so hover art would stick
+		# A finger never leaves, so its hover art would stick; the pad's highlight shows it.
+		if not disabled and (pad_focused or (_hovered and not TouchInput.active)):
 			return _states.get("hover", [])
 		return _states.get("normal", [])
 	if kind == "toggle" and _frames.size() == 2:

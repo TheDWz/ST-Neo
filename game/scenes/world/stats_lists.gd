@@ -65,6 +65,11 @@ func dispose() -> void:
 		screen.free()
 
 
+## The column and notebook screens.
+func screens() -> Array:
+	return _screens.values()
+
+
 func set_sim(sim: SchoolSim) -> void:
 	close()
 	_sim = sim

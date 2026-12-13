@@ -32,6 +32,17 @@ const _OptionsMenu := preload("res://scenes/world/options_menu.gd")
 const _SaveDialog := preload("res://scenes/world/save_dialog.gd")
 const _ObjectivesDialog := preload("res://scenes/world/objectives_dialog.gd")
 const _FullscreenViewport := preload("res://scenes/world/fullscreen_viewport.gd")
+const _PadMenus := preload("res://scenes/world/pad_menus.gd")
+const _PadBadges := preload("res://scenes/world/pad_badges.gd")
+## The pad's menu groups (X: the top-left buttons, Y: the top-right ones) and its chords (d-pad down + X / Y).
+const _PAD_GROUPS := {
+	JOY_BUTTON_X: ["StucturesButton", "ObjectsButton", "LandscapeButton", "PathsButton", "HireStaffButton"],
+	JOY_BUTTON_Y: ["StaffStatsButton", "StudentStatsButton", "StructureStatsButton", "GraphsButton", "SaveButton"],
+}
+const _PAD_CHORDS := {
+	JOY_BUTTON_X: [["ObjectivesButton", 0], ["HistoryButton", 0], ["expand", 0]],
+	JOY_BUTTON_Y: [["pause", 0], ["radial", 0], ["radial", 1], ["radial", 2], ["newspaper", 0]],
+}
 const _HUD_SPEEDS: Array[int] = [1, 2, 4]
 const _HUD_POPUP_KEYS := {
 	"StucturesButton": "Buildings", "ObjectsButton": "Objects", "LandscapeButton": "Landscape",
@@ -153,6 +164,7 @@ var _save_dialog: _SaveDialog
 var _objectives_dialog: _ObjectivesDialog
 var _fullscreen_viewport: _FullscreenViewport
 var _hud_hover: UiWidget = null
+var _pad_menus: _PadMenus = null
 var _hud_hover_seconds := 0.0
 var _touch_bar: TouchBuildBar = null
 var _touch_on_world := false  # the finger down began on the view, not on a HUD control
@@ -225,6 +237,7 @@ var _pad_subtitle_icon: TextureRect = null  # the View icon in the pause banner'
 
 func _ready() -> void:
 	_bind()
+	PadCursor.claims = _pad_menus.claims
 	if not _ui_theme_set:  # a caller that chose a theme before the view entered the tree keeps it
 		set_ui_theme(ModernTheme.setting(), ModernTheme.accent_setting())
 	if not _dir_set:
@@ -261,7 +274,7 @@ func _process(delta: float) -> void:
 	if _camera != null:
 		_camera.pan_input_active = not is_interior_open() and is_visible_in_tree() and _is_view_hovered() and not _is_text_focused()
 		_camera.edge_pan_active = not TouchInput.active
-		_camera.pad_input_active = not is_interior_open() and is_visible_in_tree() and not _is_text_focused()
+		_camera.pad_input_active = _pad_camera_active()
 	_pad_follow_centre()
 	step(delta)
 	_sync_touch_bar()
@@ -340,15 +353,37 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		_touch_tip = false
-	# The camera tracks pad state always and decides itself whether to act on it (pad_input_active).
-	if _camera != null and (event is InputEventJoypadMotion or event is InputEventJoypadButton):
-		_camera.handle_input(event)
-		if event is InputEventJoypadButton and _pad_button(event as InputEventJoypadButton):
+	if event is InputEventJoypadMotion or event is InputEventJoypadButton:
+		if handle_pad_input(event):
 			get_viewport().set_input_as_handled()
 	# Take Space before a focused panel button can treat it as ui_accept.
 	if event is InputEventKey and _is_space(event) and is_visible_in_tree() and not _is_text_focused():
 		if handle_key_input(event):
 			get_viewport().set_input_as_handled()
+
+
+## Hands a pad event to the HUD's pad menus and the camera; View pauses and resumes as Space does.
+## A pad event: a pad tool (placing, hiring, painting) takes its buttons first, then the menus. True if used.
+func handle_pad_input(event: InputEvent) -> bool:
+	_bind()
+	var jb := event as InputEventJoypadButton
+	var used := jb != null and _pad_button(jb)
+	if not used:
+		used = _pad_menus.handle(event)
+	if jb != null and jb.button_index == JOY_BUTTON_BACK and is_visible_in_tree() and not _is_text_focused():
+		var space := InputEventKey.new()
+		space.keycode = KEY_SPACE
+		space.pressed = jb.pressed
+		handle_key_input(space)
+	# The camera tracks pad state always and decides itself whether to act on it (pad_input_active).
+	if _camera != null:
+		_camera.pad_input_active = _pad_camera_active()
+		_camera.handle_input(event)
+	return used
+
+
+func _pad_camera_active() -> bool:
+	return not is_interior_open() and is_visible_in_tree() and not _is_text_focused() and not _pad_menus.busy()
 
 
 ## Handles world/interior shortcut keys (Escape, Space, Q/E). Returns true if consumed.
@@ -1416,11 +1451,22 @@ func _bind() -> void:
 	_building_inside_button.pressed.connect(_on_building_inside_pressed)
 	_building_close_button.pressed.connect(clear_building_selection)
 	_interior_view.closed.connect(close_interior)
+	_pad_menus = _PadMenus.new()
+	_pad_menus.name = "PadMenus"
+	_pad_menus.is_open = func(opener: UiWidget) -> bool: return opener.selected
+	_pad_menus.items = _pad_items
+	_pad_menus.back = _pad_back
+	_pad_menus.close_all = _close_imported_menus
+	_pad_menus.enabled = _pad_menus_usable
+	add_child(_pad_menus)
 
 
 func _load_imported_hud() -> void:
 	_hud_hover = null
 	_hud_text = null
+	_pad_menus.release()
+	_pad_menus.groups = {}
+	_pad_menus.chords = {}
 	if _stats_panels != null:
 		_stats_panels.dispose()
 		_stats_panels.free()
@@ -1532,6 +1578,7 @@ func _load_imported_hud() -> void:
 		_hud.widget("reportcard").item_rect_changed.connect(_layout_stats_preview)
 		_layout_stats_preview()
 		_fix_hud_report_card_rows()
+		_setup_pad_menus()
 	$MarginContainer/VBoxContainer/HudBar.visible = _hud == null
 	_build_panel.visible = _hud == null
 	_sync_hud_visibility()
@@ -1683,6 +1730,67 @@ func _load_imported_menus() -> void:
 		_fullscreen_screen.add_child(_fullscreen_viewport)
 		_fullscreen_viewport.setup(_fullscreen_screen, _interior_view)
 		_fullscreen_viewport.shrink_requested.connect(close_interior)
+
+
+# The pad's groups and chords on the original HUD, and its button icons.
+func _setup_pad_menus() -> void:
+	for button: int in _PAD_GROUPS:
+		_pad_menus.groups[button] = _PAD_GROUPS[button].map(func(n: String) -> UiWidget: return _hud.widget(n))
+	for button: int in _PAD_CHORDS:
+		_pad_menus.chords[button] = func() -> Array:
+			var shown: Array = []
+			for entry: Array in _PAD_CHORDS[button]:
+				var w := _hud.widget(entry[0], entry[1])
+				if w != null and w.visible and (entry[0] != "expand" or (_stats_preview != null and _stats_preview.visible)):
+					shown.append(w)
+			return shown
+	var badges := _PadBadges.new()
+	badges.name = "PadBadges"
+	badges.setup(_hud, _pad_menus, _PAD_GROUPS)
+	_hud.add_child(badges)
+
+
+# The widgets the pad highlight moves through on `opener`'s menu.
+func _pad_items(opener: UiWidget) -> Array:
+	var screens: Array = []
+	match String(opener.name):
+		"StucturesButton":
+			screens = [_build_screen]
+		"ObjectsButton", "LandscapeButton":
+			screens = [_objects_screen]
+		"PathsButton":
+			screens = [_paths_screen]
+		"HireStaffButton":
+			screens = [_hire_screen]
+		"StaffStatsButton", "StudentStatsButton", "StructureStatsButton":
+			screens = _stats_lists.screens() if _stats_lists != null else []
+		"GraphsButton":
+			screens = _graphs_menu.screens() if _graphs_menu != null else []
+		"SaveButton":
+			screens = [_options_screen]
+	var out: Array = []
+	for screen: UiScreen in screens:
+		if screen != null:
+			out.append_array(ScreenFixups.pad_items(screen))
+	return out
+
+
+# A pad's B on `opener`'s menu closes its drop-down first: a building's sizes, a landscape family.
+func _pad_back(opener: UiWidget) -> bool:
+	match String(opener.name):
+		"StucturesButton":
+			return _build_menu != null and _build_menu.close_dropdown()
+		"ObjectsButton", "LandscapeButton":
+			return _objects_menu != null and _objects_menu.close_dropdown()
+	return false
+
+
+func _pad_menus_usable() -> bool:
+	return _session != null and _hud != null and _hud.visible and not is_newspaper_open() \
+			and not (_are_you_sure_dialog != null and _are_you_sure_dialog.is_open()) \
+			and not (_save_dialog != null and _save_dialog.is_open()) \
+			and not (_bankruptcy_dialog != null and _bankruptcy_dialog.is_open()) \
+			and not (_objectives_dialog != null and _objectives_dialog.is_forced())
 
 
 ## Closes the Options dropdown, Save Game and Objectives dialogs.
@@ -1912,6 +2020,9 @@ func _update_hud_tooltip(delta: float) -> void:
 	var hovered := get_viewport().gui_get_hovered_control() as UiWidget
 	if TouchInput.active and not _touch_tip:
 		hovered = null  # a finger leaves nothing hovering: a tooltip is for a long press
+	var pad := _pad_menus.focused
+	if pad != null:
+		hovered = pad
 	if hovered != _hud_hover:
 		_hud_hover = hovered
 		_hud_hover_seconds = 0.0
@@ -1926,7 +2037,34 @@ func _update_hud_tooltip(delta: float) -> void:
 		tip = "%.2f / 5.00" % _sim.star_rating()
 	if _hud.set_text("tooltip", tip) and not tip.is_empty():
 		var label := _hud.text_label("tooltip")
-		label.position = _hud.get_local_mouse_position() + Vector2(3, -14) * label.scale
+		if pad != null:
+			label.position = _pad_tip_position(label, tip, pad)
+		else:
+			label.position = _hud.get_local_mouse_position() + Vector2(3, -14) * label.scale
+
+
+# Where the pad highlight's tooltip goes: beside the widget, in the window, off the other widgets the highlight can
+# reach. A chord's tip goes above the bottom bar.
+func _pad_tip_position(label: Label, tip: String, pad: UiWidget) -> Vector2:
+	var font := label.get_theme_font("font")
+	var size := Vector2(font.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x,
+			label.size.y) * label.scale
+	var rect := Rect2(pad.position, pad.size * pad.scale)
+	var bar := _hud.widget("bg_center_bot")
+	var bar_rect := Rect2(bar.position, bar.size * bar.scale)
+	var middle := rect.get_center().y - size.y / 2.0
+	var above := Vector2(rect.position.x, rect.position.y - size.y)
+	var spots: Array[Vector2] = [Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, middle), above,
+			Vector2(rect.position.x - size.x, middle)]  # below, right, above, left
+	if _pad_menus.chord >= 0 and bar_rect.intersects(rect):
+		spots = [Vector2(rect.position.x, bar_rect.position.y - size.y)]
+	var window := Rect2(Vector2.ZERO, _hud.size)
+	var others: Array = _pad_menus.peers().filter(func(w: UiWidget) -> bool: return w != pad)
+	for at in spots:
+		var tip_rect := Rect2(at, size)
+		if window.encloses(tip_rect) and not others.any(func(w: UiWidget) -> bool: return tip_rect.intersects(Rect2(w.position, w.size * w.scale))):
+			return at
+	return Vector2(clampf(above.x, 0.0, maxf(0.0, window.size.x - size.x)), maxf(0.0, above.y))
 
 
 func _rebuild_level_select() -> void:
@@ -2331,7 +2469,7 @@ func _pad_centre() -> Vector2:
 func _pad_owns_view() -> bool:
 	return PadGlyphs.active() and _session != null and is_visible_in_tree() and not is_interior_open() \
 			and (_ghost != null or _hiring_candidate != null or not _paint_kind.is_empty() or _bulldozing \
-			or _moving_staff != null) and not _pad_modal_open()
+			or _moving_staff != null) and not _pad_modal_open() and not (_pad_menus != null and _pad_menus.busy())
 
 
 ## A dialog or report is up (the controls popup itself does not count).
