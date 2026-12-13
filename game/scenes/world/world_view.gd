@@ -107,7 +107,7 @@ var _modern_hud: ModernHud = null
 var _modern_day := -1  # the clock day _modern_day_money was taken on
 var _modern_day_money := 0
 var _modern_window_at := 0  # Time.get_ticks_msec() of the last refresh of the modern selection window
-var _modern_report := ""  # the report window open in the modern HUD: "finances", "newspaper", "objectives" or "history"
+var _modern_report := ""  # the report window open in the modern HUD: "finances", "newspaper", "objectives", "history" or "report"
 var _modern_report_at := 0  # Time.get_ticks_msec() of the last refresh of that window
 var _modern_news_shown := -1  # index in the news archive of the issue the modern newspaper shows
 var _modern_news: SchoolNews = null  # the archive whose `issued` the modern newspaper listens to
@@ -419,6 +419,11 @@ func handle_key_input(event: InputEvent) -> bool:
 			and (_are_you_sure_dialog == null or not _are_you_sure_dialog.is_open()) \
 			and (_save_dialog == null or not _save_dialog.is_open()):
 		_toggle_objectives()
+		return true
+	if ke.pressed and not ke.echo and (ke.keycode == KEY_R or ke.physical_keycode == KEY_R) and _modern_active() \
+			and _modern_hud.dialog() == null and (_are_you_sure_dialog == null or not _are_you_sure_dialog.is_open()) \
+			and (_save_dialog == null or not _save_dialog.is_open()):
+		_toggle_modern_report("report")  # the modern HUD's school report (the original has no R key)
 		return true
 	if ke.pressed and not ke.echo and (ke.keycode == KEY_F or ke.physical_keycode == KEY_F) and _hud_usable() \
 			and focus_ticker_location():
@@ -3058,8 +3063,8 @@ func _on_modern_action(action: String) -> void:
 			_toggle_objectives()
 		"history":
 			_toggle_history()
-
-
+		"report":
+			_toggle_modern_report("report")
 		"options":
 			_open_modern_settings()
 		"staff":
@@ -3086,14 +3091,14 @@ func _toggle_modern_report(kind: String) -> void:
 		_open_modern_report(kind)
 
 
-## Opens the modern window for report `kind` ("finances", "newspaper", "objectives" or "history"), replacing the
+## Opens the modern window for report `kind` ("finances", "newspaper", "objectives", "history" or "report"), replacing the
 ## report open. False when the modern HUD isn't up or the report's data isn't loaded (the original has the same gaps).
 func _open_modern_report(kind: String) -> bool:
 	if not _modern_active() or (kind == "finances" and _graphs_menu == null) \
 			or (kind == "objectives" and _objectives_dialog == null):
 		return false
 	var win: ModernWindow = {"finances": ModernFinancesWindow, "newspaper": ModernNewspaperWindow,
-			"objectives": ModernObjectivesWindow, "history": ModernHistoryWindow}[kind].new()
+			"objectives": ModernObjectivesWindow, "history": ModernHistoryWindow, "report": ModernReportWindow}[kind].new()
 	_close_imported_menus()
 	_close_modern_report()
 	_modern_report = kind
@@ -3167,6 +3172,8 @@ func _modern_report_state(kind: String) -> Dictionary:
 			return _objectives_dialog.panel_state() if _objectives_dialog != null else {}
 		"history":
 			return {"messages": get_ticker_history()}
+		"report":
+			return {"school": _school_title, "card": _sim.report_card() if _sim != null else {}}
 	return {}
 
 

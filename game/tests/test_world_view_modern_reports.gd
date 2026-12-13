@@ -269,3 +269,32 @@ func test_modern_hotkeys_and_escape() -> void:
 	check(_send(view, KEY_ESCAPE) and hud.dialog() == null, "and closes it")
 	check(_send(view, KEY_S) and hud.dialog() != null, "S opens the hire window")
 	view.free()
+
+
+func test_school_report_from_the_top_bar_and_r() -> void:
+	var view := _load_world("chunky")
+	if view == null:
+		return
+	var sim: SchoolSim = view.call("get_school_sim")
+	var panel: ReportCardPanel = view.get("_report_card_panel")
+	panel.update_from_sim(sim)
+	var hud := _hud(view)
+	_press(hud, "School report (R)")
+	var win := hud.window() as ModernReportWindow
+	check(win != null, "the school name and stars open the modern school report")
+	if win == null:
+		view.free()
+		return
+	check_eq(win.title(), view.get("_school_title"), "its title is the school's name")
+	for stat: String in ReportCardPanel.STATS:
+		check_eq(win.value_text(stat), panel.stat_text(stat), "%s as the report card panel shows it" % stat)
+	var card := sim.report_card()
+	var total := 0
+	for stat: String in ReportCardPanel.STATS:
+		total += int(card[stat])
+	check_eq(win.total_grade(), ReportCardPanel.grade_for(roundi(float(total) / ReportCardPanel.STATS.size())), "the total grade, as the HUD's")
+	check(_send(view, KEY_R) and hud.window() == null, "R closes it")
+	check(_send(view, KEY_R) and hud.window() is ModernReportWindow, "and opens it")
+	hud.window().find_child("Close", true, false).pressed.emit()
+	check(hud.window() == null, "its close button closes it")
+	view.free()

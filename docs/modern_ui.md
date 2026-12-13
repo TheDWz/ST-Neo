@@ -17,7 +17,8 @@ G (Glass; first drafted as "Liquid glass"), C (Chunky), E (Notebook). Boards A, 
 ## Layout (in-game, all themes)
 
 - **Top bar** across the top, 16 px in from the edges, 64 px tall: the school's name with its star rating
-  under it; Money (with today's change), Day, Students (current / capacity); then, on the right, the speed
+  under it (a click, or R, opens the school report: the five report-card stats with their grades and the total
+  grade); Money (with today's change), Day, Students (current / capacity); then, on the right, the speed
   controls (pause, 1x, 2x, 3x in one group) and round buttons for the newspaper, finances, objectives and options.
 - **Build rail** down the left, 84 px wide: the build categories as icon-over-label buttons (Academic, Admin,
   Athletic, Fun, Food, Restrooms, Grounds, Staff); the open one is filled with the accent.
@@ -197,11 +198,12 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
   menus keep working; only the HUD changes, never the school.
 - **Wired:** money, today's change, day, students / capacity, star rating, ticker, speed and pause, the build rail and
   card (cost, upkeep, seats, needs, sizes, locked buildings, Place building -> `begin_placement`), and the round
-  buttons: newspaper, finances (graphs), objectives, options, and the rail's Staff (hire menu).
+  buttons: newspaper, finances (graphs), objectives, options, and the rail's Staff (hire menu); the school report
+  (top bar name and stars, or R).
 - **Not yet in the modern look** (they open as the original's screens, over the modern HUD): options and save
   dialogs, hire menu, and the other pop-ups (bankruptcy, are-you-sure). Newspaper, finances, objectives and message
   history are modern windows (see "Status (THE-146)").
-- **Not mapped yet:** the stats lists, the report card, paths (paint),
+- **Not mapped yet:** the stats lists, paths (paint),
   zoom and rotate buttons (the doc's layout has none; keys and the mouse still work), the focus-arrow, the
   full-screen interior button, the pause overlay text, a real school name (the HUD shows the level's name).
 - **Additions to the layout:** the card has a row of the category's buildings (a scrolling list) above the name, since

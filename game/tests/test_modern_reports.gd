@@ -349,3 +349,51 @@ func test_original_text_logic_is_shared_with_the_newspaper_window() -> void:
 	check_eq(out[0], {"headline": "text 0", "article": "text 1"}, "the lead is the first pair in the file")
 	check_eq(out[1], {"headline": "text 2", "article": "text 3"}, "then the next types' pairs")
 	check_eq(NewspaperView.stories_of(stories, {})[0], {"headline": "", "article": ""}, "a blank page has no stories")
+
+
+func test_report_window_shows_the_report_card_panels_values() -> void:
+	var card := {"academics": 74, "athletics": 91, "obedience": 59, "happiness": 80, "facilities": 65}
+	var panel := ReportCardPanel.new()
+	panel.update_card(card)
+	for id in ModernTheme.IDS:
+		var hud := _hud(id, 1080)
+		var win := ModernReportWindow.new()
+		hud.open_window(win)
+		win.set_state({"school": "Test School", "card": card})
+		check_eq(win.kicker(), "SCHOOL REPORT", id + ": kicker")
+		check_eq(win.title(), "Test School", id + ": the school's name is the title")
+		for stat: String in ReportCardPanel.STATS:
+			check_eq(win.value_text(stat), panel.stat_text(stat), id + ": " + stat + " as the panel shows it")
+		check_eq(win.value_text("academics"), "74% (C)", id + ": academics")
+		check_eq(win.value_text("athletics"), "91% (A)", id + ": athletics")
+		check_eq(win.value_text("obedience"), "59% (F)", id + ": obedience")
+		check_eq(win.total_grade(), "C", id + ": total 369 / 5 = 74 is a C")
+		hud.free()
+	panel.free()
+
+
+func test_report_window_with_no_card_is_all_zero() -> void:
+	var panel := ReportCardPanel.new()
+	panel.clear()
+	var hud := _hud("glass")
+	var win := ModernReportWindow.new()
+	hud.open_window(win)
+	win.set_state({"school": "", "card": {}})
+	for stat: String in ReportCardPanel.STATS:
+		check_eq(win.value_text(stat), panel.stat_text(stat), stat + ": as the panel's reset shows it")
+	check_eq(win.value_text("facilities"), "0% (F)", "0% (F) with no card")
+	check_eq(win.total_grade(), "F", "the total is F")
+	hud.free()
+	panel.free()
+
+
+func test_school_block_of_the_top_bar_asks_for_the_report() -> void:
+	var hud := _hud("chunky")
+	var asked: Array[String] = []
+	hud.action_requested.connect(func(action: String) -> void: asked.append(action))
+	var block := hud.find_child("SchoolButton", true, false) as Button
+	check(block != null and block.flat, "the school name and stars are a flat button")
+	if block != null:
+		block.pressed.emit()
+	check(asked.size() == 1 and asked[0] == "report", "a click on it asks for the report")
+	hud.free()

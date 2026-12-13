@@ -9,7 +9,8 @@ extends Control
 signal speed_requested(speed: int)
 signal pause_requested
 ## "newspaper", "finances", "objectives", "options" or "staff" (the round buttons and the rail's Staff), or
-## "history" (a click on the ticker: the message history).
+## "history" (a click on the ticker: the message history), or "report" (a click on the school's name and stars: the
+## school report).
 signal action_requested(action: String)
 signal place_requested(def_id: String)
 ## A button of the open selection window was pressed: its id (see ModernPersonWindow, ModernBuildingWindow).
@@ -533,20 +534,32 @@ func _build_top_bar() -> void:
 	var row := _hbox(14)
 	_top.add_child(row)
 
+	# The name and stars are a flat button: a click opens the school report. Its text is laid out by the button's
+	# own children (a Button does not size itself to them), so the block fills the button.
+	var school_button := _button("Button", "")
+	school_button.name = "SchoolButton"
+	school_button.flat = true
+	school_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	school_button.tooltip_text = "School report (R)"
+	school_button.pressed.connect(action_requested.emit.bind("report"))
+	row.add_child(school_button)
 	var school := _vbox(2)
-	school.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	school.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	school.alignment = BoxContainer.ALIGNMENT_CENTER
+	school.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name_label := _label("HeadingLabel", "school")
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.custom_minimum_size.x = 10.0  # lets the name shrink instead of widening the bar
 	school.add_child(name_label)
 	var stars_row := _hbox(6)
+	stars_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stars = StarRow.new()
 	_stars.name = "StarRow"
+	_stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stars_row.add_child(_stars)
 	stars_row.add_child(_label("MutedLabel", "stars"))
 	school.add_child(stars_row)
-	row.add_child(school)
+	school_button.add_child(school)
 
 	row.add_child(_stat("Money", "money", "money_change"))
 	row.add_child(_stat("", "day"))

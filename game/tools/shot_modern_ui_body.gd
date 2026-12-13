@@ -73,6 +73,11 @@ func _select(view: Control, kind: String) -> void:
 			hud.action_requested.emit("finances")
 			if kind == "finances_history":
 				(hud.window() as ModernFinancesWindow).select_page(1)
+		"report":
+			sim.hire(sim.candidates("Teacher", 1)[0])
+			for _day in 8:
+				view.call("step", session.rules.day_length)
+			hud.action_requested.emit("report")
 		"newspaper":
 			sim.offers.slots[0] = SchoolOffers.PEP_RALLY
 			sim.offers.slots[2] = SchoolOffers.SCIENCE_FAIR

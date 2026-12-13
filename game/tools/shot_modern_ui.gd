@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool: renders Farmland with the modern HUD (the build card open on Academic) in each theme, as
 ## world_<theme>_<height>.png; with `window=student|staff|building` it selects one (a student, a teacher, a
 ## classroom) instead and renders its window, as <window>_<theme>_<height>.png. Needs a GPU renderer, so not
-## --headless; `window=finances|finances_history|newspaper|objectives|history` opens that report window (a school
+## --headless; `window=finances|finances_history|report|newspaper|objectives|history` opens that report window (a school
 ## a few days old, with a teacher and a classroom, and two coupons in the paper), and
 ## `window=grounds` opens the Grounds card; `window=settings|save|hire|sure|bankrupt` opens that modal window (Options, Save Game, Staff, Are You Sure,
 ## bankruptcy); without a display run it under
