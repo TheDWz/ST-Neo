@@ -1,7 +1,8 @@
 # Roadmap
 
 Each milestone ends with something you can run or check. Order matters: later milestones build on
-earlier ones. Format details go in [docs/formats.md](docs/formats.md) as they are decoded.
+earlier ones. M9 to M11 shipped as private builds numbered 1.0 to 1.2.1; the first public release, **1.0**
+(2026-12-13), holds all of them. Format details go in [docs/formats.md](docs/formats.md) as they are decoded.
 
 ## M0 — Foundation ✅
 Repo, license, research tools (`tools/`), format notes, Windows kit for the original game.
@@ -190,7 +191,7 @@ It plays its own director, not `AudioStreamInteractive`. Accepted gaps: nobody h
 the original, a few radii and volumes are guesses, and the open questions in `docs/audio.md`. Details:
 `docs/plans/m8-audio.md`.
 
-## M9 — Release 1.0 ✅
+## M9 — Desktop release ✅
 64-bit exports for Windows, Linux and macOS. Any resolution and widescreen, settings menu,
 controller-friendly camera. Player documentation.
 
@@ -201,7 +202,7 @@ UI size on large screens (owner's decision, 2026-12-11: no upscaling of the orig
   around it.
 Whole-number scaling with sharp filtering when scaling up is a cheap extra.
 
-A modern UI (owner's decision, 2026-12-11), part of 1.0: ST-Neo's own interface, drawn to scale cleanly to any
+A modern UI (owner's decision, 2026-12-11), part of M9: ST-Neo's own interface, drawn to scale cleanly to any
 resolution, that the player can switch on in the settings instead of the original's. The original UI stays the
 default. It covers every screen the original has, works with the same game logic, and carries no original
 art or branding. One layout with four themes the player picks from: Glass, Aero, Chunky and Notebook
@@ -225,7 +226,7 @@ and reaches the main menu in 5 min 10 s; the Windows export starts under Proton 
 gaps (owner, 2026-12-12: not high priority): no hands-on run on Windows or macOS or with a physical gamepad, macOS
 unsigned, the main menu stays in the original's look. Details: `docs/plans/m9-release.md`.
 
-## M10 — Android and touch (1.1) ✅
+## M10 — Android and touch ✅
 Android phones and tablets (a sideloaded APK, signed with ST-Neo's own key) and touch input everywhere, including
 Windows and Linux touchscreens. The player imports their own disc image on the device, as on a PC.
 
@@ -253,7 +254,7 @@ school by touch.
 
 Details: `docs/plans/m10-android-touch.md`.
 
-## M11 — Modern UI parity (1.2) ✅
+## M11 — Modern UI parity ✅
 Everything the original HUD can do is reachable from the modern HUD by touch, so Chunky on a phone is a complete
 game. The original UI is unchanged.
 
@@ -275,6 +276,12 @@ game. The original UI is unchanged.
 - The default camera leaves much of the lot under the top bar on a phone; one pan reaches it.
 
 Details: `docs/plans/m11-modern-parity.md`.
+
+## Public release 1.0 ✅
+The repository goes public with its first release (2026-12-13): M0 to M11, plus two fixes from play on Beach.
+Buildings, people and painted ground stand on the lot's own ground (they stood at the road's height, 0.6 m up on
+Beach and 0.3 m on City), and every building stands on the original's white walkway apron. Builds for Windows,
+Linux, macOS and Android (signed APK) are on the GitHub release.
 
 ## Later
 - LAN multiplayer (the original has it)

@@ -1,4 +1,4 @@
-# M10 — Android and touch (1.1)
+# M10 — Android and touch (private build 1.1)
 
 **Done when** a player can install the APK, import their disc image (or a `.zip` of it) on the phone and play a
 school by touch.

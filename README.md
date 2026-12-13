@@ -1,7 +1,7 @@
 # ST-Neo
 
 A free, open-source, native remake of the engine for **School Tycoon** (2004, Cat Daddy Games),
-built with Godot 4. 64-bit, for Windows, Linux and macOS, with no Wine or Proton.
+built with Godot 4.8. 64-bit, for Windows, Linux, macOS and Android, with no Wine or Proton.
 
 **Bring your own copy.** ST-Neo contains no game data. It loads the models, textures, sounds,
 music and rules from a School Tycoon disc (or a rip of one) that you own. We do not condone piracy,
@@ -12,14 +12,39 @@ developer or publisher. "School Tycoon" is used only to say which game's files S
 
 ## Playing ST-Neo
 
-Download ST-Neo for Windows, Linux or macOS, start it, and point it at your School Tycoon disc (or a copy of it
-you made). The first run imports the game files, which takes about a minute. [docs/PLAYING.md](docs/PLAYING.md)
-covers each system, the import, settings, controls and troubleshooting.
+Download the build for your system from the [Releases page](https://github.com/TheDWz/ST-Neo/releases): Windows
+(`ST-Neo.exe`), Linux (`ST-Neo.x86_64`), macOS (`ST-Neo.zip`) or Android (`ST-Neo-arm64.apk`, sideloaded). Start it and
+point it at your School Tycoon disc, a disc image (`.iso`, `.bin`/`.cue`), an installed copy, or a `.zip` of any of
+them. The first run imports the game files, which takes about a minute. [docs/PLAYING.md](docs/PLAYING.md) covers
+each system, the import, settings, controls and troubleshooting.
+
+## Controls
+
+| | Mouse and keyboard | Gamepad |
+|---|---|---|
+| Pan | arrow keys, screen edges, middle-drag | right stick (analog), d-pad |
+| Rotate | Q / E | LB / RB |
+| Zoom | mouse wheel | LT out / RT in (hold to repeat) |
+| Pointer | mouse | left stick |
+| Click / right-click | left / right button | A / B |
+| Escape | Esc | Start |
+
+Any standard gamepad works (Xbox, PlayStation and Switch layouts, through Godot's joypad mapping). The pad pointer
+wakes on the first gamepad input and steps aside as soon as the mouse moves. On a touchscreen (phones, tablets, and
+Windows or Linux touch screens) a tap clicks, one finger pans, two fingers pinch to zoom and twist to turn, and a long
+press is a right click: see [docs/touch.md](docs/touch.md).
 
 ## Status
 
-Instant Action opens Farmland, Beach or City from the main menu. See [ROADMAP.md](ROADMAP.md) for the
-current state of the simulation.
+**1.0 is the first public release.** The whole game plays: Instant Action on Farmland, Beach and City, the 27
+challenges, the tutorial, saving and loading, students and staff with their needs, classes, comments and
+newspaper, disasters, fires and illness, building interiors, the original's music, sounds and interface, and the
+star rating and report card, matched against the original wherever it could be measured. On top of the
+original's look there are four modern interfaces (Glass, Aero, Chunky, Notebook), any resolution and widescreen,
+gamepad and touch controls, and an Android build. See [ROADMAP.md](ROADMAP.md) for what each milestone covered
+and what is known to differ.
+
+## For developers
 
 - **In Godot:** open `game/` and run it. The first screen imports your disc (drive, `.iso`, `.bin`/`.cue`,
   an installed copy, or a `.zip` of either) into `user://import/`: models as `.glb`, textures and UI images as PNG, sounds and music as
@@ -40,20 +65,6 @@ current state of the simulation.
   godot --headless --path game -s res://importer/import_cli.gd -- /path/to/SchoolV1.cue [out_dir]
   ```
 - **Research tools:** in `tools/`; they are also the test oracles. Format notes are in [docs/formats.md](docs/formats.md).
-
-## Controls
-
-| | Mouse and keyboard | Gamepad |
-|---|---|---|
-| Pan | arrow keys, screen edges, middle-drag | right stick (analog), d-pad |
-| Rotate | Q / E | LB / RB |
-| Zoom | mouse wheel | LT out / RT in (hold to repeat) |
-| Pointer | mouse | left stick |
-| Click / right-click | left / right button | A / B |
-| Escape | Esc | Start |
-
-Any standard gamepad works (Xbox, PlayStation and Switch layouts, through Godot's joypad mapping). The pad pointer
-wakes on the first gamepad input and steps aside as soon as the mouse moves.
 
 ## Playing the original today
 
@@ -80,13 +91,14 @@ GODOT=/path/to/godot tools/build.sh [out_dir]          # default out_dir: build/
 ```
 
 This exports Windows (`ST-Neo.exe`), Linux (`ST-Neo.x86_64`) and macOS (`ST-Neo.zip`, a universal `.app`,
-unsigned apart from an ad-hoc signature) from the presets in `game/export_presets.cfg`, and checks that the Linux
+unsigned apart from an ad-hoc signature) from the presets in `game/export_presets.cfg`, and Android
+(`ST-Neo.apk`, signed with your debug key) when the Android SDK is installed (see [docs/android.md](docs/android.md)), and checks that the Linux
 build starts and reaches the importer (`ST-Neo.x86_64 --headless -- --smoke`). The exports hold the game code
 only: no tests, no tools and no game data; players import their own disc on first run.
 
-CI (`.github/workflows/ci.yml`) runs the tests without game data on Linux and Windows for each push to `main`
-and each pull request, builds the three exports as artifacts and starts the Windows one. macOS (tests and a
-start of the export) runs only on tags and manual runs.
+Tests: `GODOT=/path/to/godot tools/test_parallel.sh` runs the suite without game data; with `ST_DATA` (your extracted
+disc) and `ST_IMPORT` (an import folder) set it also runs the tests that check against the original's files. The CI
+workflow (`.github/workflows/ci.yml`) is turned off for now, so run the tests locally before a pull request.
 
 ## Contributing
 

@@ -1,4 +1,4 @@
-# M9 — Release 1.0
+# M9 — Desktop release (private build 1.0)
 
 **Done when** a new player with their own disc goes from download to playing in a few minutes on all three platforms
 (ROADMAP). The owner's decisions on 2026-12-11: no upscaling of the original art, a UI scale setting, and an optional

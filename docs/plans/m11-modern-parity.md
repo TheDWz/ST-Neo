@@ -1,4 +1,4 @@
-# M11 — Modern UI parity (1.2)
+# M11 — Modern UI parity (private builds 1.2 and 1.2.1)
 
 **Done when** every function of the original HUD can be reached from the modern HUD with a finger, so a school can
 be played start to finish in Chunky on a phone. The original UI is unchanged.

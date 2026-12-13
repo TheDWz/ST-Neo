@@ -1,6 +1,6 @@
 # Playing ST-Neo
 
-ST-Neo is a free remake of the engine of School Tycoon (2004). It runs on Windows, Linux and macOS.
+ST-Neo is a free remake of the engine of School Tycoon (2004). It runs on Windows, Linux, macOS and Android.
 
 ST-Neo does not contain any of the game's files. You need your own copy of School Tycoon. We do not condone piracy: use a disc you own, or a copy you made of your own disc.
 
@@ -16,7 +16,8 @@ ST-Neo does not contain any of the game's files. You need your own copy of Schoo
 
 ## Download and start
 
-Download the ST-Neo build for your system. If the download is a `.zip` file, unzip it first.
+Download the ST-Neo build for your system from the [Releases page](https://github.com/TheDWz/ST-Neo/releases). If
+the download is a `.zip` file, unzip it first.
 
 ### Windows
 
@@ -36,7 +37,8 @@ Download the ST-Neo build for your system. If the download is a `.zip` file, unz
 
 ### Android (phones and tablets)
 
-1. Copy `ST-Neo.apk` to the device and open it. Android asks to allow installing from that app (your browser or file
+1. Copy `ST-Neo-arm64.apk` (phones and tablets) or `ST-Neo.apk` (also runs on x86_64
+   devices and emulators) to the device and open it. Android asks to allow installing from that app (your browser or file
    manager): allow it, then tap **Install**. ST-Neo is not in an app store.
 2. Copy your disc image to the device's **Download** folder: an `.iso`, a `.bin` with its `.cue`, or one `.zip` with
    either inside (the easiest: one file). A USB cable or any file-sharing app works.
@@ -170,6 +172,12 @@ Things we know are missing or different:
 - **A damaged image**: the box lists the files that failed. The full list is in `import/report.json` (see "Where ST-Neo keeps its files"). Copy the disc again, or make a new image, then import again.
 - With errors, the main menu does not open by itself. Fix the cause, then click **Import again**.
 
+### The music stops
+
+That is the original's way: from the first school day on, the music plays for about 30 seconds as each day
+begins, then fades out until the next day. Day 0, before the bus comes, plays music throughout, and a disaster
+plays its own theme. ST-Neo follows the disc's own music script.
+
 ### Linux: the game does not start
 
 ST-Neo uses Godot's default renderer, which needs Vulkan. Install your graphics card's Vulkan driver. If you cannot, start ST-Neo with the OpenGL renderer:
@@ -184,4 +192,4 @@ See the steps in "Download and start" for your system. The build is not signed, 
 
 ### Report a bug
 
-Report bugs on the project's GitHub issues page. Say what you did, what you expected to happen, your system, and any error text on the screen. Do not attach game files: send only the text.
+Report bugs on the [GitHub issues page](https://github.com/TheDWz/ST-Neo/issues). Say what you did, what you expected to happen, your system, and any error text on the screen. ST-Neo writes a log of each run to `logs/godot.log` in its user folder (see "Where ST-Neo keeps its files"): attach it. Do not attach game files.
