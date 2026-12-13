@@ -109,6 +109,9 @@ See [AGENTS.md](AGENTS.md). The rules there apply to humans too, above all: neve
 - **AlphaYellow**: the School Tycoon Widescreen & FOV Fix
   ([AlphaYellowWidescreenFixes](https://github.com/alphayellow1/AlphaYellowWidescreenFixes), MIT). Its source
   confirmed how the original's camera field of view works, which ST-Neo's widescreen camera builds on.
+- **Controller button prompts**: [Xelu's Free Controller Prompts](https://thoseawesomeguys.com/prompts/) by Nicolae
+  (Xelu) Berbece, Those Awesome Guys, updated by Paul Paun (CC0). The Xbox Series and Steam Deck sets are in
+  `game/assets/pad_prompts/`.
 - **Fonts of the modern UI**: Inter, Noto Sans, Fredoka, Kalam and Nunito, all under the SIL Open Font License 1.1
   (licence texts in `game/ui/modern/fonts/`).
 

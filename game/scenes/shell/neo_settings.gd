@@ -33,6 +33,7 @@ const _ROWS: Array[Dictionary] = [
 	{"key": "fullscreen", "at": Vector2(420, 190), "text": "Fullscreen"},
 	{"key": "borderless", "at": Vector2(420, 230), "text": "Borderless window"},
 	{"key": "reimport", "at": Vector2(420, 330), "text": "Re-import the game files"},
+	{"key": "prompts", "at": Vector2(36, 410), "text": "Controller icons: Auto"},
 ]
 const _HEADINGS := [
 	["UI SIZE", Vector2(36, 108)], ["WINDOW", Vector2(420, 108)],
@@ -58,7 +59,7 @@ static func build(import_dir: String) -> UiScreen:
 	if android:
 		_rows = []
 		for row in _ROWS:
-			if row["key"] in _WINDOW_KEYS:
+			if row["key"] in _WINDOW_KEYS or row["key"] == "prompts":  # the Android note sits where prompts would
 				continue
 			_rows.append(row.merged({"at": Vector2(420, 150)}, true) if row["key"] == "reimport" else row)
 		_headings = [_headings[0], _headings[2], ["GAME FILES", Vector2(420, 108)]]
@@ -180,6 +181,8 @@ static func refresh(screen: UiScreen) -> void:
 		screen.widget("radial", i).selected = on.get(_rows[i]["key"], false)
 	var theme := UserSettings.ui_theme()
 	screen.set_text("row%d" % _row("theme"), "Interface: " + ModernTheme.NAMES.get(theme, "Original"))
+	if _row("prompts") >= 0:
+		screen.set_text("row%d" % _row("prompts"), "Controller icons: " + PadGlyphs.NAMES[UserSettings.pad_prompts()])
 	screen.widget("radial", _row("sharp")).disabled = original  # whole numbers only matter when scaling up
 
 
@@ -200,6 +203,9 @@ static func press(screen: UiScreen, instance: int, window: Window) -> void:
 			UserSettings.set_ui_theme(_THEMES[(_THEMES.find(UserSettings.ui_theme()) + 1) % _THEMES.size()])
 		"intro":
 			UserSettings.set_original_intro(not UserSettings.original_intro())
+		"prompts":  # the next choice
+			UserSettings.set_pad_prompts(PadGlyphs.CHOICES[(PadGlyphs.CHOICES.find(UserSettings.pad_prompts()) + 1)
+					% PadGlyphs.CHOICES.size()])
 		"windowed", "fullscreen", "borderless":
 			UserSettings.set_window_mode(UserSettings.WindowMode.get(key.to_upper()))
 		"reimport":

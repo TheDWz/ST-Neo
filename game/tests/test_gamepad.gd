@@ -127,3 +127,32 @@ func test_pad_cursor() -> void:
 	cursor._input(real)
 	check(not cursor.active, "the real mouse idles the pad cursor")
 	cursor.free()
+
+
+func test_button_icons_for_xbox_and_steam_deck() -> void:
+	check_eq(PadGlyphs.detect("1", []), PadGlyphs.DECK, "Steam sets SteamDeck=1 on a Deck")
+	check_eq(PadGlyphs.detect("", ["Steam Deck Controller"]), PadGlyphs.DECK, "a pad that calls itself a Steam Deck")
+	check_eq(PadGlyphs.detect("", ["Xbox Series Controller"]), PadGlyphs.XBOX, "an Xbox pad")
+	check_eq(PadGlyphs.detect("", ["PS5 Controller"]), PadGlyphs.XBOX, "other pads show Xbox icons")
+	check_eq(PadGlyphs.detect("", []), PadGlyphs.XBOX, "no pad yet")
+	for set in [PadGlyphs.XBOX, PadGlyphs.DECK]:
+		for button in PadGlyphs.BUTTONS:
+			var tex := PadGlyphs.texture(button, set)
+			check(tex != null and tex.get_width() == 100, "%s has its %s icon" % [set, button])
+	check(PadGlyphs.texture("a", PadGlyphs.XBOX) != PadGlyphs.texture("a", PadGlyphs.DECK), "the sets differ")
+	check_eq(PadGlyphs.texture("nope", PadGlyphs.XBOX), null, "an unknown button has none")
+	check_eq(PadGlyphs.of_button(JOY_BUTTON_BACK), "view", "View is the Back button")
+	check_eq(PadGlyphs.of_button(JOY_BUTTON_LEFT_SHOULDER), "lb", "the bumpers")
+
+	var dir := "user://test_pad_prompts"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var saved := UserSettings.path
+	UserSettings.path = dir.path_join("settings.cfg")
+	DirAccess.remove_absolute(UserSettings.path)
+	check_eq(UserSettings.pad_prompts(), PadGlyphs.AUTO, "Auto by default")
+	UserSettings.set_pad_prompts(PadGlyphs.DECK)
+	check_eq(PadGlyphs.family(), PadGlyphs.DECK, "the player's choice wins over detection")
+	UserSettings.set_pad_prompts("ps5")
+	check_eq(UserSettings.pad_prompts(), PadGlyphs.AUTO, "an unknown choice falls back to Auto")
+	DirAccess.remove_absolute(UserSettings.path)
+	UserSettings.path = saved

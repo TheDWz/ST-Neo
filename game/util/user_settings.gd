@@ -152,6 +152,16 @@ static func set_ui_theme(id: String) -> Error:
 	return _write("ui", "theme", ModernTheme.normalize(id))
 
 
+## Which controller's button icons to show: PadGlyphs.AUTO (picked by machine and pad), XBOX or DECK.
+static func pad_prompts() -> String:
+	var v := String(_read("input", "prompts", PadGlyphs.AUTO))
+	return v if v in PadGlyphs.CHOICES else PadGlyphs.AUTO
+
+
+static func set_pad_prompts(choice: String) -> Error:
+	return _write("input", "prompts", choice if choice in PadGlyphs.CHOICES else PadGlyphs.AUTO)
+
+
 ## Puts the settings into effect: the display ones, the volumes, then the window.
 static func apply(window: Window) -> void:
 	apply_display()
