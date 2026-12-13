@@ -45,6 +45,11 @@ const _BOTTOM_BARS := ["bg_center_bot", "bg_center_bot2", "bg_center_bot3"]
 ## The HUD bar's text fields (ticker, day, students) and how much wider than the layout's box each is made: the
 ## students count overruns its box from 3 digits and the label clips, so it gets room.
 const _HUD_BAR_TEXT_EXTRA_WIDTH := {"ticker": 0, "day": 0, "students": 8}
+## Their font size: with 1 px letter spacing these match the original's ink width and height (the layout's 18 and 16
+## drew the text 2 px taller and tighter than the original's).
+const _HUD_BAR_TEXT_SIZE := {"ticker": 16, "day": 14, "students": 14}
+## How far up each moves from the layout's y so its capitals start on the original's row.
+const _HUD_BAR_TEXT_RAISE := {"ticker": 3, "day": 2, "students": 2}
 const _HUD_ZOOM_IMAGES := {
 	"zoom_in_z1": [9, 10], "zoom_in_z2": [7, 8],
 	"zoom_out_z0": [0, 6], "zoom_out_z1": [4, 5],
@@ -193,11 +198,13 @@ static func fix_text(key: String, t: Dictionary) -> Array[Dictionary]:
 		hint["color"] = "#0000cc"
 		return [t, hint]
 	if key == "ingameui/hud" and t["name"] in _HUD_BAR_TEXT_EXTRA_WIDTH:
-		# The layout's 20 px boxes grow to a Label's 23 px minimum, which put the text 3 px below the original's
-		# baseline (measured on the HUD's ink); the text also starts 1 px right of the original's.
+		# The layout's 20 px boxes grow to a Label's 23 px minimum, which put the text below the original's baseline
+		# (measured on the HUD's ink); the text also starts 1 px right of the original's.
 		var bar: Dictionary = t.duplicate()
 		var r: Array = t["rect"]
-		bar["rect"] = [int(r[0]) - 1, int(r[1]) - 3, int(r[2]) + int(_HUD_BAR_TEXT_EXTRA_WIDTH[t["name"]]), 23]
+		bar["rect"] = [int(r[0]) - 1, int(r[1]) - int(_HUD_BAR_TEXT_RAISE[t["name"]]), int(r[2]) + int(_HUD_BAR_TEXT_EXTRA_WIDTH[t["name"]]), 23]
+		bar["size"] = _HUD_BAR_TEXT_SIZE[t["name"]]
+		bar["spacing"] = 1
 		return [bar]
 	if key != "ingameui/buildingstats" or t["name"] != "occupants":
 		return [t]

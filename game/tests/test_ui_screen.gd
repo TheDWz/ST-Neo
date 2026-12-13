@@ -234,7 +234,7 @@ func test_text_fields_show_set_values() -> void:
 
 
 func test_hud_bar_text_sits_on_the_originals_baseline() -> void:
-	# Measured on the original's shots: ink starts 1 px left of the layout's box and the baseline is 3 px above
+	# Measured on the original's shots: ink starts 1 px left of the layout's box and the baseline is 2-3 px above
 	# where a 20 px box (grown to a Label's 23 px) put it. Same at every window size and UI scale.
 	var layout := {"screen": "ingameui/hud", "widgets": [], "texts": [
 		{"name": "day", "rect": [308, 572, 64, 20]}, {"name": "students", "rect": [386, 572, 80, 20]},
@@ -249,8 +249,11 @@ func test_hud_bar_text_sits_on_the_originals_baseline() -> void:
 			var r: Rect2 = s._text_rects[field]
 			var label := s.text_label(field)
 			var box: Array = [[308, 572, 64], [386, 572, 80], [153, 540, 444]][["day", "students", "ticker"].find(field)]
-			check_eq(r.position, Vector2(box[0] - 1, box[1] - 3), "%s box moved (original size %s)" % [field, original])
+			var raise := 3 if field == "ticker" else 2
+			check_eq(r.position, Vector2(box[0] - 1, box[1] - raise), "%s box moved (original size %s)" % [field, original])
 			check_eq(label.size.y, 23.0, "%s box is already a Label's minimum height" % field)
+			# The original's letters are smaller and 1 px apart: the layout's 18 / 16 drew them 2 px too tall.
+			check_eq(label.get_theme_font_size("font_size"), 16 if field == "ticker" else 14, "%s text size" % field)
 		check(s._text_rects["students"].size.x > 80.0, "three-digit student counts are not clipped")
 		s.free()
 	UiScreen.original_size = false
