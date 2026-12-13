@@ -6,7 +6,7 @@ extends RefCounted
 var rects: Array[Rect2] = []
 
 
-## Reads every area named `area_name` from a .nodes.json sidecar. Returns an empty Footprint if
+## Reads every area whose name starts with `area_name` from a .nodes.json sidecar. Returns an empty Footprint if
 ## the file is missing or has none.
 static func load_nodes(nodes_path: String, area_name: String = "footprint") -> Footprint:
 	var fp := Footprint.new()
@@ -19,7 +19,8 @@ static func load_nodes(nodes_path: String, area_name: String = "footprint") -> F
 		if not entry_var is Dictionary:
 			continue
 		var entry := entry_var as Dictionary
-		if String(entry.get("kind", "")) != "area" or String(entry.get("name", "")).to_lower() != area_name:
+		# Prefix match: the Large Detention Center names one of its bodies "unwalkable02".
+		if String(entry.get("kind", "")) != "area" or not String(entry.get("name", "")).to_lower().begins_with(area_name):
 			continue
 		var r := box_to_rect(entry)
 		if r.has_area():

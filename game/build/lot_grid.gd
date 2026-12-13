@@ -100,6 +100,14 @@ func cells_under(rects: Array[Rect2]) -> Array[Vector2i]:
 	return out
 
 
+## Cells that any of `rects` overlaps by more than a millimetre.
+func cells_touching(rects: Array[Rect2]) -> Array[Vector2i]:
+	var grown: Array[Rect2] = []
+	for r in rects:
+		grown.append(r.grow(0.499))
+	return cells_under(grown)
+
+
 func block_rect(r: Rect2) -> void:
 	for c in cells_under([r]):
 		if in_bounds(c):

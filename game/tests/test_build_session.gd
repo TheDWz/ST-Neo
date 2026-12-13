@@ -246,16 +246,17 @@ func test_buildings_stand_on_the_lot_ground_with_a_white_apron() -> void:
 				cell = Vector2i(x, y)
 	check(cell.x >= 0, "a free spot for a portable")
 	var id := s.place(def, cell, 0)
-	check(is_zero_approx(s.node_of(id).transform.origin.y), "it stands on the ground, not the road's height")
+	check(is_equal_approx(s.node_of(id).transform.origin.y, BuildSession.STAND_HEIGHT),
+			"it stands just above the lot's ground, not at the road's height")
 	var apron := s.apron_cells(def, cell, 0)
 	var fp := {}
 	for c: Vector2i in s.plan(def, cell, 0)["cells"]:
 		fp[c] = true
-	check_eq(apron.size(), 44, "the portable's apron is a one-cell ring round its 11 x 13 footprint")
+	check_eq(apron.size(), 46, "the portable's apron is a one-cell ring round its 11 x 14 footprint")
 	check(apron.all(func(c: Vector2i) -> bool:
 		return [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(d: Vector2i) -> bool:
 			return not fp.has(c + d))), "every apron cell is on the footprint's edge")
-	check_eq(s.ground.get("_aprons").size(), 44, "the ground draws it")
+	check_eq(s.ground.get("_aprons").size(), 46, "the ground draws it")
 	s.remove(id)
 	check(s.ground.get("_aprons").is_empty(), "and drops it with the building")
 	s.free()

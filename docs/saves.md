@@ -86,8 +86,8 @@ any of them a valid time of day.
 - The def is the catalog entry whose `UniqueName` is the saved name, or for decorations (which have none) whose section
   is.
 - The quarter turn is read from the transform's heading, and the cell is the one where `BuildSession.plan()` puts the
-  model's origin nearest the saved one. Across all 27 schools that lands within 0.1 m for most objects and 0.65 m at
-  worst: our footprints round some sizes to a cell less than the original (Math_Small's 13.48 m to 13 cells).
+  model's origin nearest the saved one. Every building then lands exactly on its saved spot, since both put a
+  building's origin on a grid point (docs/formats.md, "Building placement and aprons"); decorations land within 0.5 m.
 - Each object holds only the lot cells under it that are still free. The original sets fences and lamps on cell edges,
   where neighbours share cells, and on Beach (m002) a lounge reaches past our lot's bounds. Those cells stay with the
   first holder or the map, so such an object can't be picked on them.

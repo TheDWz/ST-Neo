@@ -169,6 +169,52 @@ func test_challenge_schools_convert_to_our_state() -> void:
 	check(kept_at_zero > 0, "some retail fences or walls stay at condition 0 (%d)" % kept_at_zero)
 
 
+## Each challenge building, placed where the save has it, stands where the original put it (its origin on a grid
+## point, 0.1 m above the ground) and its apron is the walkway the save holds round it, in any walkway style (the
+## schools' authors repainted some). One Large Bathroom (m002) has no walkway in its save at all.
+func test_challenge_buildings_stand_where_the_original_put_them_on_its_walkway() -> void:
+	if TestCase.st_data().is_empty() or _import_dir().is_empty():
+		skip("ST_DATA or ST_IMPORT is not set")
+		return
+	var total := 0
+	var placed := 0
+	var matched := 0
+	for f: String in DirAccess.get_files_at(_games()):
+		var sts := StsReader.read_file(_games().path_join(f))
+		var world := World.new()
+		if not world.load_scenario(_import_dir(), StsReader.level_of(sts, _import_dir())):
+			check(false, "%s: its level loads" % f)
+			world.free()
+			continue
+		var s := BuildSession.new()
+		s.setup(_import_dir(), world)
+		var walkway := {}
+		for t: Array in sts["paths"]:
+			if int(t[2]) < StsReader.GRASS_TILE:
+				walkway[s.grid.cell_at(Vector2(float(t[0]) + 0.5, -float(t[1]) - 0.5))] = true
+		for e: Dictionary in sts["structures"]:
+			var def := s.catalog.by_unique_name(String(e["name"]))
+			if def == null or def.is_decoration:
+				continue
+			total += 1
+			var at: Dictionary = StsReader._placement(e, def, s)
+			var want := MeshBuilder.local_to_transform(PackedFloat32Array(e["xform"])).origin
+			var got: Vector3 = s.plan(def, at["cell"], at["rot"])["transform"].origin
+			if Vector2(got.x - want.x, got.z - want.z).length() < 0.01 and absf(got.y - want.y) < 0.001:
+				placed += 1
+			var apron := {}
+			for c: Vector2i in s.apron_cells(def, at["cell"], at["rot"]):
+				apron[c] = true
+			var cells: Array = s.plan(def, at["cell"], at["rot"])["cells"]
+			if cells.all(func(c: Vector2i) -> bool: return apron.has(c) == walkway.has(c)):
+				matched += 1
+		s.free()
+		world.free()
+	check_eq(total, 338, "338 buildings in the challenge schools")
+	check_eq(placed, total, "each stands on the original's spot and height")
+	check_eq(matched, total - 1, "each but one has the original's walkway as its apron")
+
+
 # Split in three so tools/test_parallel.sh spreads the schools over its shards.
 func test_challenge_schools_load_and_run_a_day_0() -> void: _load_and_run(0)
 func test_challenge_schools_load_and_run_a_day_1() -> void: _load_and_run(1)

@@ -390,11 +390,13 @@ func test_farmland_entrance_route() -> void:
 	check(not points.is_empty(), "a route from the middle-front to the entrance exists")
 	var building_cells: Array[Vector2i] = session.plan(def, cell, 0)["cells"]
 	building_cells.erase(entrance)
+	var apron := session.apron_cells(def, cell, 0)
 	var hits := 0
 	for p: Vector2 in points:
-		if building_cells.has(session.grid.cell_at(p)):
+		var c := session.grid.cell_at(p)
+		if building_cells.has(c) and not apron.has(c):
 			hits += 1
-	check_eq(hits, 0, "the route only touches the entrance cell of the building")
+	check_eq(hits, 0, "the route crosses the building only on its walkway, to the door")
 
 	check(session.remove(id) >= 0, "sell MathSmall")
 	for c in building_cells:

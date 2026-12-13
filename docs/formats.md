@@ -705,6 +705,17 @@ Verified across 1160 structure records in 307 saves (all 27 challenge saves + al
 
 **Not in `[STRUCTURE_ENTRY]`:** neither building dirt/filth nor current occupant lists appear in `[STRUCTURE_ENTRY]` (all 1160 records end immediately after `[ActionPoints]`, and `0x54`/`0x58` remain `0` even with no janitor after Day 61 and on `Classic` during food poisoning Days 28–30). Occupancy is stored on each person's record (`aa+0x6D`/`aa+0x71`/`aa+0x75`).
 
+**Building placement and aprons** (measured on the 27 challenge saves; `BuildSession.plan()` / `apron_cells()`):
+- Every structure's origin is on a grid point (whole metres, 338/338), and every structure and decoration stands
+  0.1 m above the lot's ground (2,738/2,738; one at 0.0999). Decorations sit on cell centres or cell edges instead.
+  A model's own lawn, curbs and built-in path (the ramp's walk on the portables) lie up to 5 mm below its origin, so
+  at ground height the terrain shows through them.
+- Round each building the save holds walkway tiles on exactly the footprint cells (cell centre inside a
+  `footprint` box) that no `unwalkable*` box overlaps (any overlap counts, unlike the footprint): 337 of 338
+  buildings, in walkway style 0 or a style the school's author painted over it (286 keep style 0). The odd one, a
+  Large Bathroom in m002, has no tiles under its apron at all. Area names match by prefix: the Large Detention
+  Center's fourth body box is `unwalkable02`. The model's built-in path runs through its body to that walkway.
+
 #### `[DECORATION_ENTRY]` and `[PATH_DATA]` (litter/trash and lawn/plant state)
 
 **No separate trash/litter entity list exists in `.sts`.** Every byte of the file is accounted for by the sections above (0 bytes after `[END_SIM_SAVE]`; `[DECORATIONS_LIST]` has `count = 0` in all 293 non-challenge autosaves including `events/saves/`, `arcade/`, `havoc*`, `saves*` even without a janitor). Instead, path litter/wear and plant/decoration state are stored in `[PATH_DATA]` and `[DECORATION_ENTRY]`:

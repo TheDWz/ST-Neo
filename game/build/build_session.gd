@@ -8,6 +8,9 @@ signal removed(id: int, refund: int)
 signal relocated(id: int)
 
 const RANKS := ["portable", "standard", "deluxe"]
+## Buildings and decorations stand this far above the lot's ground: all 2,738 in the challenge saves do. A model's own
+## lawn, curbs and built-in paths lie up to 5 mm below its origin, so on the ground itself the terrain hides them.
+const STAND_HEIGHT := 0.1
 
 var world: World
 var catalog: BuildingCatalog
@@ -119,11 +122,10 @@ func footprint(def: BuildingDef) -> Footprint:
 	return _footprints[def.id]
 
 
-## The cells of `def`'s footprint outside its body at `cell`/`rot`: the original lays its first walkway style
-## there for every building, so a building stands on a white apron. A portable placed here gets a one-cell ring. In
-## the challenge saves 265 of 338 buildings' aprons are exactly these cells; the rest leave out one more row at the
-## back, which depends on the original's off-grid placement.
-## Decorations and bodiless meshes get none.
+## The cells of `def`'s footprint that its body (every cell an "unwalkable" box overlaps) leaves free at `cell`/`rot`:
+## the original lays its first walkway style there for every building, so a building stands on a white apron. A
+## portable placed here gets a one-cell ring. In the challenge saves 337 of 338 buildings' aprons are exactly these
+## cells (docs/formats.md, "Building placement and aprons"). Decorations and bodiless meshes get none.
 func apron_cells(def: BuildingDef, cell: Vector2i, rot: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if def.is_decoration:
@@ -135,7 +137,7 @@ func apron_cells(def: BuildingDef, cell: Vector2i, rot: int) -> Array[Vector2i]:
 		return out
 	var p := plan(def, cell, rot)
 	var inside := {}
-	for c: Vector2i in grid.cells_under(body.placed_rects(p["transform"])):
+	for c: Vector2i in grid.cells_touching(body.placed_rects(p["transform"])):
 		inside[c] = true
 	for c: Vector2i in p["cells"]:
 		if not inside.has(c):
@@ -171,7 +173,9 @@ func is_walkway(cell: Vector2i) -> bool:
 ## Transform and cells for `def` with its footprint's min corner on `cell`, turned `rot` quarters.
 func plan(def: BuildingDef, cell: Vector2i, rot: int) -> Dictionary:
 	var fp := footprint(def)
-	var xf := fp.placement(grid.corner_of(cell), rot, world.ground_height())
+	var xf := fp.placement(grid.corner_of(cell), rot, world.ground_height() + STAND_HEIGHT)
+	if not def.is_decoration:  # the original puts a building's origin on a grid point (all 338 in the challenge saves)
+		xf.origin = Vector3(roundf(xf.origin.x), xf.origin.y, roundf(xf.origin.z))
 	return {"transform": xf, "cells": grid.cells_under(fp.placed_rects(xf))}
 
 
