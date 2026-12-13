@@ -27,3 +27,10 @@ fields are 23 px tall and `y` is chosen to put our baseline on the original's.
 
 The second story of the newspaper's side columns starts at capital-top y 184 (left) and 254 (right); its
 article's first line sits 22 px lower.
+
+HUD bottom bar (ticker, Day, Students): the layout's boxes are 20 px tall and grow to a Label's 23 px, which sat the
+text 3 px below the original's baseline (cap rows 576-584 in the original at the Day field, 578-587 ours); the ink
+also started 1 px right. `ScreenFixups.fix_text` moves the three boxes by (-1, -3) and makes them 23 px, so the
+baselines and left edges match the shots. The Students box is 8 px wider so a 3-digit count is not clipped. The
+placement is the same at every window size and UI scale (measured at 800x600, 1920x1080 and 2560x1440, Original
+size and Scale up); "42 Students" (76 px) fits the art box (x 377-460) only with the 1 px shift.

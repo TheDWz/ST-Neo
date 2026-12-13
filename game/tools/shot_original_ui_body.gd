@@ -27,6 +27,9 @@ func _ready() -> void:
 	elif not view.call("load_game", SaveGame.load_file(save)):
 		printerr("failed to load save ", save)
 	view.call("set_ui_theme", "original")
+	if OS.get_environment("SHOT_ORIGINAL_SIZE") == "1":  # Original size, never enlarged
+		UserSettings.set_ui_original_size(true)
+		UserSettings.apply_display()
 	for _i in 40:
 		await get_tree().process_frame
 	if OS.get_environment("SHOT_SHARP") == "1":  # the player turns on sharp scaling in the open game

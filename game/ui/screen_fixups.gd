@@ -42,6 +42,9 @@ const _FRAME_MARGINS := Vector4(74, 19, 8, 63)
 ## The HUD's bottom bar art, narrowest first. The original ships the two wider ones for 1024- and
 ## 1280-wide windows (they fill the gap between the side pieces exactly) but its layout never places them.
 const _BOTTOM_BARS := ["bg_center_bot", "bg_center_bot2", "bg_center_bot3"]
+## The HUD bar's text fields (ticker, day, students) and how much wider than the layout's box each is made: the
+## students count overruns its box from 3 digits and the label clips, so it gets room.
+const _HUD_BAR_TEXT_EXTRA_WIDTH := {"ticker": 0, "day": 0, "students": 8}
 const _HUD_ZOOM_IMAGES := {
 	"zoom_in_z1": [9, 10], "zoom_in_z2": [7, 8],
 	"zoom_out_z0": [0, 6], "zoom_out_z1": [4, 5],
@@ -189,6 +192,13 @@ static func fix_text(key: String, t: Dictionary) -> Array[Dictionary]:
 		hint["size"] = 13
 		hint["color"] = "#0000cc"
 		return [t, hint]
+	if key == "ingameui/hud" and t["name"] in _HUD_BAR_TEXT_EXTRA_WIDTH:
+		# The layout's 20 px boxes grow to a Label's 23 px minimum, which put the text 3 px below the original's
+		# baseline (measured on the HUD's ink); the text also starts 1 px right of the original's.
+		var bar: Dictionary = t.duplicate()
+		var r: Array = t["rect"]
+		bar["rect"] = [int(r[0]) - 1, int(r[1]) - 3, int(r[2]) + int(_HUD_BAR_TEXT_EXTRA_WIDTH[t["name"]]), 23]
+		return [bar]
 	if key != "ingameui/buildingstats" or t["name"] != "occupants":
 		return [t]
 	var students: Dictionary = t.duplicate()
