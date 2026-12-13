@@ -117,7 +117,7 @@ func test_world_view_paint_mode() -> void:
 	view.call("begin_paint", GroundTiles.GRASS)
 	var off_grid := _ground_point(session.grid, Vector2i(-5, -5), y)
 	check(not bool(view.call("paint_at", off_grid)), "painting off-grid is refused")
-	check_eq(status_label.text, "blocked", "refused cell sets blocked status")
+	check_eq(status_label.text, "Can't build there", "refused cell sets blocked status")
 
 	check(bool(view.call("begin_placement", "SodaMachineA")), "begin_placement SodaMachineA")
 	check(world.get_node_or_null("PlacementGhost") != null, "placement ghost created")

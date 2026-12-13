@@ -19,6 +19,8 @@ var width_px := 440.0
 ## Root of the player's import, where the interface sounds are; set by the host.
 var import_dir := ""
 var body: VBoxContainer
+## Between the title and the scrolling body and always visible: a window whose body is a list puts its tabs here (`pin_top`).
+var header: VBoxContainer
 ## Under the scrolling body and always visible: a window's main action buttons (and totals) go here via `pin`.
 var footer: VBoxContainer
 
@@ -364,6 +366,9 @@ func _init(kicker_text := "", title_text := "", width := 440.0) -> void:
 	close.pressed.connect(closed.emit)
 	head.add_child(close)
 	column.add_child(head)
+	header = vbox(14)
+	header.visible = false  # an empty header would add a gap
+	column.add_child(header)
 	body = vbox(14)
 	column.add_child(scroll_content(body))  # a body taller than the host allows (max_height) scrolls
 	footer = vbox(0)
@@ -382,9 +387,17 @@ func pin(control: Control) -> void:
 	footer.visible = true
 
 
-## Empties the body and the footer.
+## Puts `control` in the header, outside the scrolling body.
+func pin_top(control: Control) -> void:
+	header.add_child(control)
+	header.visible = true
+
+
+## Empties the body, the header and the footer.
 func clear_body() -> void:
 	clear(body)
+	clear(header)
+	header.visible = false
 	clear(footer)
 	footer.visible = false
 

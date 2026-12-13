@@ -316,6 +316,25 @@ func test_rail_fits_without_scrolling_at_1080_and_1200() -> void:
 			hud.free()
 
 
+func test_a_window_keeps_its_height_under_the_ticker_on_a_phone() -> void:
+	UiMetrics.touch_override = 1
+	UiMetrics.dpi_override = 420.0
+	var hud := _hud_in_tree("chunky", Vector2(2400, 1080))
+	hud.show_state({"ticker": ""})
+	var win := ModernHireWindow.new()
+	hud.open_window(win, true)
+	await _frames(4)
+	var before := win.max_height
+	hud.show_state({"ticker": "Food poisoning in the cafeteria!"})
+	await _frames(4)
+	var ticker := hud.find_child("Ticker", true, false) as Control
+	check(ticker.visible, "the ticker shows")
+	check_eq(win.max_height, before, "a message does not shrink the open window")
+	hud.free()
+	UiMetrics.touch_override = -1
+	UiMetrics.dpi_override = 0.0
+
+
 func test_side_cards_stop_above_the_ticker_on_a_phone() -> void:
 	UiMetrics.touch_override = 1
 	UiMetrics.dpi_override = 420.0

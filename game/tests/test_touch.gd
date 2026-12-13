@@ -432,3 +432,93 @@ func test_long_press_on_a_hud_button_does_not_press_it() -> void:
 	button._gui_input(_click(MOUSE_BUTTON_LEFT, Vector2.ZERO, false))
 	check_eq(presses[0], 2, "and so does a mouse click")
 	button.free()
+
+
+func _motion(pos: Vector2, relative: Vector2) -> InputEventMouseMotion:
+	var e := InputEventMouseMotion.new()
+	e.device = InputEvent.DEVICE_ID_EMULATION
+	e.position = pos
+	e.global_position = pos
+	e.relative = relative
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	return e
+
+
+## What Godot does for a finger: the emulated mouse press, then the touch; then drags and motions; then both lifts.
+func _finger(root: Viewport, path: Array[Vector2], lift := true) -> void:
+	var mouse := _click(MOUSE_BUTTON_LEFT, path[0], true, InputEvent.DEVICE_ID_EMULATION)
+	mouse.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(mouse)  # the engine sends the emulated mouse first
+	root.push_input(_touch(0, path[0], true))
+	for i in range(1, path.size()):
+		root.push_input(_drag(0, path[i], path[i] - path[i - 1]))
+		root.push_input(_motion(path[i], path[i] - path[i - 1]))
+	if lift:
+		root.push_input(_click(MOUSE_BUTTON_LEFT, path[-1], false, InputEvent.DEVICE_ID_EMULATION))
+		root.push_input(_touch(0, path[-1], false))
+
+
+func test_a_finger_drag_scrolls_over_buttons_and_a_tap_presses() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	UiMetrics.dpi_override = 170.0  # a slop of 10 px
+	var vp := SubViewport.new()  # the headless window is 64 px wide
+	vp.size = Vector2i(600, 400)
+	var scroll := TouchScroll.new()
+	vp.add_child(scroll)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.position = Vector2(20, 20)
+	scroll.size = Vector2(200, 300)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
+	var presses: Array[int] = []
+	for i in 20:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 50)
+		b.pressed.connect(func() -> void: presses.append(i))
+		column.add_child(b)
+	tree.root.add_child(vp)
+	await tree.process_frame
+	await tree.process_frame
+	_finger(vp, [Vector2(100, 120)])  # button 1 spans y 70-120 from the container's top at 20
+	check_eq(presses, [1] as Array[int], "a tap presses the button")
+	check_eq(scroll.scroll_vertical, 0, "and does not scroll")
+	_finger(vp, [Vector2(100, 145), Vector2(100, 140)])  # inside the slop
+	check_eq(presses, [1, 2] as Array[int], "a wobble inside the slop is still a tap")
+	_finger(vp, [Vector2(100, 200), Vector2(100, 190), Vector2(100, 160), Vector2(100, 150)])
+	check_eq(scroll.scroll_vertical, 50, "a drag over a button scrolls by the finger's travel")
+	check_eq(presses, [1, 2] as Array[int], "and does not press the button it started on")
+	_finger(vp, [Vector2(100, 150), Vector2(100, 200)])
+	check_eq(scroll.scroll_vertical, 0, "dragging down scrolls back")
+	_finger(vp, [Vector2(500, 200), Vector2(500, 100)])
+	check_eq(scroll.scroll_vertical, 0, "a finger that landed outside does nothing")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.position = Vector2(100, 100)
+	wheel.global_position = wheel.position
+	vp.push_input(wheel)
+	check(scroll.scroll_vertical > 0, "the mouse wheel still scrolls")
+	UiMetrics.dpi_override = 0.0
+	vp.free()
+
+
+func test_touch_scroll_keeps_the_engines_drag_off_a_touch_screen() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var vp := SubViewport.new()
+	var scroll := TouchScroll.new()
+	vp.add_child(scroll)
+	tree.root.add_child(vp)
+	await tree.process_frame
+	# On a device the engine drags from these; they are taken so only TouchScroll's own drag scrolls.
+	for e: InputEvent in [_click(MOUSE_BUTTON_LEFT, Vector2(5, 5), true, InputEvent.DEVICE_ID_EMULATION),
+			_motion(Vector2(5, 9), Vector2(0, 4)), _touch(0, Vector2(5, 5), true), _drag(0, Vector2(5, 9), Vector2(0, 4))]:
+		scroll.gui_input.emit(e)
+		check(vp.is_input_handled(), "%s is taken" % e.get_class())
+		vp.push_input(InputEventKey.new())  # a new event clears the flag
+	scroll.gui_input.emit(_click(MOUSE_BUTTON_WHEEL_DOWN, Vector2(5, 5), true))
+	check(not vp.is_input_handled(), "the wheel is left alone")
+	scroll.gui_input.emit(_click(MOUSE_BUTTON_LEFT, Vector2(5, 5), true))
+	check(not vp.is_input_handled(), "and so is a real mouse click")
+	vp.free()

@@ -341,7 +341,7 @@ func _on_volume_input(event: InputEvent, channel: String) -> void:
 
 # The options screen's two pages are switched by a button under the art; the original has no second page.
 func _add_page_button(text: String, target: String) -> void:
-	var button := _add_shell_button("PageButton", text, Control.PRESET_BOTTOM_LEFT)
+	var button := _add_shell_button("PageButton", text, Control.PRESET_BOTTOM_RIGHT)
 	button.pressed.connect(_show_screen.bind(target))
 
 

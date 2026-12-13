@@ -223,3 +223,28 @@ func _press(shell: Node, key: String, widget_name: String) -> void:
 		failures.append("no screen %s" % key)
 		return
 	screen.widget(widget_name).pressed.emit()
+
+
+func test_neo_settings_rows_press_on_their_label_and_a_phone_has_no_window_block() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	_scratch("neorows")
+	var page := NeoSettingsPage.build(import_dir)
+	check(page.widget("radial", 0)._has_point(Vector2(200, 15)), "a point on the row's label hits its radio")
+	check(not page.widget("radial", 0)._has_point(Vector2(400, 15)), "past the label it does not")
+	check(page.widget("radial", 8) != null, "a desktop has all nine rows")
+	NeoSettingsPage.android = true
+	var phone := NeoSettingsPage.build(import_dir)
+	check(phone.widget("radial", 6) == null and phone.widget("radial", 5) != null, "a phone has six rows")
+	var window := Window.new()
+	NeoSettingsPage.refresh(phone)
+	NeoSettingsPage.press(phone, 5, window)  # Re-import, now the last row
+	check_eq(phone.text_label("status").text, "Re-import is not available here.", "and its keys follow the rows")
+	check(phone.text_label("heading3") == null, "the Window heading is gone")
+	NeoSettingsPage.android = OS.has_feature("android")
+	window.free()
+	page.free()
+	phone.free()
+	_restore()

@@ -82,7 +82,7 @@ func _build(decoration: bool) -> void:
 	if not decoration:
 		_tabs = tabs(PackedStringArray(["Overview", "Occupants"]), PackedStringArray(["tab1", "tab2"]), key)
 		_tabs.selected.connect(_show_tab)
-		body.add_child(_tabs)
+		pin_top(_tabs)  # the tab's content is the window's one scroller
 	_overview = vbox(14)
 	body.add_child(_overview)
 	_condition = StatRow.new("Condition")
@@ -93,11 +93,7 @@ func _build(decoration: bool) -> void:
 		_overview.add_child(r)
 	if not decoration:
 		_occupants = vbox(14)
-		var scroll := ScrollContainer.new()
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.name = "OccupantScroll"
-		scroll.visible = false
-		sized(scroll, Vector2(0, 220))
+		_occupants.visible = false
 		_staff_list = vbox(4)
 		_student_list = vbox(4)
 		_occupants.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -105,8 +101,7 @@ func _build(decoration: bool) -> void:
 		_occupants.add_child(_staff_list)
 		_occupants.add_child(label(&"MutedLabel", "STUDENTS"))
 		_occupants.add_child(_student_list)
-		scroll.add_child(_occupants)
-		body.add_child(scroll)
+		body.add_child(_occupants)
 	var row := hbox(8)
 	pin(row)
 	var sounds := {"move": ["ingameui/decorationstats", "move"], "sell": ["ingameui/decorationstats", "sell"]} \
@@ -121,7 +116,7 @@ func _build(decoration: bool) -> void:
 
 func _show_tab(index: int) -> void:
 	_overview.visible = index == 0
-	(_occupants.get_parent() as Control).visible = index == 1
+	_occupants.visible = index == 1
 
 
 # Rebuilds `list` only when its lines changed (the window is refreshed many times a second).

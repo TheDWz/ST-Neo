@@ -83,7 +83,7 @@ func test_world_view_build_mode() -> void:
 
 	check(bool(view.call("begin_placement", "Art_Large")), "begin_placement Art_Large")
 	view.call("set_ghost_ground_point", mid)
-	check_eq(status_label.text, "money", "unaffordable Art_Large reports money in status")
+	check_eq(status_label.text, "Not enough money", "unaffordable Art_Large reports money in status")
 	var art_ghost := world.get_node_or_null("PlacementGhost") as Node3D
 	check(art_ghost != null, "Art_Large ghost exists")
 	brackets = view.call("get_selection_brackets")

@@ -25,7 +25,6 @@ var _tab := 0
 var _pages: Array = [0, 0, 0]
 var _filters: Tabs
 var _tabs: Tabs
-var _scroll: ScrollContainer
 var _list: VBoxContainer
 var _bars: Array[StatRow] = []
 var _shown := ""  # what the list was last built for: tab, page and row count
@@ -38,16 +37,9 @@ func _init() -> void:
 	set_close_sound("ingameui/allstaffmenu", "close")
 	_tabs = tabs(PackedStringArray(TABS))
 	_tabs.selected.connect(func(i: int) -> void: action_requested.emit("tab:%d" % i))
-	body.add_child(_tabs)
+	pin_top(_tabs)  # the tabs and filters stay put; the rows are the body, the window's one scroller
 	_filters_for(0)
-	_scroll = ScrollContainer.new()
-	_scroll.name = "SchoolScroll"
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sized(_scroll, Vector2(0, 210))
-	_list = vbox(8)
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(_list)
-	body.add_child(_scroll)
+	_list = body
 	set_state({})
 
 
@@ -134,14 +126,14 @@ func _filters_for(i: int) -> void:
 	var at := -1
 	if _filters != null:
 		at = _filters.get_index()
-		body.remove_child(_filters)
+		header.remove_child(_filters)
 		_filters.queue_free()
 	var keys := PackedStringArray(_StatsLists.pages(COLUMNS[i]))
 	_filters = tabs(PackedStringArray(FILTERS[i]), keys, "ingameui/" + COLUMNS[i], (FILTERS[i] as Array).size() > 5)  # Staff: eight labels wrap
 	_filters.set_meta("tab", i)
 	_filters.selected.connect(func(p: int) -> void: action_requested.emit("page:%d" % p))
-	body.add_child(_filters)
-	body.move_child(_filters, 1 if at < 0 else at)
+	header.add_child(_filters)
+	header.move_child(_filters, 1 if at < 0 else at)
 
 
 ## The open tab (0 Staff, 1 Students, 2 Buildings) and the filter chosen on it.
@@ -163,4 +155,4 @@ func trait_bar(index: int) -> StatRow:
 
 
 func scroll() -> ScrollContainer:
-	return _scroll
+	return _fit_scroll

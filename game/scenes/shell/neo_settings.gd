@@ -39,12 +39,29 @@ const _HEADINGS := [
 	["OPTIONS", Vector2(36, 290)], ["GAME FILES", Vector2(420, 290)],
 ]
 
+## The rows and headings this page shows (the Android build's rows and headings, set by build()): a phone has no
+## window to size, so the Window block goes and Game files moves up into its place.
+static var _rows: Array[Dictionary] = _ROWS
+static var _headings: Array = _HEADINGS
+## Whether this is the Android build (tests and renders set it).
+static var android := OS.has_feature("android")
+const _WINDOW_KEYS := ["windowed", "fullscreen", "borderless"]
+
 ## What "Re-import" calls: the shell sets it to ImporterScreen.reimport; unset, pressing it only says so.
 static var reimport := Callable()
 
 
 ## The page as a UiScreen, or null when the import has no options screen.
 static func build(import_dir: String) -> UiScreen:
+	_rows = _ROWS
+	_headings = _HEADINGS
+	if android:
+		_rows = []
+		for row in _ROWS:
+			if row["key"] in _WINDOW_KEYS:
+				continue
+			_rows.append(row.merged({"at": Vector2(420, 150)}, true) if row["key"] == "reimport" else row)
+		_headings = [_headings[0], _headings[2], ["GAME FILES", Vector2(420, 108)]]
 	var dir := import_dir.path_join(_OPTIONS_DIR)
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("layout.json")))
 	if typeof(parsed) != TYPE_DICTIONARY:
@@ -57,9 +74,10 @@ static func build(import_dir: String) -> UiScreen:
 	var background: Dictionary = original["background"]
 	var radial: Dictionary = (original["radial"] as Dictionary).duplicate()
 	var instances: Array = []
-	for row in _ROWS:
+	for row in _rows:
 		instances.append([row["at"].x, row["at"].y])
 	radial["instances"] = instances
+	radial["hit_rect"] = [36, 108, 370, 30]  # the label's row presses too, not only the round button
 	var panel_rect := [_PANEL.position.x, _PANEL.position.y, _PANEL.size.x, _PANEL.size.y]
 	var layout := {"screen": KEY, "widgets": [
 		{"name": "background", "kind": "image", "rect": [0, 0, 800, 600], "frames": [background["frames"][0]]},
@@ -90,11 +108,11 @@ static func build(import_dir: String) -> UiScreen:
 	screen.widget("background").mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for still: String in ["panel", "cover_l", "cover_r"]:
 		screen.widget(still).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for row in _ROWS.size():
-		screen.set_text("row%d" % row, _ROWS[row]["text"])
-	for i in _HEADINGS.size():
-		screen.set_text("heading%d" % i, _HEADINGS[i][0])
-	if OS.has_feature("android"):
+	for row in _rows.size():
+		screen.set_text("row%d" % row, _rows[row]["text"])
+	for i in _headings.size():
+		screen.set_text("heading%d" % i, _headings[i][0])
+	if android:
 		for i in ANDROID_NOTE.size():
 			screen.set_text("note%d" % i, ANDROID_NOTE[i])
 	return screen
@@ -105,7 +123,7 @@ static func _panel_image() -> Image:
 	var img := Image.create(int(_PANEL.size.x), int(_PANEL.size.y), false, Image.FORMAT_RGBA8)
 	img.fill(Color8(82, 164, 255))
 	img.fill_rect(Rect2i(2, 2, img.get_width() - 4, img.get_height() - 4), Color8(74, 148, 238))
-	for row in _ROWS:
+	for row in _rows:
 		var c: Vector2 = row["at"] + _DOT_CENTRE - _PANEL.position
 		_disc(img, c, _DOT_RING, Color8(32, 74, 139))
 		_disc(img, c, _DOT_FILL, Color8(0, 148, 0))
@@ -128,12 +146,12 @@ static func _cover(rel: String) -> Dictionary:
 
 static func _texts() -> Array:
 	var out: Array = []
-	for i in _ROWS.size():
-		var at: Vector2 = _ROWS[i]["at"]
+	for i in _rows.size():
+		var at: Vector2 = _rows[i]["at"]
 		out.append({"name": "row%d" % i, "rect": [at.x + 40, at.y, 330, 30], "font": _FONT, "size": 20,
 				"color": "#14286e", "align": "left"})
-	for i in _HEADINGS.size():
-		var at: Vector2 = _HEADINGS[i][1]
+	for i in _headings.size():
+		var at: Vector2 = _headings[i][1]
 		out.append({"name": "heading%d" % i, "rect": [at.x, at.y, 340, 30], "font": _FONT, "size": 24,
 				"color": "#0c1f66", "bold": true, "align": "left"})
 	for i in ANDROID_NOTE.size():
@@ -158,20 +176,20 @@ static func refresh(screen: UiScreen) -> void:
 		"fullscreen": mode == UserSettings.WindowMode.FULLSCREEN,
 		"borderless": mode == UserSettings.WindowMode.BORDERLESS,
 	}
-	for i in _ROWS.size():
-		screen.widget("radial", i).selected = on.get(_ROWS[i]["key"], false)
+	for i in _rows.size():
+		screen.widget("radial", i).selected = on.get(_rows[i]["key"], false)
 	var theme := UserSettings.ui_theme()
 	screen.set_text("row%d" % _row("theme"), "Interface: " + ModernTheme.NAMES.get(theme, "Original"))
 	screen.widget("radial", _row("sharp")).disabled = original  # whole numbers only matter when scaling up
 
 
 static func _row(key: String) -> int:
-	return _ROWS.find_custom(func(r: Dictionary) -> bool: return r["key"] == key)
+	return _rows.find_custom(func(r: Dictionary) -> bool: return r["key"] == key)
 
 
 ## Radio `instance` was pressed: store the setting, apply it, redraw.
 static func press(screen: UiScreen, instance: int, window: Window) -> void:
-	var key: String = _ROWS[instance]["key"]
+	var key: String = _rows[instance]["key"]
 	screen.set_text("status", "")
 	match key:
 		"scale_up", "original_size":

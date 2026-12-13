@@ -122,6 +122,12 @@ func plan(def: BuildingDef, cell: Vector2i, rot: int) -> Dictionary:
 	return {"transform": xf, "cells": grid.cells_under(fp.placed_rects(xf))}
 
 
+## Player text for a refusal id from check() / check_paint() ("" stays "").
+static func refusal_text(reason: String) -> String:
+	return {"blocked": "Can't build there", "money": "Not enough money", "locked": "Not unlocked yet",
+			"path": "Can't build on a path", "no footprint": "Can't build that"}.get(reason, reason)
+
+
 ## Why `def` can't go there ("" if it can): "locked", "money", "blocked", "path" or "no footprint".
 func check(def: BuildingDef, cell: Vector2i, rot: int, moving_id := 0) -> String:
 	if moving_id == 0 and unlocks_enforced and not missing_prerequisites(def).is_empty():

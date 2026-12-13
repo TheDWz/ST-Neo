@@ -32,16 +32,10 @@ func _init() -> void:
 	set_close_sound(_SCREEN_KEY, "close")
 	_tabs = tabs(PackedStringArray(_TAB_LABELS), PackedStringArray(_HireMenu.ROLE_BUTTONS), _SCREEN_KEY)
 	_tabs.selected.connect(func(i: int) -> void: type_requested.emit(_role_at(i)))
-	body.add_child(_tabs)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sized(scroll, Vector2(0, 390))  # two candidates in full
-	body.add_child(scroll)
-	_rows = vbox(8)
-	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_rows)
+	pin_top(_tabs)  # the candidates are the body, the window's one scroller, between the tabs and the buttons
+	_rows = body
 	_refusal = Quote.new()
-	body.add_child(_refusal)
+	pin(_refusal)
 	var row := hbox(8)
 	pin(row)
 	for pair: Array in [["Create student", "createStudent_button"], ["Havoc", "Havok_Button"]]:

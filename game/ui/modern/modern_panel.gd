@@ -59,11 +59,18 @@ func set_padding(horizontal: float, vertical: float, bottom: float = -1.0) -> vo
 ## Puts `content` (already a child, or not yet) in a vertical scroll container that is as tall as the content, or
 ## shorter so the panel is at most `max_height` high; returns it for the caller to add where the content was.
 func scroll_content(content: Control) -> ScrollContainer:
-	_fit_scroll = ScrollContainer.new()
+	_fit_scroll = TouchScroll.new()
 	_fit_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_fit_content = content
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_fit_scroll.add_child(content)
+	# The bar is drawn over the right edge of the content: while it shows, a margin keeps values clear of it.
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_child(content)
+	_fit_scroll.add_child(margin)
+	_fit_scroll.get_v_scroll_bar().visibility_changed.connect(func() -> void:
+		margin.add_theme_constant_override("margin_right",
+				roundi(8.0 * float(ModernTheme.info_of(self).get("scale", 1.0))) if _fit_scroll.get_v_scroll_bar().visible else 0))
 	content.minimum_size_changed.connect(refit)
 	return _fit_scroll
 

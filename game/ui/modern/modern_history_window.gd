@@ -15,7 +15,7 @@ func _init() -> void:
 	super._init("Messages", "Message history", 560.0)
 	name = "HistoryWindow"
 	set_close_sound(_SCREEN, "close")
-	_scroll = ScrollContainer.new()
+	_scroll = TouchScroll.new()
 	_scroll.name = "MessageScroll"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sized(_scroll, Vector2(0, 360))

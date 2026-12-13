@@ -218,3 +218,9 @@ func _place(s: BuildSession, unique_name: String) -> int:
 					if s.check(def, c, 0).is_empty():
 						return s.place(def, c, 0)
 	return 0
+
+
+func test_refusal_text_is_for_the_player() -> void:
+	check_eq(BuildSession.refusal_text("blocked"), "Can't build there", "blocked")
+	check_eq(BuildSession.refusal_text("money"), "Not enough money", "money")
+	check_eq(BuildSession.refusal_text(""), "", "no refusal stays empty")

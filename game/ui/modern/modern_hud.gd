@@ -579,9 +579,10 @@ func _centre_ticker() -> void:
 			var free_left := safe.position.x + (_MARGIN * 2.0 + _RAIL_WIDTH) * ui_scale
 			var free_right := side.position.x - _MARGIN * ui_scale
 			_paint_bar.position.x = maxf(free_left, (free_left + free_right - _paint_bar.size.x) * 0.5)
-	# A panel the ticker pill would cover (a phone's wide screen) stops above it and scrolls inside that space.
+	# A panel beside the world that the ticker pill would cover (a phone's wide screen) stops above it and scrolls
+	# inside that space. A window or dialog keeps its height and draws over the pill, so it does not move under a finger.
 	var bottom := safe.end.y - _MARGIN * ui_scale
-	for panel: ModernPanel in [_rail, _card, _paths_card, _window, _dialog]:
+	for panel: ModernPanel in [_rail, _card, _paths_card]:
 		if panel == null:
 			continue
 		var covered := _ticker.visible and panel.position.x < _ticker.position.x + _ticker.size.x \
@@ -707,7 +708,7 @@ func _build_card() -> void:
 	var content := _vbox(10)  # everything but the header scrolls when the card is taller than the screen
 	column.add_child(_card.scroll_content(content))
 
-	_items_scroll = ScrollContainer.new()
+	_items_scroll = TouchScroll.new()
 	_items_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_items = FlowContainer.new()
 	_items.size_flags_horizontal = Control.SIZE_EXPAND_FILL

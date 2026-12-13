@@ -1024,7 +1024,7 @@ func set_hire_ground_point(p: Vector3) -> void:
 	_bind()
 	if _session == null or _hiring_candidate == null or _hire_ghost == null:
 		return
-	if _modern_theme_on() and _status_label.text == "blocked":
+	if _modern_theme_on() and _status_label.text in ["blocked", BuildSession.refusal_text("blocked")]:
 		_status_label.text = ""  # the bar's refusal goes once the ghost moves on
 	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
 	var centre := _session.grid.corner_of(cell) + Vector2(0.5, 0.5)
@@ -1041,7 +1041,7 @@ func confirm_hire_at(p: Vector3) -> bool:
 		return false
 	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
 	if not _session.grid.in_bounds(cell) or _session.grid.state(cell) != LotGrid.FREE:
-		_status_label.text = "blocked"
+		_status_label.text = BuildSession.refusal_text("blocked")
 		return false
 	var candidate := _hiring_candidate
 	var centre := _session.grid.corner_of(cell) + Vector2(0.5, 0.5)
@@ -1146,7 +1146,7 @@ func set_ghost_ground_point(p: Vector3) -> void:
 		_ghost_mat.albedo_color = _GHOST_OK_COLOR if reason.is_empty() else _GHOST_BAD_COLOR
 	else:
 		_show_brackets(_ghost, reason.is_empty())
-	_status_label.text = reason
+	_status_label.text = BuildSession.refusal_text(reason)
 
 
 ## Rotates the active placement ghost 90 degrees and re-applies the last ground point.
@@ -1166,7 +1166,7 @@ func confirm_placement(keep_tool: bool) -> int:
 		return 0
 	var reason := _session.check(_placing_def, _ghost_cell, _ghost_rot, _moving_building)
 	if not reason.is_empty():
-		_status_label.text = reason
+		_status_label.text = BuildSession.refusal_text(reason)
 		_ui_sound("cannot_do")
 		return 0
 	if _moving_building != 0:
@@ -2227,7 +2227,7 @@ func _update_paint_status() -> void:
 		else:
 			_status_label.text = "%s: %d %s, $%d" % [_paint_label(_paint_kind), _stroke_tiles, unit, _stroke_cost]
 	elif not _stroke_refusal.is_empty():
-		_status_label.text = _stroke_refusal
+		_status_label.text = BuildSession.refusal_text(_stroke_refusal)
 
 
 func _viewport_pos_from_event(local_pos: Vector2) -> Vector2:
@@ -3458,8 +3458,9 @@ func _place_text() -> String:
 		return ""
 	var noun := "staff" if who != null else "building"
 	var reason := _status_label.text
-	if reason in ["blocked", "money", "locked", "path", "no footprint"]:
-		return "Not enough money" if reason == "money" else "Can't place %s there" % noun
+	var ids := ["blocked", "money", "locked", "path", "no footprint"]
+	if reason in ids or reason in ids.map(BuildSession.refusal_text):  # the label holds the id or its player text
+		return "Not enough money" if reason in ["money", BuildSession.refusal_text("money")] else "Can't place %s there" % noun
 	var what := _building_display_name(_placing_def) if who == null else (who.name if not who.name.is_empty() else who.type.type)
 	return "%s free ground to place %s" % ["Tap" if _touch_in_use() else "Click", what]
 
