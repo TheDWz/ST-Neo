@@ -206,6 +206,23 @@ func test_teacher_needed_every_twelve_seconds_until_a_teacher_arrives() -> void:
 	sim.session.free()
 
 
+func test_cook_needed_only_for_a_kitchen_not_a_vending_machine() -> void:
+	var sim := _bare_sim()
+	_inject(sim, _def("SodaMachineA", "food", false, 0.0), 1)
+	var student := Person.new()
+	student.goal_kind = "eat"
+	sim.students.append(student)
+	sim.banners._check_staff()
+	check_eq(_count(sim, SchoolBanners.NEED_COOK), 0, "a soda machine needs no cook")
+	var kitchen := _def("BurgerJoint", "food", false, 0.0)
+	kitchen.mesh_interior = "Data\\Buildings\\Food\\BurgerJoint\\BurgerJoint_Interior.mesh"
+	_inject(sim, kitchen, 2)
+	sim.banners._check_staff()
+	check_eq(_count(sim, SchoolBanners.NEED_COOK), 1, "a burger joint does")
+	check_eq(sim.banners.ticker.location, 2, "and the message points at the kitchen")
+	sim.session.free()
+
+
 func test_cannot_hire_without_the_building_is_forced() -> void:
 	var sim := _bare_sim()
 	var janitor := Person.new()

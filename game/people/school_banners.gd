@@ -207,10 +207,12 @@ func _check_staff() -> void:
 			return
 
 
+# Only food buildings with a kitchen (an interior) take a cook: soda and candy machines never do.
 func _food_buildings() -> Array[int]:
 	var out: Array[int] = []
 	for id: int in _sim.session.placed_ids():
-		if _sim.session.def_of(id).group == "food":
+		var def := _sim.session.def_of(id)
+		if def.group == "food" and not def.mesh_interior.is_empty():
 			out.append(id)
 	return out
 

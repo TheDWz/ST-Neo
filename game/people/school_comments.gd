@@ -324,8 +324,9 @@ func _nth_building(p: Person, group: String, prefix: String) -> int:
 	var rooms: Array[int] = []
 	for id: int in _sim.session.placed_ids():
 		var def := _sim.session.def_of(id)
-		if (def.group == group if prefix.is_empty() else def.unique_name.begins_with(prefix)) \
-				and _sim.condition(id) > Ledger.WORN_OUT:
+		# A cook works in a kitchen (a food building with an interior), never at a vending machine.
+		if (def.group == group and (group != "food" or not def.mesh_interior.is_empty()) if prefix.is_empty() \
+				else def.unique_name.begins_with(prefix)) and _sim.condition(id) > Ledger.WORN_OUT:
 			rooms.append(id)
 	var same: Array[Person] = []
 	for m in _sim.staff:
