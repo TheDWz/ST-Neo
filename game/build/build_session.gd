@@ -27,6 +27,7 @@ var _root: Node3D
 var _footprints := {}  # def id -> Footprint
 var _bodies := {}  # def id -> Footprint of its unwalkable areas
 var _aprons := {}  # placed id -> Array[Vector2i] of white apron cells
+var _walkway := {}  # every apron cell -> true
 var _placed := {}  # grid id -> {"def": BuildingDef, "node": Node3D, "built_at": float, "cell": Vector2i, "rot": int}
 
 
@@ -149,13 +150,22 @@ func _sync_apron(id: int) -> void:
 		_aprons[id] = apron_cells(e["def"], e["cell"], int(e["rot"]))
 	else:
 		_aprons.erase(id)
-	if ground == null:
-		return
-	var cells := {}
+	_walkway = {}
 	for cs: Array in _aprons.values():
 		for c: Vector2i in cs:
-			cells[c] = true
-	ground.set_aprons(cells)
+			_walkway[c] = true
+	if ground != null:
+		ground.set_aprons(_walkway)
+
+
+## True where a person can stand: a free cell, or the white walkway round a building (its body is not).
+func walkable(cell: Vector2i) -> bool:
+	return grid.in_bounds(cell) and (grid.state(cell) == LotGrid.FREE or _walkway.has(cell))
+
+
+## True on painted path and on a building's walkway, which people prefer.
+func is_walkway(cell: Vector2i) -> bool:
+	return _walkway.has(cell) or (ground != null and String(ground.tile_at(cell).get("kind", "")) == GroundTiles.PATH)
 
 
 ## Transform and cells for `def` with its footprint's min corner on `cell`, turned `rot` quarters.
@@ -171,17 +181,14 @@ static func refusal_text(reason: String) -> String:
 			"path": "Can't build on a path", "no footprint": "Can't build that"}.get(reason, reason)
 
 
-## Why `def` can't go there ("" if it can): "locked", "money", "blocked", "path" or "no footprint".
+## Why `def` can't go there ("" if it can): "locked", "money", "blocked" or "no footprint".
+## Painted path is no obstacle: placing clears it (_clear_paths), as the original does.
 func check(def: BuildingDef, cell: Vector2i, rot: int, moving_id := 0) -> String:
 	if moving_id == 0 and unlocks_enforced and not missing_prerequisites(def).is_empty():
 		return "locked"
 	if footprint(def).is_empty():
 		return "no footprint"
 	var cells: Array[Vector2i] = plan(def, cell, rot)["cells"]
-	if ground != null:
-		for c in cells:
-			if String(ground.tile_at(c).get("kind", "")) == GroundTiles.PATH:
-				return "path"
 	if not grid.can_take(cells, moving_id):
 		return "blocked"
 	if moving_id == 0 and not ledger.can_afford(def.cost):
@@ -236,9 +243,19 @@ func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
 		_root.add_child(node)
 		world.add_shadow_pass(node)
 	_placed[id] = {"def": def, "node": node, "built_at": clock.total_seconds, "rot": rot, "cell": cell}
+	_clear_paths(p["cells"])
 	_sync_apron(id)
 	placed.emit(id)
 	return id
+
+
+# Painted path under a placed object goes (lawns stay, as under trees); a building's apron draws its own walkway.
+func _clear_paths(cells: Array) -> void:
+	if ground == null:
+		return
+	for c: Vector2i in cells:
+		if String(ground.tile_at(c).get("kind", "")) == GroundTiles.PATH:
+			ground.clear_tile(c)
 
 
 ## Moves the existing object without buying it again or resetting its age or condition.
@@ -254,6 +271,7 @@ func relocate(id: int, cell: Vector2i, rot: int) -> bool:
 		node.transform = placement["transform"]
 	_placed[id]["rot"] = rot
 	_placed[id]["cell"] = cell
+	_clear_paths(placement["cells"])
 	_sync_apron(id)
 	relocated.emit(id)
 	return true

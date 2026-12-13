@@ -116,23 +116,31 @@ func nearest_walkable(cell: Vector2i) -> Vector2i:
 		return _NO_CELL
 	if _walkable(cell):
 		return cell
+	# Rings outward from `cell`: a cell on ring r is at least r away, so stop once r * r passes the best found.
+	# Ties go to the lowest (y, x), as a row-by-row scan of the whole lot would pick.
 	var best := _NO_CELL
 	var best_distance := INF
-	for y in _grid.size.y:
-		for x in _grid.size.x:
-			var candidate := Vector2i(x, y)
-			if not _walkable(candidate):
-				continue
-			var distance := Vector2(candidate).distance_squared_to(Vector2(cell))
-			if distance < best_distance:
-				best_distance = distance
-				best = candidate
+	var limit := maxi(_grid.size.x, _grid.size.y) + absi(cell.x) + absi(cell.y)
+	for r in range(1, limit + 1):
+		if float(r * r) > best_distance:
+			break
+		for y in range(cell.y - r, cell.y + r + 1):
+			var step := 1 if absi(y - cell.y) == r else 2 * r  # whole top and bottom rows, only the ends of the others
+			for x in range(cell.x - r, cell.x + r + 1, step):
+				var candidate := Vector2i(x, y)
+				if not _walkable(candidate):
+					continue
+				var distance := Vector2(candidate).distance_squared_to(Vector2(cell))
+				if distance < best_distance or (distance == best_distance \
+						and (y < best.y or (y == best.y and x < best.x))):
+					best_distance = distance
+					best = candidate
 	return best
 
 
 func _walkable(cell: Vector2i) -> bool:
 	return _grid.in_bounds(cell) \
-			and (_grid.state(cell) == LotGrid.FREE or _entrance_cells.has(cell))
+			and (_session.walkable(cell) or _entrance_cells.has(cell))
 
 
 func _centre_of(cell: Vector2i) -> Vector2:
@@ -140,8 +148,7 @@ func _centre_of(cell: Vector2i) -> Vector2:
 
 
 func _weight_of(cell: Vector2i) -> float:
-	if _session.ground != null \
-			and String(_session.ground.tile_at(cell).get("kind", "")) == GroundTiles.PATH:
+	if _session.is_walkway(cell):
 		return PATH_WEIGHT_SCALE
 	return 1.0
 

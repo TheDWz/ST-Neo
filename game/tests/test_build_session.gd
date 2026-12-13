@@ -260,3 +260,36 @@ func test_buildings_stand_on_the_lot_ground_with_a_white_apron() -> void:
 	check(s.ground.get("_aprons").is_empty(), "and drops it with the building")
 	s.free()
 	world.free()
+
+
+func test_people_stand_on_a_buildings_walkway_but_not_its_body() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var s := BuildSession.new()
+	s.setup(import_dir, world)
+	s.ledger.money = 100000
+	var def := s.catalog.by_unique_name("MathSmall")
+	var c := s.grid.size / 2
+	var id := s.place(def, c, 0)
+	check(id > 0, "a portable is placed")
+	var apron := s.apron_cells(def, c, 0)
+	check(not apron.is_empty(), "it has a walkway")
+	for cell: Vector2i in apron:
+		check(s.walkable(cell), "its walkway is walkable")
+		check(s.is_walkway(cell), "and counts as walkway for routes")
+	var body := 0
+	for cell: Vector2i in s.plan(def, c, 0)["cells"]:
+		if not apron.has(cell):
+			body += 1
+			check(not s.walkable(cell), "its body is not")
+	check(body > 0, "it has a body")
+	s.remove(id)
+	for cell: Vector2i in apron:
+		check(s.walkable(cell), "free again once it's gone")
+		check(not s.is_walkway(cell), "and no longer a walkway")
+	s.free()
+	world.free()

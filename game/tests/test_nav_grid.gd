@@ -165,6 +165,17 @@ func test_route_goes_around_a_blocked_block() -> void:
 	check_eq(session.grid.state(nearest), LotGrid.FREE, "nearest_walkable leaves the blocked patch")
 	check(Vector2(nearest).distance_to(Vector2(49, 56)) <= 3.0,
 			"nearest_walkable stays close (%s)" % str(nearest))
+	# The ring search gives what a scan of the whole lot gives, ties included, from inside blocks and off the lot.
+	for target: Vector2i in [Vector2i(49, 56), Vector2i(50, 57), Vector2i(-3, 5), Vector2i(session.grid.size.x + 4, 7)]:
+		var want := Vector2i(-1, -1)
+		var want_d := INF
+		for y in session.grid.size.y:
+			for x in session.grid.size.x:
+				var d := Vector2(x, y).distance_squared_to(Vector2(target))
+				if session.walkable(Vector2i(x, y)) and d < want_d:
+					want_d = d
+					want = Vector2i(x, y)
+		check_eq(nav.nearest_walkable(target), want, "nearest_walkable(%s) matches a full scan" % str(target))
 	_drop(fixture)
 
 

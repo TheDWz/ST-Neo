@@ -139,7 +139,7 @@ The original, run locally under Wine as a reference only. Encoded in `game/tests
 - **Paths and buildings:**
   - Paths are tiles that adapt to their edge neighbours: 16 styles, each with a full, end, corner and
     solo piece. Dragging a diagonal row gives a chain of solo dabs.
-  - A building can't be placed on a path cell (its ghost turns red).
+  - Placing a building or decoration over painted path clears the path under it (as the original does).
   - Placement doesn't need path access: a soda machine went down mid-lot with no path near it.
 - **Fences:** the Objects menu holds 8 fence and wall types at $20 each. Each is a single 1 m panel
   placed like a building (right-click rotates, shift-click repeats), with no drag tool.

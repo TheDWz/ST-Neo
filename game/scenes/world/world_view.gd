@@ -1029,7 +1029,7 @@ func set_hire_ground_point(p: Vector3) -> void:
 	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
 	var centre := _session.grid.corner_of(cell) + Vector2(0.5, 0.5)
 	_hire_ghost.position = Vector3(centre.x, _world.ground_height(), centre.y)
-	var walkable := _session.grid.in_bounds(cell) and _session.grid.state(cell) == LotGrid.FREE
+	var walkable := _session.grid.in_bounds(cell) and _session.walkable(cell)
 	if _hire_ghost_mat != null:
 		_hire_ghost_mat.albedo_color = _GHOST_OK_COLOR if walkable else _GHOST_BAD_COLOR
 
@@ -1040,7 +1040,7 @@ func confirm_hire_at(p: Vector3) -> bool:
 	if _session == null or _sim == null or _crowd == null or _hiring_candidate == null:
 		return false
 	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
-	if not _session.grid.in_bounds(cell) or _session.grid.state(cell) != LotGrid.FREE:
+	if not _session.grid.in_bounds(cell) or not _session.walkable(cell):
 		_status_label.text = BuildSession.refusal_text("blocked")
 		return false
 	var candidate := _hiring_candidate
@@ -2836,6 +2836,8 @@ func _on_bankruptcy_changed(days_left: int) -> void:
 
 # The original writes autosave.sts at each day change except Day 0 to Day 1.
 func _on_day_ended(day: int) -> void:
+	print("Day %d ended on %s: %s, %d students" % [day, _level_name, Ledger.format_money(_session.ledger.money),
+			_sim.students.size() if _sim != null else 0])
 	if autosave and day >= 2:
 		save_game(AUTOSAVE_NAME)
 

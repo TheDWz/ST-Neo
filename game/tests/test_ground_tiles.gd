@@ -115,7 +115,7 @@ func test_painting_on_farmland() -> void:
 	check(session.ground.get_child_count() > 0, "the tiles are rendered from the imported textures")
 
 	var soda := session.catalog.get_def("SodaMachineA")
-	check_eq(session.check(soda, c, 0), "path", "a building can't go over a path")
+	check_eq(session.check(soda, c, 0), "", "a building can go over a path")
 
 	check(session.unpaint(c), "unpaint one path")
 	check_eq(session.ground.count(), 3, "two paths and the flowers remain")
@@ -124,7 +124,12 @@ func test_painting_on_farmland() -> void:
 	check(session.unpaint(c + Vector2i(2, 0)), "unpaint the third path")
 	check_eq(session.ground.count(), 1, "only the flowers remain")
 	check(not session.unpaint(c), "nothing left to unpaint")
-	check_eq(session.check(soda, c, 0), "", "with the paths gone the soda machine fits")
+	check(session.paint(c, GroundTiles.PATH, 3), "paint the path again")
+	var soda_id := session.place(soda, c, 0)
+	check(soda_id > 0, "the soda machine goes over the path")
+	for cell: Vector2i in session.plan(soda, c, 0)["cells"]:
+		check(String(session.ground.tile_at(cell).get("kind", "")) != GroundTiles.PATH, "no painted path under it")
+	check_eq(session.ground.count(), 1, "placing cleared the path; the flowers stay")
 
 	session.free()
 	check(world.get_children().filter(func(c: Node) -> bool: return c is GroundTiles).is_empty() and world.get_node_or_null("Placed") == null,

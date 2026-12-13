@@ -258,7 +258,7 @@ func view_of(p: Person) -> PersonView:
 ## Drops a staff member on the lot and resumes their scheduled work from the drop point.
 func relocate_staff(member: Person, cell: Vector2i) -> bool:
 	var view := view_of(member)
-	if view == null or not member.is_staff or _session.grid.state(cell) != LotGrid.FREE:
+	if view == null or not member.is_staff or not _session.walkable(cell):
 		return false
 	_release_errand(view, false)
 	view.set_inside(false)
@@ -907,7 +907,7 @@ func _get_or_create_point_target(building_id: int, pt: Dictionary) -> Dictionary
 	var pt_cell := _session.grid.cell_at(pos)
 	var door := _nav.entrance_cell(building_id)
 	var approach := Vector2i(-1, -1)
-	if _session.grid.in_bounds(pt_cell) and (_session.grid.state(pt_cell) == LotGrid.FREE or pt_cell == door):
+	if _session.grid.in_bounds(pt_cell) and (_session.walkable(pt_cell) or pt_cell == door):
 		approach = pt_cell
 	elif door.x >= 0 and _cell_centre(door).distance_to(pos) <= 2.5:
 		approach = door
@@ -1003,7 +1003,7 @@ func _start_grounds_job(view: PersonView, job: Dictionary) -> void:
 	if kind == "sweep":
 		var cell: Vector2i = job["cell"]
 		pos = _cell_centre(cell)
-		approach = cell if _session.grid.state(cell) == LotGrid.FREE else _nav.nearest_walkable(cell)
+		approach = cell if _session.walkable(cell) else _nav.nearest_walkable(cell)
 		var delta := pos - view.current_xz()
 		if delta.length_squared() > 1e-4:
 			facing = delta.normalized()
@@ -1024,7 +1024,7 @@ func _start_grounds_job(view: PersonView, job: Dictionary) -> void:
 			var f := Vector2(world_xf.basis.x.x, world_xf.basis.x.z)
 			facing = f.normalized() if f.length_squared() > 1e-6 else _inward_direction(building_id, pos)
 			var pt_cell := _session.grid.cell_at(pos)
-			approach = pt_cell if _session.grid.state(pt_cell) == LotGrid.FREE else _nav.nearest_walkable(pt_cell)
+			approach = pt_cell if _session.walkable(pt_cell) else _nav.nearest_walkable(pt_cell)
 			var ap_clip := _pick_weighted_animation(pt["def"] as ActionPointDef)
 			if not ap_clip.is_empty():
 				clip = ap_clip
@@ -1148,7 +1148,7 @@ func _queue_slot_xz(target: Dictionary, slot: int) -> Vector2:
 	]
 	for cand in candidates:
 		var cell := _session.grid.cell_at(cand)
-		if _session.grid.in_bounds(cell) and (_session.grid.state(cell) == LotGrid.FREE or cell == door):
+		if _session.grid.in_bounds(cell) and (_session.walkable(cell) or cell == door):
 			return cand
 	var fallback := _nav.nearest_walkable(_session.grid.cell_at(ideal))
 	return _cell_centre(fallback) if fallback.x >= 0 else base
@@ -1169,7 +1169,7 @@ func _route_to_queue_slot(view: PersonView, slot_xz: Vector2) -> PackedVector2Ar
 	if cur.distance_to(slot_xz) <= 1.8:
 		return PackedVector2Array([slot_xz])
 	var slot_cell := _session.grid.cell_at(slot_xz)
-	var dest_cell := slot_cell if _session.grid.state(slot_cell) == LotGrid.FREE \
+	var dest_cell := slot_cell if _session.walkable(slot_cell) \
 			else _nav.nearest_walkable(slot_cell)
 	var pts := _route_from_current(view, dest_cell)
 	if pts.is_empty() or pts[pts.size() - 1].distance_to(slot_xz) > 0.05:
@@ -1270,14 +1270,14 @@ func _pick_wander_cell(from_cell: Vector2i, max_radius: int = _WANDER_MAX_RADIUS
 
 	var anchor := anchors[_rng.randi_range(0, anchors.size() - 1)]
 	var grid := _session.grid
-	var start_cell := from_cell if grid.state(from_cell) == LotGrid.FREE else _gate_cell
+	var start_cell := from_cell if _session.walkable(from_cell) else _gate_cell
 	for _i in _WANDER_ATTEMPTS:
 		var dx := _rng.randi_range(-max_radius, max_radius)
 		var dy := _rng.randi_range(-max_radius, max_radius)
 		if dx * dx + dy * dy < _WANDER_MIN_RADIUS * _WANDER_MIN_RADIUS:
 			continue
 		var cand := anchor + Vector2i(dx, dy)
-		if cand == from_cell or grid.state(cand) != LotGrid.FREE:
+		if cand == from_cell or not _session.walkable(cand):
 			continue
 		if start_cell.x < 0 or not _nav.route(start_cell, cand).is_empty():
 			return cand
@@ -1343,7 +1343,7 @@ func _compute_gate_cell() -> Vector2i:
 			var nidx := ny * w + nx
 			if visited[nidx] != 0:
 				continue
-			if grid.state(Vector2i(nx, ny)) != LotGrid.FREE:
+			if not _session.walkable(Vector2i(nx, ny)):
 				continue
 			visited[nidx] = 1
 			queue[tail] = nidx

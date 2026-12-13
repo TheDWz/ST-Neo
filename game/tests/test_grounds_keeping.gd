@@ -211,7 +211,8 @@ func test_janitor_and_landscaper_restoration_rates() -> void:
 
 	var cleaned_paths := 0
 	for c in path_cells:
-		if sim.grounds.path_condition(c) >= 0.999:
+		# Placing the trees and offices may have cleared some of the strip (building over path clears it).
+		if String(session.ground.tile_at(c).get("kind", "")) == GroundTiles.PATH and sim.grounds.path_condition(c) >= 0.999:
 			cleaned_paths += 1
 	var cleaned_janitor_total := cleaned_paths + (1 if sim.grounds.decoration_condition(fountain_id) >= 0.999 else 0)
 	check(cleaned_janitor_total >= 6 and cleaned_janitor_total <= 7,
