@@ -7,7 +7,8 @@ extends RefCounted
 ## Theme types it defines (beside Label and Button):
 ##   Label variations  HeadingLabel (heading font, title size), BoldLabel, MutedLabel, BodyLabel
 ##   Button variations SelectedButton (open category, active speed), AccentButton (Place building),
-##                     RoundButton (the top bar's round icon buttons), RailButton (icon over label)
+##                     RoundButton (the top bar's round icon buttons), RailButton (icon over label), SwatchButton and
+##                     SwatchSelectedButton (a picture swatch: small corner radius)
 ##   ModernPanel / ModernTicker  see ModernPanel; StatCell (a PanelContainer)
 ## The window kit's types (ModernWindow): Label variations KickerLabel, GoodLabel; Button variation TabButton (an
 ## unselected segmented tab; the selected one is SelectedButton); PanelContainer variation TabTrack; ProgressBar
@@ -160,6 +161,11 @@ static func make(id: String, accent: int = 0, scale: float = 1.0) -> Theme:
 			text, font(t["body_font"], t["bold"]), 10, scale, "Button")
 	_button(theme, "RailSelectedButton", _button_boxes(t, ac, scale, int(t["ctl_radius"]) if t["ctl_radius"] < 100 else 22, true),
 			on_ac, font(t["body_font"], t["bold"]), 10, scale, "Button")
+	# a picture swatch: a small corner radius, so the square picture inside it leaves no curved background showing
+	var swatch_radius := mini(int(t["ctl_radius"]), 6)
+	_button(theme, "SwatchButton", _button_boxes(t, t["ctl_fill"], scale, swatch_radius), text, body_font, 13, scale, "Button")
+	_button(theme, "SwatchSelectedButton", _button_boxes(t, t["sel_fill"], scale, swatch_radius), t["sel_text"],
+			font(t["body_font"], t["bold"]), 13, scale, "Button")
 	_button(theme, "TabButton", _button_boxes(t, Color(t["ctl_fill"], 0.0), scale), text, font(t["body_font"], t["bold"]),
 			13, scale, "Button")
 	theme.set_constant("icon_max_width", "Button", roundi(24 * scale))
@@ -305,7 +311,7 @@ static func _button_boxes(t: Dictionary, fill: Color, scale: float, radius_overr
 			box = ModernStyle.new(_flat_button(t, f, radius, scale), ModernStyle.BOTTOM_EDGE, scale, float(t["bottom_edge"]))
 		else:
 			box = _flat_button(t, f, radius, scale)
-		_margins(box, roundi((8 if tall else 14) * scale), roundi((8 if tall else 7) * scale))
+		_margins(box, roundi((8 if tall else 14) * scale), roundi((4 if tall else 7) * scale))
 		boxes[state] = box
 	boxes["focus"] = StyleBoxEmpty.new()
 	return boxes

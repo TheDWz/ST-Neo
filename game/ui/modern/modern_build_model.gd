@@ -6,7 +6,9 @@ extends RefCounted
 ## Large choice) and a card of numbers for one building. Placing goes through WorldView.begin_placement.
 
 const STAFF := "staff"
-## id, label, icon, catalog groups. "Staff" opens the hire menu instead of listing buildings.
+## "Paths" opens the paving and lawn card (ModernPathsWindow) instead of listing buildings.
+const PATHS := "paths"
+## id, label, icon, catalog groups. "Staff" opens the hire menu and "Paths" the paving card instead of listing buildings.
 const CATEGORIES: Array[Dictionary] = [
 	{"id": "academic", "label": "Academic", "icon": "academic", "groups": ["academic"]},
 	{"id": "admin", "label": "Admin", "icon": "admin", "groups": ["administration"]},
@@ -17,6 +19,7 @@ const CATEGORIES: Array[Dictionary] = [
 	{"id": "grounds", "label": "Grounds", "icon": "grounds", "groups": [
 		"decorative/trees", "decorative/bushes", "decorative/statues", "decorative/fountains", "decorative/signs",
 		"decorative/fences", "decorative/other"]},
+	{"id": PATHS, "label": "Paths", "icon": "paths", "groups": []},
 	{"id": STAFF, "label": "Staff", "icon": "staff", "groups": []},
 ]
 const _SIZES := ["portable", "standard", "deluxe"]

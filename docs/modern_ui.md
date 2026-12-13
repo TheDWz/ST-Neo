@@ -21,7 +21,7 @@ G (Glass; first drafted as "Liquid glass"), C (Chunky), E (Notebook). Boards A, 
   grade); Money (with today's change), Day, Students (current / capacity); then, on the right, the speed
   controls (pause, 1x, 2x, 3x in one group) and round buttons for the newspaper, finances, objectives and options.
 - **Build rail** down the left, 84 px wide: the build categories as icon-over-label buttons (Academic, Admin,
-  Athletic, Fun, Food, Restrooms, Grounds, Staff); the open one is filled with the accent.
+  Athletic, Fun, Food, Restrooms, Grounds, Paths, Staff); the open one is filled with the accent.
 - **Card** on the right, 330 px wide: the category label and a close button; the building's name; size choice
   (Small / Medium / Large); a 3D preview; a 2x2 grid of stat cells (Cost, Upkeep, Seats, Needs); the
   description; a full-width "Place building" button in the accent.
@@ -203,11 +203,21 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
 - **Not yet in the modern look** (they open as the original's screens, over the modern HUD): options and save
   dialogs, hire menu, and the other pop-ups (bankruptcy, are-you-sure). Newspaper, finances, objectives and message
   history are modern windows (see "Status (THE-146)").
-- **Not mapped yet:** the stats lists, paths (paint),
-  zoom and rotate buttons (the doc's layout has none; keys and the mouse still work), the focus-arrow, the
+- **Not mapped yet:** the stats lists,
+  zoom and rotate buttons (the doc's layout has none; keys and the mouse still work), the
   full-screen interior button, the pause overlay text, a real school name (the HUD shows the level's name).
 - **Additions to the layout:** the card has a row of the category's buildings (a scrolling list) above the name, since
   a category holds many; "Grounds" lists the decorations (trees, statues, fountains, signs, fences, bushes).
+- **Paths card** (`ModernPathsWindow`, rail "Paths"; P opens it on Paths, T on Lawns, D still opens Grounds): a
+  Paths | Lawns | Clear Area row. Paths is the 16 swatches of the import's `walkway_NN.png` ("Paths, $N each"), Lawns
+  is grass and flowers, Clear Area starts erasing. A swatch starts `begin_paint` and stays highlighted until painting
+  ends. Swatches use the `SwatchButton` / `SwatchSelectedButton` variations (corner radius at most 6) with the picture
+  inset past the border, so no curved button background shows round the square picture. All nine rail buttons fit
+  at 1920x1080 and 1920x1200 (tall rail buttons have 4 px vertical padding, the rail 4 px gaps). A side panel the
+  ticker pill would cover (a phone) ends above the pill and scrolls inside that space. While painting, the **paint bar** (`ModernPaintBar`, above the ticker, mouse or touch) shows the stroke's line
+  ("Path: 12 tiles, $60", or why it was refused) and a Done button; Esc, a right click and a long press also end it.
+- **Ticker pin:** a small pin button on the ticker pill while the message points at a building; it is the focus arrow
+  (F does the same).
 - **Approximations:** blur is a 13-tap mip-sampled blur, not a Gaussian; the CSS "inset" highlights are 1 px bands of
   the shape; Notebook's and Chunky's hard shadows are a StyleBoxFlat shadow of size 1.
 

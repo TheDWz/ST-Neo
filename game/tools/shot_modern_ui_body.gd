@@ -45,6 +45,8 @@ func _ready() -> void:
 			await get_tree().process_frame
 		if window.is_empty() or window == "grounds":
 			(view.find_child("ModernHud", true, false) as ModernHud).open_category("grounds" if window == "grounds" else "academic")
+		elif window == "paths" or window == "lawns":
+			_paint(view, window)
 		else:
 			_select(view, window)
 		for _i in 20:
@@ -55,6 +57,21 @@ func _ready() -> void:
 		vp.queue_free()
 		await get_tree().process_frame
 	get_tree().quit()
+
+
+# Opens the Paths card on its Paths or Lawns segment, with a stroke painted so the paint bar shows its text.
+func _paint(view: Control, kind: String) -> void:
+	var session: BuildSession = view.call("get_build_session")
+	var hud := view.find_child("ModernHud", true, false) as ModernHud
+	hud.open_category("paths", 0 if kind == "paths" else 1)
+	view.call("begin_paint", GroundTiles.PATH if kind == "paths" else GroundTiles.FLOWERS, 4)
+	var from := session.grid.size / 2
+	view.call("_paint_stroke_to", from)
+	view.call("_paint_stroke_to", from + Vector2i(6, 0))
+	session.unlocks_enforced = false  # a located message, so the ticker shows its pin
+	var room := session.place(session.catalog.get_def("Math_Small"), from + Vector2i(0, 8), 0)
+	(view.call("get_school_sim") as SchoolSim).health.food_poisoning.emit(room)
+	view.call("step", 0.0)
 
 
 # Selects a student, a teacher or a classroom, so the modern HUD shows its window.

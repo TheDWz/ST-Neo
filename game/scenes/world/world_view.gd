@@ -454,7 +454,7 @@ func handle_key_input(event: InputEvent) -> bool:
 
 
 # The original's HUD letters: B Buildings, D Objects, T Landscape, P Paths, S Hire Staff, 1/2/3 the speeds. A modern
-# HUD has no Objects, Landscape or Paths of its own: D, T and P all open its Grounds card.
+# HUD has Grounds for D (the decorations) and one Paths card: P opens it on Paths, T on Lawns.
 func _hotkey(ke: InputEventKey) -> bool:
 	if (_are_you_sure_dialog != null and _are_you_sure_dialog.is_open()) or (_save_dialog != null and _save_dialog.is_open()):
 		return false
@@ -471,9 +471,12 @@ func _hotkey(ke: InputEventKey) -> bool:
 		return true
 	var category := _modern_hud.category()
 	if code == KEY_B:  # opens the first building card, or closes the one that is open
-		_modern_hud.open_category("academic" if category.is_empty() or category == "grounds" else category)
+		_modern_hud.open_category("academic" if category.is_empty() or category in ["grounds", ModernBuildModel.PATHS] \
+				else category)
 	elif code == KEY_S:
 		_modern_hud.open_category(ModernBuildModel.STAFF)
+	elif code == KEY_P or code == KEY_T:
+		_modern_hud.open_category(ModernBuildModel.PATHS, 0 if code == KEY_P else 1)
 	else:
 		_modern_hud.open_category("grounds")
 	return true
@@ -2965,6 +2968,7 @@ func set_ui_theme(id: String, accent: int = 0) -> void:
 			_modern_hud.pause_requested.connect(_on_modern_pause)
 			_modern_hud.action_requested.connect(_on_modern_action)
 			_modern_hud.place_requested.connect(_on_modern_place)
+			_modern_hud.paint_requested.connect(_on_modern_paint)
 			_modern_hud.window_action.connect(_on_modern_window_action)
 			_modern_hud.window_closed.connect(_on_modern_window_closed)
 			# Under the original's screens (the menus not yet built in the modern UI open over it).
@@ -3044,7 +3048,10 @@ func _refresh_modern_hud() -> void:
 		"school": _school_title, "stars": _sim.star_rating() if _sim != null else 0.0, "money": money,
 		"money_change": money - _modern_day_money, "day": _session.clock.day,
 		"students": _sim.students.size() if _sim != null else 0, "capacity": _sim.capacity() if _sim != null else 0,
-		"speed": _session.clock.speed, "ticker": get_ticker_text(),
+		"speed": _session.clock.speed, "ticker": get_ticker_text(), "ticker_focus": ticker_location() != 0,
+		"paint": _paint_id(), "paint_text": _status_label.text if not _paint_kind.is_empty() else "",
+		"path_cost": _session.rules.path_cost, "grass_cost": _session.rules.grass_cost,
+		"flower_cost": _session.rules.flower_cost,
 	})
 
 
@@ -3065,6 +3072,10 @@ func _on_modern_action(action: String) -> void:
 			_toggle_history()
 		"report":
 			_toggle_modern_report("report")
+		"focus":
+			focus_ticker_location()
+		"paint_done":
+			end_paint()
 		"options":
 			_open_modern_settings()
 		"staff":
@@ -3365,6 +3376,18 @@ func _open_modern_bankruptcy(days_left: int) -> void:
 			_open_modern_bankruptcy.call_deferred(0))
 	_modern_bankrupt = true
 	_modern_hud.open_dialog(win)
+
+
+# The id of the Paths card swatch painting is using ("path3", "grass", "flowers", "erase"), "" when not painting.
+func _paint_id() -> String:
+	return "path%d" % _paint_style if _paint_kind == GroundTiles.PATH else _paint_kind
+
+
+func _on_modern_paint(id: String) -> void:
+	if id.begins_with("path"):
+		begin_paint(GroundTiles.PATH, int(id.substr(4)))
+	else:
+		begin_paint(id)
 
 
 func _on_modern_place(def_id: String) -> void:

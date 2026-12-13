@@ -174,3 +174,96 @@ func test_modern_staff_and_building_windows_call_the_original_actions() -> void:
 		check(not session.placed_ids().has(id), "Yes sells it")
 		check(hud.window() == null and hud.dialog() == null, "and the window closes")
 	view.free()
+
+
+func _press_key(view: Control, code: Key) -> bool:
+	var ke := InputEventKey.new()
+	ke.keycode = code
+	ke.pressed = true
+	return bool(view.call("handle_key_input", ke))
+
+
+func test_modern_paths_card_paints_like_the_original_menus() -> void:
+	var view := _load_world("chunky")
+	if view == null:
+		return
+	var session: BuildSession = view.call("get_build_session")
+	var hud := view.find_child("ModernHud", true, false) as ModernHud
+	view.call("step", 0.0)
+	check(_press_key(view, KEY_P), "P is handled")
+	var card := hud.find_child("PathsWindow", true, false) as ModernPathsWindow
+	check(card.visible and card.segment() == 0, "P opens the Paths card on Paths")
+	check_eq(card.path_title(), "Paths, %s each" % Ledger.format_money(session.rules.path_cost), "the title has the rules' cost")
+	check(_press_key(view, KEY_T) and card.visible and card.segment() == 1, "T switches it to Lawns")
+	check(_press_key(view, KEY_D) and hud.category() == "grounds" and not card.visible, "D still opens Grounds")
+	check(_press_key(view, KEY_P) and card.visible and card.segment() == 0, "P opens it again")
+
+	var bar := hud.find_child("PaintBar", true, false) as ModernPaintBar
+	view.call("step", 0.0)
+	check(not bar.visible, "no bar before painting")
+	card.swatch("path5").pressed.emit()
+	check_eq(view.get("_paint_kind"), GroundTiles.PATH, "a path swatch paints paths")
+	check_eq(view.get("_paint_style"), 5, "in its style")
+	view.call("step", 0.0)
+	check(bar.visible, "the paint bar shows")
+	check_eq(card.swatch("path5").theme_type_variation, &"SwatchSelectedButton", "the swatch stays highlighted")
+	var c := session.grid.size / 2
+	view.call("_paint_stroke_to", c)
+	view.call("_paint_stroke_to", c + Vector2i(1, 0))
+	view.call("step", 0.0)
+	check_eq(hud.text_of("paint"), "Path: 2 tiles, $%d" % (2 * session.rules.path_cost), "the bar's text follows the stroke")
+	bar.done.pressed.emit()
+	check_eq(view.get("_paint_kind"), "", "Done ends painting")
+	view.call("step", 0.0)
+	check(not bar.visible, "the bar goes")
+	check_eq(card.swatch("path5").theme_type_variation, &"SwatchButton", "and so does the highlight")
+
+	card.set_segment(1)
+	card.swatch("grass").pressed.emit()
+	check_eq(view.get("_paint_kind"), GroundTiles.GRASS, "Grass paints grass")
+	card.swatch("flowers").pressed.emit()
+	check_eq(view.get("_paint_kind"), GroundTiles.FLOWERS, "Flowers paints flowers")
+	check_eq(card.caption("flowers"), "Flowers, " + Ledger.format_money(session.rules.flower_cost), "with the rules' cost")
+	card._tabs.select(2)
+	check_eq(view.get("_paint_kind"), "erase", "Clear Area erases")
+	check(_press_key(view, KEY_ESCAPE) and view.get("_paint_kind") == "", "Esc ends painting")
+	view.free()
+
+
+func test_modern_ticker_pin_follows_the_ticker_location() -> void:
+	var view := _load_world("glass")
+	if view == null:
+		return
+	var sim: SchoolSim = view.call("get_school_sim")
+	var session: BuildSession = view.call("get_build_session")
+	session.unlocks_enforced = false
+	var hud := view.find_child("ModernHud", true, false) as ModernHud
+	var pin: Button = null
+	for button in hud.find_children("*", "Button", true, false):
+		if (button as Button).tooltip_text == "Show where (F)":
+			pin = button
+	check(bool(view.call("begin_placement", "SodaMachineA")), "place a building")
+	var mid := session.grid.corner_of(session.grid.size / 2)
+	view.call("set_ghost_ground_point", Vector3(mid.x, 0.0, mid.y))
+	var id: int = int(view.call("confirm_placement", false))
+	sim.health.food_poisoning.emit(id)
+	view.call("step", 0.0)
+	check(pin.visible, "the pin shows for a located message")
+	var camera: GameCamera = view.call("get_camera")
+	camera.focus(camera.target + Vector3(40.0, 0.0, 40.0))
+	var far := camera.target
+	pin.pressed.emit()
+	var at := session.node_of(id).position
+	check(Vector2(camera.target.x - at.x, camera.target.z - at.z).length() < Vector2(far.x - at.x, far.z - at.z).length(),
+			"the pin centres the camera on the building")
+	sim.events.fire_started.emit(id)
+	view.call("step", 0.0)
+	check(not pin.visible, "it goes when the message has no location")
+	sim.health.food_poisoning.emit(id)
+	view.call("step", 0.0)
+	camera.focus(camera.target + Vector3(40.0, 0.0, 40.0))
+	far = camera.target
+	check(_press_key(view, KEY_F), "F is handled under a modern theme")
+	check(Vector2(camera.target.x - at.x, camera.target.z - at.z).length() < Vector2(far.x - at.x, far.z - at.z).length(),
+			"and centres the camera")
+	view.free()

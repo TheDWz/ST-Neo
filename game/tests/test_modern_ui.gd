@@ -194,3 +194,146 @@ func _hud(id: String) -> ModernHud:
 	hud.size = Vector2(1280, 720)
 	hud.apply_theme(id)
 	return hud
+
+
+func test_paths_card_swatches_report_and_highlight() -> void:
+	for id in ModernTheme.IDS:
+		var hud := _hud(id)
+		var ids: Array[String] = []
+		var actions: Array[String] = []
+		hud.paint_requested.connect(func(swatch: String) -> void: ids.append(swatch))
+		hud.action_requested.connect(func(a: String) -> void: actions.append(a))
+		var rail: Array[String] = []
+		for cat in ModernBuildModel.CATEGORIES:
+			rail.append(cat["id"])
+		check_eq(rail.slice(rail.size() - 3), ["grounds", "paths", "staff"] as Array[String], id + ": Paths sits between Grounds and Staff")
+		check(hud.find_child("Paths", true, false) is Button, id + ": the rail has a Paths button")
+		var state := {"path_cost": 5, "grass_cost": 6, "flower_cost": 12, "paint": ""}
+		hud.show_state(state)
+		hud.open_category("paths")
+		var card := hud.find_child("PathsWindow", true, false) as ModernPathsWindow
+		check(card.visible and not hud.find_child("BuildingCard", true, false).visible, id + ": Paths opens its own card")
+		check_eq(card.path_title(), "Paths, $5 each", id + ": the title has the path cost")
+		for style in ModernPathsWindow.PATH_COUNT:
+			check(card.swatch("path%d" % style) != null, "%s: swatch %d is there, plain without an import" % [id, style])
+			card.swatch("path%d" % style).pressed.emit()
+		check_eq(ids.size(), 16, id + ": every path swatch reports")
+		check_eq(ids[3], "path3", id + ": a path swatch names its style")
+		ids.clear()
+		card.set_segment(1)
+		card.swatch("grass").pressed.emit()
+		card.swatch("flowers").pressed.emit()
+		check_eq(ids, ["grass", "flowers"] as Array[String], id + ": the lawn swatches")
+		check_eq(card.caption("flowers"), "Flowers, $12", id + ": a lawn swatch shows its cost")
+		ids.clear()
+		card._tabs.select(2)  # Clear Area
+		check_eq(ids, ["erase"] as Array[String], id + ": Clear Area starts erasing")
+		state["paint"] = "grass"
+		hud.show_state(state)
+		check_eq(card.swatch("grass").theme_type_variation, &"SwatchSelectedButton", id + ": the swatch in use is highlighted")
+		check_eq(card.swatch("flowers").theme_type_variation, &"SwatchButton", id + ": the others are not")
+		state["paint"] = ""
+		hud.show_state(state)
+		check_eq(card.swatch("grass").theme_type_variation, &"SwatchButton", id + ": the highlight goes when painting ends")
+		hud.free()
+
+
+func test_paint_bar_follows_painting_and_done_ends_it() -> void:
+	var hud := _hud("chunky")
+	var actions: Array[String] = []
+	hud.action_requested.connect(func(a: String) -> void: actions.append(a))
+	var bar := hud.find_child("PaintBar", true, false) as ModernPaintBar
+	check(bar != null and not bar.visible, "the paint bar is hidden while not painting")
+	hud.show_state({"paint": "path2", "paint_text": "Path: 12 tiles, $60"})
+	check(bar.visible, "it shows while painting")
+	check_eq(hud.text_of("paint"), "Path: 12 tiles, $60", "its text is the stroke's")
+	hud.show_state({"paint": "path2", "paint_text": "money"})
+	check_eq(hud.text_of("paint"), "money", "it follows a refusal")
+	bar.done.pressed.emit()
+	check_eq(actions, ["paint_done"] as Array[String], "Done reports it")
+	hud.show_state({"paint": ""})
+	check(not bar.visible, "the bar goes when painting ends")
+	hud.free()
+
+
+func test_paths_card_opens_on_the_asked_segment() -> void:
+	var hud := _hud("glass")
+	var card := hud.find_child("PathsWindow", true, false) as ModernPathsWindow
+	hud.open_category("paths", 1)
+	check(card.visible and card.segment() == 1, "T opens it on Lawns")
+	hud.open_category("paths", 0)
+	check(card.visible and card.segment() == 0, "P switches the open card to Paths")
+	hud.open_category("paths", 0)
+	check(not card.visible, "P again closes it")
+	hud.open_category("paths", 0)
+	hud.open_category("grounds")
+	check(not card.visible and hud.category() == "grounds", "another category takes its place")
+	hud.free()
+
+
+func test_ticker_pin_shows_only_with_a_location() -> void:
+	var hud := _hud("aero")
+	var actions: Array[String] = []
+	hud.action_requested.connect(func(a: String) -> void: actions.append(a))
+	var pin: Button = null
+	for button in hud.find_children("*", "Button", true, false):
+		if (button as Button).tooltip_text == "Show where (F)":
+			pin = button
+	hud.show_state({"ticker": "Fire!!", "ticker_focus": true})
+	check(pin.visible, "the pin shows for a located message")
+	pin.pressed.emit()
+	check_eq(actions, ["focus"] as Array[String], "it asks for the focus")
+	hud.show_state({"ticker": "Fire!!", "ticker_focus": false})
+	check(not pin.visible, "it goes when the message points nowhere")
+	hud.free()
+
+
+# A HUD of `size` in the scene tree (the panels fit their scroll areas there), after a few frames of layout.
+func _hud_in_tree(id: String, size: Vector2) -> ModernHud:
+	var hud := ModernHud.new()
+	hud.size = size
+	hud.apply_theme(id)
+	(Engine.get_main_loop() as SceneTree).root.add_child(hud)
+	return hud
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+
+func test_rail_fits_without_scrolling_at_1080_and_1200() -> void:
+	for id in ModernTheme.IDS:
+		for height in [1080.0, 1200.0]:
+			var hud := _hud_in_tree(id, Vector2(1920, height))
+			await _frames(3)
+			var rail := hud.find_child("BuildRail", true, false) as ModernPanel
+			var scroll := rail.get_child(0) as ScrollContainer
+			var content := scroll.get_child(0) as Control
+			check(scroll.size.y >= content.get_combined_minimum_size().y - 0.5,
+					"%s at 1920x%d: all %d rail buttons show without scrolling (%s of %s px)" % [id, height,
+					ModernBuildModel.CATEGORIES.size(), scroll.size.y, content.get_combined_minimum_size().y])
+			hud.free()
+
+
+func test_side_cards_stop_above_the_ticker_on_a_phone() -> void:
+	UiMetrics.touch_override = 1
+	UiMetrics.dpi_override = 420.0
+	for id in ["chunky", "glass"]:
+		var hud := _hud_in_tree(id, Vector2(2400, 1080))
+		var state := {"path_cost": 5, "grass_cost": 6, "flower_cost": 12, "paint": "", "ticker": "Food poisoning in the cafeteria!"}
+		hud.show_state(state)
+		hud.open_category("paths")
+		await _frames(4)
+		var card := hud.find_child("PathsWindow", true, false) as ModernPathsWindow
+		var ticker := hud.find_child("Ticker", true, false) as Control
+		check(ticker.visible, id + ": the ticker shows")
+		check(card.position.x < ticker.position.x + ticker.size.x and card.position.x + card.size.x > ticker.position.x,
+				id + ": the phone's pill is under the card's columns")
+		check(card.position.y + card.size.y <= ticker.position.y, id + ": the Paths card ends above the ticker pill")
+		hud.show_state({"path_cost": 5, "grass_cost": 6, "flower_cost": 12, "paint": "", "ticker": ""})
+		await _frames(2)
+		check(card.max_height > ticker.position.y - card.position.y, id + ": without a message the card gets the height back")
+		hud.free()
+	UiMetrics.touch_override = -1
+	UiMetrics.dpi_override = 0.0

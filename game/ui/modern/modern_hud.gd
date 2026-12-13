@@ -9,9 +9,11 @@ extends Control
 signal speed_requested(speed: int)
 signal pause_requested
 ## "newspaper", "finances", "objectives", "options" or "staff" (the round buttons and the rail's Staff), or
-## "history" (a click on the ticker: the message history), or "report" (a click on the school's name and stars: the
-## school report).
+## "history" (a click on the ticker: the message history), "report" (a click on the school's name and stars: the
+## school report), "focus" (the ticker's pin) or "paint_done" (the paint bar).
 signal action_requested(action: String)
+## A swatch of the Paths card was pressed: "path0".."path15", "grass", "flowers" or "erase" (ModernPathsWindow).
+signal paint_requested(id: String)
 signal place_requested(def_id: String)
 ## A button of the open selection window was pressed: its id (see ModernPersonWindow, ModernBuildingWindow).
 signal window_action(id: String)
@@ -30,7 +32,7 @@ const _RAIL_SOUNDS := {
 	"academic": ["ingameui/buildmenu", "academic_button"], "admin": ["ingameui/buildmenu", "admin_button"],
 	"athletic": ["ingameui/buildmenu", "athletic_button"], "fun": ["ingameui/buildmenu", "fun_button"],
 	"food": ["ingameui/buildmenu", "food_button"], "restrooms": ["ingameui/buildmenu", "toilet_button"],
-	"grounds": ["ingameui/hud", "ObjectsButton"], "staff": ["ingameui/hud", "HireStaffButton"],
+	"grounds": ["ingameui/hud", "ObjectsButton"], "paths": ["ingameui/hud", "PathsButton"], "staff": ["ingameui/hud", "HireStaffButton"],
 }
 const _MARGIN := 16.0
 const _BAR_HEIGHT := 64.0
@@ -55,6 +57,9 @@ var _top: ModernPanel
 var _rail: ModernPanel
 var _card: ModernPanel
 var _ticker: ModernPanel
+var _paths_card: ModernPathsWindow
+var _paint_bar: ModernPaintBar
+var _pin: Button
 var _labels: Dictionary = {}  # key -> Label, see text_of()
 var _stars: StarRow
 var _speed_buttons: Dictionary = {}  # speed (0 = pause) -> Button
@@ -131,12 +136,24 @@ func _init() -> void:
 	_build_rail()
 	_build_card()
 	_build_ticker()
-	for control: Control in [_top, _rail, _card, _ticker]:
+	_paths_card = ModernPathsWindow.new()
+	_paths_card.closed.connect(close_card)
+	_paths_card.action_requested.connect(paint_requested.emit)
+	_paint_bar = ModernPaintBar.new()
+	_labels["paint"] = _paint_bar.text_label
+	_paint_bar.done_pressed.connect(action_requested.emit.bind("paint_done"))
+	_paint_bar.resized.connect(_centre_ticker)
+	_card.resized.connect(_centre_ticker)  # the bar moves aside for a card that grows under it
+	_paths_card.resized.connect(_centre_ticker)
+	_sized[_paint_bar.done] = Vector2(0, 44)
+	_sized[_paint_bar.text_label] = Vector2(220, 0)  # steady while the stroke's numbers change
+	for control: Control in [_top, _rail, _card, _paths_card, _ticker, _paint_bar]:
 		add_child(control)
 	# The card and rail are as tall as their content, which changes as text wraps and buildings are picked.
-	for panel: ModernPanel in [_rail, _card]:
+	for panel: ModernPanel in [_rail, _card, _paths_card]:
 		panel.minimum_size_changed.connect(func() -> void: panel.size.y = 0.0)
 	_card.hide()
+	_paths_card.hide()
 
 
 func _ready() -> void:
@@ -185,7 +202,9 @@ func apply_theme(id: String, accent_index: int = 0) -> void:
 
 
 ## Shows the school's numbers: "school" (String), "stars" (float), "money", "money_change", "day", "students",
-## "capacity" (int), "speed" (int, 0 = paused) and "ticker" (String).
+## "capacity" (int), "speed" (int, 0 = paused) and "ticker" (String); "ticker_focus" (bool: the message points at a
+## building, which shows the pin), and for painting "paint" (the id of the swatch in use, "" for none), "paint_text"
+## (the paint bar's line) and the Paths card's "path_cost", "grass_cost" and "flower_cost".
 func show_state(state: Dictionary) -> void:
 	_state = state
 	_set_text("school", String(state.get("school", "")))
@@ -203,7 +222,17 @@ func show_state(state: Dictionary) -> void:
 	_set_text("students", "%d / %d" % [int(state.get("students", 0)), int(state.get("capacity", 0))])
 	var msg := String(state.get("ticker", ""))
 	_set_text("ticker", msg)
-	_ticker.visible = not msg.is_empty()
+	if _ticker.visible == msg.is_empty():
+		_ticker.visible = not msg.is_empty()
+		_centre_ticker()  # the cards stop above it or get their height back
+	_pin.visible = bool(state.get("ticker_focus", false))
+	var paint := String(state.get("paint", ""))
+	_paint_bar.visible = not paint.is_empty()
+	if _paint_bar.text_label.text != String(state.get("paint_text", "")):
+		_paint_bar.text_label.text = String(state.get("paint_text", ""))
+		_paint_bar.size = Vector2.ZERO  # shrinks to the new line
+	_paths_card.import_dir = import_dir
+	_paths_card.set_state(state)
 	var speed := int(state.get("speed", 1))
 	if speed != _speed_now:
 		_speed_now = speed
@@ -211,7 +240,7 @@ func show_state(state: Dictionary) -> void:
 
 
 ## The text of one of the HUD's fields: "school", "stars", "money", "money_change", "day", "students", "ticker",
-## or the card's "name", "cost", "upkeep", "seats", "needs", "description", "category".
+## or the card's "name", "cost", "upkeep", "seats", "needs", "description", "category", or the paint bar's "paint".
 func text_of(key: String) -> String:
 	var label: Label = _labels.get(key, _cells.get(key))
 	return label.text if label != null else ""
@@ -232,15 +261,21 @@ func current_def() -> BuildingDef:
 
 
 ## Opens the rail category `id` (see ModernBuildModel.CATEGORIES) and its first building; the open one again
-## closes it. Staff does not open a card: it asks WorldView for the hire menu.
-func open_category(id: String) -> void:
+## closes it. Staff does not open a card: it asks WorldView for the hire menu. Paths opens on `segment` (0 Paths,
+## 1 Lawns) when given: asking for the other segment of the open card switches to it.
+func open_category(id: String, segment := -1) -> void:
 	if _window != null and not id.is_empty():
 		close_window()
 	if id == ModernBuildModel.STAFF:
 		_set_category("")
 		action_requested.emit("staff")
 		return
+	if id == ModernBuildModel.PATHS and id == _category and segment >= 0 and segment != _paths_card.segment():
+		_paths_card.set_segment(segment)
+		return
 	_set_category("" if id == _category else id)
+	if _category == ModernBuildModel.PATHS and segment >= 0:
+		_paths_card.set_segment(segment)
 
 
 func close_card() -> void:
@@ -265,7 +300,7 @@ func open_window(win: ModernWindow, modal := false) -> void:
 		add_child(_dim)
 	add_child(win)
 	win.minimum_size_changed.connect(func() -> void: win.size.y = 0.0)
-	_card.visible = false
+	_show_cards()
 	_layout()
 
 
@@ -290,7 +325,7 @@ func _drop_window() -> void:
 	if _dim != null:
 		_dim.queue_free()
 		_dim = null
-	_card.visible = not _category.is_empty() and _model != null
+	_show_cards()
 
 
 ## Shows the selected student, staff member or building in a side window, built from `state` (what
@@ -387,6 +422,13 @@ func select_def(def_id: String) -> void:
 	_layout()
 
 
+# The build card or the Paths card shows for the open category, unless a window has taken their place.
+func _show_cards() -> void:
+	var open := not _category.is_empty() and _window == null
+	_card.visible = open and _model != null and _category != ModernBuildModel.PATHS
+	_paths_card.visible = open and _category == ModernBuildModel.PATHS
+
+
 func _set_category(id: String) -> void:
 	_category = id
 	_family = -1
@@ -394,7 +436,7 @@ func _set_category(id: String) -> void:
 	_families.clear()
 	if _model != null and not id.is_empty():
 		_families = _model.families(id)
-	_card.visible = not id.is_empty() and _model != null and _window == null
+	_show_cards()
 	if _card.visible:
 		var label := ""
 		for cat in ModernBuildModel.CATEGORIES:
@@ -483,6 +525,10 @@ func _layout() -> void:
 	var bottom := safe.end.y - m
 	_rail.max_height = bottom - below
 	_card.max_height = bottom - below
+	_paths_card.max_height = bottom - below
+	_paths_card.custom_minimum_size.x = _paths_card.width_px * s
+	_paths_card.size = Vector2(_paths_card.width_px * s, 0.0)
+	_paths_card.position = Vector2(right - m - _paths_card.size.x, below)
 	_fit_items()
 	if _window != null:
 		var ws := _fit_window(_window, safe)
@@ -523,6 +569,22 @@ func _centre_ticker() -> void:
 	var safe := UiMetrics.safe_rect(size)
 	_ticker.position = Vector2((safe.position.x + safe.end.x - _ticker.size.x) * 0.5,
 			safe.end.y - _MARGIN * ui_scale - _ticker.size.y)
+	# the paint bar sits above the ticker (or at its place while there is no message)
+	var bar_bottom := _ticker.position.y - 8.0 * ui_scale if _ticker.visible else safe.end.y - _MARGIN * ui_scale
+	_paint_bar.position = Vector2((safe.position.x + safe.end.x - _paint_bar.size.x) * 0.5, bar_bottom - _paint_bar.size.y)
+	for side: Control in [_card, _paths_card, _window]:  # on a wide screen the bar must not sit on an open card
+		if side != null and side.visible and side.get_rect().intersects(_paint_bar.get_rect()):
+			var free_left := safe.position.x + (_MARGIN * 2.0 + _RAIL_WIDTH) * ui_scale
+			var free_right := side.position.x - _MARGIN * ui_scale
+			_paint_bar.position.x = maxf(free_left, (free_left + free_right - _paint_bar.size.x) * 0.5)
+	# A panel the ticker pill would cover (a phone's wide screen) stops above it and scrolls inside that space.
+	var bottom := safe.end.y - _MARGIN * ui_scale
+	for panel: ModernPanel in [_rail, _card, _paths_card, _window, _dialog]:
+		if panel == null:
+			continue
+		var covered := _ticker.visible and panel.position.x < _ticker.position.x + _ticker.size.x \
+				and panel.position.x + panel.size.x > _ticker.position.x
+		panel.max_height = (_ticker.position.y - 8.0 * ui_scale if covered else bottom) - panel.position.y
 
 
 # ---- building blocks ----
@@ -604,7 +666,7 @@ func _build_rail() -> void:
 	_rail = ModernPanel.new()
 	_rail.name = "BuildRail"
 	_rail.set_padding(8, 10)
-	var column := _vbox(6)
+	var column := _vbox(4)
 	_rail.add_child(_rail.scroll_content(column))  # scrolls when the buttons are taller than the screen
 	for cat in ModernBuildModel.CATEGORIES:
 		var btn := _button("RailButton", cat["label"])
@@ -615,7 +677,7 @@ func _build_rail() -> void:
 		btn.expand_icon = false
 		btn.tooltip_text = cat["label"]
 		_sound(btn, _RAIL_SOUNDS[cat["id"]][0], _RAIL_SOUNDS[cat["id"]][1])
-		_sized[btn] = Vector2(0, 58)
+		_sized[btn] = Vector2(0, 52)
 		btn.pressed.connect(open_category.bind(cat["id"]))
 		_rail_buttons[cat["id"]] = btn
 		column.add_child(btn)
@@ -726,6 +788,13 @@ func _build_ticker() -> void:
 	var message := _label("TickerLabel", "ticker")
 	message.custom_minimum_size.x = 0.0
 	row.add_child(message)
+	_pin = _button("RoundButton", "")  # centres the camera on the building the message is about
+	_set_icon(_pin, "pin", 18)
+	_pin.tooltip_text = "Show where (F)"
+	_sized[_pin] = Vector2(36, 36)
+	_pin.pressed.connect(action_requested.emit.bind("focus"))
+	_pin.hide()
+	row.add_child(_pin)
 	_ticker.add_child(row)
 	_ticker.hide()
 
