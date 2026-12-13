@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dfqfdawncx5pa"]
 
-[ext_resource type="Script" path="res://scenes/viewer/viewer.gd" id="1_viewer"]
-[ext_resource type="Script" path="res://viewer/orbit_camera.gd" id="2_camera"]
-[ext_resource type="PackedScene" path="res://scenes/viewer/audio_browser.tscn" id="3_audio"]
-[ext_resource type="PackedScene" path="res://scenes/viewer/particles_browser.tscn" id="4_particles"]
+[ext_resource type="Script" uid="uid://l4i3y2qdat7t" path="res://scenes/viewer/viewer.gd" id="1_viewer"]
+[ext_resource type="Script" uid="uid://q3jg2djep8if" path="res://viewer/orbit_camera.gd" id="2_camera"]
+[ext_resource type="PackedScene" uid="uid://c55lg5snp1dyc" path="res://scenes/viewer/audio_browser.tscn" id="3_audio"]
+[ext_resource type="PackedScene" uid="uid://b8shpwahkhwkx" path="res://scenes/viewer/particles_browser.tscn" id="4_particles"]
 [ext_resource type="PackedScene" path="res://scenes/world/world_view.tscn" id="5_world"]
 
 [sub_resource type="Environment" id="Environment_1"]
@@ -13,117 +13,124 @@ ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 ambient_light_energy = 0.65
 
-[node name="Viewer" type="HSplitContainer"]
-layout_mode = 3
+[node name="Viewer" type="HSplitContainer" unique_id=1522727559]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+split_offsets = PackedInt32Array(280)
 split_offset = 280
 script = ExtResource("1_viewer")
 
-[node name="Sidebar" type="VBoxContainer" parent="."]
+[node name="Sidebar" type="VBoxContainer" parent="." unique_id=425250859]
 custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="FilterEdit" type="LineEdit" parent="Sidebar"]
+[node name="FilterEdit" type="LineEdit" parent="Sidebar" unique_id=130699097]
 layout_mode = 2
 placeholder_text = "Filter models..."
 clear_button_enabled = true
 
-[node name="CatalogTree" type="Tree" parent="Sidebar"]
+[node name="CatalogTree" type="Tree" parent="Sidebar" unique_id=1401862933]
 layout_mode = 2
 size_flags_vertical = 3
 hide_root = true
 
-[node name="Tabs" type="TabContainer" parent="."]
+[node name="Tabs" type="TabContainer" parent="." unique_id=1208362488]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 current_tab = 0
 
-[node name="Models" type="VBoxContainer" parent="Tabs"]
+[node name="Models" type="VBoxContainer" parent="Tabs" unique_id=1649841301]
 layout_mode = 2
 theme_override_constants/separation = 8
 metadata/_tab_index = 0
 
-[node name="ViewportContainer" type="SubViewportContainer" parent="Tabs/Models"]
+[node name="ViewportContainer" type="SubViewportContainer" parent="Tabs/Models" unique_id=1954410962]
 layout_mode = 2
 size_flags_vertical = 3
 size_flags_stretch_ratio = 3.0
 stretch = true
 
-[node name="Viewport" type="SubViewport" parent="Tabs/Models/ViewportContainer"]
+[node name="Viewport" type="SubViewport" parent="Tabs/Models/ViewportContainer" unique_id=1340105673]
 own_world_3d = true
-size = Vector2i(640, 420)
+handle_input_locally = false
+size = Vector2i(860, 431)
 render_target_update_mode = 4
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="Tabs/Models/ViewportContainer/Viewport"]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Tabs/Models/ViewportContainer/Viewport" unique_id=1725714560]
 environment = SubResource("Environment_1")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Tabs/Models/ViewportContainer/Viewport"]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Tabs/Models/ViewportContainer/Viewport" unique_id=382790445]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 0, 0)
 light_energy = 0.85
 
-[node name="OrbitCamera" type="Camera3D" parent="Tabs/Models/ViewportContainer/Viewport"]
+[node name="OrbitCamera" type="Camera3D" parent="Tabs/Models/ViewportContainer/Viewport" unique_id=478404252]
 fov = 45.0
 script = ExtResource("2_camera")
 
-[node name="ModelRoot" type="Node3D" parent="Tabs/Models/ViewportContainer/Viewport"]
+[node name="ModelRoot" type="Node3D" parent="Tabs/Models/ViewportContainer/Viewport" unique_id=932290525]
 
-[node name="InfoRow" type="HBoxContainer" parent="Tabs/Models"]
+[node name="InfoRow" type="HBoxContainer" parent="Tabs/Models" unique_id=1602101878]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="MetaBox" type="VBoxContainer" parent="Tabs/Models/InfoRow"]
+[node name="MetaBox" type="VBoxContainer" parent="Tabs/Models/InfoRow" unique_id=1304896423]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_override_constants/separation = 4
 
-[node name="TitleLabel" type="Label" parent="Tabs/Models/InfoRow/MetaBox"]
+[node name="TitleLabel" type="Label" parent="Tabs/Models/InfoRow/MetaBox" unique_id=1178375466]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Select a model"
 
-[node name="CostLabel" type="Label" parent="Tabs/Models/InfoRow/MetaBox"]
+[node name="CostLabel" type="Label" parent="Tabs/Models/InfoRow/MetaBox" unique_id=899282869]
 visible = false
 layout_mode = 2
 
-[node name="ClipRow" type="HBoxContainer" parent="Tabs/Models/InfoRow/MetaBox"]
+[node name="ClipRow" type="HBoxContainer" parent="Tabs/Models/InfoRow/MetaBox" unique_id=577840452]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="ClipLabel" type="Label" parent="Tabs/Models/InfoRow/MetaBox/ClipRow"]
+[node name="ClipLabel" type="Label" parent="Tabs/Models/InfoRow/MetaBox/ClipRow" unique_id=529511490]
 layout_mode = 2
 text = "Clip:"
 
-[node name="ClipPicker" type="OptionButton" parent="Tabs/Models/InfoRow/MetaBox/ClipRow"]
+[node name="ClipPicker" type="OptionButton" parent="Tabs/Models/InfoRow/MetaBox/ClipRow" unique_id=1321918363]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="SpriteRect" type="TextureRect" parent="Tabs/Models/InfoRow"]
+[node name="SpriteRect" type="TextureRect" parent="Tabs/Models/InfoRow" unique_id=636601515]
 visible = false
 custom_minimum_size = Vector2(296, 153)
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Parts" type="Tree" parent="Tabs/Models"]
+[node name="Parts" type="Tree" parent="Tabs/Models" unique_id=547496979]
 custom_minimum_size = Vector2(0, 140)
 layout_mode = 2
 size_flags_vertical = 3
 column_titles_visible = true
 hide_root = true
 
-[node name="Audio" parent="Tabs" instance=ExtResource("3_audio")]
+[node name="Audio" parent="Tabs" unique_id=1748281658 instance=ExtResource("3_audio")]
+visible = false
 layout_mode = 2
+metadata/_tab_index = 1
 
-[node name="Particles" parent="Tabs" instance=ExtResource("4_particles")]
+[node name="Particles" parent="Tabs" unique_id=1649644316 instance=ExtResource("4_particles")]
+visible = false
 layout_mode = 2
+metadata/_tab_index = 2
 
-[node name="World" parent="Tabs" instance=ExtResource("5_world")]
+[node name="World" parent="Tabs" unique_id=33663204 instance=ExtResource("5_world")]
+visible = false
 layout_mode = 2
+metadata/_tab_index = 3

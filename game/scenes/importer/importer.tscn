@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://8pw6ukwm8y2h"]
 
-[ext_resource type="Script" path="res://scenes/importer/importer.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://bqfqe8o8qfdkt" path="res://scenes/importer/importer.gd" id="1_script"]
 
-[node name="Importer" type="Control"]
+[node name="Importer" type="Control" unique_id=447733809]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="MarginContainer" type="MarginContainer" parent="."]
+[node name="MarginContainer" type="MarginContainer" parent="." unique_id=1260301251]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -23,88 +23,88 @@ theme_override_constants/margin_top = 24
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 24
 
-[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer" unique_id=1326314981]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="TitleLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+[node name="TitleLabel" type="Label" parent="MarginContainer/VBoxContainer" unique_id=1776995210]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Import your School Tycoon disc"
 
-[node name="SubtitleLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+[node name="SubtitleLabel" type="Label" parent="MarginContainer/VBoxContainer" unique_id=600721822]
 layout_mode = 2
 text = "ST-Neo needs your own copy of the game. Choose the disc drive, a disc image (.iso, .bin/.cue), an installed School Tycoon folder, or a .zip of a disc image or of the installed folder."
 autowrap_mode = 3
 
-[node name="SourceButtons" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+[node name="SourceButtons" type="HBoxContainer" parent="MarginContainer/VBoxContainer" unique_id=482735489]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="ChooseFolderButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons"]
+[node name="ChooseFolderButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons" unique_id=1700530074]
 layout_mode = 2
 text = "Choose folder..."
 
-[node name="ChooseImageButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons"]
+[node name="ChooseImageButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons" unique_id=796935974]
 layout_mode = 2
 text = "Choose disc image..."
 
-[node name="ImportButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons"]
+[node name="ImportButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons" unique_id=1304712013]
 layout_mode = 2
 disabled = true
 text = "Import"
 
-[node name="OpenViewerButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons"]
+[node name="OpenViewerButton" type="Button" parent="MarginContainer/VBoxContainer/SourceButtons" unique_id=1048682372]
 visible = false
 layout_mode = 2
 text = "Open viewer"
 
-[node name="PathLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+[node name="PathLabel" type="Label" parent="MarginContainer/VBoxContainer" unique_id=1006486115]
 layout_mode = 2
 text = "No source selected."
 autowrap_mode = 1
 
-[node name="StatusLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+[node name="StatusLabel" type="Label" parent="MarginContainer/VBoxContainer" unique_id=1341196657]
 visible = false
 layout_mode = 2
 autowrap_mode = 3
 
-[node name="ProgressBox" type="VBoxContainer" parent="MarginContainer/VBoxContainer"]
+[node name="ProgressBox" type="VBoxContainer" parent="MarginContainer/VBoxContainer" unique_id=1298682019]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="ProgressBar" type="ProgressBar" parent="MarginContainer/VBoxContainer/ProgressBox"]
+[node name="ProgressBar" type="ProgressBar" parent="MarginContainer/VBoxContainer/ProgressBox" unique_id=1023595682]
 layout_mode = 2
 
-[node name="CurrentFileLabel" type="Label" parent="MarginContainer/VBoxContainer/ProgressBox"]
+[node name="CurrentFileLabel" type="Label" parent="MarginContainer/VBoxContainer/ProgressBox" unique_id=911174950]
 layout_mode = 2
 text_overrun_behavior = 3
 
-[node name="CancelButton" type="Button" parent="MarginContainer/VBoxContainer/ProgressBox"]
+[node name="CancelButton" type="Button" parent="MarginContainer/VBoxContainer/ProgressBox" unique_id=823354795]
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Cancel"
 
-[node name="SummaryLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+[node name="SummaryLabel" type="Label" parent="MarginContainer/VBoxContainer" unique_id=998227570]
 visible = false
 layout_mode = 2
 autowrap_mode = 3
 
-[node name="ErrorsText" type="TextEdit" parent="MarginContainer/VBoxContainer"]
+[node name="ErrorsText" type="TextEdit" parent="MarginContainer/VBoxContainer" unique_id=2051848858]
 visible = false
 custom_minimum_size = Vector2(0, 160)
 layout_mode = 2
 size_flags_vertical = 3
 editable = false
 
-[node name="FolderDialog" type="FileDialog" parent="."]
+[node name="FolderDialog" type="FileDialog" parent="." unique_id=145654311]
 title = "Choose School Tycoon folder"
 size = Vector2i(700, 480)
 file_mode = 2
 access = 2
 
-[node name="ImageDialog" type="FileDialog" parent="."]
+[node name="ImageDialog" type="FileDialog" parent="." unique_id=698196475]
 title = "Choose disc image or zip"
 size = Vector2i(700, 480)
 file_mode = 0

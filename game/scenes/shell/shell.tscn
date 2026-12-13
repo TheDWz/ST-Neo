@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://t38uhcjecrx2"]
 
-[ext_resource type="Script" path="res://scenes/shell/shell.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://bpoh5kfd25cdu" path="res://scenes/shell/shell.gd" id="1_script"]
 
-[node name="Shell" type="Control"]
+[node name="Shell" type="Control" unique_id=1586700092]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

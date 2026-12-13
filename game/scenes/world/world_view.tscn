@@ -1,14 +1,14 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://crpcha33etmlg"]
 
-[ext_resource type="Script" path="res://scenes/world/world_view.gd" id="1_script"]
-[ext_resource type="Script" path="res://world/world.gd" id="2_world"]
-[ext_resource type="Script" path="res://world/game_camera.gd" id="3_camera"]
-[ext_resource type="Script" path="res://scenes/world/build_panel.gd" id="4_build_panel"]
-[ext_resource type="Script" path="res://scenes/world/report_card_panel.gd" id="5_report_card_panel"]
-[ext_resource type="Script" path="res://scenes/world/staff_panel.gd" id="6_staff_panel"]
-[ext_resource type="PackedScene" path="res://scenes/interior/interior_view.tscn" id="7_interior_view"]
+[ext_resource type="Script" uid="uid://rel02c7qukal" path="res://scenes/world/world_view.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://bo3yc44bxta0l" path="res://world/world.gd" id="2_world"]
+[ext_resource type="Script" uid="uid://bpmi6htsq2430" path="res://world/game_camera.gd" id="3_camera"]
+[ext_resource type="Script" uid="uid://h7eck4eyaapm" path="res://scenes/world/build_panel.gd" id="4_build_panel"]
+[ext_resource type="Script" uid="uid://bwri0tnkxqrc7" path="res://scenes/world/report_card_panel.gd" id="5_report_card_panel"]
+[ext_resource type="Script" uid="uid://ntg2lq1uot4r" path="res://scenes/world/staff_panel.gd" id="6_staff_panel"]
+[ext_resource type="PackedScene" uid="uid://npnc7atkw1dj" path="res://scenes/interior/interior_view.tscn" id="7_interior_view"]
 
-[node name="WorldView" type="Control"]
+[node name="WorldView" type="Control" unique_id=842812314]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -17,7 +17,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="MarginContainer" type="MarginContainer" parent="."]
+[node name="MarginContainer" type="MarginContainer" parent="." unique_id=68309150]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -29,174 +29,173 @@ theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 8
 
-[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer" unique_id=1614449552]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TopBar" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+[node name="TopBar" type="HBoxContainer" parent="MarginContainer/VBoxContainer" unique_id=349259272]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="LevelSelect" type="OptionButton" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="LevelSelect" type="OptionButton" parent="MarginContainer/VBoxContainer/TopBar" unique_id=1852674445]
 custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 
-[node name="ZoomInButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="ZoomInButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar" unique_id=1717882060]
 layout_mode = 2
 text = "Zoom +"
 
-[node name="ZoomOutButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="ZoomOutButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar" unique_id=1840292451]
 layout_mode = 2
 text = "Zoom -"
 
-[node name="RotateLeftButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="RotateLeftButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar" unique_id=809924632]
 layout_mode = 2
 text = "Rotate L"
 
-[node name="RotateRightButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="RotateRightButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar" unique_id=1260341968]
 layout_mode = 2
 text = "Rotate R"
 
-[node name="StatusLabel" type="Label" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="StatusLabel" type="Label" parent="MarginContainer/VBoxContainer/TopBar" unique_id=690060900]
 layout_mode = 2
 size_flags_horizontal = 3
-text = ""
 clip_text = true
 
-[node name="HudBar" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+[node name="HudBar" type="HBoxContainer" parent="MarginContainer/VBoxContainer" unique_id=1121862092]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="MoneyLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="MoneyLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar" unique_id=2124500630]
 custom_minimum_size = Vector2(90, 0)
 layout_mode = 2
 text = "$0"
 
-[node name="DayLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="DayLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar" unique_id=1977079058]
 custom_minimum_size = Vector2(70, 0)
 layout_mode = 2
 text = "Day 0"
 
-[node name="StudentsLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="StudentsLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar" unique_id=1055315687]
 custom_minimum_size = Vector2(95, 0)
 layout_mode = 2
 text = "Students: 0"
 
-[node name="StarsLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="StarsLabel" type="Label" parent="MarginContainer/VBoxContainer/HudBar" unique_id=1694141043]
 custom_minimum_size = Vector2(85, 0)
 layout_mode = 2
 text = "Stars 0.00"
 
-[node name="SpeedPauseButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="SpeedPauseButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar" unique_id=2063903416]
 layout_mode = 2
 toggle_mode = true
 text = "Pause"
 
-[node name="Speed1xButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="Speed1xButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar" unique_id=1962346970]
 layout_mode = 2
 toggle_mode = true
 button_pressed = true
 text = "1x"
 
-[node name="Speed2xButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="Speed2xButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar" unique_id=1608705733]
 layout_mode = 2
 toggle_mode = true
 text = "2x"
 
-[node name="Speed4xButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="Speed4xButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar" unique_id=689587442]
 layout_mode = 2
 toggle_mode = true
 text = "4x"
 
-[node name="HudSpacer" type="Control" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="HudSpacer" type="Control" parent="MarginContainer/VBoxContainer/HudBar" unique_id=1803527685]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="StaffButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="StaffButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar" unique_id=536527707]
 layout_mode = 2
 toggle_mode = true
 text = "Staff"
 
-[node name="ReportCardButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="ReportCardButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar" unique_id=49879111]
 layout_mode = 2
 toggle_mode = true
 text = "Report Card"
 
-[node name="HavocButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="HavocButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar" unique_id=694933352]
 layout_mode = 2
 text = "Havoc"
 
-[node name="HavocMenu" type="PopupMenu" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="HavocMenu" type="PopupMenu" parent="MarginContainer/VBoxContainer/HudBar" unique_id=139444559]
 
-[node name="EventsButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="EventsButton" type="Button" parent="MarginContainer/VBoxContainer/HudBar" unique_id=1970359099]
 layout_mode = 2
 text = "Events"
 
-[node name="EventsMenu" type="PopupMenu" parent="MarginContainer/VBoxContainer/HudBar"]
+[node name="EventsMenu" type="PopupMenu" parent="MarginContainer/VBoxContainer/HudBar" unique_id=772144422]
 
-[node name="Content" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+[node name="Content" type="HBoxContainer" parent="MarginContainer/VBoxContainer" unique_id=1166579406]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 8
 
-[node name="BuildPanel" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content"]
+[node name="BuildPanel" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content" unique_id=761089630]
 custom_minimum_size = Vector2(300, 0)
 layout_mode = 2
 script = ExtResource("4_build_panel")
 
-[node name="ViewportContainer" type="SubViewportContainer" parent="MarginContainer/VBoxContainer/Content"]
+[node name="ViewportContainer" type="SubViewportContainer" parent="MarginContainer/VBoxContainer/Content" unique_id=1657336493]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 stretch = true
 
-[node name="Viewport" type="SubViewport" parent="MarginContainer/VBoxContainer/Content/ViewportContainer"]
+[node name="Viewport" type="SubViewport" parent="MarginContainer/VBoxContainer/Content/ViewportContainer" unique_id=1769279559]
 own_world_3d = true
-size = Vector2i(800, 600)
+handle_input_locally = false
+size = Vector2i(828, 554)
 render_target_update_mode = 4
 
-[node name="World" type="Node3D" parent="MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport"]
+[node name="World" type="Node3D" parent="MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport" unique_id=710004841]
 script = ExtResource("2_world")
 
-[node name="GameCamera" type="Camera3D" parent="MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport"]
+[node name="GameCamera" type="Camera3D" parent="MarginContainer/VBoxContainer/Content/ViewportContainer/Viewport" unique_id=1013732710]
 current = true
 script = ExtResource("3_camera")
 
-[node name="InteriorView" parent="MarginContainer/VBoxContainer/Content" instance=ExtResource("7_interior_view")]
+[node name="InteriorView" parent="MarginContainer/VBoxContainer/Content" unique_id=410540114 instance=ExtResource("7_interior_view")]
 visible = false
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="RightPanel" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content"]
+[node name="RightPanel" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content" unique_id=598410546]
 visible = false
 custom_minimum_size = Vector2(250, 0)
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="BuildingInfoPanel" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel"]
+[node name="BuildingInfoPanel" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel" unique_id=1517349427]
 visible = false
 layout_mode = 2
 
-[node name="VBox" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel"]
+[node name="VBox" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel" unique_id=342044607]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="NameLabel" type="Label" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox"]
+[node name="NameLabel" type="Label" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox" unique_id=1185073093]
 layout_mode = 2
-text = ""
 clip_text = true
 
-[node name="PreviewFrame" type="Control" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox"]
+[node name="PreviewFrame" type="Control" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox" unique_id=777456971]
 custom_minimum_size = Vector2(220, 165)
 layout_mode = 2
 
-[node name="PreviewInterior" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame" instance=ExtResource("7_interior_view")]
+[node name="PreviewInterior" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame" unique_id=665221467 instance=ExtResource("7_interior_view")]
 visible = false
 layout_mode = 1
 
-[node name="ExpandButton" type="Button" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame"]
+[node name="ExpandButton" type="Button" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame" unique_id=2126080302]
 visible = false
 layout_mode = 1
 anchors_preset = 3
@@ -213,7 +212,7 @@ grow_vertical = 0
 tooltip_text = "Open full-size interior"
 text = "Full"
 
-[node name="NoPeekingCard" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame"]
+[node name="NoPeekingCard" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame" unique_id=2133337804]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -222,31 +221,31 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Label" type="Label" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/NoPeekingCard"]
+[node name="Label" type="Label" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/NoPeekingCard" unique_id=1378912844]
 layout_mode = 2
 text = "No peeking"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Buttons" type="HBoxContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox"]
+[node name="Buttons" type="HBoxContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox" unique_id=1729183175]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="InsideButton" type="Button" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons"]
+[node name="InsideButton" type="Button" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons" unique_id=1880084489]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Inside"
 
-[node name="CloseButton" type="Button" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons"]
+[node name="CloseButton" type="Button" parent="MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons" unique_id=1273347894]
 layout_mode = 2
 text = "Close"
 
-[node name="ReportCardPanel" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel"]
+[node name="ReportCardPanel" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel" unique_id=76815077]
 visible = false
 layout_mode = 2
 script = ExtResource("5_report_card_panel")
 
-[node name="StaffPanel" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel"]
+[node name="StaffPanel" type="PanelContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel" unique_id=1349834835]
 visible = false
 layout_mode = 2
 size_flags_vertical = 3

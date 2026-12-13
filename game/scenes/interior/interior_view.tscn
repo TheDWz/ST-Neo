@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://npnc7atkw1dj"]
 
-[ext_resource type="Script" path="res://scenes/interior/interior_view.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://dy4gjem6ai7jx" path="res://scenes/interior/interior_view.gd" id="1_script"]
 
 [sub_resource type="Environment" id="Environment_interior"]
 background_mode = 1
@@ -9,7 +9,7 @@ ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 ambient_light_energy = 0.9
 
-[node name="InteriorView" type="Control"]
+[node name="InteriorView" type="Control" unique_id=655012164]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -18,7 +18,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="MarginContainer" type="MarginContainer" parent="."]
+[node name="MarginContainer" type="MarginContainer" parent="." unique_id=1617689596]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -30,70 +30,70 @@ theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 8
 
-[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer" unique_id=703284130]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TopBar" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+[node name="TopBar" type="HBoxContainer" parent="MarginContainer/VBoxContainer" unique_id=2049971821]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="BackButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="BackButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar" unique_id=1489909070]
 layout_mode = 2
 text = "Back to Map"
 
-[node name="TitleLabel" type="Label" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="TitleLabel" type="Label" parent="MarginContainer/VBoxContainer/TopBar" unique_id=1201145833]
 layout_mode = 2
 size_flags_horizontal = 3
-text = ""
 clip_text = true
 
-[node name="PrevCameraButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="PrevCameraButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar" unique_id=1381928303]
 visible = false
 layout_mode = 2
 text = "Cam <"
 
-[node name="CameraLabel" type="Label" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="CameraLabel" type="Label" parent="MarginContainer/VBoxContainer/TopBar" unique_id=644590743]
 visible = false
 layout_mode = 2
 text = "Cam 1/1"
 
-[node name="NextCameraButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="NextCameraButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar" unique_id=1562946430]
 visible = false
 layout_mode = 2
 text = "Cam >"
 
-[node name="ZoomInButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="ZoomInButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar" unique_id=1992175466]
 layout_mode = 2
 text = "Zoom +"
 
-[node name="ZoomOutButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="ZoomOutButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar" unique_id=2055229261]
 layout_mode = 2
 text = "Zoom -"
 
-[node name="ViewportContainer" type="SubViewportContainer" parent="MarginContainer/VBoxContainer"]
+[node name="ViewportContainer" type="SubViewportContainer" parent="MarginContainer/VBoxContainer" unique_id=719411848]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 stretch = true
 
-[node name="Viewport" type="SubViewport" parent="MarginContainer/VBoxContainer/ViewportContainer"]
+[node name="Viewport" type="SubViewport" parent="MarginContainer/VBoxContainer/ViewportContainer" unique_id=93325656]
 own_world_3d = true
-size = Vector2i(800, 600)
+handle_input_locally = false
+size = Vector2i(1136, 593)
 render_target_update_mode = 4
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport"]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport" unique_id=20268789]
 environment = SubResource("Environment_interior")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport"]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport" unique_id=772441428]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 0, 0)
 light_energy = 0.5
 light_specular = 0.0
 
-[node name="Camera3D" type="Camera3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport"]
+[node name="Camera3D" type="Camera3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport" unique_id=1915363015]
 current = true
 fov = 50.0
 
-[node name="RoomRoot" type="Node3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport"]
+[node name="RoomRoot" type="Node3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport" unique_id=381382251]
 
-[node name="OccupantsRoot" type="Node3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport"]
+[node name="OccupantsRoot" type="Node3D" parent="MarginContainer/VBoxContainer/ViewportContainer/Viewport" unique_id=1565806055]

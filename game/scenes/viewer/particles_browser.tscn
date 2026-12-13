@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b8shpwahkhwkx"]
 
-[ext_resource type="Script" path="res://scenes/viewer/particles_browser.gd" id="1_script"]
-[ext_resource type="Script" path="res://viewer/orbit_camera.gd" id="2_camera"]
+[ext_resource type="Script" uid="uid://v3pveinhm1v" path="res://scenes/viewer/particles_browser.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://q3jg2djep8if" path="res://viewer/orbit_camera.gd" id="2_camera"]
 
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 1
@@ -10,7 +10,7 @@ ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 ambient_light_energy = 0.5
 
-[node name="ParticlesBrowser" type="Control"]
+[node name="ParticlesBrowser" type="Control" unique_id=830081826]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,7 +19,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="MarginContainer" type="MarginContainer" parent="."]
+[node name="MarginContainer" type="MarginContainer" parent="." unique_id=610058641]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -31,51 +31,52 @@ theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 8
 
-[node name="HSplitContainer" type="HSplitContainer" parent="MarginContainer"]
+[node name="HSplitContainer" type="HSplitContainer" parent="MarginContainer" unique_id=1325489869]
 layout_mode = 2
+split_offsets = PackedInt32Array(240)
 split_offset = 240
 
-[node name="Sidebar" type="VBoxContainer" parent="MarginContainer/HSplitContainer"]
+[node name="Sidebar" type="VBoxContainer" parent="MarginContainer/HSplitContainer" unique_id=941129354]
 custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="FilterEdit" type="LineEdit" parent="MarginContainer/HSplitContainer/Sidebar"]
+[node name="FilterEdit" type="LineEdit" parent="MarginContainer/HSplitContainer/Sidebar" unique_id=1246318483]
 layout_mode = 2
 placeholder_text = "Filter particles..."
 clear_button_enabled = true
 
-[node name="Tree" type="Tree" parent="MarginContainer/HSplitContainer/Sidebar"]
+[node name="Tree" type="Tree" parent="MarginContainer/HSplitContainer/Sidebar" unique_id=899841711]
 layout_mode = 2
 size_flags_vertical = 3
 hide_root = true
 
-[node name="StatusLabel" type="Label" parent="MarginContainer/HSplitContainer/Sidebar"]
+[node name="StatusLabel" type="Label" parent="MarginContainer/HSplitContainer/Sidebar" unique_id=1225016175]
 layout_mode = 2
-text = ""
 
-[node name="ViewportContainer" type="SubViewportContainer" parent="MarginContainer/HSplitContainer"]
+[node name="ViewportContainer" type="SubViewportContainer" parent="MarginContainer/HSplitContainer" unique_id=1082900290]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 stretch = true
 
-[node name="Viewport" type="SubViewport" parent="MarginContainer/HSplitContainer/ViewportContainer"]
+[node name="Viewport" type="SubViewport" parent="MarginContainer/HSplitContainer/ViewportContainer" unique_id=1811671389]
 own_world_3d = true
-size = Vector2i(640, 480)
+handle_input_locally = false
+size = Vector2i(884, 632)
 render_target_update_mode = 4
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="MarginContainer/HSplitContainer/ViewportContainer/Viewport"]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="MarginContainer/HSplitContainer/ViewportContainer/Viewport" unique_id=1372095007]
 environment = SubResource("Environment_1")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="MarginContainer/HSplitContainer/ViewportContainer/Viewport"]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="MarginContainer/HSplitContainer/ViewportContainer/Viewport" unique_id=697742205]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 0, 0)
 light_energy = 0.6
 
-[node name="OrbitCamera" type="Camera3D" parent="MarginContainer/HSplitContainer/ViewportContainer/Viewport"]
+[node name="OrbitCamera" type="Camera3D" parent="MarginContainer/HSplitContainer/ViewportContainer/Viewport" unique_id=1286682097]
 fov = 45.0
 script = ExtResource("2_camera")
 
-[node name="GroundGrid" type="MeshInstance3D" parent="MarginContainer/HSplitContainer/ViewportContainer/Viewport"]
+[node name="GroundGrid" type="MeshInstance3D" parent="MarginContainer/HSplitContainer/ViewportContainer/Viewport" unique_id=1466805983]
 
-[node name="EmitterRoot" type="Node3D" parent="MarginContainer/HSplitContainer/ViewportContainer/Viewport"]
+[node name="EmitterRoot" type="Node3D" parent="MarginContainer/HSplitContainer/ViewportContainer/Viewport" unique_id=612609598]

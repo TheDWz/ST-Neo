@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c55lg5snp1dyc"]
 
-[ext_resource type="Script" path="res://scenes/viewer/audio_browser.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://cs0i4lpd1fguq" path="res://scenes/viewer/audio_browser.gd" id="1_script"]
 
-[node name="AudioBrowser" type="Control"]
+[node name="AudioBrowser" type="Control" unique_id=310629946]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="MarginContainer" type="MarginContainer" parent="."]
+[node name="MarginContainer" type="MarginContainer" parent="." unique_id=1601806628]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -23,30 +23,29 @@ theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 8
 
-[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer" unique_id=803713170]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TopBar" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+[node name="TopBar" type="HBoxContainer" parent="MarginContainer/VBoxContainer" unique_id=748617884]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="FilterEdit" type="LineEdit" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="FilterEdit" type="LineEdit" parent="MarginContainer/VBoxContainer/TopBar" unique_id=1826122450]
 layout_mode = 2
 size_flags_horizontal = 3
 placeholder_text = "Filter sounds..."
 
-[node name="PlayButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar"]
+[node name="PlayButton" type="Button" parent="MarginContainer/VBoxContainer/TopBar" unique_id=135084399]
 layout_mode = 2
 text = "Play"
 
-[node name="Tree" type="Tree" parent="MarginContainer/VBoxContainer"]
+[node name="Tree" type="Tree" parent="MarginContainer/VBoxContainer" unique_id=610969850]
 layout_mode = 2
 size_flags_vertical = 3
 hide_root = true
 
-[node name="DurationLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+[node name="DurationLabel" type="Label" parent="MarginContainer/VBoxContainer" unique_id=61453811]
 layout_mode = 2
-text = ""
 
-[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="."]
+[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=1385199424]
