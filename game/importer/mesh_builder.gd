@@ -16,6 +16,9 @@ const _FROM_GODOT_BASIS := Basis(
 
 
 const BLEND_PREFIX := "st_blend_"
+## A material lit by lightmap page N is named st_lm_N_ (the exporter may append digits to repeated names): glTF keeps UV2 but not the lightmap, which load_glb puts back
+## from the <mesh>_ltmap.mob folder beside the .glb.
+const LM_PREFIX := "st_lm_"
 const _CLIP_LOOPS_KEY := "st_clip_loops"
 
 
@@ -229,6 +232,7 @@ static func _make_material(mat_id: int, lm_page: int, textures: Array[Texture2D]
 		mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
 		mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
 		mat.detail_albedo = lightmaps[lm_page]
+		mat.resource_name = LM_PREFIX + str(lm_page) + "_"
 	return mat
 
 
@@ -1078,13 +1082,26 @@ static func load_glb(path: String) -> Node3D:
 	var scene := doc.generate_scene(state) as Node3D
 	if scene == null:
 		return null
+	var mipmapped := {}
+	var lightmaps := {}
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (mi as MeshInstance3D).mesh
 		if mesh == null:
 			continue
 		for s in mesh.get_surface_count():
 			var mat := mesh.surface_get_material(s) as BaseMaterial3D
-			if mat == null or not mat.resource_name.begins_with(BLEND_PREFIX):
+			if mat == null:
+				continue
+			mat.albedo_texture = _with_mipmaps(mat.albedo_texture, mipmapped)
+			if mat.resource_name.begins_with(LM_PREFIX):
+				var page := _lightmap_page(path, mat.resource_name.trim_prefix(LM_PREFIX).get_slice("_", 0).to_int(), lightmaps)
+				if page != null:
+					mat.detail_enabled = true
+					mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+					mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+					mat.detail_albedo = page
+				continue
+			if not mat.resource_name.begins_with(BLEND_PREFIX):
 				continue
 			mat.blend_mode = BaseMaterial3D.BLEND_MODE_MUL if mat.resource_name.trim_prefix(BLEND_PREFIX).begins_with("mul") else BaseMaterial3D.BLEND_MODE_ADD
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
@@ -1093,6 +1110,30 @@ static func load_glb(path: String) -> Node3D:
 			mat.vertex_color_use_as_albedo = false
 	_restore_animations(scene)
 	return scene
+
+
+# Lightmap page `page` of the .glb at `glb_path` (<name>_ltmap.mob/<page>.png beside it), loaded once per model.
+static func _lightmap_page(glb_path: String, page: int, cache: Dictionary) -> Texture2D:
+	if not cache.has(page):
+		var png := glb_path.get_basename() + "_ltmap.mob".path_join("%d.png" % page)
+		var img := Image.load_from_file(png) if FileAccess.file_exists(png) else null
+		cache[page] = ImageTexture.create_from_image(img) if img != null else null
+	return cache[page]
+
+
+# glTF loads its images without mipmaps, and the materials sample with them: shrunk on screen, fine texture detail
+# (the portables' siding) aliased into diagonal hatching. `done` maps each texture to its mipmapped copy.
+static func _with_mipmaps(tex: Texture2D, done: Dictionary) -> Texture2D:
+	if tex == null:
+		return null
+	if not done.has(tex):
+		var img := tex.get_image()
+		if img == null or img.has_mipmaps() or img.is_compressed():
+			done[tex] = tex
+		else:
+			img.generate_mipmaps()
+			done[tex] = ImageTexture.create_from_image(img)
+	return done[tex]
 
 
 ## Exports a Node3D scene to a .glb file using GLTFDocument.

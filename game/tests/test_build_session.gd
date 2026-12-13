@@ -293,3 +293,26 @@ func test_people_stand_on_a_buildings_walkway_but_not_its_body() -> void:
 		check(not s.is_walkway(cell), "and no longer a walkway")
 	s.free()
 	world.free()
+
+
+func test_placed_buildings_get_their_lightmaps_and_mipmapped_textures() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var node := MeshBuilder.load_glb(BuildingCatalog.glb_path(import_dir,
+			BuildingCatalog.load_from(import_dir).by_unique_name("MathSmall").mesh_exterior))
+	check(node != null, "the Math portable loads")
+	var lit := 0
+	var mipmapped := 0
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s) as BaseMaterial3D
+			if m.detail_enabled and m.detail_albedo != null and m.detail_uv_layer == BaseMaterial3D.DETAIL_UV_2:
+				lit += 1
+			if m.albedo_texture != null and m.albedo_texture.get_image().has_mipmaps():
+				mipmapped += 1
+	check(lit > 0, "its baked lightmaps are back on (UV2, multiplied): %d surfaces" % lit)
+	check(mipmapped > 0, "its textures have mipmaps: %d surfaces" % mipmapped)
+	node.free()
