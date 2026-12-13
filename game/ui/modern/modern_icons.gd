@@ -30,6 +30,7 @@ const SHAPES := {
 	"info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
 	"close": '<path d="M6 6l12 12M18 6L6 18"/>',
 	"star": '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+	"school": '<path d="M2 21h20M4 21v-9h16v9M9 12V8l3-3 3 3v4M10 21v-4h4v4"/><circle cx="12" cy="9" r="1"/>',
 	"build": '<path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5"/>',
 }
 

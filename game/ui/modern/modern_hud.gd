@@ -8,7 +8,7 @@ extends Control
 
 signal speed_requested(speed: int)
 signal pause_requested
-## "newspaper", "finances", "objectives", "options" or "staff" (the round buttons and the rail's Staff), or
+## "school", "newspaper", "finances", "objectives", "options" or "staff" (the round buttons and the rail's Staff), or
 ## "history" (a click on the ticker: the message history), "report" (a click on the school's name and stars: the
 ## school report), "focus" (the ticker's pin) or "paint_done" (the paint bar).
 signal action_requested(action: String)
@@ -24,6 +24,7 @@ const _SPEEDS: Array[int] = [1, 2, 4]  # the 1x / 2x / 3x buttons, as the clock'
 const _SPEED_ICONS: Array[String] = ["play", "fast", "faster"]
 const _SPEED_LABELS: Array[String] = ["Speed 1x (1)", "Speed 2x (2)", "Speed 3x (3)"]
 const _ACTIONS: Array[Array] = [
+	["school", "school", "School (L)", "StaffStatsButton"],
 	["newspaper", "newspaper", "Newspaper", "newspaper"], ["finances", "finances", "Finances", "GraphsButton"],
 	["objectives", "objectives", "Objectives (O)", "ObjectivesButton"], ["options", "options", "Options (Esc)", "SaveButton"],
 ]

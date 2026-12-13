@@ -104,6 +104,8 @@ func _select(view: Control, kind: String) -> void:
 			hud.action_requested.emit("newspaper")
 		"objectives":
 			hud.action_requested.emit("objectives")
+		"school", "school_averages", "school_thoughts", "school_buildings":
+			_school(view, kind)
 		"history":
 			for i in 14:
 				sim.banners.ticker.history.insert(0, "Sample message %d" % i)
@@ -130,3 +132,36 @@ func _select(view: Control, kind: String) -> void:
 				view.call("_open_modern_bankruptcy", 2)
 		"building":
 			view.call("select_building", room)
+
+
+# A school with staff of every kind, students and buildings, then the School window on one of its pages.
+func _school(view: Control, kind: String) -> void:
+	var sim: SchoolSim = view.call("get_school_sim")
+	var session: BuildSession = view.call("get_build_session")
+	session.ledger.earn(1000000, "sample")
+	var n := 0
+	for type in ["Principal", "Teacher", "Teacher", "Teacher", "Coach", "Janitor", "Food", "Maintainance", "Landscaper"]:
+		var member := sim.candidates(type, 1)[0]
+		member.name = "%s Sample %d" % [type, n]
+		n += 1
+		if not sim.hire(member):
+			member.id = 900 + n
+			sim.staff.append(member)
+		member.happiness = 40.0 + n * 6.0
+	for i in 14:
+		sim.create_student(sim.people.students()[0], "Pupil %d" % i, PackedInt32Array([i % 9 + 1, 3, 5, 8, 4, 2]), 0)
+	for i in 3:
+		sim.banners.comments.remark(sim.students[i], SchoolComments.GOOD_TEACHERS)
+	sim.banners.comments.remark(sim.students[4], SchoolComments.LUNCH)
+	var cell: Vector2i = session.grid.size / 2
+	for def_id in ["Math_Small", "Art_Large", "SodaMachineA", "Math_Small"]:
+		for k in 40:
+			if session.place(session.catalog.get_def(def_id), cell + Vector2i(k * 6 - 80, k * 4 - 60), 0) > 0:
+				break
+	view.call("_open_modern_report", "school")
+	match kind:
+		"school_averages", "school_thoughts":
+			view.call("_on_modern_report_action", "tab:1")
+			view.call("_on_modern_report_action", "page:%d" % (1 if kind == "school_averages" else 2))
+		"school_buildings":
+			view.call("_on_modern_report_action", "tab:2")

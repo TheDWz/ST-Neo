@@ -148,24 +148,28 @@ class ValueRow extends VBoxContainer:
 		return _label.text
 
 
-## Segmented tabs: one rounded track holding the tabs, the selected one filled. `sounds` (optional) names the
+## Segmented tabs: one rounded track holding the tabs, the selected one filled. With `wrap` each tab is as wide as
+## its text and a row that does not fit flows onto a second line. `sounds` (optional) names the
 ## original's widget of each tab on `screen_key`.
 class Tabs extends PanelContainer:
 	signal selected(index: int)
 	var index := 0
 	var _buttons: Array[Button] = []
 
-	func _init(labels: PackedStringArray, sounds := PackedStringArray(), screen_key := "", root := Callable()) -> void:
+	func _init(labels: PackedStringArray, sounds := PackedStringArray(), screen_key := "", root := Callable(),
+			wrap := false) -> void:
 		theme_type_variation = &"TabTrack"
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 2)
+		var row: Container = HFlowContainer.new() if wrap else HBoxContainer.new()
+		row.add_theme_constant_override("h_separation" if wrap else "separation", 2)
+		if wrap:
+			row.add_theme_constant_override("v_separation", 2)
 		add_child(row)
 		for i in labels.size():
 			var btn := Button.new()
 			btn.text = labels[i]
 			btn.focus_mode = Control.FOCUS_NONE
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn.clip_text = true
+			btn.clip_text = not wrap  # a wrapping row sizes each tab to its text instead
 			if i < sounds.size():
 				ModernWindow.hook_sound(btn, root, screen_key, sounds[i])
 			btn.pressed.connect(select.bind(i))
@@ -459,8 +463,8 @@ func primary(text: String, sound := PackedStringArray()) -> Button:
 	return button(text, &"AccentButton", sound)
 
 
-func tabs(labels: PackedStringArray, sounds := PackedStringArray(), screen_key := "") -> Tabs:
-	return Tabs.new(labels, sounds, screen_key, func() -> String: return import_dir)
+func tabs(labels: PackedStringArray, sounds := PackedStringArray(), screen_key := "", wrap := false) -> Tabs:
+	return Tabs.new(labels, sounds, screen_key, func() -> String: return import_dir, wrap)
 
 
 func toggle(sound := PackedStringArray()) -> Toggle:

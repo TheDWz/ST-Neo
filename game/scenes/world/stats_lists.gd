@@ -99,30 +99,75 @@ func set_selected(item: Variant) -> void:
 func refresh() -> void:
 	if _page.is_empty() or _sim == null:
 		return
-	_items.clear()
-	match _column:
+	_items.assign(rows(_sim, _column, _page))
+	if _page == "averages":
+		_draw_averages()
+	elif _page == "thoughts":
+		_draw_thoughts()
+	_draw_rows()
+
+
+## The items a list page shows, in the order shown: People for staff and students (by name), building ids for
+## buildings. `column` is a screen key ("allstaffmenu", "allstudentsmenu", "buildinglistmenu"), `page` one of its
+## filters (the keys of `_STAFF_FILTERS`, `_STUDENT_PAGES`, `_BUILDING_FILTERS`). The graph pages have no rows.
+static func rows(sim: SchoolSim, column: String, page: String) -> Array:
+	var items := []
+	match column:
 		"allstaffmenu":
-			var role: String = _STAFF_FILTERS[_page]
-			for member: Person in _sim.staff:
+			var role: String = _STAFF_FILTERS[page]
+			for member: Person in sim.staff:
 				if role.is_empty() or member.type.type == role:
-					_items.append(member)
+					items.append(member)
 		"allstudentsmenu":
-			if _page == "list":
-				_items.assign(_sim.students)
-			elif _page == "averages":
-				_draw_averages()
-			else:
-				_draw_thoughts()
+			if page == "list":
+				items.assign(sim.students)
 		"buildinglistmenu":
-			var group: String = _BUILDING_FILTERS[_page]
-			for id: int in _sim.session.placed_ids():
-				var def := _sim.session.def_of(id)
+			var group: String = _BUILDING_FILTERS[page]
+			for id: int in sim.session.placed_ids():
+				var def := sim.session.def_of(id)
 				if not def.is_decoration and (group.is_empty() or group == def.group \
 						or (group == "other" and def.group not in ["academic", "athletic", "entertainment"])):
-					_items.append(id)
-	if _column != "buildinglistmenu":
-		_items.sort_custom(func(a: Person, b: Person) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0)
-	_draw_rows()
+					items.append(id)
+			return items
+	items.sort_custom(func(a: Person, b: Person) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0)
+	return items
+
+
+## The filter pages of `column`, in the order the original's menu has them.
+static func pages(column: String) -> Array:
+	match column:
+		"allstaffmenu":
+			return _STAFF_FILTERS.keys()
+		"allstudentsmenu":
+			return _STUDENT_PAGES
+		"buildinglistmenu":
+			return _BUILDING_FILTERS.keys()
+	return []
+
+
+## The six personality averages over all students (0-1, in `StatsPanels.personality`'s order).
+static func averages(sim: SchoolSim) -> PackedFloat32Array:
+	var sums := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+	for student: Person in sim.students:
+		var traits := _StatsPanels.personality(student)
+		for i in traits.size():
+			sums[i] += traits[i]
+	for i in sums.size():
+		sums[i] /= maxi(1, sim.students.size())
+	return sums
+
+
+## One line per remark category somebody made lately: "text (count)", in category order.
+static func thoughts(sim: SchoolSim) -> PackedStringArray:
+	var lines := PackedStringArray()
+	var comments := sim.banners.comments
+	for category in SchoolComments.KEYS.size():
+		var n := comments.count(category)
+		if n > 0:
+			var key: String = SchoolComments.KEYS[category]
+			var texts := sim.banners.texts
+			lines.append("%s (%d)" % [texts.lookup(key) if texts != null else key, n])
+	return lines
 
 
 func _notebook() -> UiScreen:
@@ -184,28 +229,15 @@ func _draw_rows() -> void:
 	screen.widget("down").disabled = _scroll == last_row
 
 
-## One line per remark category somebody made lately: "text (count)", in category order.
 func _draw_thoughts() -> void:
-	var lines := PackedStringArray()
-	var comments := _sim.banners.comments
-	for category in SchoolComments.KEYS.size():
-		var n := comments.count(category)
-		if n > 0:
-			var key: String = SchoolComments.KEYS[category]
-			var texts := _sim.banners.texts
-			lines.append("%s (%d)" % [texts.lookup(key) if texts != null else key, n])
-	_notebook().set_text("thoughts_rows", "\n".join(lines))
+	_notebook().set_text("thoughts_rows", "\n".join(thoughts(_sim)))
 
 
 func _draw_averages() -> void:
 	var screen := _notebook()
-	var sums := PackedFloat32Array([0, 0, 0, 0, 0, 0])
-	for student: Person in _sim.students:
-		var traits := _StatsPanels.personality(student)
-		for i in traits.size():
-			sums[i] += traits[i]
-	for i in sums.size():
-		screen.widget("graph", i).fill_fraction = sums[i] / maxi(1, _sim.students.size())
+	var values := averages(_sim)
+	for i in values.size():
+		screen.widget("graph", i).fill_fraction = values[i]
 
 
 func _on_pressed(widget_name: String, instance: int, screen: UiScreen) -> void:

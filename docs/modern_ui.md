@@ -56,7 +56,7 @@ window kit; no new component without a reason.
   (with the theme's button extra: Aero gloss, Chunky bottom edge). Buttons sit at the bottom of the window,
   primary last.
 - **Toggle:** 52x30 px switch, accent when on. **Slider:** 8 px track, accent fill, 20 px knob, value on the right.
-- Window widths at 1280x720: student 440, settings 640, newspaper 700, finances 820; scale with the window height
+- Window widths at 1280x720: student 440, settings 640, newspaper 700, finances 820, school 900; scale with the window height
   like the HUD.
 
 ## Building it in Godot
@@ -203,7 +203,7 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
 - **Not yet in the modern look** (they open as the original's screens, over the modern HUD): options and save
   dialogs, hire menu, and the other pop-ups (bankruptcy, are-you-sure). Newspaper, finances, objectives and message
   history are modern windows (see "Status (THE-146)").
-- **Not mapped yet:** the stats lists,
+- **Not mapped yet:**
   zoom and rotate buttons (the doc's layout has none; keys and the mouse still work), the
   full-screen interior button, the pause overlay text, a real school name (the HUD shows the level's name).
 - **Additions to the layout:** the card has a row of the category's buildings (a scrolling list) above the name, since
@@ -298,3 +298,19 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
   the dim layer).
 - **Text:** the bankruptcy notice's lead-in ("You have N days left") is ST-Neo's own; the original has it as art. The
   "Are You Sure?" question is the import's own text.
+
+## Status (THE-166: the School window)
+
+- **Window** (`ModernSchoolWindow`, 900 wide, kicker SCHOOL, the school's name as title): three tabs, Staff, Students
+  and Buildings, each with its own filter row (the original's: Staff All, Principals, Teachers, Coaches, Janitors,
+  Lunch, Maintenance, Landscapers; Students All, Personalities, Thoughts; Buildings All, Academic, Athletic, Fun,
+  Other) over a scrolling list (the eight Staff filters are sized to their text and wrap onto a second line when they don't fit: `ModernWindow.tabs(..., wrap)`). A staff row shows name, job and happiness, a building row its name and condition, a
+  student row the name. Personalities is six `StatRow`s (Athletics, IQ, Friendly, Looks, Rowdy, Clumsy: the averages
+  over all students); Thoughts is "remark (count)" lines.
+- **Same rules as the original lists:** `StatsLists.rows(sim, column, page)`, `averages(sim)` and `thoughts(sim)` are
+  static, and the original's `refresh()` calls them too. WorldView holds the open tab and filters and builds the
+  window's state; the window reports `tab:<i>`, `page:<i>` and `row:<i>`. A tap on a row closes the window and does what
+  the original's list does (`_on_stats_item_selected`: select, open its window, move the camera). It refreshes four
+  times a second while open and keeps its scroll position.
+- **Opened from:** a new round button "School (L)" before Newspaper (icon `school`, sounds like the original's
+  `StaffStatsButton`), or the L key under a modern theme. Filter buttons sound like the original's list buttons.

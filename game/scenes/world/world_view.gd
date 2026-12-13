@@ -46,6 +46,8 @@ const _HUD_HIDDEN_ART := [
 ]
 ## Coupons the Events menu lists: one item per SchoolOffers.slots entry.
 const _EVENT_SLOT_COUNT := 4
+## How the School window words the staff types the original's data spells otherwise.
+const _SCHOOL_JOBS := {"Food": "Lunch", "Maintainance": "Maintenance"}
 # What the modern HUD's buttons do, as the original HUD widget that does the same.
 # The modern HUD's buttons that open the original's screen. "options" and "staff" open modern windows instead.
 const _MODERN_ACTIONS := {
@@ -107,7 +109,10 @@ var _modern_hud: ModernHud = null
 var _modern_day := -1  # the clock day _modern_day_money was taken on
 var _modern_day_money := 0
 var _modern_window_at := 0  # Time.get_ticks_msec() of the last refresh of the modern selection window
-var _modern_report := ""  # the report window open in the modern HUD: "finances", "newspaper", "objectives", "history" or "report"
+var _modern_report := ""  # the report window open in the modern HUD: "finances", "newspaper", "objectives", "history", "report" or "school"
+var _modern_school_tab := 0  # the School window's open tab (0 Staff, 1 Students, 2 Buildings) ...
+var _modern_school_pages: Array[int] = [0, 0, 0]  # ... and the filter chosen on each
+var _modern_school_items: Array = []  # what its rows show, for "row:<i>"
 var _modern_report_at := 0  # Time.get_ticks_msec() of the last refresh of that window
 var _modern_news_shown := -1  # index in the news archive of the issue the modern newspaper shows
 var _modern_news: SchoolNews = null  # the archive whose `issued` the modern newspaper listens to
@@ -413,6 +418,11 @@ func handle_key_input(event: InputEvent) -> bool:
 			and _hud_usable() and (_banner_history_dialog != null or _modern_active()) \
 			and (_are_you_sure_dialog == null or not _are_you_sure_dialog.is_open()):
 		_toggle_history()
+		return true
+	if ke.pressed and not ke.echo and (ke.keycode == KEY_L or ke.physical_keycode == KEY_L) and _modern_active() \
+			and _modern_hud.dialog() == null and (_are_you_sure_dialog == null or not _are_you_sure_dialog.is_open()) \
+			and (_save_dialog == null or not _save_dialog.is_open()):
+		_toggle_modern_report("school")  # the modern HUD's School window (the original's lists have no key)
 		return true
 	if ke.pressed and not ke.echo and (ke.keycode == KEY_O or ke.physical_keycode == KEY_O) \
 			and _hud_usable() and _objectives_dialog != null \
@@ -2594,6 +2604,8 @@ func _sync_preview_occupants(delta: float) -> void:
 
 
 func _is_view_hovered() -> bool:
+	if not is_inside_tree():
+		return false
 	var over := get_viewport().gui_get_hovered_control()
 	if _modern_hud != null and over != null and _modern_hud.is_ancestor_of(over):
 		return false
@@ -3062,6 +3074,8 @@ func _on_modern_pause() -> void:
 
 func _on_modern_action(action: String) -> void:
 	match action:
+		"school":
+			_toggle_modern_report("school")
 		"newspaper":
 			open_newspaper()
 		"finances":
@@ -3106,10 +3120,11 @@ func _toggle_modern_report(kind: String) -> void:
 ## report open. False when the modern HUD isn't up or the report's data isn't loaded (the original has the same gaps).
 func _open_modern_report(kind: String) -> bool:
 	if not _modern_active() or (kind == "finances" and _graphs_menu == null) \
-			or (kind == "objectives" and _objectives_dialog == null):
+			or (kind == "objectives" and _objectives_dialog == null) or (kind == "school" and _sim == null):
 		return false
 	var win: ModernWindow = {"finances": ModernFinancesWindow, "newspaper": ModernNewspaperWindow,
-			"objectives": ModernObjectivesWindow, "history": ModernHistoryWindow, "report": ModernReportWindow}[kind].new()
+			"objectives": ModernObjectivesWindow, "history": ModernHistoryWindow, "report": ModernReportWindow,
+			"school": ModernSchoolWindow}[kind].new()
 	_close_imported_menus()
 	_close_modern_report()
 	_modern_report = kind
@@ -3185,7 +3200,28 @@ func _modern_report_state(kind: String) -> Dictionary:
 			return {"messages": get_ticker_history()}
 		"report":
 			return {"school": _school_title, "card": _sim.report_card() if _sim != null else {}}
+		"school":
+			return _modern_school_state()
 	return {}
+
+
+# The School window's state: the rows of the open tab and filter, from the same rules as the original's lists
+# (StatsLists.rows). `_modern_school_items` is what a tap on "row:<i>" selects.
+func _modern_school_state() -> Dictionary:
+	var tab := _modern_school_tab
+	var column: String = ModernSchoolWindow.COLUMNS[tab]
+	var page: String = _StatsLists.pages(column)[_modern_school_pages[tab]]
+	_modern_school_items = _StatsLists.rows(_sim, column, page)
+	var rows := []
+	for item: Variant in _modern_school_items:
+		if item is Person:
+			rows.append({"name": item.name, "detail": _SCHOOL_JOBS.get(item.type.type, item.type.type) if item.is_staff else "",
+					"value": item.happiness / 100.0 if item.is_staff else -1.0})
+		else:
+			rows.append({"name": _building_display_name(_session.def_of(item)), "detail": "Condition",
+					"value": _sim.condition(item)})
+	return {"school": _school_title, "tab": tab, "pages": _modern_school_pages, "rows": rows,
+			"averages": Array(_StatsLists.averages(_sim)), "thoughts": _StatsLists.thoughts(_sim)}
 
 
 func _modern_newspaper_state() -> Dictionary:
@@ -3204,6 +3240,22 @@ func _modern_newspaper_state() -> Dictionary:
 
 
 func _on_modern_report_action(id: String) -> void:
+	if _modern_report == "school":
+		var parts := id.split(":")
+		match parts[0]:
+			"tab":
+				_modern_school_tab = int(parts[1])
+			"page":
+				_modern_school_pages[_modern_school_tab] = int(parts[1])
+			"row":
+				var at := int(parts[1])
+				if at < _modern_school_items.size():
+					var item: Variant = _modern_school_items[at]
+					_close_modern_report()  # the selection window takes the report's place
+					_on_stats_item_selected(item)
+				return
+		_sync_modern_report(true)
+		return
 	if _modern_report == "newspaper":
 		if id == "prev" or id == "next":  # the state clamps the index to the archive
 			_modern_news_shown += -1 if id == "prev" else 1
