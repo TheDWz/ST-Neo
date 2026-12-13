@@ -301,7 +301,7 @@ pad's controls.
 - [x] **E. Docs:** PLAYING's Controller section and `docs/plans/m12-controller.md`.
 - [x] **No-mouse play-through:** `test_pad_only_play` builds, hires, paints, pauses and saves with only pad input,
   in the original UI and Chunky, at 1920x1080 and 1280x800.
-- [ ] **1.1 release:** version 1.1, tag, builds, signed APK.
+- [x] **1.1 release:** version 1.1 (Android code 7), tag `v1.1`, builds and signed APKs on the GitHub release (2026-12-13).
 
 **Accepted gaps:** no real Xbox pad or Steam Deck has been tried; input is synthesized and the Deck is a 1280x800
 render.
