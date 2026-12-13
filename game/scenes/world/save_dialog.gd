@@ -33,9 +33,12 @@ func setup(screen: UiScreen, texts: StringTable) -> void:
 func set_open(open: bool) -> void:
 	_screen.visible = open
 	if open:
-		_name = _default_name
+		_name = SaveGame.free_name(_default_name) if PadGlyphs.active() else _default_name
 		_list.refresh()
 		_update_name()
+		SteamKeyboard.open_for_pad(_name)
+	else:
+		SteamKeyboard.close()
 
 
 func is_open() -> bool:

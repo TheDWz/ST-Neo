@@ -213,6 +213,14 @@ const _TAP_TO_CONTINUE := "tap to continue"
 var _result_pause := false  # the game is paused for the challenge's result panel
 const _DAY1_MUSIC_DELAY := 20.0  # measured "about 20 s" after the Day 0 -> 1 change (docs/audio.md 2.4)
 var _music_emergency := false  # the emergency theme was asked for and nothing has called it off yet
+## The connected pads' ids; tests replace it to fake a pad.
+var connected_pads: Callable = Input.get_connected_joypads
+var _pad_painting := false  # A is held while painting
+var _pad_reticle: PadReticle = null
+var _pad_panel: PadControlsPanel = null  # the original UI's controls panel, a child of the HUD
+var _pad_popup_hidden := false  # B hid the controls popup; it comes back at the next pause
+var _pad_popup: ModernWindow = null  # the modern UI's controls window, while it is up
+var _pad_subtitle_icon: TextureRect = null  # the View icon in the pause banner's subtitle
 
 
 func _ready() -> void:
@@ -226,6 +234,10 @@ func _ready() -> void:
 				if not val.is_empty():
 					import_dir = val
 		set_import_dir(import_dir)
+
+
+func _exit_tree() -> void:
+	PadCursor.suspended = false  # the pad's pointer is the next screen's
 
 
 func _notification(what: int) -> void:
@@ -250,6 +262,7 @@ func _process(delta: float) -> void:
 		_camera.pan_input_active = not is_interior_open() and is_visible_in_tree() and _is_view_hovered() and not _is_text_focused()
 		_camera.edge_pan_active = not TouchInput.active
 		_camera.pad_input_active = not is_interior_open() and is_visible_in_tree() and not _is_text_focused()
+	_pad_follow_centre()
 	step(delta)
 	_sync_touch_bar()
 	if _hud != null and _hud.is_visible_in_tree():
@@ -330,6 +343,8 @@ func _input(event: InputEvent) -> void:
 	# The camera tracks pad state always and decides itself whether to act on it (pad_input_active).
 	if _camera != null and (event is InputEventJoypadMotion or event is InputEventJoypadButton):
 		_camera.handle_input(event)
+		if event is InputEventJoypadButton and _pad_button(event as InputEventJoypadButton):
+			get_viewport().set_input_as_handled()
 	# Take Space before a focused panel button can treat it as ui_accept.
 	if event is InputEventKey and _is_space(event) and is_visible_in_tree() and not _is_text_focused():
 		if handle_key_input(event):
@@ -1389,6 +1404,9 @@ func _bind() -> void:
 	_touch_bar.place_pressed.connect(func() -> void: confirm_placement(_touch_bar.keep_placing))
 	_touch_bar.cancel_pressed.connect(cancel_placement)
 	_viewport_container.add_child(_touch_bar)
+	_pad_reticle = PadReticle.new()
+	_viewport_container.add_child(_pad_reticle)
+	_pad_reticle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	TouchInput.pan.connect(_on_touch_pan)
 	TouchInput.pinch.connect(_on_touch_pinch)
 	TouchInput.twist.connect(_on_touch_twist)
@@ -1448,8 +1466,15 @@ func _load_imported_hud() -> void:
 	if _hud != null:
 		_hud.free()
 		_hud = null
+		_pad_panel = null
+		_pad_subtitle_icon = null
 	_hud = _load_world_screen(_HUD_SCREEN)
 	if _hud != null:
+		_pad_panel = PadControlsPanel.new()
+		_pad_panel.setup(load(_resolved_import_dir.path_join("fonts/comixheavy_1.res")) as Font \
+				if FileAccess.file_exists(_resolved_import_dir.path_join("fonts/comixheavy_1.res")) else null)
+		_hud.add_child(_pad_panel)
+		_pad_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		# The original's screens are full-bleed; the 8 px inset only frames the placeholder layout.
 		for side: String in ["left", "top", "right", "bottom"]:
 			$MarginContainer.add_theme_constant_override("margin_" + side, 0)
@@ -2270,8 +2295,11 @@ func _refresh_hud_speed(speed: int) -> void:
 	_hud.widget("pause_overlay").visible = show_pause
 	# A finger's tap on the banner goes through to the world, which resumes the game (_tap_resumes).
 	_hud.widget("pause_overlay").mouse_filter = Control.MOUSE_FILTER_IGNORE if touch else Control.MOUSE_FILTER_STOP
+	var pad := PadGlyphs.active() and not touch
 	_hud.set_text("pause_subtitle", ("" if not show_pause else _TAP_TO_CONTINUE if touch \
-			else _hud_text.lookup("press SPACEBAR to continue")))
+			else _pad_subtitle() if pad else _hud_text.lookup("press SPACEBAR to continue")))
+	_sync_pad_subtitle_icon(show_pause and pad)
+	_sync_pad_popup(speed)
 
 
 ## Whether the player is on a touch screen: the last input was touch, or this is a phone or tablet (no space bar).
@@ -2286,6 +2314,188 @@ func _tap_resumes() -> bool:
 		return false
 	_toggle_pause()
 	return true
+
+
+# --- Pad: placing, hiring and painting under the view's centre, and the controls popup while paused (M12).
+# While the pad is in use and a tool is on, the ghost (or hire ghost, or brush) follows the ground point at the
+# centre of the view; the sticks and the d-pad move the view under it, A / B / X / Y act on it.
+
+const _PAD_ICON_PX := 26.0
+
+
+func _pad_centre() -> Vector2:
+	return _viewport.get_visible_rect().size * 0.5
+
+
+## True while a pad drives a placement tool and nothing else (a dialog, the newspaper) has the buttons.
+func _pad_owns_view() -> bool:
+	return PadGlyphs.active() and _session != null and is_visible_in_tree() and not is_interior_open() \
+			and (_ghost != null or _hiring_candidate != null or not _paint_kind.is_empty() or _bulldozing \
+			or _moving_staff != null) and not _pad_modal_open()
+
+
+## A dialog or report is up (the controls popup itself does not count).
+func _pad_modal_open() -> bool:
+	return is_newspaper_open() or _modern_report != "" \
+			or (_modern_hud != null and _modern_hud.dialog() != null and _modern_hud.dialog() != _pad_popup) \
+			or (_are_you_sure_dialog != null and _are_you_sure_dialog.is_open()) \
+			or (_save_dialog != null and _save_dialog.is_open()) \
+			or (_options_menu != null and _options_menu.is_open()) \
+			or (_objectives_dialog != null and _objectives_dialog.is_open()) \
+			or (_banner_history_dialog != null and _banner_history_dialog.is_open()) \
+			or (_bankruptcy_dialog != null and _bankruptcy_dialog.is_open())
+
+
+# Every frame: the tool follows the view's centre, the left stick pans the view and leaves the pointer, the reticle
+# shows. (The camera moves after this in the frame, so the ghost is one frame behind the view.)
+func _pad_follow_centre() -> void:
+	var owns := _pad_owns_view()
+	PadCursor.suspended = owns
+	if _camera != null:
+		_camera.pad_left_stick_pans = owns
+	if _pad_reticle != null:
+		_pad_reticle.visible = owns
+	if not owns:
+		_pad_painting = false
+		return
+	var hit: Variant = _ground_point_at(_pad_centre())
+	if not hit is Vector3:
+		return
+	var p := hit as Vector3
+	if _hiring_candidate != null:
+		set_hire_ground_point(p)
+	elif not _paint_kind.is_empty():
+		if _pad_painting:
+			_paint_stroke_to(_session.grid.cell_at(Vector2(p.x, p.z)))
+	elif _ghost != null:
+		set_ghost_ground_point(p)
+
+
+## A pad button. True if it was used here: B hides the controls popup; with a tool on, A places, hires, paints
+## (held) or sells, B cancels, Y turns the ghost and X places and keeps placing.
+func _pad_button(jb: InputEventJoypadButton) -> bool:
+	if jb.button_index == JOY_BUTTON_B and jb.pressed and _session != null \
+			and (_pad_popup != null or (_pad_panel != null and _pad_panel.visible)):
+		_pad_popup_hidden = true
+		_sync_pad_popup(_session.clock.speed)
+		return true
+	if jb.button_index == JOY_BUTTON_A and not jb.pressed and _pad_painting:
+		_pad_painting = false
+		_painting_stroke = false
+		_has_last_paint_cell = false
+		return true
+	if not jb.pressed or not _pad_owns_view():
+		return false
+	match jb.button_index:
+		JOY_BUTTON_A:
+			_pad_confirm()
+		JOY_BUTTON_B:
+			if _hiring_candidate != null:
+				cancel_hire()
+			elif not _paint_kind.is_empty():
+				end_paint()
+			else:
+				cancel_placement()
+		JOY_BUTTON_X:
+			if _ghost == null:
+				return false
+			confirm_placement(true)
+		JOY_BUTTON_Y:
+			if _ghost == null:
+				return false
+			rotate_ghost()
+		_:
+			return false
+	return true
+
+
+func _pad_confirm() -> void:
+	var hit: Variant = _ground_point_at(_pad_centre())
+	if not hit is Vector3:
+		return
+	var p := hit as Vector3
+	if _moving_staff != null:  # the drop is the mouse's: a click at the centre
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = _pad_centre() * float(maxi(1, _viewport_container.stretch_shrink))
+		_handle_viewport_input(click)
+	elif _hiring_candidate != null:
+		confirm_hire_at(p)
+	elif not _paint_kind.is_empty():
+		_pad_painting = true
+		_reset_paint_stroke()
+		_painting_stroke = true
+		_paint_stroke_to(_session.grid.cell_at(Vector2(p.x, p.z)))
+	elif _ghost != null:
+		set_ghost_ground_point(p)
+		confirm_placement(false)
+	elif _bulldozing:
+		request_bulldoze_at(p)
+
+
+## Whether the controls popup is wanted: paused with a pad connected, not hidden by B since the pause began, and not
+## when the newspaper, a forced dialog or the like is what paused the game.
+func _pad_popup_wanted(speed: int) -> bool:
+	return speed == 0 and _session != null and not _pad_popup_hidden and not connected_pads.call().is_empty() \
+			and not _result_pause and not (_sim != null and _sim.bankrupt) and not _pad_modal_open()
+
+
+# Shows or hides the controls popup (the original's panel, or the modern window) to match the pause.
+func _sync_pad_popup(speed: int) -> void:
+	if speed > 0:
+		_pad_popup_hidden = false  # resumed: the next pause shows it again
+	if _pad_popup != null and (_modern_hud == null or _modern_hud.dialog() != _pad_popup):
+		_pad_popup = null  # Esc, Done or another window closed it
+		_pad_popup_hidden = true
+	var want := _pad_popup_wanted(speed)
+	var modern := _modern_active()
+	if _pad_panel != null:
+		_pad_panel.visible = want and not modern
+	if want and modern and _pad_popup == null and _modern_hud.dialog() == null:
+		_pad_popup = ModernPadControlsWindow.new()
+		_modern_hud.open_dialog(_pad_popup)
+	elif _pad_popup != null and not (want and modern):
+		var win := _pad_popup
+		_pad_popup = null
+		if _modern_hud.dialog() == win:
+			_modern_hud.close_dialog()
+
+
+# "press [View icon] to continue": the banner's own words with the icon where SPACEBAR was (blank spaces hold its place).
+func _pad_subtitle_parts() -> PackedStringArray:
+	var parts := _hud_text.lookup("press SPACEBAR to continue").split("SPACEBAR")
+	return parts if parts.size() == 2 else PackedStringArray([parts[0], ""])
+
+
+func _pad_subtitle() -> String:
+	var label := _hud.text_label("pause_subtitle")
+	var font := label.get_theme_font("font")
+	var space := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+	var parts := _pad_subtitle_parts()
+	return parts[0] + " ".repeat(ceili((_PAD_ICON_PX + 4.0) / maxf(space, 1.0))) + parts[1]
+
+
+func _sync_pad_subtitle_icon(on: bool) -> void:
+	var label := _hud.text_label("pause_subtitle")
+	if _pad_subtitle_icon == null and on and label != null:
+		_pad_subtitle_icon = TextureRect.new()
+		_pad_subtitle_icon.name = "PadViewIcon"
+		_pad_subtitle_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pad_subtitle_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_pad_subtitle_icon.custom_minimum_size = Vector2(_PAD_ICON_PX, _PAD_ICON_PX)
+		_pad_subtitle_icon.size = Vector2(_PAD_ICON_PX, _PAD_ICON_PX)
+		label.add_child(_pad_subtitle_icon)
+	if _pad_subtitle_icon == null:
+		return
+	_pad_subtitle_icon.visible = on
+	if on:
+		var font := label.get_theme_font("font")
+		var font_size := label.get_theme_font_size("font_size")
+		var width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var before := font.get_string_size(_pad_subtitle_parts()[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		_pad_subtitle_icon.texture = PadGlyphs.texture("view")
+		_pad_subtitle_icon.position = Vector2((label.size.x - width) * 0.5 + before + 2.0, (label.size.y - _PAD_ICON_PX) * 0.5)
 
 
 func _ground_point_at(vp_pos: Vector2) -> Variant:
@@ -3325,6 +3535,8 @@ func _open_modern_save() -> void:
 	win.set_state({"saves": SaveGame.list(), "heading": texts.lookup("Saved Game Info:", "Saved Game Info:")})
 	win.save_requested.connect(_on_modern_save_chosen)
 	_modern_hud.open_dialog(win)
+	if PadGlyphs.active():
+		win.focus_name()  # its focus opens the keyboard
 
 
 func _on_modern_save_chosen(save_name: String) -> void:

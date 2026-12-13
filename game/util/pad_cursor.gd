@@ -10,6 +10,9 @@ const FULL_TILT_SPEED := 900.0  # px/s at full deflection when the window is 108
 ## Where the pad has put the pointer (viewport coordinates); tests read this instead of a real window.
 var position := Vector2.ZERO
 var active := false
+## True while a pad tool (placing, hiring, painting; WorldView) owns A, B and the left stick: no pointer movement
+## and no clicks then.
+var suspended := false
 ## Where synthesised events go; tests replace it to capture them.
 var sink: Callable = Input.parse_input_event
 
@@ -40,7 +43,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_START:
 				_send_key(KEY_ESCAPE, jb.pressed)
 		_wake()
-		if mouse_button != 0:
+		if mouse_button != 0 and not suspended:
 			_send_button(mouse_button, jb.pressed)
 		if (mouse_button != 0 or jb.button_index == JOY_BUTTON_START) and is_inside_tree():
 			# A and B are also ui_accept / ui_cancel: without this a focused button would act twice.
@@ -54,7 +57,7 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if not active or _stick.length() < DEAD_ZONE:
+	if not active or suspended or _stick.length() < DEAD_ZONE:
 		return
 	var rect := get_viewport().get_visible_rect() if is_inside_tree() else Rect2(0, 0, 1920, 1080)
 	var tilt := minf((_stick.length() - DEAD_ZONE) / (1.0 - DEAD_ZONE), 1.0)

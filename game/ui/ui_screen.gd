@@ -206,6 +206,11 @@ func visible_canvas_width() -> float:
 	return size.x / _scale()
 
 
+## The scale the canvas is drawn at (window pixels per canvas unit); what a piece added to the screen sizes itself by.
+func canvas_scale() -> float:
+	return _scale()
+
+
 func _scale() -> float:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return 1.0

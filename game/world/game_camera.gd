@@ -46,6 +46,8 @@ var edge_pan_active := true
 var accept_unhandled_keys := true
 ## Gamepad panning, rotating and zooming (unlike pan_input_active it ignores where the mouse pointer is).
 var pad_input_active := true
+## The left stick pans too (WorldView sets it while a pad tool is placing, when the stick no longer moves the pointer).
+var pad_left_stick_pans := false
 
 var _target_yaw_deg := _DEFAULT_YAW_DEG
 var _yaw_tween: Tween = null
@@ -276,6 +278,8 @@ func _on_rotation_finished() -> void:
 # Right stick (analog, dead zone, rescaled so speed grows from zero at the rim) plus the d-pad.
 func _pad_process(delta: float) -> void:
 	var stick := Vector2(float(_pad_axes.get(JOY_AXIS_RIGHT_X, 0.0)), -float(_pad_axes.get(JOY_AXIS_RIGHT_Y, 0.0)))
+	if pad_left_stick_pans:
+		stick += Vector2(float(_pad_axes.get(JOY_AXIS_LEFT_X, 0.0)), -float(_pad_axes.get(JOY_AXIS_LEFT_Y, 0.0)))
 	var mag := stick.length()
 	var dir := Vector2.ZERO if mag < _PAD_DEAD_ZONE else stick / mag * minf((mag - _PAD_DEAD_ZONE) / (1.0 - _PAD_DEAD_ZONE), 1.0)
 	dir.x += float(_pad_dpad.get(JOY_BUTTON_DPAD_RIGHT, false)) - float(_pad_dpad.get(JOY_BUTTON_DPAD_LEFT, false))

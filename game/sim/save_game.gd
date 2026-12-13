@@ -22,6 +22,17 @@ static func path_of(save_name: String, folder := "") -> String:
 	return "" if stem.is_empty() else (dir if folder.is_empty() else folder).path_join(stem + EXTENSION)
 
 
+## `base` if no save has that name, else "base 2", "base 3", ... the first that is free (a pad has no keyboard, so
+## its default name must not overwrite a save).
+static func free_name(base: String, folder := "") -> String:
+	var candidate := base
+	var n := 2
+	while FileAccess.file_exists(path_of(candidate, folder)):
+		candidate = "%s %d" % [base, n]
+		n += 1
+	return candidate
+
+
 ## Writes `state` as the save `save_name` (replacing one of that name). `level` is the level's unique name;
 ## `day`, `money` and `students` fill the info the Save and Load screens show. `folder` replaces `dir`.
 static func save(save_name: String, level: String, day: int, money: int, students: int, state: Dictionary,

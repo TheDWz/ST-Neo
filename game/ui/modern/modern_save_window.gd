@@ -24,8 +24,10 @@ func _init(default_name := "NewSave") -> void:
 	super._init("Game", "Save game", 440.0)
 	name = "SaveWindow"
 	set_close_sound(_SCREEN_KEY, "back")
-	_name_edit.text = default_name
 	_name_edit.placeholder_text = default_name
+	_name_edit.text = SaveGame.free_name(default_name) if PadGlyphs.active() else default_name
+	# Android opens its own keyboard for a focused LineEdit; Steam's is opened here.
+	_name_edit.focus_entered.connect(func() -> void: SteamKeyboard.open_for_pad(_name_edit.text, true))
 	_name_edit.text_changed.connect(func(_text: String) -> void: _update_save())
 	body.add_child(_name_edit)
 	body.add_child(label(&"MutedLabel", "SAVED GAMES"))
@@ -52,6 +54,15 @@ func set_state(state: Dictionary) -> void:
 	_heading = String(state.get("heading", _heading))
 	_picked = -1
 	_rebuild()
+
+
+## Puts the cursor in the name field, which brings up the platform's keyboard (a pad can't click it).
+func focus_name() -> void:
+	_name_edit.grab_focus()
+
+
+func _exit_tree() -> void:
+	SteamKeyboard.close()
 
 
 func name_text() -> String:
