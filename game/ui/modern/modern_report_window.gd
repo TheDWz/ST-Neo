@@ -21,7 +21,7 @@ func _init() -> void:
 		rows.add_child(row)
 	body.add_child(rows)
 	_total = ModernWindow.ValueRow.new("Total", true)
-	body.add_child(_total)
+	pin(_total)  # outside the scrolling body, so a short phone screen still shows the total
 	set_state({})
 
 
