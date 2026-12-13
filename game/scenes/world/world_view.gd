@@ -1008,7 +1008,12 @@ func begin_hire(candidate: Person) -> bool:
 	_hire_ghost_mat = mat
 
 	var mid := _session.grid.corner_of(_session.grid.size / 2)
-	set_hire_ground_point(Vector3(mid.x, _world.start_point().y, mid.y))
+	var start := Vector3(mid.x, _world.start_point().y, mid.y)
+	if _modern_theme_on():  # the lot's middle can be off screen: start under the view's centre
+		var centre: Variant = _ground_point_at(_viewport.get_visible_rect().size * 0.5)
+		if centre is Vector3 and _session.grid.in_bounds(_session.grid.cell_at(Vector2(centre.x, centre.z))):
+			start = centre as Vector3
+	set_hire_ground_point(start)
 	var label_name := candidate.name if not candidate.name.is_empty() else candidate.type.type
 	_status_label.text = "Drop %s (right-click to cancel)" % label_name
 	return true
@@ -1019,6 +1024,8 @@ func set_hire_ground_point(p: Vector3) -> void:
 	_bind()
 	if _session == null or _hiring_candidate == null or _hire_ghost == null:
 		return
+	if _modern_theme_on() and _status_label.text == "blocked":
+		_status_label.text = ""  # the bar's refusal goes once the ghost moves on
 	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
 	var centre := _session.grid.corner_of(cell) + Vector2(0.5, 0.5)
 	_hire_ghost.position = Vector3(centre.x, _world.start_point().y, centre.y)
@@ -2337,6 +2344,8 @@ func _handle_viewport_input(event: InputEvent) -> void:
 					_ui_sound("place_building")
 					cancel_placement()
 					select_person(member)
+				elif _modern_theme_on():
+					_status_label.text = "blocked"  # the modern bar words it
 			_viewport_container.accept_event()
 		return
 	if _ghost == null and _hiring_candidate == null and not _bulldozing and _paint_kind.is_empty():
@@ -3052,6 +3061,7 @@ func _refresh_modern_hud() -> void:
 	_sync_modern_window()
 	_sync_modern_report()
 	_sync_modern_hire()
+	var place := _place_text()
 	var money := _session.ledger.money
 	if _session.clock.day != _modern_day:
 		_modern_day = _session.clock.day
@@ -3061,7 +3071,9 @@ func _refresh_modern_hud() -> void:
 		"money_change": money - _modern_day_money, "day": _session.clock.day,
 		"students": _sim.students.size() if _sim != null else 0, "capacity": _sim.capacity() if _sim != null else 0,
 		"speed": _session.clock.speed, "ticker": get_ticker_text(), "ticker_focus": ticker_location() != 0,
-		"paint": _paint_id(), "paint_text": _status_label.text if not _paint_kind.is_empty() else "",
+		"paint": _paint_id() if place.is_empty() else "place",
+		"paint_text": place if not place.is_empty() else _status_label.text if not _paint_kind.is_empty() else "",
+		"paint_button": "Cancel" if not place.is_empty() else "Done",
 		"path_cost": _session.rules.path_cost, "grass_cost": _session.rules.grass_cost,
 		"flower_cost": _session.rules.flower_cost,
 	})
@@ -3089,7 +3101,10 @@ func _on_modern_action(action: String) -> void:
 		"focus":
 			focus_ticker_location()
 		"paint_done":
-			end_paint()
+			if _paint_kind.is_empty():
+				cancel_placement()  # the Cancel of a hire or a move
+			else:
+				end_paint()
 		"options":
 			_open_modern_settings()
 		"staff":
@@ -3433,6 +3448,20 @@ func _open_modern_bankruptcy(days_left: int) -> void:
 # The id of the Paths card swatch painting is using ("path3", "grass", "flowers", "erase"), "" when not painting.
 func _paint_id() -> String:
 	return "path%d" % _paint_style if _paint_kind == GroundTiles.PATH else _paint_kind
+
+
+## The modern bar's text while hiring or moving a person or building ("" when not): what to do, or why the last drop
+## was refused. A building's own touch bar already cancels its move for a finger.
+func _place_text() -> String:
+	var who: Person = _hiring_candidate if _hiring_candidate != null else _moving_staff
+	if who == null and (_moving_building == 0 or _placing_def == null or _touch_bar.visible):
+		return ""
+	var noun := "staff" if who != null else "building"
+	var reason := _status_label.text
+	if reason in ["blocked", "money", "locked", "path", "no footprint"]:
+		return "Not enough money" if reason == "money" else "Can't place %s there" % noun
+	var what := _building_display_name(_placing_def) if who == null else (who.name if not who.name.is_empty() else who.type.type)
+	return "%s free ground to place %s" % ["Tap" if _touch_in_use() else "Click", what]
 
 
 func _on_modern_paint(id: String) -> void:

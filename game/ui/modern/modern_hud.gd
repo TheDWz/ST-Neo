@@ -205,7 +205,7 @@ func apply_theme(id: String, accent_index: int = 0) -> void:
 ## Shows the school's numbers: "school" (String), "stars" (float), "money", "money_change", "day", "students",
 ## "capacity" (int), "speed" (int, 0 = paused) and "ticker" (String); "ticker_focus" (bool: the message points at a
 ## building, which shows the pin), and for painting "paint" (the id of the swatch in use, "" for none), "paint_text"
-## (the paint bar's line) and the Paths card's "path_cost", "grass_cost" and "flower_cost".
+## (the paint bar's line) and "paint_button" (its button, "Done"; a hire or move is "place" with a "Cancel" button), and the Paths card's "path_cost", "grass_cost" and "flower_cost".
 func show_state(state: Dictionary) -> void:
 	_state = state
 	_set_text("school", String(state.get("school", "")))
@@ -232,6 +232,7 @@ func show_state(state: Dictionary) -> void:
 	if _paint_bar.text_label.text != String(state.get("paint_text", "")):
 		_paint_bar.text_label.text = String(state.get("paint_text", ""))
 		_paint_bar.size = Vector2.ZERO  # shrinks to the new line
+	_paint_bar.done.text = String(state.get("paint_button", "Done"))
 	_paths_card.import_dir = import_dir
 	_paths_card.set_state(state)
 	var speed := int(state.get("speed", 1))

@@ -220,6 +220,10 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
   at 1920x1080 and 1920x1200 (tall rail buttons have 4 px vertical padding, the rail 4 px gaps). A side panel the
   ticker pill would cover (a phone) ends above the pill and scrolls inside that space. While painting, the **paint bar** (`ModernPaintBar`, above the ticker, mouse or touch) shows the stroke's line
   ("Path: 12 tiles, $60", or why it was refused) and a Done button; Esc, a right click and a long press also end it.
+  The same bar shows while **hiring** or **moving** a person or a building: "Tap free ground to place <name>" ("Click" with a
+  mouse) and a **Cancel** button (Esc, a right click and a long press also cancel), or why the drop was refused ("Can't place staff
+  there"). It goes when the hire or move succeeds or is cancelled. The hire ghost starts under the view's centre. A building's
+  move on a finger keeps its own touch bar instead.
 - **Ticker pin:** a small pin button on the ticker pill while the message points at a building; it is the focus arrow
   (F does the same).
 - **Approximations:** blur is a 13-tap mip-sampled blur, not a Gaussian; the CSS "inset" highlights are 1 px bands of
