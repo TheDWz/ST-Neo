@@ -339,9 +339,12 @@ func _on_volume_input(event: InputEvent, channel: String) -> void:
 		UserSettings.set_volume(channel, value)
 
 
-# The options screen's two pages are switched by a button under the art; the original has no second page.
+# The options screen's two pages are switched by a button under the art; the original has no second page. Each sits
+# in the corner its page leaves free: bottom-left on the original's (bottom-right covers Shadow Maps), bottom-right on
+# ST-Neo's (bottom-left covers its notes).
 func _add_page_button(text: String, target: String) -> void:
-	var button := _add_shell_button("PageButton", text, Control.PRESET_BOTTOM_RIGHT)
+	var corner := Control.PRESET_BOTTOM_RIGHT if target == "optionsmenu" else Control.PRESET_BOTTOM_LEFT
+	var button := _add_shell_button("PageButton", text, corner)
 	button.pressed.connect(_show_screen.bind(target))
 
 

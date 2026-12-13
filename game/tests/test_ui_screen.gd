@@ -105,6 +105,9 @@ func test_button_states_and_press() -> void:
 	check_eq(go.current_layers()[0]["tex"].get_image().get_pixel(0, 0), Color.RED, "normal art")
 	go.notification(Control.NOTIFICATION_MOUSE_ENTER)
 	check_eq(go.current_layers()[0]["tex"].get_image().get_pixel(0, 0), Color.GREEN, "hover art")
+	TouchInput.active = true
+	check_eq(go.current_layers()[0]["tex"].get_image().get_pixel(0, 0), Color.RED, "no hover art under a finger")
+	TouchInput.active = false
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true

@@ -148,7 +148,7 @@ Touch (Android and touchscreens):
 - **One finger, drag**: move the view. **Two fingers**: pinch to zoom, drag to move the view, twist to turn it 90 degrees.
 - **Long press**: what a right click does (turn a building you are placing, cancel a hire or a move). On a button of
   the original screens, it shows the button's tip.
-- **Modern interface**: the paint bar's **Done** button ends painting, and the ticker's pin (a tap) moves the view to
+- **Modern interface**: the paint bar's **Done** button ends painting, its **Cancel** button stops a hire or a move, and the ticker's pin (a tap) moves the view to
   the place its message is about.
 - **Placing a building**: tap where it should go, then **Place**. **Rotate** turns it, **Cancel** stops, and **Keep
   placing** places one after another.

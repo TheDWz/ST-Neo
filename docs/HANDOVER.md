@@ -46,7 +46,7 @@ the product. `$O/st.sh click|rclick|key|shot`; on Wayland run `xdotool windowact
 208 labelled screenshots of every screen: `$S/uiref/` with `index.md` (click routes, button positions). Editing
 the oracle's own saves is allowed; never in the repo.
 
-## Where things stand (1.2 released, 2026-12-13)
+## Where things stand (1.2.1 released, 2026-12-13)
 M6 (UI and text), M7 (content and saves), M8 (audio) and M9 (release 1.0) are done: see their paragraphs in
 `ROADMAP.md` and `docs/plans/m6-ui-text.md`, `m7-content-saves.md`, `m8-audio.md`, `m9-release.md`. The UI is built
 from the player's import by `game/importer/ui_layout.gd` and `game/ui/ui_screen.gd`. The importer is at version 18
@@ -71,10 +71,13 @@ it).
 
 1.2 (M11, modern UI parity) is done: `docs/plans/m11-modern-parity.md`. The modern HUD now has the Paths card and
 paint bar (`ModernPathsWindow`, `ModernPaintBar`), the School window (`ModernSchoolWindow`, list rules shared with the
-original's lists in `StatsLists.rows`), the School report (`ModernReportWindow`) and the ticker pin. Next on the
-board: THE-157 (shared textures, building lightmaps), on hold.
+original's lists in `StatsLists.rows`), the School report (`ModernReportWindow`) and the ticker pin. A modern list
+that scrolls must be a `TouchScroll` (or come from `ModernWindow.scroll_content`): a plain `ScrollContainer` will
+not drag under a finger that lands on a button. 1.2.1 fixes two things the emulator showed after the 1.2 tag: the
+original's radio buttons kept their hover art under a finger, so the last tapped one looked on, and the Options
+page's "ST-Neo settings..." button went back to the bottom-left. Next on the board: THE-157 (shared textures, building lightmaps), on hold.
 
-Tag `v1.2` is the latest release (`v1.1.1`, `v1.1` and `v1.0` before it). Builds: `GODOT=... tools/build.sh [out_dir]` (exports all three, smoke-tests Linux).
+Tag `v1.2.1` is the latest release (`v1.2`, `v1.1.1`, `v1.1` and `v1.0` before it). Builds: `GODOT=... tools/build.sh [out_dir]` (exports all three, smoke-tests Linux).
 Tests: `GODOT=... tools/test_parallel.sh [shards]` (with `ST_DATA` / `ST_IMPORT` for the data suite), or `run.gd`
 in one process. **CI is disabled**: the owner has no GitHub Actions minutes; never start a run or re-enable it.
 Open checks: Windows and macOS on real machines, a physical gamepad, a normal windowed import under Proton (a

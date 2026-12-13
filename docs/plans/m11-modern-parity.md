@@ -51,5 +51,14 @@ found it (THE-158 item 7).
 - Still no real phone; touch was tested on the emulator and with synthesised events.
 - The default camera leaves much of a level's lot under the top bar on a phone; one pan reaches it.
 - A tapped row centres its building on screen, where a window on the right covers part of it.
-- The ticker pin was checked by tests and renders, not on the emulator: no message about a place came up in the
-  short run.
+- The ticker pin was checked by tests only, not in a render or on the emulator: no message about a place came up in
+  the short run.
+
+## 1.2.1
+
+A settings check on the emulator after the 1.2 tag found two things, fixed in 1.2.1:
+- The original's buttons drew their hover art while `_hovered` was set. A finger never sends a mouse exit, so the
+  last radio button tapped stayed lit whatever its setting. Under touch, `UiWidget` now skips hover art.
+- THE-168 moved both settings page buttons to the bottom-right. On the original's Options page that put "ST-Neo
+  settings..." against the Shadow Maps radio, so that button is bottom-left again. ST-Neo's page keeps its button
+  bottom-right, clear of the notes.

@@ -103,7 +103,7 @@ func current_layers() -> Array:
 	if kind == "button" and not _states.is_empty():
 		if not disabled and (selected or (_held and _hovered)):
 			return _states.get("pressed", [])
-		if not disabled and _hovered:
+		if not disabled and _hovered and not TouchInput.active:  # a finger never leaves, so hover art would stick
 			return _states.get("hover", [])
 		return _states.get("normal", [])
 	if kind == "toggle" and _frames.size() == 2:
