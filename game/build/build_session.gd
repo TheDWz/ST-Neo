@@ -182,7 +182,7 @@ static func refusal_text(reason: String) -> String:
 
 
 ## Why `def` can't go there ("" if it can): "locked", "money", "blocked" or "no footprint".
-## Painted path is no obstacle: placing clears it (_clear_paths), as the original does.
+## Painted path is no obstacle: a building clears it, a decoration stands on it (_clear_paths), as in the original.
 func check(def: BuildingDef, cell: Vector2i, rot: int, moving_id := 0) -> String:
 	if moving_id == 0 and unlocks_enforced and not missing_prerequisites(def).is_empty():
 		return "locked"
@@ -243,15 +243,16 @@ func place(def: BuildingDef, cell: Vector2i, rot: int) -> int:
 		_root.add_child(node)
 		world.add_shadow_pass(node)
 	_placed[id] = {"def": def, "node": node, "built_at": clock.total_seconds, "rot": rot, "cell": cell}
-	_clear_paths(p["cells"])
+	_clear_paths(def, p["cells"])
 	_sync_apron(id)
 	placed.emit(id)
 	return id
 
 
-# Painted path under a placed object goes (lawns stay, as under trees); a building's apron draws its own walkway.
-func _clear_paths(cells: Array) -> void:
-	if ground == null:
+# Painted path under a placed building goes (its apron draws its own walkway); decorations stand on path and
+# lawns stay, as in the original.
+func _clear_paths(def: BuildingDef, cells: Array) -> void:
+	if ground == null or def.is_decoration:
 		return
 	for c: Vector2i in cells:
 		if String(ground.tile_at(c).get("kind", "")) == GroundTiles.PATH:
@@ -271,7 +272,7 @@ func relocate(id: int, cell: Vector2i, rot: int) -> bool:
 		node.transform = placement["transform"]
 	_placed[id]["rot"] = rot
 	_placed[id]["cell"] = cell
-	_clear_paths(placement["cells"])
+	_clear_paths(def, placement["cells"])
 	_sync_apron(id)
 	relocated.emit(id)
 	return true

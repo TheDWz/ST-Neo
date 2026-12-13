@@ -130,6 +130,11 @@ func test_painting_on_farmland() -> void:
 	for cell: Vector2i in session.plan(soda, c, 0)["cells"]:
 		check(String(session.ground.tile_at(cell).get("kind", "")) != GroundTiles.PATH, "no painted path under it")
 	check_eq(session.ground.count(), 1, "placing cleared the path; the flowers stay")
+	var tree := session.catalog.get_def("Tree1")
+	var free := c + Vector2i(0, 6)
+	check(session.paint(free, GroundTiles.PATH, 3), "paint a path for a tree")
+	check(session.place(tree, free, 0) > 0, "a tree goes on the path")
+	check_eq(String(session.ground.tile_at(free).get("kind", "")), GroundTiles.PATH, "and the path stays under it")
 
 	session.free()
 	check(world.get_children().filter(func(c: Node) -> bool: return c is GroundTiles).is_empty() and world.get_node_or_null("Placed") == null,
