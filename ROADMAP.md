@@ -253,6 +253,29 @@ school by touch.
 
 Details: `docs/plans/m10-android-touch.md`.
 
+## M11 — Modern UI parity (1.2) ✅
+Everything the original HUD can do is reachable from the modern HUD by touch, so Chunky on a phone is a complete
+game. The original UI is unchanged.
+
+**Done when** a school can be played start to finish in a modern theme on a phone.
+
+**Done.**
+- **Paths:** a Paths rail button opens Paths, Lawns and Clear Area. Swatches come from the player's import, and a
+  paint bar shows the stroke's tiles and cost with a Done button. P and T open it.
+- **School window:** the top bar's School button (or L) lists staff, students and buildings with the original's
+  filters, Personalities and Thoughts. A tapped row selects it and moves the camera there.
+- **School report:** the school's name and stars (or R) open the five report-card grades and the total.
+- **Ticker pin:** a pin on the ticker (or F) moves the camera to the place the message is about.
+- **Touch fixes from the emulator:** lists scroll by dragging over their buttons, refusals are readable, hiring and
+  moving show a prompt with Cancel, windows keep their full height when a message shows, and the ST-Neo settings page
+  fits a phone.
+
+**Accepted gaps:**
+- Still only the emulator: no real phone yet.
+- The default camera leaves much of the lot under the top bar on a phone; one pan reaches it.
+
+Details: `docs/plans/m11-modern-parity.md`.
+
 ## Later
 - LAN multiplayer (the original has it)
 - Mod support (new buildings and scenarios)

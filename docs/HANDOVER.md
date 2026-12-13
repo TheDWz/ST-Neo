@@ -46,7 +46,7 @@ the product. `$O/st.sh click|rclick|key|shot`; on Wayland run `xdotool windowact
 208 labelled screenshots of every screen: `$S/uiref/` with `index.md` (click routes, button positions). Editing
 the oracle's own saves is allowed; never in the repo.
 
-## Where things stand (1.1 released, 2026-12-12)
+## Where things stand (1.2 released, 2026-12-13)
 M6 (UI and text), M7 (content and saves), M8 (audio) and M9 (release 1.0) are done: see their paragraphs in
 `ROADMAP.md` and `docs/plans/m6-ui-text.md`, `m7-content-saves.md`, `m8-audio.md`, `m9-release.md`. The UI is built
 from the player's import by `game/importer/ui_layout.gd` and `game/ui/ui_screen.gd`. The importer is at version 18
@@ -67,9 +67,14 @@ gone. The game's `MeshBuilder.load_glb` is unchanged.
 
 1.1 (M10, Android and touch) is done: `ROADMAP.md`, `docs/plans/m10-android-touch.md`, `docs/android.md`,
 `docs/touch.md`. Android release signing uses ST-Neo's own key, kept outside git in `~/.config/st-neo/` (never commit
-it). Next on the board: THE-158 (a bug hunt) and THE-157 (shared textures, building lightmaps).
+it).
 
-Tag `v1.1` is the latest release (`v1.0` before it). Builds: `GODOT=... tools/build.sh [out_dir]` (exports all three, smoke-tests Linux).
+1.2 (M11, modern UI parity) is done: `docs/plans/m11-modern-parity.md`. The modern HUD now has the Paths card and
+paint bar (`ModernPathsWindow`, `ModernPaintBar`), the School window (`ModernSchoolWindow`, list rules shared with the
+original's lists in `StatsLists.rows`), the School report (`ModernReportWindow`) and the ticker pin. Next on the
+board: THE-157 (shared textures, building lightmaps), on hold.
+
+Tag `v1.2` is the latest release (`v1.1.1`, `v1.1` and `v1.0` before it). Builds: `GODOT=... tools/build.sh [out_dir]` (exports all three, smoke-tests Linux).
 Tests: `GODOT=... tools/test_parallel.sh [shards]` (with `ST_DATA` / `ST_IMPORT` for the data suite), or `run.gd`
 in one process. **CI is disabled**: the owner has no GitHub Actions minutes; never start a run or re-enable it.
 Open checks: Windows and macOS on real machines, a physical gamepad, a normal windowed import under Proton (a
