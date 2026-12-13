@@ -88,6 +88,22 @@ func test_world_view_build_mode() -> void:
 	check(art_ghost != null, "Art_Large ghost exists")
 	brackets = view.call("get_selection_brackets")
 	check(brackets != null and brackets.is_red(), "red corner brackets around an unaffordable ghost")
+	# Seen from afar the GPU draws the smaller mip levels: those must be red too, not the green art's.
+	var red := (brackets.get_child(0) as MeshInstance3D).material_override as BaseMaterial3D
+	var img := red.albedo_texture.get_image()
+	if img.has_mipmaps():
+		var level := img.get_mipmap_count() - 2
+		var w := maxi(img.get_width() >> level, 1)
+		var h := maxi(img.get_height() >> level, 1)
+		var mip := Image.create_from_data(w, h, false, img.get_format(),
+				img.get_data().slice(img.get_mipmap_offset(level), img.get_mipmap_offset(level + 1)))
+		var r := 0.0
+		var g := 0.0
+		for y in h:
+			for x in w:
+				r += mip.get_pixel(x, y).r
+				g += mip.get_pixel(x, y).g
+		check(r > g, "a far-off red bracket is still red (mip %d: red %.2f, green %.2f)" % [level, r, g])
 	check_eq(int(view.call("confirm_placement", false)), 0, "confirm_placement refuses unaffordable building")
 
 	var speed_2x := view.get_node("MarginContainer/VBoxContainer/HudBar/Speed2xButton") as Button

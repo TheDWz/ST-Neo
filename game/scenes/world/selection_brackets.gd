@@ -32,10 +32,14 @@ static func create(import_dir: String) -> SelectionBrackets:
 	b._green = _material(art.albedo_texture)
 	var img := art.albedo_texture.get_image()
 	img.decompress()
+	var mipmapped := img.has_mipmaps()
+	img.clear_mipmaps()  # recolour the full image, then rebuild the smaller ones: left green, far brackets stayed green
 	for y in img.get_height():
 		for x in img.get_width():
 			var c := img.get_pixel(x, y)
 			img.set_pixel(x, y, Color(c.g, c.r, c.b, c.a))  # the green line, red
+	if mipmapped:
+		img.generate_mipmaps()
 	b._red = _material(ImageTexture.create_from_image(img))
 	for i in 8:
 		var mi := MeshInstance3D.new()
