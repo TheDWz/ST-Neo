@@ -16,16 +16,20 @@ G (Glass; first drafted as "Liquid glass"), C (Chunky), E (Notebook). Boards A, 
 
 ## Layout (in-game, all themes)
 
-- **Top bar** across the top, 16 px in from the edges, 64 px tall: the school's name with its star rating
-  under it (a click, or R, opens the school report: the five report-card stats with their grades and the total
-  grade); Money (with today's change), Day, Students (current / capacity); then, on the right, the speed
-  controls (pause, 1x, 2x, 3x in one group) and round buttons for the newspaper, finances, objectives and options.
-- **Build rail** down the left, 84 px wide: the build categories as icon-over-label buttons (Academic, Admin,
-  Athletic, Fun, Food, Restrooms, Grounds, Paths, Staff); the open one is filled with the accent.
+- **Top bar** across the top, 16 px in from the edges, 64 px tall: the school block, a button, with the school's
+  name and its star rating under it (a click, or R, opens the school report: the five report-card stats with their
+  grades and the total grade); Money (with today's change), Day, Students (current / capacity); then, on the right,
+  the speed controls (pause, 1x, 2x, 3x in one group) and round buttons for School (L), the newspaper, finances,
+  objectives and options.
+- **Build rail** down the left, 84 px wide: nine icon-over-label buttons (Academic, Admin, Athletic, Fun, Food,
+  Restrooms, Grounds, Paths, Staff); the open one is filled with the accent. Paths opens the paths card, Staff the
+  hire window, the others a building card.
 - **Card** on the right, 330 px wide: the category label and a close button; the building's name; size choice
   (Small / Medium / Large); a 3D preview; a 2x2 grid of stat cells (Cost, Upkeep, Seats, Needs); the
   description; a full-width "Place building" button in the accent.
-- **Ticker**: a pill centred at the bottom with an info icon and the current message.
+- **Ticker**: a pill centred at the bottom with an info icon and the current message. While the message is about a
+  building, a pin button on the pill centres the view there (F does the same). While painting, the **paint bar**
+  sits above the ticker: the stroke's tiles and cost, and a Done button.
 - Sizes are for a 1280x720 window; they scale with the window's height (a UI scale factor), never stretched.
 - Icons are simple stroke icons drawn for ST-Neo (24 px grid, 2 px stroke).
 
@@ -56,8 +60,8 @@ window kit; no new component without a reason.
   (with the theme's button extra: Aero gloss, Chunky bottom edge). Buttons sit at the bottom of the window,
   primary last.
 - **Toggle:** 52x30 px switch, accent when on. **Slider:** 8 px track, accent fill, 20 px knob, value on the right.
-- Window widths at 1280x720: student 440, settings 640, newspaper 700, finances 820, school 900; scale with the window height
-  like the HUD.
+- Window widths at 1280x720: student 440, report 440, paths 380, settings 640, newspaper 700, finances 820, school 900;
+  scale with the window height like the HUD.
 
 ## Building it in Godot
 
@@ -198,11 +202,11 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
   menus keep working; only the HUD changes, never the school.
 - **Wired:** money, today's change, day, students / capacity, star rating, ticker, speed and pause, the build rail and
   card (cost, upkeep, seats, needs, sizes, locked buildings, Place building -> `begin_placement`), and the round
-  buttons: newspaper, finances (graphs), objectives, options, and the rail's Staff (hire menu); the school report
-  (top bar name and stars, or R).
-- **Not yet in the modern look** (they open as the original's screens, over the modern HUD): options and save
-  dialogs, hire menu, and the other pop-ups (bankruptcy, are-you-sure). Newspaper, finances, objectives and message
-  history are modern windows (see "Status (THE-146)").
+  buttons: School (L, THE-166), newspaper, finances (graphs), objectives, options, and the rail's Staff (hire menu);
+  the school report (the top bar's school block, or R).
+- **Original screens still under a modern theme:** the options, save, hire and pop-up windows are modern now (see
+  "Status (THE-147)"), and so are the newspaper, finances, objectives and message history (THE-146). Any other
+  in-game dialog has not been checked one by one, so it may still open as the original's screen.
 - **Not mapped yet:**
   zoom and rotate buttons (the doc's layout has none; keys and the mouse still work), the
   full-screen interior button, the pause overlay text, a real school name (the HUD shows the level's name).

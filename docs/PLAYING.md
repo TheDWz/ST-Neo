@@ -110,14 +110,30 @@ Mouse:
 - Move the mouse to the **edge of the window** to move the view.
 - **Right-click**: turns a building you are placing. It also cancels a hire, a move or painting.
 
+In a modern interface (see [modern_ui.md](modern_ui.md)):
+
+- **Paths** (the build rail's button): opens the paths card. Pick a path or a lawn, then paint on the ground.
+  **Clear Area** erases paths and lawns. A paint bar at the bottom shows the stroke's tiles and cost, and its **Done** button
+  ends painting.
+- **School** (the round button in the top bar): opens the school's staff, students and buildings lists, with their
+  filters. Click a row to select that person or building. The window closes and the view moves to it.
+- **School report**: click the school's name or its stars.
+- **Ticker pin**: when the ticker's message is about a building, a pin button shows on the ticker. Click it to move
+  the view to that place.
+
 Keyboard:
 
 - **Arrow keys**: move the view (while the mouse is over the school).
 - **Q** and **E**: turn the view 90 degrees. Inside a building, they switch camera.
 - **Space**: pause or resume the game.
-- **Esc**: closes the open window (in a modern interface, the open building card too), or cancels what you are placing. With nothing open it opens Options (the Settings window in a modern interface).
-- **B** Buildings, **D** Objects, **T** Landscape, **P** Paths, **S** Hire Staff: the original's menu letters. In a modern interface B opens the building cards, D, T and P the Grounds card, and S the hire window. **1**, **2** and **3**: the three game speeds.
+- **Esc**: closes the open window (in a modern interface, the open building card too), ends painting, or cancels what
+  you are placing. With nothing open it opens Options (the Settings window in a modern interface).
+- **B** Buildings, **D** Objects, **T** Landscape, **P** Paths, **S** Hire Staff: the original's menu letters. In a
+  modern interface B opens the building cards, D the Grounds card, P and T the paths card on Paths and on Lawns,
+  and S the hire window. **1**, **2** and **3**: the three game speeds.
 - **H**: message history. **O**: objectives.
+- In a modern interface: **L** opens the School window, **R** the school report, and **F** moves the view to the
+  place the ticker's message is about.
 - **M**: move the selected building or student. **Backspace**: sell the selected building or fire the selected student, when the panel offers it.
 
 Gamepad (Xbox, PlayStation and Switch layouts):
@@ -132,6 +148,8 @@ Touch (Android and touchscreens):
 - **One finger, drag**: move the view. **Two fingers**: pinch to zoom, drag to move the view, twist to turn it 90 degrees.
 - **Long press**: what a right click does (turn a building you are placing, cancel a hire or a move). On a button of
   the original screens, it shows the button's tip.
+- **Modern interface**: the paint bar's **Done** button ends painting, and the ticker's pin (a tap) moves the view to
+  the place its message is about.
 - **Placing a building**: tap where it should go, then **Place**. **Rotate** turns it, **Cancel** stops, and **Keep
   placing** places one after another.
 - **Back** (Android): the same as Esc.

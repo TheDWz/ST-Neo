@@ -16,6 +16,9 @@ already works. `game/util/touch_input.gd` (autoload `TouchInput`, like `PadCurso
   paint and cancelling a staff drop work as with the mouse. On the original HUD it also shows the button's tooltip
   (`_touch_tip`), and lifting that finger does not press the button (`UiWidget` presses only on a tap); taps and
   touch hovers never show it.
+- Modern UI: the paint bar's Done button (shown while painting) and the ticker's pin (shown while the message points at
+  a building; it centres the camera there, as F does) are ordinary taps on the HUD. Painting with one finger and
+  panning with two work as above.
 - While placing and touching, `TouchBuildBar` (`game/ui/touch_build_bar.gd`) shows Rotate, Place, Cancel and a "Keep
   placing" toggle (shift-click). It takes the modern theme's panel and buttons, or plain flat ones under the original.
 - The original HUD's pause banner says "tap to continue" (ST-Neo's own line, not the import's) while touch is in use
