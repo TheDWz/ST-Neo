@@ -81,6 +81,13 @@ var _modal := false
 var _dim: ColorRect
 var _dialog: ModernWindow = null  # the open modal window (settings, save, hire, pop-ups), see open_dialog
 var _dialog_dim: ColorRect
+## WorldView's PadMenus: the badges follow its open group and highlight (set_pad_menus).
+var pad_menus: Node = null
+var _pad_focus := false  # the buttons take Godot focus: a pad is in use (see sync_pad_focus)
+var _actions: Dictionary = {}  # the top bar's action id -> Button
+var _badges: ModernPadBadges
+var _badge_slot: Control  # the room in the top bar for the Y, LB and RB badges
+var _window_token: Control  # stands for "a window is open" in the pad's WINDOW pseudo-group
 
 
 ## Five stars, `value` (0-5) of them filled (the last one partly), in the accent colour.
@@ -150,6 +157,13 @@ func _init() -> void:
 	_sized[_paint_bar.text_label] = Vector2(220, 0)  # steady while the stroke's numbers change
 	for control: Control in [_top, _rail, _card, _paths_card, _ticker, _paint_bar]:
 		add_child(control)
+	_window_token = Control.new()
+	_window_token.name = "PadWindowToken"
+	_window_token.hide()
+	add_child(_window_token)
+	_badges = ModernPadBadges.new()
+	_badges.hud = self
+	add_child(_badges)
 	# The card and rail are as tall as their content, which changes as text wraps and buildings are picked.
 	for panel: ModernPanel in [_rail, _card, _paths_card]:
 		panel.minimum_size_changed.connect(func() -> void: panel.size.y = 0.0)
@@ -159,6 +173,29 @@ func _init() -> void:
 
 func _ready() -> void:
 	apply_theme(theme_id, accent)
+	get_tree().node_added.connect(_on_node_added)
+
+
+# Every frame: the buttons take focus while a pad is in use and give it back to the mouse.
+func _process(_delta: float) -> void:
+	sync_pad_focus()
+
+
+## Makes the HUD's buttons, and those of the windows open in it, focusable while a pad is in use (PadGlyphs.active) and
+## not otherwise, so the mouse and touch play as before and a click leaves no focus ring. WorldView calls it
+## before it hands a pad event to PadMenus.
+func sync_pad_focus() -> void:
+	var on := PadGlyphs.active()
+	if on == _pad_focus:
+		return
+	_pad_focus = on
+	ModernStyle.set_pad_focus(self, on)
+	_badge_slot.custom_minimum_size.x = ModernPadBadges.slot_width(theme_id, ui_scale) if on else 0.0
+
+
+func _on_node_added(node: Node) -> void:
+	if _pad_focus and is_ancestor_of(node):
+		ModernStyle.set_one_pad_focus(node, true)
 
 
 func _notification(what: int) -> void:
@@ -189,6 +226,8 @@ func apply_theme(id: String, accent_index: int = 0) -> void:
 		else:
 			(control as TextureRect).texture = tex
 			(control as TextureRect).self_modulate = ModernTheme.tokens(id)["ticker_text"]  # the ticker's icon
+	if _pad_focus:
+		_badge_slot.custom_minimum_size.x = ModernPadBadges.slot_width(theme_id, ui_scale)
 	_stars.star_px = 14.0 * ui_scale
 	_stars.update_minimum_size()
 	for key in ["money_change", "stars"]:  # the top bar's extras: a touch screen's width goes to bigger buttons
@@ -378,6 +417,105 @@ func close_dialog() -> void:
 	_dialog = null
 	_dialog_dim.queue_free()
 	_dialog_dim = null
+
+
+# ---- the pad (PadMenus): the groups, chords and items it moves through, and the badges ----
+
+## Hands the HUD the pad's menus; its badges show the open group and the highlight.
+func set_pad_menus(menus: Node) -> void:
+	pad_menus = menus
+	_badges.menus = menus
+
+
+## PadMenus.groups: X the rail's categories, Y the top bar's actions, and under `window_key` the placeholder for a
+## window no group opened.
+func pad_groups(window_key: int) -> Dictionary:
+	return {JOY_BUTTON_X: _rail_buttons.values(), JOY_BUTTON_Y: _ACTIONS.map(func(spec: Array) -> Button: return _actions[spec[0]]),
+			window_key: [_window_token]}
+
+
+## PadMenus.chords: X cycles Objectives and the message history (the ticker, while it shows), Y the pause and speed
+## buttons and Newspaper.
+func pad_chords() -> Dictionary:
+	return {
+		JOY_BUTTON_X: func() -> Array: return _shown([_actions["objectives"], _ticker]),
+		JOY_BUTTON_Y: func() -> Array: return _shown([_speed_buttons[0], _speed_buttons[1], _speed_buttons[2],
+				_speed_buttons[4], _actions["newspaper"]]),
+	}
+
+
+func _shown(list: Array) -> Array:
+	return list.filter(func(c: Control) -> bool: return c.is_visible_in_tree())
+
+
+## Whether the pad's menu `opener` (a rail button, a top bar action, or the window placeholder) has its card or window open.
+func pad_is_open(opener: Control) -> bool:
+	if opener == _window_token:
+		return (_dialog != null and not _dialog is ModernPadControlsWindow) or _window != null
+	for id: String in _rail_buttons:
+		if _rail_buttons[id] == opener:
+			if id == ModernBuildModel.STAFF:
+				return _dialog is ModernHireWindow
+			return _category == id and (_card.visible or _paths_card.visible)
+	for id: String in _actions:
+		if _actions[id] == opener:
+			match id:
+				"school":
+					return _window is ModernSchoolWindow
+				"newspaper":
+					return _window is ModernNewspaperWindow
+				"finances":
+					return _window is ModernFinancesWindow
+				"objectives":
+					return _window is ModernObjectivesWindow
+				"options":
+					return _dialog is ModernSettingsWindow or _dialog is ModernSaveWindow
+	return false
+
+
+## The card or window the pad's highlight moves in: the dialog, else the window, else the open card; null for none.
+func pad_scope() -> Control:
+	if _dialog != null:
+		return _dialog
+	if _window != null:
+		return _window
+	if _card.visible:
+		return _card
+	return _paths_card if _paths_card.visible else null
+
+
+## What the highlight can rest on in the scope: its buttons, sliders and fields that show and are on, in reading order
+## (the close button last, so a card or window starts on its first real choice).
+func pad_items() -> Array:
+	var out: Array = []
+	var close: Array = []
+	var scope := pad_scope()
+	for c: Node in (scope.find_children("*", "Control", true, false) if scope != null else []):
+		var control := c as Control
+		if not control.is_visible_in_tree():
+			continue
+		if (c is BaseButton and not (c as BaseButton).disabled) or c is HSlider or c is LineEdit:
+			(close if c.name == "Close" else out).append(c)
+	return out + close
+
+
+## Closes the card and every window (the pad's B and LB / RB).
+func pad_close_all() -> void:
+	close_dialog()
+	close_window()
+	close_card()
+
+
+func pad_rail() -> Control:
+	return _rail
+
+
+func pad_top() -> Control:
+	return _top
+
+
+func pad_badge_slot() -> Control:
+	return _badge_slot
 
 
 ## Picks building family number `index` of the open category.
@@ -653,9 +791,14 @@ func _build_top_bar() -> void:
 		_sized[btn] = Vector2(34, 34)
 	row.add_child(speeds)
 
+	_badge_slot = Control.new()  # empty until a pad is in use: ModernPadBadges draws in it
+	_badge_slot.name = "PadBadgeSlot"
+	_badge_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_badge_slot)
 	var actions := _hbox(8)
 	for spec in _ACTIONS:
 		var btn := _button("RoundButton", "")
+		_actions[spec[0]] = btn
 		_set_icon(btn, spec[1], 20)
 		btn.tooltip_text = spec[2]
 		_sound(btn, "ingameui/hud", spec[3])
@@ -698,6 +841,7 @@ func _build_card() -> void:
 	category_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(category_label)
 	var close := _button("RoundButton", "")
+	close.name = "Close"
 	_set_icon(close, "close", 16)
 	close.tooltip_text = "Close"
 	_sound(close, "ingameui/buildmenu", "close")
@@ -777,10 +921,13 @@ func _build_ticker() -> void:
 	_ticker.tooltip_text = "Message history (H)"
 	_ticker.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_sound(_ticker, "ingameui/hud", "HistoryButton")
+	var open_history := func() -> void:
+		UiSounds.play(import_dir, UiSounds.click("ingameui/hud", "HistoryButton"))
+		action_requested.emit("history")
 	_ticker.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			UiSounds.play(import_dir, UiSounds.click("ingameui/hud", "HistoryButton"))
-			action_requested.emit("history"))
+			open_history.call())
+	_ticker.set_meta("pad_press", open_history)  # A on the pad's chord highlight
 	var row := _hbox(8)
 	var icon := TextureRect.new()
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED

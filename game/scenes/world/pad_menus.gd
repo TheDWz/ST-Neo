@@ -4,8 +4,9 @@ extends Node
 ## LB / RB close it and open the previous or next one. The d-pad or the left stick moves a highlight through the open
 ## menu's items, A presses the highlighted one and B goes back. D-pad down + X or Y cycles a highlight through a
 ## chord's buttons instead, which A presses and B drops.
-## Each UI plugs in its own groups and items through the vars below; the items are UiWidgets, pressed through their
-## `pressed` signal so sounds and behaviour are a click's.
+## Each UI plugs in its own groups and items through the vars below. The original's items are UiWidgets, pressed through
+## their `pressed` signal so sounds and behaviour are a click's; the modern UI's are Buttons and the like, which the
+## highlight gives Godot focus (its theme draws the ring) and which are pressed the same way.
 
 const REPEAT_DELAY := 0.35  # s a held direction waits before repeating ...
 const REPEAT_EVERY := 0.12  # ... and then between steps
@@ -15,23 +16,29 @@ const _DIRECTIONS := {
 	JOY_BUTTON_DPAD_UP: Vector2i.UP, JOY_BUTTON_DPAD_DOWN: Vector2i.DOWN,
 }
 
-## Group button (JOY_BUTTON_X / JOY_BUTTON_Y) -> Array of opener widgets; pressing one opens or closes its menu.
+## The pseudo-group of a window that none of the groups opened (a chord's button opened it): its one opener is a
+## placeholder that stands for "a window is open". LB / RB do nothing there; X or Y open their own groups over it.
+const WINDOW := 99
+
+## Group button (JOY_BUTTON_X / JOY_BUTTON_Y) -> Array of opener controls; pressing one opens or closes its menu.
 var groups := {}
-## Chord button (X / Y, pressed with the d-pad held down) -> Callable() returning the widgets it cycles (those shown).
+## Chord button (X / Y, pressed with the d-pad held down) -> Callable() returning the controls it cycles (those shown).
 var chords := {}
 ## (opener) -> bool: the opener's menu is open.
 var is_open: Callable
-## (opener) -> Array of UiWidget: the open menu's items the highlight can rest on now, in reading order.
+## (opener) -> Array of Control: the open menu's items the highlight can rest on now, in reading order.
 var items: Callable
 ## (opener) -> bool: closes the open menu's drop-down; false when it has none.
 var back: Callable
+## (opener) -> void: closes the opener's menu, where pressing the opener again does not (optional).
+var closer: Callable
 ## Closes every menu quietly (before LB / RB open the next one).
 var close_all: Callable
 ## Whether the pad may use the menus now (no modal dialog, the HUD showing).
 var enabled: Callable
 
 ## The highlighted widget, or null.
-var focused: UiWidget = null
+var focused: Control = null
 ## The group button whose menu the pad opened (-1: none), and the opener's index in it.
 var group := -1
 var opener := 0
@@ -89,17 +96,19 @@ func handle(event: InputEvent) -> bool:
 
 
 ## The canvas rect of `w` (on the original's 800x600 canvas), which the highlight moves by.
-static func canvas_rect(w: UiWidget) -> Rect2:
-	return Rect2(w.canvas_origin + w.canvas_offset, w.size)
+static func canvas_rect(w: Control) -> Rect2:
+	if w is UiWidget:
+		return Rect2((w as UiWidget).canvas_origin + (w as UiWidget).canvas_offset, w.size)
+	return w.get_global_rect()  # the modern UI's controls: screen pixels
 
 
 ## The item of `candidates` nearest to `from` in direction `dir` (a unit step), or null.
-static func nearest(from: Rect2, dir: Vector2i, candidates: Array) -> UiWidget:
-	var best: UiWidget = null
+static func nearest(from: Rect2, dir: Vector2i, candidates: Array) -> Control:
+	var best: Control = null
 	var best_score := INF
 	var d := Vector2(dir)
 	var side := 1 if dir.x != 0 else 0  # the axis across the move
-	for w: UiWidget in candidates:
+	for w: Control in candidates:
 		var r := canvas_rect(w)
 		var delta := r.get_center() - from.get_center()
 		var along := delta.dot(d)
@@ -118,6 +127,8 @@ static func nearest(from: Rect2, dir: Vector2i, candidates: Array) -> UiWidget:
 func _process(delta: float) -> void:
 	if (group >= 0 or chord >= 0) and not PadGlyphs.active():
 		release()  # the mouse took over
+	if group >= 0 and not groups[group][opener] is UiWidget:
+		_sync()  # a modern window that rebuilds its rows drops the highlight with them
 	if _held == Vector2i.ZERO or group < 0:
 		return
 	_repeat -= delta
@@ -151,11 +162,14 @@ func _on_button(b: InputEventJoypadButton) -> bool:
 				_toggle_group(index)
 				used = true
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
-			if group >= 0:
+			if group >= 0 and group != WINDOW:
 				_step(-1 if index == JOY_BUTTON_LEFT_SHOULDER else 1)
 				used = true
 		JOY_BUTTON_A:
-			if chord >= 0 or group >= 0:
+			if chord >= 0:
+				_press_chord(focused)
+				used = true
+			elif group >= 0:
 				_press(focused)
 				used = true
 		JOY_BUTTON_B:
@@ -164,9 +178,9 @@ func _on_button(b: InputEventJoypadButton) -> bool:
 				_set_focus(null)
 				used = true
 			elif group >= 0:
-				var o: UiWidget = groups[group][opener]
+				var o: Control = groups[group][opener]
 				if not (back.is_valid() and back.call(o)):
-					_press(o)
+					_close(o)
 				_sync()
 				used = true
 		_:
@@ -215,7 +229,7 @@ func _set_held(dir: Vector2i) -> void:
 func _toggle_group(button: int) -> void:
 	chord = -1
 	if group == button:
-		_press(groups[group][opener])  # X again closes its menu, as a second click does
+		_close(groups[group][opener])  # X again closes its menu, as a second click does
 		_sync()
 	else:
 		_open(button, 0, 1)
@@ -255,10 +269,45 @@ func _cycle_chord(button: int) -> void:
 	_set_focus(list[(at + 1) % list.size()])
 
 
-func _press(w: UiWidget) -> void:
-	if w == null or w.disabled:
+# Presses `w` as a click would; a window it opened (a chord's) takes the pad over as the pseudo-group WINDOW.
+func _press_chord(w: Control) -> void:
+	_press(w)
+	if chord >= 0 and groups.has(WINDOW) and is_open.is_valid() and is_open.call(groups[WINDOW][0]):
+		chord = -1
+		group = WINDOW
+		opener = 0
+		_set_focus(null)
+		_focus_first()
+
+
+func _close(o: Control) -> void:
+	if closer.is_valid() and not o is UiWidget:
+		closer.call(o)
+	else:
+		_press(o)
+
+
+static func _disabled(w: Control) -> bool:
+	if w is UiWidget:
+		return (w as UiWidget).disabled
+	return w is BaseButton and (w as BaseButton).disabled
+
+
+func _press(w: Control) -> void:
+	if w == null or _disabled(w):
 		return
-	w.pressed.emit()
+	if w is UiWidget:
+		(w as UiWidget).pressed.emit()
+	elif w is BaseButton:
+		var b := w as BaseButton
+		if b.toggle_mode:
+			b.button_pressed = not b.button_pressed  # a click toggles, then presses
+		b.pressed.emit()
+	elif w is LineEdit and w.is_inside_tree():
+		w.release_focus()
+		w.grab_focus()  # its focus brings up the keyboard
+	elif w.has_meta("pad_press"):
+		(w.get_meta("pad_press") as Callable).call()
 	_sync()
 
 
@@ -275,7 +324,7 @@ func _sync() -> void:
 		group = -1
 		_held = Vector2i.ZERO
 	if chord >= 0:
-		if focused == null or not ScreenFixups.shown(focused):
+		if focused == null or not _shown(focused):
 			chord = -1
 			_set_focus(null)
 		return
@@ -283,13 +332,16 @@ func _sync() -> void:
 		_set_focus(null)
 		return
 	var list: Array = items.call(groups[group][opener])
-	if focused == null or not list.has(focused):
-		var best: UiWidget = null
-		for w: UiWidget in list:
+	var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if held != null and held != focused and list.has(held):
+		_set_focus(held, true)  # Godot's own focus moved (a window put it on its name field): follow it
+	elif focused == null or not list.has(focused):
+		var best: Control = null
+		for w: Control in list:
 			if best == null or canvas_rect(w).get_center().distance_squared_to(_focus_rect.get_center()) \
 					< canvas_rect(best).get_center().distance_squared_to(_focus_rect.get_center()):
 				best = w
-		_set_focus(best)
+		_set_focus(best, true)
 
 
 func _focus_first() -> void:
@@ -309,15 +361,51 @@ func _move(dir: Vector2i) -> void:
 	var next := nearest(canvas_rect(focused), dir, list)
 	if next != null:
 		_set_focus(next)
+	elif focused is HSlider and dir.x != 0:
+		var slider := focused as HSlider
+		slider.value += dir.x * maxf(slider.step, (slider.max_value - slider.min_value) / 20.0)  # a slider's ends
 
 
-func _set_focus(w: UiWidget) -> void:
+# Scrolls the lists `w` is in so it shows (follow_focus errors on nested scrollers that are not laid out yet).
+static func _scroll_into_view(w: Control) -> void:
+	var r := w.get_global_rect()
+	var node := w.get_parent()
+	while node != null:
+		if node is ScrollContainer and (node as Control).is_visible_in_tree():
+			var scroller := node as ScrollContainer
+			var view := scroller.get_global_rect()
+			if r.position.y < view.position.y:
+				scroller.scroll_vertical -= ceili(view.position.y - r.position.y)
+			elif r.end.y > view.end.y:
+				scroller.scroll_vertical += ceili(r.end.y - view.end.y)
+			r = w.get_global_rect()
+		node = node.get_parent()
+
+
+static func _shown(w: Control) -> bool:
+	return ScreenFixups.shown(w) if w is UiWidget else w.is_visible_in_tree()
+
+
+func _set_focus(w: Control, quiet := false) -> void:
 	if w == focused:
 		return
 	if focused != null and is_instance_valid(focused):
-		focused.pad_focused = false
+		if focused is UiWidget:
+			(focused as UiWidget).pad_focused = false
+		elif focused.has_focus():
+			focused.release_focus()
 	focused = w
 	if w != null:
-		w.pad_focused = true
 		_focus_rect = canvas_rect(w)
-		w.hovered.emit()  # the hover sound, as under the mouse
+		if w is UiWidget:
+			(w as UiWidget).pad_focused = true
+			if not quiet:
+				(w as UiWidget).hovered.emit()  # the hover sound, as under the mouse
+		else:
+			if w.focus_mode == Control.FOCUS_NONE:
+				w.focus_mode = Control.FOCUS_ALL  # the pad is in charge: ModernHud puts it back for the mouse
+			if w.is_inside_tree():
+				w.grab_focus()
+				_scroll_into_view(w)
+			if not quiet:
+				w.mouse_entered.emit()  # the hover sound, as under the mouse

@@ -300,6 +300,10 @@ class Toggle extends BaseButton:
 			draw_rect(Rect2(r, 0.0, size.x - 2.0 * r, size.y), fill)
 			var knob_x := size.x - r if button_pressed else r
 			draw_circle(Vector2(knob_x, r), r - 4.0 * ModernWindow.scale_of(self), Color.WHITE)
+			if has_focus():  # the pad's ring
+				draw_style_box(get_theme_stylebox("focus", "Button"), Rect2(Vector2.ZERO, size))
+		elif what == NOTIFICATION_FOCUS_ENTER or what == NOTIFICATION_FOCUS_EXIT:
+			queue_redraw()
 
 	func _toggled(_pressed: bool) -> void:
 		queue_redraw()

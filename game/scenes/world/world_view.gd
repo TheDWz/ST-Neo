@@ -165,6 +165,8 @@ var _objectives_dialog: _ObjectivesDialog
 var _fullscreen_viewport: _FullscreenViewport
 var _hud_hover: UiWidget = null
 var _pad_menus: _PadMenus = null
+var _pad_original_groups := {}  # the original HUD's pad groups and chords (PadMenus.groups / chords while it shows)
+var _pad_original_chords := {}
 var _hud_hover_seconds := 0.0
 var _touch_bar: TouchBuildBar = null
 var _touch_on_world := false  # the finger down began on the view, not on a HUD control
@@ -366,10 +368,14 @@ func _input(event: InputEvent) -> void:
 ## A pad event: a pad tool (placing, hiring, painting) takes its buttons first, then the menus. True if used.
 func handle_pad_input(event: InputEvent) -> bool:
 	_bind()
+	if _modern_hud != null:
+		_modern_hud.sync_pad_focus()
 	var jb := event as InputEventJoypadButton
 	var used := jb != null and _pad_button(jb)
 	if not used:
 		used = _pad_menus.handle(event)
+	if used:
+		PadCursor.wake()  # this node sees the event before PadCursor, and a used event never reaches it
 	if jb != null and jb.button_index == JOY_BUTTON_BACK and is_visible_in_tree() and not _is_text_focused():
 		var space := InputEventKey.new()
 		space.keycode = KEY_SPACE
@@ -1453,10 +1459,12 @@ func _bind() -> void:
 	_interior_view.closed.connect(close_interior)
 	_pad_menus = _PadMenus.new()
 	_pad_menus.name = "PadMenus"
-	_pad_menus.is_open = func(opener: UiWidget) -> bool: return opener.selected
+	_pad_menus.is_open = func(opener: Control) -> bool:
+		return (opener as UiWidget).selected if opener is UiWidget else _modern_hud.pad_is_open(opener)
 	_pad_menus.items = _pad_items
 	_pad_menus.back = _pad_back
-	_pad_menus.close_all = _close_imported_menus
+	_pad_menus.closer = func(_opener: Control) -> void: _pad_close_modern()
+	_pad_menus.close_all = _pad_close_all
 	_pad_menus.enabled = _pad_menus_usable
 	add_child(_pad_menus)
 
@@ -1467,6 +1475,8 @@ func _load_imported_hud() -> void:
 	_pad_menus.release()
 	_pad_menus.groups = {}
 	_pad_menus.chords = {}
+	_pad_original_groups = {}
+	_pad_original_chords = {}
 	if _stats_panels != null:
 		_stats_panels.dispose()
 		_stats_panels.free()
@@ -1735,9 +1745,9 @@ func _load_imported_menus() -> void:
 # The pad's groups and chords on the original HUD, and its button icons.
 func _setup_pad_menus() -> void:
 	for button: int in _PAD_GROUPS:
-		_pad_menus.groups[button] = _PAD_GROUPS[button].map(func(n: String) -> UiWidget: return _hud.widget(n))
+		_pad_original_groups[button] = _PAD_GROUPS[button].map(func(n: String) -> UiWidget: return _hud.widget(n))
 	for button: int in _PAD_CHORDS:
-		_pad_menus.chords[button] = func() -> Array:
+		_pad_original_chords[button] = func() -> Array:
 			var shown: Array = []
 			for entry: Array in _PAD_CHORDS[button]:
 				var w := _hud.widget(entry[0], entry[1])
@@ -1748,10 +1758,36 @@ func _setup_pad_menus() -> void:
 	badges.name = "PadBadges"
 	badges.setup(_hud, _pad_menus, _PAD_GROUPS)
 	_hud.add_child(badges)
+	_apply_pad_groups()
+
+
+# Gives the pad menus the groups and chords of the HUD that is showing: the original's, or the modern one's.
+func _apply_pad_groups() -> void:
+	_pad_menus.release()
+	if _modern_theme_on():
+		_pad_menus.groups = _modern_hud.pad_groups(_PadMenus.WINDOW)
+		_pad_menus.chords = _modern_hud.pad_chords()
+	else:
+		_pad_menus.groups = _pad_original_groups
+		_pad_menus.chords = _pad_original_chords
+
+
+# The modern card and windows, closed before another menu opens and by the pad's B.
+func _pad_close_modern() -> void:
+	if _modern_hud != null:
+		_close_modern_report()
+		_modern_hud.pad_close_all()
+
+
+func _pad_close_all() -> void:
+	_close_imported_menus()
+	_pad_close_modern()
 
 
 # The widgets the pad highlight moves through on `opener`'s menu.
-func _pad_items(opener: UiWidget) -> Array:
+func _pad_items(opener: Control) -> Array:
+	if not opener is UiWidget:
+		return _modern_hud.pad_items()
 	var screens: Array = []
 	match String(opener.name):
 		"StucturesButton":
@@ -1776,7 +1812,9 @@ func _pad_items(opener: UiWidget) -> Array:
 
 
 # A pad's B on `opener`'s menu closes its drop-down first: a building's sizes, a landscape family.
-func _pad_back(opener: UiWidget) -> bool:
+func _pad_back(opener: Control) -> bool:
+	if not opener is UiWidget:
+		return false  # the modern UI's B closes the card or window outright
 	match String(opener.name):
 		"StucturesButton":
 			return _build_menu != null and _build_menu.close_dropdown()
@@ -1786,6 +1824,11 @@ func _pad_back(opener: UiWidget) -> bool:
 
 
 func _pad_menus_usable() -> bool:
+	if _modern_theme_on():  # its windows are the groups' menus; only a forced or confirming dialog keeps the pad out
+		return _modern_active() and not _modern_bankrupt_open() \
+				and not (_are_you_sure_dialog != null and _are_you_sure_dialog.is_open()) \
+				and not (_bankruptcy_dialog != null and _bankruptcy_dialog.is_open()) \
+				and not (_objectives_dialog != null and _objectives_dialog.is_forced())
 	return _session != null and _hud != null and _hud.visible and not is_newspaper_open() \
 			and not (_are_you_sure_dialog != null and _are_you_sure_dialog.is_open()) \
 			and not (_save_dialog != null and _save_dialog.is_open()) \
@@ -3342,6 +3385,7 @@ func set_ui_theme(id: String, accent: int = 0) -> void:
 			_modern_hud.paint_requested.connect(_on_modern_paint)
 			_modern_hud.window_action.connect(_on_modern_window_action)
 			_modern_hud.window_closed.connect(_on_modern_window_closed)
+			_modern_hud.set_pad_menus(_pad_menus)
 			# Under the original's screens (the menus not yet built in the modern UI open over it).
 			_viewport_container.add_child(_modern_hud)
 			_viewport_container.move_child(_modern_hud, _viewport.get_index() + 1)
@@ -3357,6 +3401,7 @@ func set_ui_theme(id: String, accent: int = 0) -> void:
 	_sync_modern_window(true)
 	_refresh_modern_hud()
 	_sync_objectives_result()
+	_apply_pad_groups()
 
 
 func _sync_modern_model() -> void:

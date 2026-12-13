@@ -35,7 +35,7 @@ func _input(event: InputEvent) -> void:
 		elif jm.axis == JOY_AXIS_LEFT_Y:
 			_stick.y = jm.axis_value
 		if _stick.length() >= DEAD_ZONE:
-			_wake()
+			wake()
 	elif event is InputEventJoypadButton:
 		var jb := event as InputEventJoypadButton
 		var mouse_button := 0
@@ -46,7 +46,7 @@ func _input(event: InputEvent) -> void:
 				mouse_button = MOUSE_BUTTON_RIGHT
 			JOY_BUTTON_START:
 				_send_key(KEY_ESCAPE, jb.pressed)
-		_wake()
+		wake()
 		# Suspended (a pad tool owns A / B) or claimed by the menus: no press; a release still ends a press we sent.
 		if mouse_button != 0 and (not jb.pressed or (not suspended and not _claimed(jb))) \
 				and _down.has(mouse_button) != jb.pressed:
@@ -88,7 +88,8 @@ func _claimed(event: InputEvent) -> bool:
 	return claims.is_valid() and claims.call(event)
 
 
-func _wake() -> void:
+## Marks the pad as in use (the first pad input, or one the menus used).
+func wake() -> void:
 	if not active:
 		active = true
 		position = get_viewport().get_mouse_position() if is_inside_tree() else Vector2.ZERO

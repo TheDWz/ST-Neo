@@ -322,3 +322,24 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
   times a second while open and keeps its scroll position.
 - **Opened from:** a new round button "School (L)" before Newspaper (icon `school`, sounds like the original's
   `StaffStatsButton`), or the L key under a modern theme. Filter buttons sound like the original's list buttons.
+
+## Status (THE-178: pad menus, M12-C)
+
+- **Groups:** `PadMenus` (shared with the original UI) drives the modern HUD. X: the rail's categories (`ModernHud.pad_groups`),
+  Y: the top bar's five actions; LB / RB close the open one and open the previous or next, wrapping; X or Y again closes.
+  The d-pad or left stick moves the highlight spatially through `ModernHud.pad_items()` (the open dialog, else window,
+  else card: buttons, sliders and the name field, the close button last), A presses, B closes (the card, window or
+  dialog outright: the modern UI has no sub-level). D-pad down + X cycles Objectives and the message history (the
+  ticker, while a message shows), d-pad down + Y the pause and speed buttons and Newspaper; A presses, B drops. A window
+  a chord opens takes the pad over as `PadMenus.WINDOW`, so B closes it.
+- **Focus:** the highlight is Godot focus. `ModernStyle.set_pad_focus` makes the HUD's buttons (and `pad_press` panels:
+  the ticker) `FOCUS_ALL` while `PadGlyphs.active()` and `FOCUS_NONE` otherwise (`ModernHud.sync_pad_focus`, each frame
+  and on every node added under the HUD), so mouse and touch never leave a ring.
+- **Focus ring:** every theme's `focus` stylebox is `ModernStyle.ring`: the accent between two thin edges (`focus_edge`
+  token) so it reads on the panel and on a selected button of the accent's own colour. Buttons, toggles, sliders and the
+  ticker pill have it.
+- **Badges** (`ModernPadBadges`): the icons as pictures with the theme's drop shadow, `badge_px` per theme: X by the rail's
+  top, Y in a slot the top bar keeps while a pad is in use, LB / RB with the open group, A / B at the open card or
+  window's left edge by the highlighted item (under or over a chord's highlight).
+- **Not done:** selection windows (a clicked student, staff member or building) are still the pointer's; a pad A on
+  the world opens them, and the stick reaches their buttons as before.

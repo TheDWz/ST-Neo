@@ -38,7 +38,7 @@ static var _tokens: Dictionary = {
 		"hi2": Color8(255, 255, 255, 51), "hi2_off": Vector2(-1, -1), "glow": Color8(0, 0, 0, 0), "glow_px": 0.0,
 		"shadow": Color8(0, 20, 40, 89), "shadow_off": Vector2(0, 16), "shadow_blur": 40.0,
 		"ctl_border": Color8(255, 255, 255, 90), "ctl_shadow": Color8(0, 0, 0, 64),
-		"ticker_fill": Color8(16, 30, 46, 89), "ticker_text": Color8(255, 255, 255),
+		"ticker_fill": Color8(16, 30, 46, 89), "ticker_text": Color8(255, 255, 255), "focus_edge": Color8(6, 40, 58),
 	},
 	"aero": {
 		"body_font": "NotoSans.ttf", "heading_font": "NotoSans.ttf", "bold": 700, "regular": 400, "title": 24,
@@ -53,7 +53,7 @@ static var _tokens: Dictionary = {
 		"hi2": Color8(0, 0, 0, 0), "hi2_off": Vector2(0, 0), "glow": Color8(120, 200, 255, 46), "glow_px": 20.0,
 		"shadow": Color8(0, 50, 100, 71), "shadow_off": Vector2(0, 12), "shadow_blur": 32.0,
 		"ctl_border": Color8(255, 255, 255, 153), "ctl_shadow": Color8(0, 60, 110, 77),
-		"ticker_fill": Color8(21, 147, 216), "ticker_text": Color8(255, 255, 255),
+		"ticker_fill": Color8(21, 147, 216), "ticker_text": Color8(255, 255, 255), "focus_edge": Color8(11, 42, 69),
 	},
 	"chunky": {
 		"body_font": "Fredoka.ttf", "heading_font": "Fredoka.ttf", "bold": 700, "regular": 500, "title": 26,
@@ -65,6 +65,7 @@ static var _tokens: Dictionary = {
 		"outline": Color8(31, 35, 64), "outline_w": 3.0, "shadow_off": Vector2(0, 6), "shadow": Color8(31, 35, 64),
 		"bottom_edge": 4.0, "ctl_shadow": Color8(0, 0, 0, 0),
 		"ticker_fill": Color8(31, 35, 64), "ticker_text": Color8(255, 248, 236), "ticker_border": Color8(255, 248, 236),
+		"focus_edge": Color8(31, 35, 64), "badge_px": 32.0,
 	},
 	"notebook": {
 		"body_font": "Nunito.ttf", "heading_font": "Kalam-Bold.ttf", "bold": 800, "regular": 500, "title": 28,
@@ -76,6 +77,7 @@ static var _tokens: Dictionary = {
 		"margin": Color8(229, 107, 111), "margin_w": 6.0, "ruled": Color8(80, 120, 200, 41), "ruled_pitch": 28.0,
 		"shadow_off": Vector2(2, 3), "shadow": Color8(34, 48, 90, 64), "ctl_shadow": Color8(0, 0, 0, 0),
 		"ticker_fill": Color8(255, 243, 168), "ticker_text": Color8(34, 48, 90), "ticker_radius": 4,
+		"focus_edge": Color8(34, 48, 90), "badge_px": 26.0,
 	},
 }
 
@@ -126,10 +128,11 @@ static func font(file: String, weight: int) -> Font:
 
 ## The Theme for `id` (one of IDS) with accent colour number `accent`, at UI scale `scale` (window height / 720).
 static func make(id: String, accent: int = 0, scale: float = 1.0) -> Theme:
-	var t: Dictionary = tokens(id)
+	var t: Dictionary = tokens(id).duplicate()
 	assert(not t.is_empty(), "unknown modern theme: " + id)
 	var theme := Theme.new()
 	var ac := accent_color(id, accent)
+	t["ring"] = ac  # the pad's focus ring (see _button_boxes)
 	var on_ac: Color = t["on_accent"]
 	var text: Color = t["text"]
 	var body_font := font(t["body_font"], t["regular"])
@@ -222,6 +225,7 @@ static func _kit(theme: Theme, t: Dictionary, ac: Color, scale: float) -> void:
 		_margins(fill_box, 0, roundi(3 * scale))
 		theme.set_stylebox(fill_state, "HSlider", fill_box)
 	theme.set_constant("center_grabber", "HSlider", 0)
+	theme.set_stylebox("focus", "HSlider", _focus_ring(t, 6, scale))
 	# Text field (the save name): the control's fill, the body font and text colour.
 	var field := _flat_button(t, t["ctl_fill"], int(t["ctl_radius"]), scale)
 	_margins(field, roundi(10 * scale), roundi(6 * scale))
@@ -313,8 +317,13 @@ static func _button_boxes(t: Dictionary, fill: Color, scale: float, radius_overr
 			box = _flat_button(t, f, radius, scale)
 		_margins(box, roundi((8 if tall else 14) * scale), roundi((4 if tall else 7) * scale))
 		boxes[state] = box
-	boxes["focus"] = StyleBoxEmpty.new()
+	boxes["focus"] = _focus_ring(t, radius, scale)
 	return boxes
+
+
+# The pad's focus ring: the accent between two thin edges that contrast with it, in each theme's own corner radius.
+static func _focus_ring(t: Dictionary, radius: int, scale: float) -> StyleBox:
+	return ModernStyle.ring(t.get("ring", t["text"]), t["focus_edge"], radius, scale)
 
 
 static func _flat_button(t: Dictionary, fill: Color, radius: int, scale: float) -> StyleBoxFlat:
@@ -364,6 +373,8 @@ static func _panel_items(theme: Theme, type_name: String, t: Dictionary, scale: 
 		box = flat
 	_margins(box, margin, margin)
 	theme.set_stylebox("panel", type_name, box)
+	if ticker:
+		theme.set_stylebox("focus", type_name, _focus_ring(t, mini(radius, 40), scale))  # the pad's chord highlight
 
 
 ## Whether the panel (or the ticker pill) blurs what is behind it; Aero's ticker is a gel button instead.

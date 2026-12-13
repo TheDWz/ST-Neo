@@ -29,12 +29,28 @@ class _Fx extends Control:
 		panel._draw_fx(self)
 
 
+## Draws the pad's focus ring over the ticker pill (a panel has no focus drawing of its own).
+class _Ring extends Control:
+	var panel: ModernPanel
+
+	func _draw() -> void:
+		if panel.has_focus():
+			draw_style_box(panel.get_theme_stylebox("focus"), Rect2(-position, panel.size))
+
+
 func _init(ticker: bool = false) -> void:
 	theme_type_variation = &"ModernTicker" if ticker else &"ModernPanel"
 	_material.shader = _SHADER
 	_fx.panel = self
 	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fx, false, Node.INTERNAL_MODE_FRONT)  # first child, so it draws behind the content
+	if ticker:
+		var ring := _Ring.new()
+		ring.panel = self
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(ring, false, Node.INTERNAL_MODE_BACK)  # last, so over the content
+		focus_entered.connect(ring.queue_redraw)
+		focus_exited.connect(ring.queue_redraw)
 
 
 func _notification(what: int) -> void:
