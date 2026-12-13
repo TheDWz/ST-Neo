@@ -64,7 +64,7 @@ const PAD_ITEMS := {
 	"ingameui/hiremenu": ["teacher_button", "coach_button", "food_button", "maintainance_button", "janitor_button",
 			"landscaper_button", "scroll_left", "scroll_right", "hire", "close"],
 	"ingameui/objectsmenu": ["fences", "fountains", "statues", "objects", "editSigns", "trees", "bushes", "*"],
-	"ingameui/pathsmenu": ["paths", "terrain", "dozer", "Path1"],
+	"ingameui/pathsmenu": ["Path1", "paths", "terrain", "dozer"],
 	"ingameui/allstaffmenu": ["list", "principals", "teachers", "coaches", "janitors", "cafeteria", "maintainence",
 			"landscapers", "highlight", "up", "down", "close"],
 	"ingameui/allstudentsmenu": ["list", "averages", "thoughts", "highlight", "up", "down", "close"],
@@ -75,6 +75,7 @@ const PAD_ITEMS := {
 	"ingameui/financesmenu": ["summary_close", "time_close"],
 	"ingameui/graphsdialog": ["Close"],
 	"ingameui/optionsmenu": ["save", "exit"],
+	"ingameui/savedialog": ["save", "back", "hilite"],
 }
 
 

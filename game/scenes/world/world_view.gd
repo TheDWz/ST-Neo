@@ -275,7 +275,7 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	if _camera != null:
 		_camera.pan_input_active = not is_interior_open() and is_visible_in_tree() and _is_view_hovered() and not _is_text_focused()
-		_camera.edge_pan_active = not TouchInput.active
+		_camera.edge_pan_active = not TouchInput.active and not PadGlyphs.active()  # a mouse parked at an edge would scroll a pad game
 		_camera.pad_input_active = _pad_camera_active()
 	_pad_follow_centre()
 	step(delta)
@@ -1689,7 +1689,7 @@ func _load_imported_menus() -> void:
 		_paths_menu = _PathsMenu.new()
 		_paths_screen.add_child(_paths_menu)
 		_paths_menu.setup(_paths_screen, _resolved_import_dir)
-		_paths_menu.paint_requested.connect(begin_paint)
+		_paths_menu.paint_requested.connect(_on_paths_paint)
 	_banner_history_screen = _load_world_screen("ingameui/bannerhistorymenu")
 	if _banner_history_screen != null:
 		_banner_history_dialog = _BannerHistoryDialog.new()
@@ -1781,6 +1781,8 @@ func _pad_close_modern() -> void:
 
 func _pad_close_all() -> void:
 	_close_imported_menus()
+	if _save_dialog != null:
+		_save_dialog.set_open(false)
 	_pad_close_modern()
 
 
@@ -1803,7 +1805,7 @@ func _pad_items(opener: Control) -> Array:
 		"GraphsButton":
 			screens = _graphs_menu.screens() if _graphs_menu != null else []
 		"SaveButton":
-			screens = [_options_screen]
+			screens = [_options_screen, _save_screen]  # the Save Game dialog takes the pad over from the dropdown
 	var out: Array = []
 	for screen: UiScreen in screens:
 		if screen != null:
@@ -1820,6 +1822,11 @@ func _pad_back(opener: Control) -> bool:
 			return _build_menu != null and _build_menu.close_dropdown()
 		"ObjectsButton", "LandscapeButton":
 			return _objects_menu != null and _objects_menu.close_dropdown()
+		"SaveButton":  # B cancels the Save Game dialog
+			if _save_dialog != null and _save_dialog.is_open():
+				_save_dialog.set_open(false)
+				_sync_hud_menu_buttons()
+				return true
 	return false
 
 
@@ -1831,7 +1838,6 @@ func _pad_menus_usable() -> bool:
 				and not (_objectives_dialog != null and _objectives_dialog.is_forced())
 	return _session != null and _hud != null and _hud.visible and not is_newspaper_open() \
 			and not (_are_you_sure_dialog != null and _are_you_sure_dialog.is_open()) \
-			and not (_save_dialog != null and _save_dialog.is_open()) \
 			and not (_bankruptcy_dialog != null and _bankruptcy_dialog.is_open()) \
 			and not (_objectives_dialog != null and _objectives_dialog.is_forced())
 
@@ -1885,7 +1891,8 @@ func _sync_hud_menu_buttons() -> void:
 	var objectives_btn := _hud.widget("ObjectivesButton")
 	objectives_btn.selected = objectives_open
 	objectives_btn.popup_text = _hud_text.lookup("Hide Objectives" if objectives_open else "View Objectives")
-	_hud.widget("SaveButton").selected = _options_menu != null and _options_menu.is_open()
+	_hud.widget("SaveButton").selected = (_options_menu != null and _options_menu.is_open()) \
+			or (_save_dialog != null and _save_dialog.is_open())
 
 
 func _on_menu_build_requested(def_id: String) -> void:
@@ -1954,6 +1961,8 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 				_build_panel.hide()
 				set_staff_panel_visible(false)
 				_paths_menu.set_open(open)
+				if open and PadGlyphs.active():
+					_paths_menu.show_paths()  # so the pad's highlight starts on a swatch
 				_sync_hud_menu_buttons()
 			else:
 				_show_build_panel_group(widget_name)
@@ -3867,6 +3876,16 @@ func _on_modern_paint(id: String) -> void:
 		begin_paint(GroundTiles.PATH, int(id.substr(4)))
 	else:
 		begin_paint(id)
+	if PadGlyphs.active():  # with a pad the card goes, so the stick pans the view (the mouse keeps it up)
+		_modern_hud.close_card()
+
+
+# A swatch or Clear Area pressed on the original's Paths menu: with a pad the menu goes and the brush stays.
+func _on_paths_paint(kind: String, style: int) -> void:
+	begin_paint(kind, style)
+	if PadGlyphs.active():
+		_close_tool_menus()
+		_sync_hud_menu_buttons()
 
 
 func _on_modern_place(def_id: String) -> void:

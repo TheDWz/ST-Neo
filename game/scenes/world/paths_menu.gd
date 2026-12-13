@@ -43,6 +43,11 @@ func set_open(open: bool) -> void:
 	_show_tool("")
 
 
+## Opens the path palette, as pressing the Paths tool does.
+func show_paths() -> void:
+	_show_tool("paths")
+
+
 ## Unmarks the chosen swatch (or Clear Area) once painting ends.
 func clear_selection() -> void:
 	for i in _SLOTS:

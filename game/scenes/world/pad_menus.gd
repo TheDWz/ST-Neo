@@ -114,10 +114,11 @@ static func nearest(from: Rect2, dir: Vector2i, candidates: Array) -> Control:
 		var along := delta.dot(d)
 		if along < 1.0:
 			continue
-		# Items level with this one (their spans across the move overlap) come first; then off to the side counts
-		# double, so the next item in a row or column beats a nearer one diagonally.
+		# Items level with this one (their spans across the move overlap) come first, the nearest along the move
+		# winning, so a wide row below a narrow tab beats a small button off to its side. Others: off to the side counts
+		# double.
 		var level := r.position[side] < from.end[side] and from.position[side] < r.end[side]
-		var score := along + 2.0 * absf(delta[side]) + (0.0 if level else 100000.0)
+		var score := along + (0.0 if level else 2.0 * absf(delta[side]) + 100000.0)
 		if score < best_score:
 			best_score = score
 			best = w
