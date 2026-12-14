@@ -20,8 +20,6 @@ const _DOT_FILL := 9.5
 const _NOT_AVAILABLE := "Re-import is not available here."
 ## Shown on Android only, under the interface row (two lines: a text field does not wrap).
 const ANDROID_NOTE := ["The original interface is small on", "phones. Chunky is easier to tap."]
-## The interface row cycles through these (docs/modern_ui.md).
-const _THEMES: PackedStringArray = ["original", "glass", "aero", "chunky", "notebook"]
 ## One radio button per row: where it sits on the 800x600 canvas, its text, and what pressing it does.
 const _ROWS: Array[Dictionary] = [
 	{"key": "scale_up", "at": Vector2(36, 150), "text": "Scale up to fit the window"},
@@ -186,6 +184,11 @@ static func refresh(screen: UiScreen) -> void:
 	screen.widget("radial", _row("sharp")).disabled = original  # whole numbers only matter when scaling up
 
 
+## What the interface row cycles through: Original, then every modern theme, a mod's ones included.
+static func themes_list() -> PackedStringArray:
+	return PackedStringArray([ModernTheme.ORIGINAL]) + ModernTheme.IDS
+
+
 static func _row(key: String) -> int:
 	return _rows.find_custom(func(r: Dictionary) -> bool: return r["key"] == key)
 
@@ -200,7 +203,8 @@ static func press(screen: UiScreen, instance: int, window: Window) -> void:
 		"sharp":
 			UserSettings.set_ui_sharp_scaling(not UserSettings.ui_sharp_scaling())
 		"theme":  # the next one; the game picks it up when a school opens
-			UserSettings.set_ui_theme(_THEMES[(_THEMES.find(UserSettings.ui_theme()) + 1) % _THEMES.size()])
+			var themes := themes_list()
+			UserSettings.set_ui_theme(themes[(themes.find(UserSettings.ui_theme()) + 1) % themes.size()])
 		"intro":
 			UserSettings.set_original_intro(not UserSettings.original_intro())
 		"prompts":  # the next choice
