@@ -767,7 +767,11 @@ Verified strictly across all 1,241 staff records in 307 saves (all 27 challenge 
 ## Executable `SchoolTycoon.exe`
 
 - 32-bit PE, MSVC. Imports `d3d8`, `DDRAW`, `ole32` (DirectSound/DirectMusic via COM), `WINMM`,
-  `WS2_32` (LAN multiplayer), `AVIFIL32`/`MSVFW32` (AVI video). Links LZO 1.04 and Ogg Vorbis.
+  `WS2_32` (sockets), `AVIFIL32`/`MSVFW32` (AVI video). Links LZO 1.04 and Ogg Vorbis.
+- The socket code is the engine's: a client/server session manager whose messages name vehicles, teams, radar
+  and victory, none of which School Tycoon has. No menu reaches it (the shell offers Play, Tutorial, Instant Action,
+  Challenge, Load Game, Settings, Update, Credits and Quit) and the readme names no network play: the game is
+  single-player.
 - No SafeDisc/SecuROM. Disc check: walks `GetLogicalDriveStrings` (skipping `a:\` and `b:\`) and
   compares each volume label with `SCHOOLV1`; on failure shows "Insert School Tycoon CD".
 - At startup it changes to its own folder (from the command line) and writes that folder to

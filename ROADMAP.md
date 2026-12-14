@@ -309,6 +309,5 @@ render.
 Details: `docs/plans/m12-controller.md`.
 
 ## Later
-- LAN multiplayer (the original has it)
 - Mod support (new buildings and scenarios)
 - Quality-of-life features the original lacked
