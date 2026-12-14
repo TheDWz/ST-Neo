@@ -304,7 +304,7 @@ static func _register_themes(mod: Dictionary) -> void:
 		if data is Dictionary:
 			var d := data as Dictionary
 			err = "\"tokens\" must be an object" if not d.get("tokens", {}) is Dictionary else ModernTheme.register(
-					file.get_basename(), String(d.get("name", "")), d.get("tokens", {}), String(d.get("base", "glass")), mod.dir)
+					file.get_basename(), str(d.get("name", "")), d.get("tokens", {}), str(d.get("base", "glass")), mod.dir)
 		if not err.is_empty():
 			warnings.append("themes/%s: %s" % [file, err])
 			push_warning("Mods: %s: themes/%s: %s" % [mod.id, file, err])

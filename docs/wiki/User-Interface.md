@@ -85,7 +85,7 @@ A mod can add themes: one file per theme, `themes/<id>.json` in the mod's folder
 - Only tokens the base has are accepted; see the tables in `modern_theme.gd`. Pick the base whose look flags you want.
 - Values are converted to the base token's type:
   - colours: `"#rrggbb"`, `"#rrggbbaa"`, or `[r, g, b]` / `[r, g, b, a]` from 0 to 1;
-  - colour lists (`accents`, `sheen`): a list of colours;
+  - colour lists (`accents`, `sheen`): as many colours as the base has;
   - offsets (`shadow_off`, `hi1_off`): `[x, y]`;
   - numbers;
   - look flags (`glass`, `gel`): `false` turns the flag off.

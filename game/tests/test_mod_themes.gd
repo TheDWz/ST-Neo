@@ -23,7 +23,7 @@ func _fresh(name: String) -> String:
 
 func test_register_merges_over_the_base() -> void:
 	var err := ModernTheme.register("dusk", "Dusk", {"text": "#ff000080", "muted": [0, 1, 0], "title": 30.0,
-			"shadow_off": [1, 2], "accents": ["#112233", [1, 1, 1, 0.5]], "glass": false}, "aero")
+			"shadow_off": [1, 2], "accents": ["#112233", [1, 1, 1, 0.5], "#ffffff"], "glass": false}, "aero")
 	check_eq(err, "", "registered")
 	check(ModernTheme.IDS.has("dusk") and ModernTheme.IDS.find("dusk") > 3, "after the built-ins in IDS")
 	check_eq(ModernTheme.NAMES.get("dusk"), "Dusk", "its name")
@@ -32,7 +32,7 @@ func test_register_merges_over_the_base() -> void:
 	check_eq(t["muted"], Color(0, 1, 0), "an [r, g, b] colour")
 	check(t["title"] is int and t["title"] == 30, "a JSON number becomes the base's int")
 	check_eq(t["shadow_off"], Vector2(1, 2), "an offset")
-	check_eq(t["accents"], [Color.html("#112233"), Color(1, 1, 1, 0.5)], "a list of colours")
+	check_eq(t["accents"], [Color.html("#112233"), Color(1, 1, 1, 0.5), Color.WHITE], "a list of colours")
 	check(not t.has("glass") and t.has("gel"), "false removes a flag; the rest is the base's")
 	check_eq(t["body_font"], "NotoSans.ttf", "untouched tokens come from the base")
 	check(ModernTheme.tokens("aero").has("glass"), "the base is not changed")
@@ -56,6 +56,7 @@ func test_bad_themes_are_refused() -> void:
 	check(ModernTheme.register("x", "X", {"text": [1, 1]}) != "", "a short colour")
 	check(ModernTheme.register("x", "X", {"title": "big"}) != "", "a string for a number")
 	check(ModernTheme.register("x", "X", {"accents": []}) != "", "no accents")
+	check(ModernTheme.register("x", "X", {"sheen": ["#ffffff"]}) != "", "fewer sheen colours than the base reads")
 	check(ModernTheme.register("x", "X", {"body_font": "../icon.svg"}) != "", "a font outside the font folder")
 	check(ModernTheme.register("x", "X", {"body_font": "Missing.ttf"}, "glass", tmp_dir()) != "", "a missing font")
 	check(not ModernTheme.IDS.has("x"), "nothing was added")
@@ -77,7 +78,7 @@ func test_a_mod_font() -> void:
 
 
 func test_the_loader_registers_the_example_theme() -> void:
-	expected_errors = 1  # the bad theme file's warning
+	expected_errors = 2  # the bad theme files' warnings
 	var saved := UserSettings.path
 	UserSettings.path = tmp_dir().path_join("mod_themes.cfg")
 	DirAccess.remove_absolute(UserSettings.path)
@@ -86,6 +87,9 @@ func test_the_loader_registers_the_example_theme() -> void:
 	var bad := FileAccess.open(root.path_join("example-theme/themes/broken.json"), FileAccess.WRITE)
 	bad.store_string("{\"tokens\": {\"text\": 5}}")
 	bad.close()
+	bad = FileAccess.open(root.path_join("example-theme/themes/odd.json"), FileAccess.WRITE)
+	bad.store_string("{\"name\": 5, \"base\": 7, \"tokens\": {}}")
+	bad.close()
 	UserSettings.set_mods_enabled(PackedStringArray(["example-theme"]))
 	var loader := ModLoader.new()
 	loader.start(root)
@@ -93,8 +97,8 @@ func test_the_loader_registers_the_example_theme() -> void:
 	check_eq(mod.status, "", "the mod loads")
 	check(ModernTheme.IDS.has("sunset"), "its theme is registered")
 	check_eq(ModernTheme.NAMES.get("sunset"), "Sunset", "with its name")
-	check(not ModernTheme.IDS.has("broken"), "the bad file is not")
-	check_eq(mod.warnings.size(), 1, "and is noted on the mod")
+	check(not ModernTheme.IDS.has("broken") and not ModernTheme.IDS.has("odd"), "the bad files are not")
+	check_eq(mod.warnings.size(), 2, "and are noted on the mod")
 	check(String(mod.warnings[0]).begins_with("themes/broken.json: token text"), "saying why: %s" % [mod.warnings])
 	check(NeoSettingsPage.themes_list().has("sunset"), "the settings page offers it")
 	check_eq(ModernTheme.make("sunset").get_meta("modern")["id"], "sunset", "make() builds it")

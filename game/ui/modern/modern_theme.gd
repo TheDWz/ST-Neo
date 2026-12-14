@@ -113,8 +113,8 @@ static func normalize(value: String) -> String:
 
 ## Adds a mod's theme `id` called `name`: theme `base`'s tokens with `changes` over them, so a mod lists only what it
 ## changes, and only tokens the base has. Values are as JSON gives them, converted by the base token's type: a
-## colour is "#rrggbb", "#rrggbbaa" or [r, g, b] / [r, g, b, a] from 0 to 1; a list of colours (accents, sheen) is a
-## list of those; an offset is [x, y]; false removes a look flag (glass, gel); a font (body_font, heading_font) is a
+## colour is "#rrggbb", "#rrggbbaa" or [r, g, b] / [r, g, b, a] from 0 to 1; a list of colours (accents, sheen) is
+## as many of those as the base has; an offset is [x, y]; false removes a look flag (glass, gel); a font (body_font, heading_font) is a
 ## built-in font's file name or a .ttf/.otf path inside the mod's folder `dir`. Registering an id again replaces it.
 ## Returns "" or what was wrong (nothing is added then).
 static func register(id: String, name: String, changes: Dictionary, base := "glass", dir := "") -> String:
@@ -164,7 +164,7 @@ static func _token_value(like: Variant, v: Variant, dir: String) -> Variant:
 			if nums.call(v, [3, 4]):
 				return Color(v[0], v[1], v[2], v[3] if (v as Array).size() == 4 else 1.0)
 		TYPE_ARRAY:
-			if v is Array and not (v as Array).is_empty():
+			if v is Array and (v as Array).size() == (like as Array).size():  # read by position (sheen, accents)
 				var out := (v as Array).map(func(c: Variant) -> Variant: return _token_value(Color.WHITE, c, dir))
 				return null if out.has(null) else out
 		TYPE_INT:
