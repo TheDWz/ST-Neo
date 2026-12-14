@@ -26,7 +26,7 @@ Fields (see `Person.to_dict()`):
 
 ## Roles
 
-Staff roles are the `Type` string of a `PersonType`. The code compares these exact strings, including the original data's spelling `Maintainance`.
+A staff member's job is `PersonType.role`: its `Type` string, or for a mod's new type the built-in job named by its `Role=` key (`StaffRoles.normalize()`; `lunch`, `cook` and `maintenance` are accepted). Every behaviour check reads `role`, and compares the exact strings below, including the original data's spelling `Maintainance`.
 
 | `Type` | `.sts` role id (`StsReader.STAFF_TYPES`) | Where it works | Needs office slot |
 |---|---|---|---|
@@ -40,9 +40,9 @@ Staff roles are the `Type` string of a `PersonType`. The code compares these exa
 
 `SchoolSim.OFFICE_OF` maps the three office roles to building `UniqueName` prefixes. `office_slots()` is the sum of `MaxStaff` over those buildings minus the staff already hired. `hire()` fails and posts `SchoolBanners.CANNOT_HIRE` when no slot is free.
 
-The imported hire menu (`game/scenes/world/hire_menu.gd`, `ROLES`) and the modern hire window offer six jobs: Teacher, Coach, Food, Maintainance, Janitor, Landscaper. No HUD button hires a principal or a nurse. A principal arrives with a school converted from `.sts`. `SchoolComments` handles a `Nurse` type if one exists. The fallback `StaffPanel` (`game/scenes/world/staff_panel.gd`) lists every `Type` it finds in `staff.json`.
+The imported hire menu (`game/scenes/world/hire_menu.gd`, `ROLES`) and the modern hire window offer six jobs: Teacher, Coach, Food, Maintainance, Janitor, Landscaper (`StaffRoles.HIREABLE`). A mod's new job (a `Type` not among these, with a hireable `Role`; `StaffRoles.extra_jobs()`) gets its own tab after them in the modern hire window. No HUD button hires a principal or a nurse. A principal arrives with a school converted from `.sts`. `SchoolComments` handles a `Nurse` type if one exists. The fallback `StaffPanel` (`game/scenes/world/staff_panel.gd`) lists every `Type` it finds in `staff.json`.
 
-Student types are matched against `people/studenttraits.json` by their `Type`. The `.sts` student tags are in `StsReader.STUDENT_TYPES`.
+Student types are matched against `people/studenttraits.json` by their `Type`; a mod adds one with a section in `students.json` and its ranges in `studenttraits.json`. The `.sts` student tags are in `StsReader.STUDENT_TYPES`.
 
 ## Rolling candidates and students
 

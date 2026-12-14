@@ -2,6 +2,8 @@
 
 Most of the game's content is the disc's own `.ini` and `.eng` files, converted to JSON by the importer ([Import Pipeline](Import-Pipeline)). This page lists the files the game runs on, their key fields, and the class that loads each one. Paths are relative to the import directory and always lowercase.
 
+Enabled mods add to these files: every loader reads through `ModContent` (`game/mods/mod_content.gd`), which merges each mod's `content/<same path>` over the import's in load order (a new section is added, keys of an existing section are overridden; a file that is not data is replaced by the last mod's copy). See [Mod Format](Mod-Format).
+
 ## The two JSON shapes
 
 **INI-style files** (`.ini`, `.psys`, `.sndt` → `KvText`) become a JSON array of entries. An entry is either `[key, value]` or `[key, [children…]]`, and every value is a string. An INI section becomes `["Section", [["Key", "value"], …]]`. Scenario files also have top-level `[key, value]` rows and `key = { … }` blocks.

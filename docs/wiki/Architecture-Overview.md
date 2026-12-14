@@ -22,6 +22,7 @@ Other top-level folders in the repo:
 | `sim/` | `SimRules`, `SchoolClock`, `Ledger`, `SaveGame`, `ChallengeRun`, `ChallengeModifiers`, `ChallengeProgress`. |
 | `ui/` | The original-UI renderer (`UiScreen`, `UiWidget`, `ScreenFixups`, `UiSounds`, `SaveList`) and `ui/modern/`, the modern UI with its fonts. |
 | `util/` | `StringTable`, `UserSettings`, `UiMetrics`, `PadGlyphs`, `SteamKeyboard`, and the autoload scripts. |
+| `mods/` | Mod support: `ModLoader` (the `Mods` autoload), `ModContent` (mods' files over the import), `ModStories` (storylines), `StNeoMod` and `ModGame` (the code mod API). See [Mod Format](Mod-Format) and [Scripting API](Scripting-API). |
 | `audio/` | `MusicDirector`. |
 | `viewer/` | Helpers shared by the asset viewer and the game: `AudioCatalog`, `Psys`/`PsysEmitter`, `BuildSprites`, `Catalog`, `OrbitCamera`. |
 | `tests/` | The headless test suite (see below). |
@@ -34,6 +35,7 @@ These are declared in `game/project.godot`:
 
 | Name | Script | Role |
 |---|---|---|
+| `Mods` | `mods/mod_loader.gd` | First, so mods load before anything reads content. Finds the mods in `user://mods`, orders the enabled ones, hands their `content/` folders to `ModContent`, registers their themes, mounts code mods' `code.zip`/`code.pck` and starts their `main.gd`. Safe start turns every mod off after a start that crashed. The test runner skips it. |
 | `GameLog` | `util/game_log.gd` | Writes `user://logs/latest.log`. At startup it renames the previous log and keeps the newest 5. |
 | `PadCursor` | `util/pad_cursor.gd` | Lets a gamepad drive the mouse pointer. A and B click, Start acts as Escape, and so does Android's Back button. |
 | `TouchInput` | `util/touch_input.gd` | A long press is a right click. Pan, pinch and twist gestures are sent as signals for the cameras. |
@@ -43,6 +45,9 @@ Some other global state lives in static variables instead of autoloads:
 - `UserSettings.path` (`user://settings.cfg`)
 - `SaveGame.dir` (`user://saves`)
 - `ChallengeProgress.path` (`user://progress.cfg`)
+- `ModContent.dirs` (the enabled mods' folders, in load order)
+
+Outside `game/`, `mods/examples/` holds the example mods (content, theme, code) that the tests also load.
 
 Tests point these at scratch files.
 

@@ -97,7 +97,11 @@ Building condition is `SchoolSim.condition(id)`. It wears at `DecayRate` down to
 - **Illness:** `Person.illness` uses the codes 0 healthy, 1 injured, 2 flu, 3 lice, 4 food poisoning. `SchoolHealth.after_meals()` rolls food poisoning at the end of a break (`food_poisoning` signal). `treat()` with a nurse's office and `SchoolSim.detain()` with a detention center act instantly.
 - **School events:** `SchoolOffers` fills 4 coupon slots with event ids 1-5 (Staff Meeting, Teacher Conference, Pep Rally, Science Fair, School Dance) when each event's conditions and cooldown allow. `buy(slot)` charges and applies the effect. Signals: `offered`, `bought`.
 
-See https://github.com/TheDWz/ST-Neo/blob/main/docs/newspaper.md for stories. `SchoolNews` queues story type ids from signals and makes an issue of the five most important (`issued` signal).
+See https://github.com/TheDWz/ST-Neo/blob/main/docs/newspaper.md for stories. `SchoolNews` queues story type ids from signals and makes an issue of the five most important (`issued` signal). A mod storyline's newspaper story (`SchoolNews.add_text(headline, article)`) takes one of the four non-lead slots of the next issue (`issue.texts`), in place of a filler.
+
+## Mod storylines
+
+`ModStories` (`game/mods/mod_stories.gd`) runs the enabled mods' `stories/*.json`. WorldView starts it with each school and attaches it to `SchoolClock.day_ended` and the `SchoolEvents` signals: at each day end every story's steps are checked in file order. Popups go to `WorldView._on_story_popup`, newspaper stories to `SchoolNews.add_text`, unlocks to `BuildSession.unlocked_names`. Its own rng is saved. Format: [Storylines](Storylines).
 
 ## Ticker and thoughts
 

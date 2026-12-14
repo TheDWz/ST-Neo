@@ -32,6 +32,7 @@ The `--import` step builds the global class cache. Without it, new `class_name` 
 - `tools/test_parallel.sh` starts N runs, each with `SHARD=i/N`, and passes `ONLY`, `ST_DATA` and `ST_IMPORT` through to them. It then prints the failures, any "leaked" lines, the five slowest tests and the summed totals. It exits non-zero if a test failed or a shard did not report.
 - If `ST_DATA` and `ST_IMPORT` are not set, the tests that need game data call `skip()`. The rest of the suite runs on synthetic data and fixtures (`game/tests/fixtures/`).
 - To make an import folder for `ST_IMPORT`, run `"$GODOT" --headless --path game -s res://importer/import_cli.gd -- <source> [out_dir]`.
+- The test runner never loads the player's mods (`ModLoader` skips its start under `tests/run.gd`); mod tests start their own loader on a temp folder or set `ModContent.dirs`, and `mods/examples/` doubles as their fixtures.
 - None of the test scripts read `XDG_DATA_HOME`. `tools/build.sh` uses it for two things: to find the export templates, and to give the export smoke run an empty `user://`. Tests keep their scratch files under `OS.get_user_data_dir()/test_tmp/<pid>`, so parallel runs do not collide.
 - The README says the CI workflow (`.github/workflows/ci.yml`) is switched off for now. Run the suite locally before opening a pull request.
 
@@ -62,10 +63,10 @@ These tools need a window and cannot run with `--headless`. Their output shows t
 
 | Script | Arguments after `--` | Output |
 |---|---|---|
-| `shot_modern_ui.gd` | `<import_dir> <out_dir> <height> [window=… width=… dpi=… inset=l,t,r,b] [theme …]` | Farmland with the modern HUD, for each theme (all four if none are given), or with a chosen window open (`student`, `finances`, `settings`, `school`, …). `dpi=` renders as a touch device; `inset=` simulates a safe area |
+| `shot_modern_ui.gd` | `<import_dir> <out_dir> <height> [window=… place=… width=… dpi=… inset=l,t,r,b] [theme …]` | Farmland with the modern HUD, for each theme (the built-in four if none are given; `original` and mod theme ids work too), or with a chosen window open (`student`, `finances`, `settings`, `mods`, `story`, `building`, `school`, …). `place=<def id>` places that building for `building`. `dpi=` renders as a touch device; `inset=` simulates a safe area |
 | `shot_original_ui.gd` | `<import_dir> <out_png> <W>x<H> <dpi> [screen:widget[:i] …]` | The original HUD at phone or tablet size with touch on. Steps: `tap=`, `pad=`, `chord=`; `SHOT_PAD_SET=xbox\|deck` renders as a pad player instead |
 | `shot_pad.gd`, `shot_pad_menus.gd` | `<import_dir> <out_dir> <W> <H> <theme> <xbox\|deck>` | Pad placing, the paused controls panel, and the modern pad menus |
-| `shot_scene.gd` | `<import_dir> <out_dir> [screen:widget …]` | Main menu and world at 1920x1080. `SHOT_SAVE=` loads a save first |
+| `shot_scene.gd` | `<import_dir> <out_dir> [screen:widget …]` | Main menu and world at 1920x1080. `SHOT_SAVE=` loads a save first; `SHOT_SHELL=<screen>[:<button>]` opens a shell screen (e.g. `neosettings:ModsButton`) |
 | `compare_world.gd` | `<import_dir> <sheet.png>` | Each map zoomed out and in, under reference shots from the tutorial |
 | `compare_ui.gd` | `<import_dir> <out_dir> <screen>=<ref.png> …` | `UiScreen` renders next to local reference screenshots |
 | `compare_renders.gd` | `<import_dir> <sheet.png>` | One model per building category next to the original's build-menu render |
@@ -83,4 +84,9 @@ If you have no display, run the tool under `gamescope --backend headless … --r
 3. Exports **Android** (`ST-Neo.apk`, signed with the debug key). This step is skipped, with the reason printed, when the SDK (`ANDROID_HOME`), the `android_release.apk` template or the keystore (`GODOT_ANDROID_KEYSTORE_DEBUG_*`) is missing.
 4. Smoke-tests the Linux build: it runs `--headless -- --smoke` with a fresh `XDG_DATA_HOME` and expects the line `ST-Neo smoke: importer reached`.
 
-`game/export_presets.cfg` sets `exclude_filter="tests/*, tools/*"` on every preset, so exports contain only game code and no game data. Android settings are described in [Input and Platforms](Input-and-Platforms).
+`game/export_presets.cfg` sets `exclude_filter="tests/*, tools/*"` on every preset, so exports contain only game code and no game data.
+
+## Other scripts (`tools/`)
+
+- `tools/make_mod.sh <mod folder> [out.zip]`: packs a code mod's `code/` into `code.zip` and the mod into a zip to share ([Making a Mod](Making-a-Mod)).
+- `tools/publish_wiki.sh`: pushes `docs/wiki/*.md` to this wiki; pages removed there are removed here. Android settings are described in [Input and Platforms](Input-and-Platforms).

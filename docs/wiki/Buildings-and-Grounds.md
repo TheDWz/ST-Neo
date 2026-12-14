@@ -37,6 +37,10 @@ Each file is an array of `[section, [[key, value], ...]]` rows. `BuildingDef.fro
 | `max_staff` | `MaxStaff` |
 | `icon`, `classification_icon`, `icon_order` | `IconName`/`CategoryIconName`, `ClassificationIconName`, `IconOrder` |
 | `mesh_exterior`, `mesh_interior` | `MeshExterior` (`Mesh` for decorations), `MeshInterior` |
+| `seats` | `Seats` (ST-Neo, for mods): student seats for a model without seat points; -1 when absent |
+| `footprint_size` | `Footprint=w,d` (ST-Neo, for mods): the ground covered, centred on the origin, for a model without footprint areas |
+| `subject` | `Subject` (ST-Neo, for mods): the class a classroom teaches |
+| `category` | `Category` (ST-Neo, for mods): the modern rail tab it is listed under; a new name adds a tab before Paths (`ModernBuildModel.categories()`) |
 
 Only `star_rating` and `entertainment` are read from `bonuses` (`SchoolSim.star_parts()`, `entertainment()`). The academic, athletic and discipline bonuses are parsed but unused. Mesh paths map to imported files through `BuildingCatalog.glb_path()` → `Scenario.map_game_path()`.
 
@@ -49,10 +53,11 @@ Only `star_rating` and `entertainment` are read from `bonuses` (`SchoolSim.star_
 
 ## Classrooms and subjects
 
-The code has no subject model. Any working building in the `academic` group with LEARN action points in its interior is a classroom (`SchoolSim.classrooms()`), and all classrooms behave the same:
+Any working building in the `academic` group with seats is a classroom (`SchoolSim.classrooms()`). Seats are the LEARN action points in its interior, or the def's `Seats` when it sets one.
 
 - Teachers are assigned one per classroom in placing order, and students fill seats in that order.
-- The subject shows up only in the def's id, name and art.
+- The original's classrooms all behave the same: the subject shows up only in the def's id, name and art.
+- A def with `Subject=` (a mod's) teaches that subject: each second a taught student is in it, their stats change by the subject's gains from `simulation.json` `[SUBJECTS] Name=academics:0.02,happiness:0.01` (`SchoolSim.subject_gains()`). The build card and the building window show the subject.
 - Athletic buildings with standing fitness points are gyms (`gyms()`), coached one per Coach.
 - `seats(def)` gives the student seats. `capacity()` sums seats over working classrooms plus coached gyms.
 
@@ -84,7 +89,7 @@ Some buildings are found by `UniqueName` prefix: `NursesOffice*` (treatment), `D
 
 ## Unlocks
 
-A def with `Locked` and `LockType` `prereq` stays locked while `missing_prerequisites(def)` is non-empty, which means some `LockValue` name has a built count of 0. Unknown names count as met. A type already standing counts as unlocked. Unlocks are worked out again from the current buildings each time and are never saved. `SchoolBanners._refresh_unlocks()` posts `UNLOCKED` when a type opens and silently locks it again if a prerequisite goes. See https://github.com/TheDWz/ST-Neo/blob/main/docs/unlocks.md.
+A def with `Locked` and `LockType` `prereq` stays locked while `missing_prerequisites(def)` is non-empty, which means some `LockValue` name has a built count of 0. Unknown names count as met. A type already standing counts as unlocked. Unlocks are worked out again from the current buildings each time and are never saved. A mod storyline's `unlock` effect adds a `UniqueName` to `BuildSession.unlocked_names`, which skips its prerequisites (saved with the storylines). `SchoolBanners._refresh_unlocks()` posts `UNLOCKED` when a type opens and silently locks it again if a prerequisite goes. See https://github.com/TheDWz/ST-Neo/blob/main/docs/unlocks.md.
 
 ## Paths and lawns
 

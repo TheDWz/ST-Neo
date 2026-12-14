@@ -103,7 +103,7 @@ Some files are imported but not read by game code yet, for example `html/` and `
 - **`is_current(source, out_dir)`** also checks that the source lists exactly the same `Data/` paths and byte sizes as the manifest. If it does, `run()` returns the stored `report.json`, and the UI shows "Already imported" with an "Import again" button.
 - **"Import again"** first deletes the whole import directory (`ImportJob.remove_dir_recursive()`).
 
-**Raise `IMPORTER_VERSION` whenever a converter's output changes.** Older imports then stop counting as current, and the player is sent back to the importer. The settings page's re-import button calls `ImporterScreen.reimport()`, which keeps the importer open even when the import is current.
+**Raise `IMPORTER_VERSION` whenever a converter's output changes.** Older imports then stop counting as current, and the player is sent back to the importer. The settings page's re-import button calls `ImporterScreen.reimport()`, which keeps the importer open even when the import is current. The import only writes inside `user://import`; mods live in `user://mods` and are merged over it at run time (`ModContent`), so a re-import keeps them.
 
 ## Reaching imported files from game code
 

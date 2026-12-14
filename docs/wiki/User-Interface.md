@@ -150,6 +150,8 @@ A `ModernWindow` is a `ModernPanel` with a kicker, a title, a Close button, a `h
 | `ModernSaveWindow` | 440 | Dialog |
 | `ModernHireWindow` | 860 | Dialog |
 | `ModernPopupWindow` | 360 | Dialog (are you sure, bankruptcy) |
+
+**Mod windows.** `WorldView.open_mod_window(win)` opens a `ModernWindow` in either interface: as the modern HUD's dialog, or over the Original UI in a dimmed overlay in the player's modern theme (Chunky when none). A mod storyline's choice (`WorldView._on_story_popup`) is one: its choices stacked, no close button. Code mods use it through `ModGame.open_window`, and `ModGame.add_rail_button` adds rail buttons before Paths (`ModernHud.add_custom_rail_button`, re-added by `ModGame.sync_hud()` when the HUD comes after the school).
 | `ModernPadControlsWindow` | 400 | Dialog (shown while paused with a controller) |
 | `ModernPathsWindow` | 380 (480 compact) | Paths card |
 
