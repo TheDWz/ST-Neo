@@ -155,6 +155,11 @@ func _select(view: Control, kind: String) -> void:
 				view.call("_open_modern_bankruptcy", 2)
 		"building":
 			view.call("select_building", room)
+		"story":  # a mod storyline's choice (the example mod's robot club)
+			view.call("_on_story_popup", "robot-club", "offer", "A Robot Club?", "Alex Sample has seen the new "
+					+ "Robotics Lab and has a plan: a robot club that meets after class. Parts and a competition fee "
+					+ "come to $500. Will Farmland fund it?",
+					PackedStringArray(["Fund the club ($500)", "Maybe next year"]))
 
 
 # A school with staff of every kind, students and buildings, then the School window on one of its pages.
