@@ -32,6 +32,7 @@ const _ROWS: Array[Dictionary] = [
 	{"key": "borderless", "at": Vector2(420, 230), "text": "Borderless window"},
 	{"key": "reimport", "at": Vector2(420, 330), "text": "Re-import the game files"},
 	{"key": "prompts", "at": Vector2(36, 410), "text": "Controller icons: Auto"},
+	{"key": "export_logs", "at": Vector2(420, 370), "text": "Export logs"},
 ]
 const _HEADINGS := [
 	["UI SIZE", Vector2(36, 108)], ["WINDOW", Vector2(420, 108)],
@@ -45,6 +46,7 @@ static var _headings: Array = _HEADINGS
 ## Whether this is the Android build (tests and renders set it).
 static var android := OS.has_feature("android")
 const _WINDOW_KEYS := ["windowed", "fullscreen", "borderless"]
+const _GAME_FILES_UP := {"reimport": Vector2(420, 150), "export_logs": Vector2(420, 190)}
 
 ## What "Re-import" calls: the shell sets it to ImporterScreen.reimport; unset, pressing it only says so.
 static var reimport := Callable()
@@ -59,7 +61,9 @@ static func build(import_dir: String) -> UiScreen:
 		for row in _ROWS:
 			if row["key"] in _WINDOW_KEYS or row["key"] == "prompts":  # the Android note sits where prompts would
 				continue
-			_rows.append(row.merged({"at": Vector2(420, 150)}, true) if row["key"] == "reimport" else row)
+			if row["key"] in _GAME_FILES_UP:  # up into the Window block's place
+				row = row.merged({"at": _GAME_FILES_UP[row["key"]]}, true)
+			_rows.append(row)
 		_headings = [_headings[0], _headings[2], ["GAME FILES", Vector2(420, 108)]]
 	var dir := import_dir.path_join(_OPTIONS_DIR)
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("layout.json")))
@@ -156,7 +160,8 @@ static func _texts() -> Array:
 	for i in ANDROID_NOTE.size():
 		out.append({"name": "note%d" % i, "rect": [36, 410 + i * 24, 360, 24], "font": _FONT, "size": 16,
 				"color": "#14286e", "align": "left"})
-	out.append({"name": "status", "rect": [420, 370, 340, 60], "font": _FONT, "size": 16, "color": "#14286e",
+	var below: Vector2 = _rows[_row("export_logs")]["at"] + Vector2(0, 40)  # the status line, under Export logs
+	out.append({"name": "status", "rect": [below.x, below.y, 340, 60], "font": _FONT, "size": 16, "color": "#14286e",
 			"align": "left"})
 	return out
 
@@ -212,6 +217,9 @@ static func press(screen: UiScreen, instance: int, window: Window) -> void:
 					% PadGlyphs.CHOICES.size()])
 		"windowed", "fullscreen", "borderless":
 			UserSettings.set_window_mode(UserSettings.WindowMode.get(key.to_upper()))
+		"export_logs":
+			var result := GameLog.export_for_player()
+			screen.set_text("status", "Logs saved in Downloads." if result[0] else String(result[1]))
 		"reimport":
 			if reimport.is_valid():
 				reimport.call()

@@ -174,6 +174,16 @@ func _neo_page(theme_id: String) -> Control:
 	var reimport_btn := button("Re-import the game files")
 	reimport_btn.pressed.connect(reimport_requested.emit)
 	page_box.add_child(reimport_btn)
+	var logs_btn := button("Export logs")
+	var logs_note := label(&"MutedLabel", "")
+	logs_note.name = "LogsNote"
+	logs_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	logs_note.visible = false
+	logs_btn.pressed.connect(func() -> void:
+		logs_note.text = GameLog.export_for_player()[1]
+		logs_note.visible = true)
+	page_box.add_child(logs_btn)
+	page_box.add_child(logs_note)
 	return page_box
 
 

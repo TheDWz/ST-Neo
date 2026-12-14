@@ -21,3 +21,27 @@ func test_rotate_keeps_the_newest_five() -> void:
 			"the renamed log keeps its text")
 	for n in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(n))
+
+
+func test_export_zips_every_log() -> void:
+	var dir := "user://test_tmp/game_log_export"
+	var out := "user://test_tmp/game_log_out"
+	for d in [dir, out]:
+		DirAccess.make_dir_recursive_absolute(d)
+		for n in DirAccess.get_files_at(d):
+			DirAccess.remove_absolute(d.path_join(n))
+	FileAccess.open(dir.path_join("latest.log"), FileAccess.WRITE).store_string("now")
+	FileAccess.open(dir.path_join("log-2026-12-13_07-38-00.log"), FileAccess.WRITE).store_string("before")
+	FileAccess.open(dir.path_join("notes.txt"), FileAccess.WRITE).store_string("not a log")
+	var path := GameLog.export_logs(out, dir)
+	check(path.get_file().begins_with("ST-Neo-logs-") and path.ends_with(".zip"), "a dated zip: " + path)
+	var zip := ZIPReader.new()
+	check_eq(zip.open(path), OK, "that opens")
+	var names := Array(zip.get_files())
+	names.sort()
+	check_eq(names, ["latest.log", "log-2026-12-13_07-38-00.log"], "with every log and nothing else")
+	check_eq(zip.read_file("latest.log").get_string_from_utf8(), "now", "as written")
+	zip.close()
+	for d in [dir, out]:
+		for n in DirAccess.get_files_at(d):
+			DirAccess.remove_absolute(d.path_join(n))

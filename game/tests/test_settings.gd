@@ -241,13 +241,13 @@ func test_neo_settings_rows_press_on_their_label_and_a_phone_has_no_window_block
 	var page := NeoSettingsPage.build(import_dir)
 	check(page.widget("radial", 0)._has_point(Vector2(200, 15)), "a point on the row's label hits its radio")
 	check(not page.widget("radial", 0)._has_point(Vector2(400, 15)), "past the label it does not")
-	check(page.widget("radial", 8) != null, "a desktop has all nine rows")
+	check(page.widget("radial", 10) != null, "a desktop has all eleven rows")
 	NeoSettingsPage.android = true
 	var phone := NeoSettingsPage.build(import_dir)
-	check(phone.widget("radial", 6) == null and phone.widget("radial", 5) != null, "a phone has six rows")
+	check(phone.widget("radial", 7) == null and phone.widget("radial", 6) != null, "a phone has seven rows")
 	var window := Window.new()
 	NeoSettingsPage.refresh(phone)
-	NeoSettingsPage.press(phone, 5, window)  # Re-import, now the last row
+	NeoSettingsPage.press(phone, 5, window)  # Re-import, moved up
 	check_eq(phone.text_label("status").text, "Re-import is not available here.", "and its keys follow the rows")
 	check(phone.text_label("heading3") == null, "the Window heading is gone")
 	NeoSettingsPage.android = OS.has_feature("android")

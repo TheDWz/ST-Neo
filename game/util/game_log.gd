@@ -65,6 +65,42 @@ static func rotate(dir: String, keep: int) -> void:
 		DirAccess.remove_absolute(dir.path_join(old[i]))
 
 
+## Zips every log in `log_dir` into `out_dir` (the Downloads folder unless given) as ST-Neo-logs-<now>.zip, so a
+## player can attach them to a bug report (on Android the logs are in the app's private storage). Its path, or "".
+static func export_logs(out_dir := "", log_dir := DIR) -> String:
+	if out_dir.is_empty():
+		out_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
+	if out_dir.is_empty():
+		out_dir = OS.get_user_data_dir()
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var path := out_dir.path_join("ST-Neo-logs-%s.zip" % _stamp(Time.get_datetime_string_from_system()))
+	var zip := ZIPPacker.new()
+	if zip.open(path) != OK:
+		return ""
+	var names := Array(DirAccess.get_files_at(log_dir))
+	names.sort()
+	for name: String in names:
+		if name.ends_with(".log"):
+			zip.start_file(name)
+			zip.write_file(FileAccess.get_file_as_bytes(log_dir.path_join(name)))
+			zip.close_file()
+	zip.close()
+	return path
+
+
+## Exports the logs for a settings button: [saved, what to tell the player]. On Android without All files access
+## the Downloads folder may refuse the file: then it asks for access and says to press again.
+static func export_for_player() -> Array:
+	var path := export_logs()
+	if not path.is_empty():
+		print("Logs exported to ", path)
+		return [true, "Logs saved in Downloads: %s" % path.get_file()]
+	if OS.has_feature("android") and not OS.get_granted_permissions().has("android.permission.MANAGE_EXTERNAL_STORAGE"):
+		OS.request_permissions()  # opens Android's All files access screen
+		return [false, "Allow file access, then press Export logs again."]
+	return [false, "Couldn't save the logs in Downloads."]
+
+
 # File-name-safe: 2026-12-13T07:38:00 -> 2026-12-13_07-38-00.
 static func _stamp(datetime: String) -> String:
 	return datetime.replace("T", "_").replace(":", "-")
