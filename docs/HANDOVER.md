@@ -46,6 +46,12 @@ the product. `$O/st.sh click|rclick|key|shot`; on Wayland run `xdotool windowact
 208 labelled screenshots of every screen: `$S/uiref/` with `index.md` (click routes, button positions). Editing
 the oracle's own saves is allowed; never in the repo.
 
+## Before any public release: remove the Android crash diagnostics
+`GameLog._android_exits` (and its `_EXIT_REASONS`, and the `exit-*.trace` files in `export_logs`) is a temporary
+diagnostic for the owner's Android crash (commit 205a69b, 2026-12-14). The owner said it must not go into a public
+release: once that bug is found, delete it and rebuild before publishing 1.2.1 or anything later. The version line in
+the log header and the "Loading save" line stay.
+
 ## Where things stand (public 1.0 released, 2026-12-13)
 M6 (UI and text), M7 (content and saves), M8 (audio) and M9 (desktop release) are done: see their paragraphs in
 `ROADMAP.md` and `docs/plans/m6-ui-text.md`, `m7-content-saves.md`, `m8-audio.md`, `m9-release.md`. The UI is built

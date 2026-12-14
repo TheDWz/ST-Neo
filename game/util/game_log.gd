@@ -46,6 +46,8 @@ func _init() -> void:
 		_android_exits(file)
 
 
+## TEMPORARY (owner's Android crash, 2026-12-14): delete this, _EXIT_REASONS and its call before any public release
+## (docs/HANDOVER.md, "Before any public release").
 ## Android records why the app's last processes ended (a crash in the engine, out of memory, ...), which the app's own
 ## log can't: writes the last few into this log, and a native crash's report (tombstone, protobuf) or an ANR's traces
 ## next to it as exit-<time>.trace, for Export logs. Through JavaClassWrapper and the AndroidRuntime singleton.
