@@ -8,6 +8,8 @@ extends Node
 ## Each optional step clicks (or, with a leading ~, hovers) a widget of a UiScreen node such as
 ## ingameui_hud:ObjectsButton before the world shot, which is then saved as world_farmland_menu_*.png.
 ## With SHOT_SAVE=<a .stsave file> (e.g. <import>/challenges/games/e0010.stsave) the world shots show that save.
+## With SHOT_SHELL=<screen>[:<button>] (e.g. neosettings:ModsButton) the shell shot shows that screen, after pressing
+## that one of our buttons on it, and is the only shot.
 
 const _SIZE := Vector2i(1920, 1080)
 const _SHELL_SCENE := "res://scenes/shell/shell.tscn"
@@ -24,6 +26,12 @@ func _ready() -> void:
 		get_tree().quit(2)
 		return
 	DirAccess.make_dir_recursive_absolute(args[1])
+	var shell_step := OS.get_environment("SHOT_SHELL")
+	if not shell_step.is_empty():
+		_save(await _render_shell(args[0], shell_step), args[1].path_join("shell_%s_%dx%d.png" % [
+				shell_step.replace(":", "_"), _SIZE.x, _SIZE.y]))
+		get_tree().quit(0)
+		return
 	_save(await _render_shell(args[0]), args[1].path_join("shell_main_%dx%d.png" % [_SIZE.x, _SIZE.y]))
 	var steps := args.slice(2)
 	if not steps.is_empty():
@@ -53,7 +61,7 @@ func _viewport() -> SubViewport:
 	return vp
 
 
-func _render_shell(import_dir: String) -> Image:
+func _render_shell(import_dir: String, step := "") -> Image:
 	var vp := _viewport()
 	var shell: Node = load(_SHELL_SCENE).instantiate()
 	# Shell._ready() globalises import_dir and opens its first screen, so set it before the tree.
@@ -61,6 +69,13 @@ func _render_shell(import_dir: String) -> Image:
 	vp.add_child(shell)
 	for _i in 3:
 		await get_tree().process_frame
+	if not step.is_empty():
+		var parts := step.split(":")
+		shell.call("_show_screen", parts[0])
+		if parts.size() > 1:
+			(shell.find_child(parts[1], true, false) as Button).pressed.emit()
+		for _i in 5:
+			await get_tree().process_frame
 	var img := vp.get_texture().get_image()
 	vp.queue_free()
 	await get_tree().process_frame

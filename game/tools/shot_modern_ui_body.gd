@@ -141,11 +141,13 @@ func _select(view: Control, kind: String) -> void:
 			teacher.name = teacher.name if not teacher.name.is_empty() else "Mrs Sample"
 			sim.hire(teacher)
 			view.call("select_person", teacher)
-		"settings", "save", "hire", "sure", "bankrupt":
-			# The modal windows: the HUD's Options and Staff buttons, the save window of its Save Game, the
-			# Are You Sure question and the bankruptcy notice.
+		"settings", "mods", "save", "hire", "sure", "bankrupt":
+			# The modal windows: the HUD's Options and Staff buttons (Options on its Mods tab), the save window of its
+			# Save Game, the Are You Sure question and the bankruptcy notice.
 			view.call("_on_modern_action", "staff" if kind == "hire" else "options")
-			if kind == "save":
+			if kind == "mods":
+				(hud.dialog() as ModernSettingsWindow).select_page(4)
+			elif kind == "save":
 				view.call("_open_modern_save")
 			elif kind == "sure":
 				view.call("_ask_sure", Callable())

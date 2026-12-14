@@ -95,14 +95,40 @@ func get_mod(id: String) -> Dictionary:
 
 ## Saves the load order and the enabled set (from `mods`' order and `enabled` flags); applies at the next start.
 func save_choices() -> void:
+	var choices := _choices()
+	UserSettings.set_mods_order(choices[0])
+	UserSettings.set_mods_enabled(choices[1])
+
+
+## Finds the mods again (one was just installed), keeping the order and on/off choices made so far. Loads nothing:
+## that only happens at start.
+func rescan() -> void:
+	var choices := _choices()
+	mods = arrange(scan(folder()), choices[0], choices[1])
+
+
+## Unpacks the mod .zip at `zip_path` into the mods folder and finds the mods again; "" or what was wrong.
+func install(zip_path: String) -> String:
+	var err := install_zip(zip_path, folder())
+	if err.is_empty():
+		rescan()
+	return err
+
+
+## The mods folder as an OS path.
+func folder() -> String:
+	return ProjectSettings.globalize_path(_root)
+
+
+## [load order, enabled ids] from `mods`.
+func _choices() -> Array[PackedStringArray]:
 	var order := PackedStringArray()
 	var enabled := PackedStringArray()
 	for mod in mods:
 		order.append(mod.id)
 		if mod.enabled:
 			enabled.append(mod.id)
-	UserSettings.set_mods_order(order)
-	UserSettings.set_mods_enabled(enabled)
+	return [order, enabled]
 
 
 ## A school opened (a new level or before a save is put back): hands every code mod a fresh ModGame.

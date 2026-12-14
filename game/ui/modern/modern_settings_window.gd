@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name ModernSettingsWindow
 extends ModernWindow
-## The modern Settings window (docs/modern_ui.md, "Windows"): the tabs Game, Display, Sound and ST-Neo. Every option
+## The modern Settings window (docs/modern_ui.md, "Windows"): the tabs Game, Display, Sound, ST-Neo and Mods (the
+## mods list talks to the `Mods` loader itself: ModernModsList). Every option
 ## is stored and applied the way the original options screens and ST-Neo's own page do it (UserSettings, then
 ## apply_display / apply_window / apply_volume). What needs the game is reported, not done here: Game's buttons (the
 ## original's Options menu: Save Game, Exit Game), the Interface theme (the host switches the HUD and stores it) and
@@ -14,7 +15,7 @@ signal reimport_requested
 
 const _SCREEN_KEY := "shell/optionsmenu"  # the original's options screen: its radios, done
 const _OPTIONS_KEY := "ingameui/optionsmenu"  # the in-game Options menu: save, exit
-const _PAGES := ["Game", "Display", "Sound", "ST-Neo"]
+const _PAGES := ["Game", "Display", "Sound", "ST-Neo", "Mods"]
 const _SIZE_LABELS := ["800 x 600", "1024 x 768", "1280 x 960"]
 const _MODE_LABELS := ["Windowed", "Fullscreen", "Borderless"]
 const _DETAIL_LABELS := ["Low", "Medium", "High"]
@@ -35,14 +36,14 @@ func _init(theme_id := ModernTheme.ORIGINAL) -> void:
 	_tabs = tabs(PackedStringArray(_PAGES))
 	body.add_child(_tabs)
 	_tabs.selected.connect(_show_page)
-	for page: Control in [_game_page(), _display_page(), _sound_page(), _neo_page(theme_id)]:
+	for page: Control in [_game_page(), _display_page(), _sound_page(), _neo_page(theme_id), ModernModsList.new(self)]:
 		body.add_child(page)
 		page.visible = false
 		_pages.append(page)
 	_show_page(0)
 
 
-## The page shown (0 Game ... 3 ST-Neo), as the tab the player picked.
+## The page shown (0 Game ... 4 Mods), as the tab the player picked.
 func page() -> int:
 	return _tabs.index
 

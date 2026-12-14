@@ -45,7 +45,7 @@ The player picks one with the `ui/theme` setting (see [Input and Platforms](Inpu
 - It wires the options screen's radio buttons and volume sliders to `UserSettings`.
 - It adds a few buttons of its own (`_add_shell_button`): the page switch and "Import .sts...". These use a modern theme (Chunky when the UI is Original) at `UiMetrics.scale_for()`.
 - `OriginalIntro` and `IntroMovie` play the original intro from the import when `intro/play_original` is on.
-- **`NeoSettingsPage`** (`neo_settings.gd`) is the second page of the options screen. It is built as a `UiScreen` from the options screen's background, radio button and font, plus generated panel images.
+- **`NeoSettingsPage`** (`neo_settings.gd`) is the second page of the options screen. It is built as a `UiScreen` from the options screen's background, radio button and font, plus generated panel images. Its **Mods...** button (over the page, bottom right) opens `ModernModsList` in a small modern window (Chunky with the original interface).
   - Rows: UI size, window mode, interface theme (cycles Original → Glass → Aero → Chunky → Notebook, then any mod themes), intro, controller icons, re-import.
   - On Android the window rows and the controller-icon row are dropped, and a note is shown in their place.
 
@@ -146,7 +146,7 @@ A `ModernWindow` is a `ModernPanel` with a kicker, a title, a Close button, a `h
 | `ModernObjectivesWindow` | 520 | Modal report |
 | `ModernHistoryWindow` | 560 | Modal report |
 | `ModernSchoolWindow` | 900 | Modal report |
-| `ModernSettingsWindow` | 640 | Dialog: Game / Display / Sound / ST-Neo tabs |
+| `ModernSettingsWindow` | 640 | Dialog: Game / Display / Sound / ST-Neo / Mods tabs (Mods is `ModernModsList`) |
 | `ModernSaveWindow` | 440 | Dialog |
 | `ModernHireWindow` | 860 | Dialog |
 | `ModernPopupWindow` | 360 | Dialog (are you sure, bankruptcy) |
