@@ -1,0 +1,45 @@
+{
+	"id": "robot-club",
+	"steps": [
+		{
+			"id": "wish",
+			"trigger": {"day": 2},
+			"who": {"pick": "student"},
+			"show": {"ticker": "{name} keeps sketching robots in class. A robot club at {school}, maybe?"}
+		},
+		{
+			"id": "offer",
+			"trigger": {"all": [{"after": "wish"}, {"built": "ExampleRoboticsLab"}]},
+			"show": {"popup": {
+				"title": "A Robot Club?",
+				"text": "{name} has seen the new Robotics Lab and has a plan: a robot club that meets after class. Parts and a competition fee come to $500. Will {school} fund it?",
+				"choices": [
+					{"label": "Fund the club ($500)", "next": "funded"},
+					{"label": "Maybe next year", "next": "declined"}
+				]
+			}}
+		},
+		{
+			"id": "funded",
+			"effects": [
+				{"money": -500},
+				{"stat": "happiness", "add": 10, "to": "students"},
+				{"stat": "academics", "add": 5, "to": "who"}
+			],
+			"show": {"ticker": "The Robot Club is open! {name} is first through the door."}
+		},
+		{
+			"id": "declined",
+			"effects": [{"stat": "happiness", "add": -5, "to": "who"}],
+			"show": {"ticker": "{name} will keep building robots at home for now."}
+		},
+		{
+			"id": "first-robot",
+			"trigger": {"after": "funded", "days": 3},
+			"show": {"newspaper": {
+				"headline": "Robot Club Rolls Out Its First Robot",
+				"text": "Led by {name}, the new Robot Club at {school} showed off a small robot that waters the flower beds. It only ran into the fence twice."
+			}}
+		}
+	]
+}
