@@ -9,6 +9,19 @@ const _FMT := 0x20746d66   # "fmt "
 const _FORMAT_ADPCM := 2
 
 
+## A looping copy of a WAV stream, so the stream cached for other sources stays unlooped. Null when
+## `source` is not a WAV. The loop ends a frame short: the mixer also reads the frame after the one it
+## plays, so a loop ending on the last frame reads past the data, which crashed Android (1.2.1).
+static func looped(source: AudioStream) -> AudioStreamWAV:
+	if not source is AudioStreamWAV:
+		return null
+	var wav := source.duplicate() as AudioStreamWAV
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = maxi(floori(wav.get_length() * float(wav.mix_rate)) - 1, 0)
+	return wav
+
+
 ## Every .wav and .ogg under import_dir/sounds, recursively, sorted by path. Each entry has
 ## "path" (absolute), "group" (folder relative to sounds/), "name" (without extension) and
 ## "kind" ("music" under sounds/music, otherwise "sound").

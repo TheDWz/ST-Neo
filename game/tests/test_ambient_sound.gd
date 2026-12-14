@@ -106,7 +106,7 @@ func test_loop_mode() -> void:
 		if stream != null:
 			check_eq(stream.loop_mode, AudioStreamWAV.LOOP_FORWARD, "loop_mode is forward")
 			check_eq(stream.loop_begin, 0, "loop begins at 0")
-			check_eq(stream.loop_end, _FRAMES, "loop_end is the frame count")
+			check_eq(stream.loop_end, _FRAMES - 1, "loop_end is a frame short of the end (Android crash)")
 
 	# The stream loaded again for another source must not have been looped in place.
 	var source := AudioCatalog.load_stream({"path": dir.path_join("sounds/general/a.wav")}) as AudioStreamWAV

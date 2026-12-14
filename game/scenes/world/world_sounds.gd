@@ -237,7 +237,7 @@ func _dangle() -> void:
 
 
 func _start_loop(player: AudioStreamPlayer, gain: float, path: String, kind: String) -> void:
-	var looped := _looped(_stream(path))
+	var looped := AudioCatalog.looped(_stream(path))
 	if looped == null or player == null:
 		return
 	player.stream = looped
@@ -247,20 +247,9 @@ func _start_loop(player: AudioStreamPlayer, gain: float, path: String, kind: Str
 	played.emit(kind, path)
 
 
-## A looping copy of a WAV stream, so the stream cached for other sources stays unlooped. Null when `source` is not a WAV.
-func _looped(source: AudioStream) -> AudioStreamWAV:
-	if not source is AudioStreamWAV:
-		return null
-	var looped := source.duplicate() as AudioStreamWAV
-	looped.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	looped.loop_begin = 0
-	looped.loop_end = roundi(looped.get_length() * float(looped.mix_rate))
-	return looped
-
-
 # A looping player of `path` at `at`, its level set from `sound`; null when the file is missing.
 func _start_3d_loop(path: String, kind: String, at: Vector3, sound: Dictionary) -> AudioStreamPlayer3D:
-	var looped := _looped(_stream(path))
+	var looped := AudioCatalog.looped(_stream(path))
 	if looped == null:
 		return null
 	var player := AudioStreamPlayer3D.new()

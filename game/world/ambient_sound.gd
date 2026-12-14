@@ -117,12 +117,7 @@ func _ready() -> void:
 
 
 func _setup_loop() -> void:
-	var wav := _streams[0] as AudioStreamWAV
-	# Loop a copy so the stream cached for other sources stays unlooped.
-	var looped := wav.duplicate() as AudioStreamWAV
-	looped.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	looped.loop_begin = 0
-	looped.loop_end = roundi(looped.get_length() * float(looped.mix_rate))
+	var looped := AudioCatalog.looped(_streams[0])
 	_player.stream = looped
 	_player.volume_db = linear_to_db(_volumes[0])
 	_start_pending = not is_inside_tree()

@@ -191,10 +191,7 @@ func _fire(i: int) -> void:
 	player.position = t["pos"]
 	player.volume_db = linear_to_db(g)
 	if bool(t["looping"]) and stream is AudioStreamWAV:
-		var looped := stream.duplicate() as AudioStreamWAV  # a copy: the cached stream stays unlooped
-		looped.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		looped.loop_end = roundi(looped.get_length() * float(looped.mix_rate))
-		stream = looped
+		stream = AudioCatalog.looped(stream)
 		set_process(true)
 	player.stream = stream
 	_active[i] = player
