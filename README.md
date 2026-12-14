@@ -39,7 +39,8 @@ click: see [docs/touch.md](docs/touch.md).
 
 ## Status
 
-**1.0 is the first public release.** The whole game plays: Instant Action on Farmland, Beach and City, the 27
+**The current release is 1.2.** 1.0 (December 2026) was the first public release, 1.1 added full controller
+support and 1.2 added mods. The whole game plays: Instant Action on Farmland, Beach and City, the 27
 challenges, the tutorial, saving and loading, students and staff with their needs, classes, comments and
 newspaper, disasters, fires and illness, building interiors, the original's music, sounds and interface, and the
 star rating and report card, matched against the original wherever it could be measured. On top of the
@@ -117,6 +118,15 @@ only: no tests, no tools and no game data; players import their own disc on firs
 Tests: `GODOT=/path/to/godot tools/test_parallel.sh` runs the suite without game data; with `ST_DATA` (your extracted
 disc) and `ST_IMPORT` (an import folder) set it also runs the tests that check against the original's files. The CI
 workflow (`.github/workflows/ci.yml`) is turned off for now, so run the tests locally before a pull request.
+
+## How it's made
+
+ST-Neo is built with [Claude Code](https://claude.com/claude-code). The project owner decides what the game should do,
+plays it and reports what's wrong. Claude does the programming: it worked out the original's file formats, measures
+the original's behaviour to write the tests the remake has to pass, plans each milestone for the owner to approve,
+splits big features between sub-agents and reviews their work. Other tools: Godot, Python, Blender (for the example
+mod's model) and a smaller coding model for simple tasks. No decompiled code is used: the game is rewritten from how
+the original behaves and from its data files.
 
 ## Contributing
 
