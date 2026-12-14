@@ -1,0 +1,145 @@
+# User interface
+
+ST-Neo has two interfaces. Both call the same game logic in `WorldView` (`game/scenes/world/world_view.gd`).
+
+- **Original UI** (the default on desktop) rebuilds the original's 800x600 bitmap screens from the player's own import.
+- **Modern UI** is ST-Neo's own drawn interface. It comes in four themes and contains no original art.
+
+The player picks one with the `ui/theme` setting (see [[Input and Platforms|Input-and-Platforms]]). Design notes are in [docs/modern_ui.md](https://github.com/TheDWz/ST-Neo/blob/main/docs/modern_ui.md).
+
+## Original UI
+
+### UiScreen and UiWidget
+- The importer (`UiLayout`, `game/importer/ui_layout.gd`) writes `<import>/ui/<area>/<screen>/layout.json`.
+- `UiScreen.load_screen(import_root, key, container := "")` (`game/ui/ui_screen.gd`) reads that file and builds one `UiWidget` per widget, and one per instance of a repeated widget.
+- Signals: `widget_pressed(widget_name, instance)` and `widget_hovered(...)`.
+- Lookup and text helpers: `widget(name, i)`, `set_text(field, value)`, `text_label(field)`, `offset_widget()`, `offset_text()`.
+- Every screen joins the group `ui_screens`. `UiScreen.relayout_all()` re-places all of them when the scale settings change.
+- `UiWidget` (`game/ui/ui_widget.gd`) draws the layers of the current frame. Its `kind` is one of `button`, `toggle`, `variants`, `animation`, `image` or `region`.
+  - Buttons show normal, hover and pressed art.
+  - `selected`, `disabled`, `pad_focused`, `fill_fraction` and `nine_margins` change how it draws.
+  - Hits use the layout's `hit_rect`, or else any non-transparent pixel.
+
+### Scaling
+`UiScreen` has two static flags, set by `UserSettings.apply_display()`:
+
+| Flag | Setting | Effect |
+|---|---|---|
+| `original_size` | `ui/original_size` | Never scales the canvas above 1:1 |
+| `whole_numbers` | `ui/sharp_scaling` | Whole-number scales only, with nearest-neighbour filtering |
+
+### ScreenFixups
+`ScreenFixups` (`game/ui/screen_fixups.gd`) holds everything that is specific to one screen, so `UiScreen` never names a screen.
+
+- `anchor(key)` returns one of `LETTERBOX`, `TOP_LEFT`, `TOP_RIGHT`, `BOTTOM_RIGHT` or `BANDS`.
+  - Letterboxed screens scale the whole canvas into the window.
+  - Anchored screens (the HUD and its menus) pin each piece to an edge, so a wide window shows more world.
+  - `ANCHOR_BANDS` sets where the HUD splits into its left, centre and right pieces.
+- Hooks called by `UiScreen`: `fix_entry`, `fix_text`, `style_text`, `after_build`, `before_place`, `keep_unused`, `letterboxed`, `fills_window`.
+- `before_place` chooses the widest HUD bottom bar the window needs (`bottom_bar_art`). It also nine-slices the full-screen interior frame.
+- `PAD_ITEMS` and `pad_items(screen)` list the widgets a controller highlight moves through.
+
+### Shell screens (`game/scenes/shell`)
+- `shell.gd` runs the front end. `_ROUTES` maps a button on each `shell/*` screen to the next screen.
+- It fills in Instant Action, Challenge, Load Game (`SaveList`), Tutorial (`TutorialStages`) and Credits.
+- It wires the options screen's radio buttons and volume sliders to `UserSettings`.
+- It adds a few buttons of its own (`_add_shell_button`): the page switch and "Import .sts...". These use a modern theme (Chunky when the UI is Original) at `UiMetrics.scale_for()`.
+- `OriginalIntro` and `IntroMovie` play the original intro from the import when `intro/play_original` is on.
+- **`NeoSettingsPage`** (`neo_settings.gd`) is the second page of the options screen. It is built as a `UiScreen` from the options screen's background, radio button and font, plus generated panel images.
+  - Rows: UI size, window mode, interface theme (cycles Original → Glass → Aero → Chunky → Notebook), intro, controller icons, re-import.
+  - On Android the window rows and the controller-icon row are dropped, and a note is shown in their place.
+
+## Modern UI (`game/ui/modern`)
+
+`WorldView.set_ui_theme(id, accent)` creates the `ModernHud` the first time it is needed. After that it shows or hides it, and the original HUD screens, to match the theme.
+
+### ModernTheme
+`ModernTheme.make(id, accent, scale)` (`modern_theme.gd`) turns a token table into a Godot `Theme`. All pixel values are for a 720 px high window. The same value is stored as `theme.set_meta("modern", {id, scale, accent})`, and `info_of(node)` reads it back.
+
+- `IDS = ["glass", "aero", "chunky", "notebook"]`; `ORIGINAL = "original"`.
+- `normalize()` maps any value it does not recognise to `original`.
+- `setting()` reads `ui/theme`. When the key is unset it returns `original`, except on Android, where it returns `chunky`.
+- Each theme has three `accents`. `accent_setting()` reads `ui/accent` (0–2, default 0). No settings screen writes `ui/accent`; to change it, edit `settings.cfg` by hand.
+
+| Theme | Fonts | Look |
+|---|---|---|
+| glass | Inter | Blurred, tinted panels (`glass`, `blur`, `saturate`), sheen and rim |
+| aero | Noto Sans | Glass plus gel gloss on buttons (`gel`) |
+| chunky | Fredoka | Dark outline (`outline`), solid drop shadow, darker bottom edge on buttons (`bottom_edge`) |
+| notebook | Nunito, Kalam headings | Red margin line, ruled lines (`ruled`), sticky-note ticker |
+
+- On touch devices, `_touch_tokens` makes the Glass and Aero panels more opaque.
+- `ModernPanel` draws the glass blur (`glass_panel.gdshader`) or the ruled lines in a layer behind its content.
+- `ModernStyle` draws the gel gloss, the bottom edge and the controller focus ring.
+- `ModernIcons` draws ST-Neo's own SVG stroke icons at whatever size is asked for.
+- Theme types: Label variations `HeadingLabel`, `BoldLabel`, `MutedLabel`, `BodyLabel`, `ValueLabel`, `AccentLabel`, `NegativeLabel`, `GoodLabel`, `KickerLabel`, `TickerLabel`. Button variations `SelectedButton`, `AccentButton`, `RoundButton`, `RailButton`, `RailSelectedButton`, `SwatchButton`, `TabButton`. Panels `ModernPanel`, `ModernTicker`, `StatCell`, `TabTrack`, `QuoteBox`, `StatBar`.
+
+### ModernHud layout (`modern_hud.gd`)
+`ModernHud` only displays what it is given (`show_state(dict)`, `set_model(ModernBuildModel)`) and reports input through signals: `speed_requested`, `pause_requested`, `action_requested`, `paint_requested`, `place_requested`, `window_action`, `window_closed`.
+
+- **Top bar**: 16 px margin, 64 px tall.
+  - School button: name plus `StarRow`; opens the report (R).
+  - Money with today's change, Day, Students.
+  - Pause and 1x/2x/3x buttons.
+  - Round buttons: School (L), Newspaper, Finances, Objectives (O), Options (Esc).
+  - On touch screens the money change and the star number are hidden.
+- **Rail**: 84 px wide, one button per `ModernBuildModel.CATEGORIES` entry. Staff asks for the hire window. Paths opens the paths card.
+- **Build card**: 330 px wide. Contains a family chip list (`TouchScroll`), a size row, a `BuildingPreview` (a 3D `.glb` in its own World3D), Cost/Upkeep/Seats/Needs cells, the description, and a pinned "Place building" `AccentButton`.
+- **Paths card**: `ModernPathsWindow` (Paths / Lawns / Clear Area, plus mode tabs).
+- **Ticker**: a pill at the bottom centre. Clicking it opens the history. Its pin button focuses the camera. `ModernPaintBar` sits above it while painting.
+- **Windows**: `open_window(win, modal)`.
+  - Report windows open modal: centred near the top, over the world dimmed at 28 %.
+  - Selection windows (`show_selection`) open non-modal on the right, in place of the card.
+- **Dialogs**: `open_dialog(win)` has its own slot, so the selection window can refresh without touching it.
+- **Compact layout**: applies when the safe height divided by the scale is below `SHORT_SCREEN_PX` (520).
+  - The card puts its list and its details side by side (640 px wide) and drops the preview.
+  - Windows and dialogs open over the top bar and call `set_compact(true)`, which drops the kicker and tightens the padding.
+- A window wider than the safe area gets a smaller theme of its own (`_fit_window`). Panels that the ticker would cover stop above it.
+
+### The ModernWindow kit (`modern_window.gd`)
+A `ModernWindow` is a `ModernPanel` with a kicker, a title, a Close button, a `header` (`pin_top`), a scrolling `body` and a `footer` (`pin`). Its size is `width_px` multiplied by the UI scale.
+
+| Piece | What it is |
+|---|---|
+| `label(variation, text)` | Themed Label |
+| `button()` / `primary()` | 44 px button; `primary` is the accent button |
+| `tabs(labels, ...)` → `Tabs` | Segmented tabs; signal `selected(i)`; `wrap` lets tabs flow onto more lines |
+| `toggle()` → `Toggle` | 52x30 switch |
+| `StatRow` | Caption, bar and value |
+| `TraitRow` | Read-only slider between two named ends |
+| `ValueRow` | Caption, bold value and divider; optional total row |
+| `Quote` | Box of wrapped text |
+| `Chart` | Line chart (finances) |
+| `SliderRow` | `HSlider` with a formatted value |
+| `sized`, `hbox`, `vbox`, `grid`, `icon` | Sizes and spacing that are rescaled when the theme changes |
+| `hook_sound(...)` | Plays the hover/click sounds of the matching original widget (see [[Audio|Audio]]) |
+
+### Window scripts
+
+| Class | Width | Opened as |
+|---|---|---|
+| `ModernPersonWindow` | 440 | Selection (student or staff) |
+| `ModernBuildingWindow` | 440 | Selection |
+| `ModernReportWindow` | 440 | Modal report |
+| `ModernFinancesWindow` | 820 | Modal report |
+| `ModernNewspaperWindow` | 700 | Modal report |
+| `ModernObjectivesWindow` | 520 | Modal report |
+| `ModernHistoryWindow` | 560 | Modal report |
+| `ModernSchoolWindow` | 900 | Modal report |
+| `ModernSettingsWindow` | 640 | Dialog: Game / Display / Sound / ST-Neo tabs |
+| `ModernSaveWindow` | 440 | Dialog |
+| `ModernHireWindow` | 860 | Dialog |
+| `ModernPopupWindow` | 360 | Dialog (are you sure, bankruptcy) |
+| `ModernPadControlsWindow` | 400 | Dialog (shown while paused with a controller) |
+| `ModernPathsWindow` | 380 (480 compact) | Paths card |
+
+Use `TouchScroll` (`touch_scroll.gd`) for every scroll area. It lets a finger drag from on top of a button.
+
+## UiMetrics (`game/util/ui_metrics.gd`)
+
+- `scale_for(height, usable)`:
+  - Desktop: `height / 720`.
+  - Touch device: raised until a 32 px button is 9 mm tall, but capped so the top bar still fits (932 x 240 logical px).
+- `safe_rect(size)`: on touch devices only, the display's safe area clipped to the window. On a desktop the "safe area" leaves out the taskbar, so the whole window is used instead.
+- `mm_to_px`, `SLOP_MM` (1.5 mm).
+- Overrides for tools and tests: `dpi_override`, `touch_override`, `safe_override`.
