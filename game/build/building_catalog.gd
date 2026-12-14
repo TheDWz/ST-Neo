@@ -72,12 +72,9 @@ static func glb_path(import_dir: String, game_path: String) -> String:
 
 func _load_group(root: String, group: String, is_decoration: bool) -> void:
 	var path := root.path_join("buildings").path_join(group + ".json")
-	if not FileAccess.file_exists(path):
-		push_warning("BuildingCatalog: missing file %s" % path)
-		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var parsed: Variant = ModContent.rows(root, "buildings/%s.json" % group)
 	if not parsed is Array:
-		push_warning("BuildingCatalog: invalid JSON in %s" % path)
+		push_warning("BuildingCatalog: missing or invalid %s" % path)
 		return
 
 	var group_key := group.to_lower()

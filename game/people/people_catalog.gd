@@ -17,10 +17,10 @@ var _staff_by_type: Dictionary = {}
 static func load_from(import_dir: String) -> PeopleCatalog:
 	var catalog := PeopleCatalog.new()
 	var root := _resolve_path(import_dir)
-	catalog._load_people(root.path_join(_STUDENTS_FILE), false)
-	catalog._load_people(root.path_join(_STAFF_FILE), true)
+	catalog._load_people(root, _STUDENTS_FILE, false)
+	catalog._load_people(root, _STAFF_FILE, true)
 
-	var traits := catalog._load_traits(root.path_join(_TRAITS_FILE))
+	var traits := catalog._load_traits(root, _TRAITS_FILE)
 	for student: PersonType in catalog._students:
 		var type_key := student.type.strip_edges().to_lower()
 		if traits.has(type_key):
@@ -61,13 +61,11 @@ static func glb_path(import_dir: String, person: PersonType) -> String:
 	return Scenario.map_game_path(import_dir, person.mesh, ".glb")
 
 
-func _load_people(path: String, is_staff: bool) -> void:
-	if not FileAccess.file_exists(path):
-		push_warning("PeopleCatalog: missing file %s" % path)
-		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+func _load_people(root: String, rel: String, is_staff: bool) -> void:
+	var path := root.path_join(rel)
+	var parsed: Variant = ModContent.rows(root, rel)
 	if not parsed is Array:
-		push_warning("PeopleCatalog: invalid JSON in %s" % path)
+		push_warning("PeopleCatalog: missing or invalid %s" % path)
 		return
 
 	for row_var: Variant in parsed as Array:
@@ -96,14 +94,12 @@ func _load_people(path: String, is_staff: bool) -> void:
 
 
 ## Loads trait ranges keyed by lower-case student type, warning about declared types without one.
-func _load_traits(path: String) -> Dictionary:
+func _load_traits(root: String, rel: String) -> Dictionary:
 	var out: Dictionary = {}
-	if not FileAccess.file_exists(path):
-		push_warning("PeopleCatalog: missing file %s" % path)
-		return out
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var path := root.path_join(rel)
+	var parsed: Variant = ModContent.rows(root, rel)
 	if not parsed is Array:
-		push_warning("PeopleCatalog: invalid JSON in %s" % path)
+		push_warning("PeopleCatalog: missing or invalid %s" % path)
 		return out
 
 	var declared := PackedStringArray()

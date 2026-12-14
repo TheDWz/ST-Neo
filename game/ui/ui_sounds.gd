@@ -153,7 +153,7 @@ static func play(import_root: String, sound: String) -> void:
 static func _stream(import_root: String, sound: String) -> AudioStream:
 	# A bare name is in sounds/ui; "general/fire_alarm" names another folder.
 	var base := import_root.path_join("sounds").path_join(sound if "/" in sound else "ui/" + sound)
-	var path := AudioCatalog.path_for_detail(base + ".wav", UserSettings.audio_detail())
+	var path := ModContent.overlay(AudioCatalog.path_for_detail(base + ".wav", UserSettings.audio_detail()))
 	if not _streams.has(path):
 		_streams[path] = AudioCatalog.load_stream({"path": path}) if FileAccess.file_exists(path) else null
 	return _streams[path]

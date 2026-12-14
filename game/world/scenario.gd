@@ -19,10 +19,7 @@ static func levels(import_dir: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if root.is_empty():
 		return out
-	var levels_path := root.path_join(_LEVELS_REL)
-	if not FileAccess.file_exists(levels_path):
-		return out
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(levels_path))
+	var parsed: Variant = ModContent.rows(root, _LEVELS_REL)
 	if not parsed is Array:
 		return out
 	return parse_levels(parsed as Array, root)
@@ -206,7 +203,7 @@ static func map_game_path(import_dir: String, game_path: String, new_ext: String
 	var root := _resolve_path(import_dir)
 	if root.is_empty():
 		return norm
-	return root.path_join(norm)
+	return ModContent.find(root, norm)
 
 
 static func _parse_fog_block(settings: Dictionary, rows: Array) -> void:

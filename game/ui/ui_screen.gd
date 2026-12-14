@@ -37,7 +37,7 @@ var _dir := ""
 ## only that container's widgets, for screens such as shell/splash that are shown one container at a time.
 static func load_screen(import_root: String, key: String, container := "") -> UiScreen:
 	var dir := import_root.path_join("ui").path_join(key)
-	var path := dir.path_join("layout.json")
+	var path := ModContent.overlay(dir.path_join("layout.json"))
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_error("UiScreen: no layout for %s (%s)" % [key, path])
@@ -49,7 +49,7 @@ static func load_screen(import_root: String, key: String, container := "") -> Ui
 	screen._dir = dir
 	screen.sound_root = import_root
 	screen.build(parsed, screen._load_texture, func(rel: String) -> Font:
-		var f := import_root.path_join(rel)
+		var f := ModContent.overlay(import_root.path_join(rel))
 		return load(f) as Font if FileAccess.file_exists(f) else null)
 	return screen
 
@@ -269,7 +269,7 @@ func _place_text(field: String, s: float) -> void:
 func _load_texture(rel: String) -> Texture2D:
 	if _textures.has(rel):
 		return _textures[rel]
-	var img := Image.load_from_file(_dir.path_join(rel))
+	var img := Image.load_from_file(ModContent.overlay(_dir.path_join(rel)))
 	var tex: Texture2D = ImageTexture.create_from_image(img) if img != null else null
 	_textures[rel] = tex
 	return tex

@@ -78,6 +78,7 @@ func _ready() -> void:
 	_strings = StringTable.load_from(import_dir, ["ui/shell_text.json"])
 	_hints = StringTable.load_from(import_dir, ["ui/hints.json"])
 	Music.import_dir = import_dir
+	Mods.started()  # this start did not crash on a mod
 	if not UserSettings.original_intro():
 		_open_main_menu()
 		return

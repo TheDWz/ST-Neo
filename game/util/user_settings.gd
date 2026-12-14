@@ -163,6 +163,32 @@ static func set_pad_prompts(choice: String) -> Error:
 
 
 ## Puts the settings into effect: the display ones, the volumes, then the window.
+## The ids of the mods turned on in Settings, and every known mod's id in load order (ModLoader).
+static func mods_enabled() -> PackedStringArray:
+	return PackedStringArray(_read("mods", "enabled", PackedStringArray()))
+
+
+static func set_mods_enabled(ids: PackedStringArray) -> Error:
+	return _write("mods", "enabled", ids)
+
+
+static func mods_order() -> PackedStringArray:
+	return PackedStringArray(_read("mods", "order", PackedStringArray()))
+
+
+static func set_mods_order(ids: PackedStringArray) -> Error:
+	return _write("mods", "order", ids)
+
+
+## The code mods the player has already been warned about (the warning shows once per mod).
+static func mods_trusted() -> PackedStringArray:
+	return PackedStringArray(_read("mods", "trusted", PackedStringArray()))
+
+
+static func set_mods_trusted(ids: PackedStringArray) -> Error:
+	return _write("mods", "trusted", ids)
+
+
 static func apply(window: Window) -> void:
 	apply_display()
 	for channel in VOLUME_CHANNELS:

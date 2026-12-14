@@ -163,8 +163,8 @@ var _values: Dictionary = {}
 static func load_from(import_dir: String) -> SimRules:
 	var rules := SimRules.new()
 	var root := _resolve_path(import_dir)
-	rules._load_file(root.path_join(_SIMULATION_FILE))
-	rules._load_file(root.path_join(_GROUNDSKEEPING_FILE))
+	rules._load_file(root, _SIMULATION_FILE)
+	rules._load_file(root, _GROUNDSKEEPING_FILE)
 
 	rules.class_length = rules.get_value("TIME_VARS", "LengthOfClasses", rules.class_length)
 	rules.break_length = rules.get_value("TIME_VARS", "LengthOfBreaks", rules.break_length)
@@ -255,13 +255,10 @@ func get_value(section: String, key: String, default: float = 0.0) -> float:
 	return BuildingDef.parse_float(String(bucket[key_key]))
 
 
-func _load_file(path: String) -> void:
-	if not FileAccess.file_exists(path):
-		return  # the defaults are the original's own values
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not parsed is Array:
-		push_warning("SimRules: invalid JSON in %s" % path)
-		return
+func _load_file(root: String, rel: String) -> void:
+	var parsed: Variant = ModContent.rows(root, rel)
+	if parsed == null:
+		return  # the defaults are the original's own values (or the file is not a list of sections)
 	for row_var: Variant in parsed as Array:
 		if not row_var is Array or (row_var as Array).size() < 2:
 			continue

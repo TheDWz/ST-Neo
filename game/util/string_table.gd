@@ -10,8 +10,11 @@ var _strings: Dictionary = {}
 static func load_from(import_dir: String, rel_paths: PackedStringArray) -> StringTable:
 	var table := StringTable.new()
 	var root := _resolve_path(import_dir)
+	var files := PackedStringArray()
 	for rel: String in rel_paths:
-		var full := root.path_join(rel)
+		files.append(root.path_join(rel))
+		files.append_array(ModContent.mod_files(rel))  # a mod's strings override the import's
+	for full in files:
 		if not FileAccess.file_exists(full):
 			continue
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(full))
