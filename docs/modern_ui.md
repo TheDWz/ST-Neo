@@ -280,7 +280,7 @@ what its rail and card show), `BuildingPreview` (the card's 3D preview). Fonts a
 
 ## Status (THE-147: settings, save, hire and the pop-ups)
 
-- **Windows** (`game/ui/modern/`): `ModernSettingsWindow` (tabs Game, Display, Sound, ST-Neo), `ModernSaveWindow`,
+- **Windows** (`game/ui/modern/`): `ModernSettingsWindow` (tabs Game, Display, Sound, ST-Neo, Mods), `ModernSaveWindow`,
   `ModernHireWindow` and `ModernPopupWindow` (are you sure, bankruptcy). They are modal and go in `ModernHud`'s
   dialog slot (`open_dialog` / `dialog` / `close_dialog`), separate from the selection window, which the HUD refreshes
   and would otherwise close.

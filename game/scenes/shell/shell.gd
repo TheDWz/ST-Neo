@@ -139,6 +139,8 @@ func _show_screen(key: String) -> bool:
 			NeoSettingsPage.reimport = ImporterScreen.reimport.bind(get_tree())
 			NeoSettingsPage.refresh(_screen)
 			_add_page_button("< Original settings", "optionsmenu")
+			# Above the page button, in the same free corner (bottom-centre covers Done).
+			_add_shell_button("ModsButton", "Mods...", Control.PRESET_BOTTOM_RIGHT, 52.0).pressed.connect(_open_mods)
 		"creditsscreen":
 			_start_credits()
 		"challenge":
@@ -350,8 +352,8 @@ func _add_page_button(text: String, target: String) -> void:
 
 
 # A button of ours on the shell's screens (the original has none there): the modern look, sized for the window
-# and for fingers, kept in its corner as the window changes.
-func _add_shell_button(button_name: String, text: String, preset: Control.LayoutPreset) -> Button:
+# and for fingers, kept in its corner as the window changes; `lift` (px at scale 1) moves it up from there.
+func _add_shell_button(button_name: String, text: String, preset: Control.LayoutPreset, lift := 0.0) -> Button:
 	var button := Button.new()
 	button.name = button_name
 	button.text = text
@@ -359,15 +361,51 @@ func _add_shell_button(button_name: String, text: String, preset: Control.Layout
 	_screen.add_child(button)
 	var restyle := func() -> void:
 		var scale := UiMetrics.scale_for(get_viewport_rect().size.y)
-		var look := ModernTheme.setting()
-		button.theme = ModernTheme.make(ModernTheme.IDS[2] if look == ModernTheme.ORIGINAL else look,
-				ModernTheme.accent_setting(), scale)
+		button.theme = _shell_theme(scale)
 		button.custom_minimum_size = Vector2(0.0, 44.0 * scale)
 		button.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, roundi(16.0 * scale))
+		button.offset_top -= roundf(lift * scale)
+		button.offset_bottom -= roundf(lift * scale)
+	_follow_size(button, restyle)
+	return button
+
+
+# The modern look of our controls over the original's screens: the player's theme, Chunky with the original interface.
+func _shell_theme(scale: float) -> Theme:
+	var look := ModernTheme.setting()
+	return ModernTheme.make(ModernTheme.IDS[2] if look == ModernTheme.ORIGINAL else look, ModernTheme.accent_setting(), scale)
+
+
+# Calls `restyle` now and whenever the window resizes, while `node` is in the tree.
+func _follow_size(node: Node, restyle: Callable) -> void:
 	restyle.call()
 	get_viewport().size_changed.connect(restyle)
-	button.tree_exiting.connect(get_viewport().size_changed.disconnect.bind(restyle))
-	return button
+	node.tree_exiting.connect(get_viewport().size_changed.disconnect.bind(restyle))
+
+
+# The mods list (ModernModsList) in a modern window over ST-Neo's settings page; closing it shows the page again.
+func _open_mods() -> void:
+	var dim := ColorRect.new()
+	dim.name = "ModsWindow"
+	dim.color = Color(0, 0, 0, 0.4)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_screen.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var centre := CenterContainer.new()
+	dim.add_child(centre)
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var win := ModernWindow.new("ST-Neo", "Mods", 560.0)
+	win.import_dir = import_dir
+	win.body.add_child(ModernModsList.new(win))
+	win.closed.connect(dim.queue_free)
+	win.minimum_size_changed.connect(func() -> void: win.size.y = 0.0)
+	centre.add_child(win)
+	_follow_size(win, func() -> void:
+		var height := get_viewport_rect().size.y
+		var scale := UiMetrics.scale_for(height, get_viewport_rect().size)
+		win.theme = _shell_theme(scale)
+		win.set_compact(height / scale < ModernHud.SHORT_SCREEN_PX)
+		win.max_height = height - 32.0 * scale)
 
 
 func _on_widget_pressed(widget_name: String, instance: int) -> void:
