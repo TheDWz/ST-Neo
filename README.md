@@ -39,8 +39,8 @@ click: see [docs/touch.md](docs/touch.md).
 
 ## Status
 
-**The current release is 1.2.** 1.0 (December 2026) was the first public release, 1.1 added full controller
-support and 1.2 added mods. The whole game plays: Instant Action on Farmland, Beach and City, the 27
+**The current release is 1.2.1.** 1.0 (December 2026) was the first public release, 1.1 added full controller
+support, 1.2 added mods and 1.2.1 fixed an Android crash and added save import and export. The whole game plays: Instant Action on Farmland, Beach and City, the 27
 challenges, the tutorial, saving and loading, students and staff with their needs, classes, comments and
 newspaper, disasters, fires and illness, building interiors, the original's music, sounds and interface, and the
 star rating and report card, matched against the original wherever it could be measured. On top of the
