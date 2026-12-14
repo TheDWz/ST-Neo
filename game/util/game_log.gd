@@ -53,22 +53,23 @@ func _init() -> void:
 ## next to it as exit-<time>.trace, for Export logs. Through JavaClassWrapper and the AndroidRuntime singleton.
 func _android_exits(file: FileAccess) -> void:
 	if not Engine.has_singleton("AndroidRuntime"):
-		file.store_string("Android exit reasons: no AndroidRuntime\n")
+		print("Android exit reasons: no AndroidRuntime")
 		return
 	var context: Variant = Engine.get_singleton("AndroidRuntime").call("getActivity")  # a Context
 	var manager: Variant = context.call("getSystemService", "activity") if context != null else null
-	var exits: Variant = manager.call("getHistoricalProcessExitReasons", context.call("getPackageName"), 0, 3) \
+	var exits: Variant = manager.call("getHistoricalProcessExitReasons", context.call("getPackageName"), 0, 5) \
 			if manager != null else null
 	if exits == null:
-		file.store_string("Android exit reasons: not available\n")
+		print("Android exit reasons: not available")
 		return
 	var keep := PackedStringArray()
-	for i: int in exits.call("size"):
-		var info: Variant = exits.call("get", i)
+	# toArray, not get(i): in a release build JavaClassWrapper's List.get(int) returns null.
+	var infos: Variant = exits.call("toArray")
+	for info: Variant in infos if infos is Array else []:
 		var reason: int = info.call("getReason")
 		var when := Time.get_datetime_string_from_unix_time(int(info.call("getTimestamp")) / 1000
 				+ int(Time.get_time_zone_from_system()["bias"]) * 60)
-		file.store_string("Android: an earlier run ended %s: %s (%s), memory %d MB\n" % [_stamp(when),
+		print("Android: an earlier run ended %s: %s (%s), memory %d MB" % [_stamp(when),
 				_EXIT_REASONS.get(reason, str(reason)), info.call("getDescription"), int(info.call("getRss")) / 1024])
 		if reason in [5, 6]:  # REASON_CRASH_NATIVE, REASON_ANR: Android keeps a report
 			var name := "exit-%s.trace" % _stamp(when)
@@ -77,7 +78,14 @@ func _android_exits(file: FileAccess) -> void:
 				var stream: Variant = info.call("getTraceInputStream")
 				if stream != null:
 					var out := FileAccess.open(DIR.path_join(name), FileAccess.WRITE)
-					out.store_buffer(stream.call("readAllBytes"))
+					var bytes: Variant = stream.call("readAllBytes")
+					if bytes is PackedByteArray:
+						out.store_buffer(bytes)
+					else:  # byte by byte, in case JavaClassWrapper doesn't convert the byte[]
+						var b: int = stream.call("read")
+						while b >= 0:
+							out.store_8(b)
+							b = stream.call("read")
 					stream.call("close")
 	for old in DirAccess.get_files_at(DIR):
 		if old.begins_with("exit-") and not old in keep:
