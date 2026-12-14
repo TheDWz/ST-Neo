@@ -321,7 +321,7 @@ func _record(day: int) -> void:
 	_mark = ledger.entries.size()
 	for member: Person in _sim.staff:
 		if member.type != null:
-			_add(sample["staff"], member.type.type, member.salary)
+			_add(sample["staff"], member.type.role, member.salary)
 	for id: int in _sim.session.placed_ids():
 		var def := _sim.session.def_of(id)
 		_add(sample["buildings"], def.group, def.operating_cost)

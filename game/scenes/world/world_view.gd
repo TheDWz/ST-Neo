@@ -3853,7 +3853,7 @@ func _on_modern_save_chosen(save_name: String) -> void:
 func _open_modern_hire() -> void:
 	if _staff_panel == null:
 		return
-	var win := ModernHireWindow.new()
+	var win := ModernHireWindow.new(StaffRoles.extra_jobs(_sim.people if _sim != null else null))
 	win.type_requested.connect(_on_modern_hire_type)
 	win.candidate_requested.connect(func(index: int) -> void:
 		_staff_panel.select_candidate(index)
@@ -3894,7 +3894,7 @@ func _modern_hire_state() -> Dictionary:
 	var candidates := _staff_panel.candidates_list()
 	var rows: Array = []
 	for c: Person in candidates:
-		rows.append({"name": c.name, "shows_stats": _HireMenu.shows_stats(c.type.type),
+		rows.append({"name": c.name, "shows_stats": _HireMenu.shows_stats(c.type.role),
 				"stats": [c.fun, c.strictness, c.skill], "wage": "%s / day" % Ledger.format_money(c.salary)})
 	var current := _staff_panel.current_candidate()
 	var refusal := _staff_panel.hire_refusal()

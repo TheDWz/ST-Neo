@@ -39,6 +39,8 @@ static func for_def(import_dir: String, def: BuildingDef) -> Footprint:
 		# at a time like a building in the original.
 		# shortcut: a fence takes a whole cell; the original may let fences share cell edges.
 		fp.rects.append(Rect2(-0.5, -0.5, 1.0, 1.0))
+	if fp.is_empty() and def.footprint_size != Vector2.ZERO:  # a mod's model without a footprint box
+		fp.rects.append(Rect2(-def.footprint_size / 2.0, def.footprint_size))
 	return fp
 
 

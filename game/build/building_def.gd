@@ -54,6 +54,14 @@ var mesh_interior := ""
 var sprite_name := ""
 ## Every key-value pair from the section, with keys lowercased.
 var raw: Dictionary = {}
+## Mod keys (wiki: Mod-Format). `Seats=`: student seats, for a model without seat points (-1: count them).
+var seats := -1
+## `Footprint=w,d` in metres: the ground a model without a footprint box covers, centred on its origin.
+var footprint_size := Vector2.ZERO
+## `Subject=`: the class taught in this classroom (its gains: simulation.json [SUBJECTS]).
+var subject := ""
+## `Category=`: the modern rail tab it is listed under, instead of its group's (a new name adds a tab).
+var category := ""
 
 
 ## Builds a BuildingDef from a KvText section name, group, decoration flag, and [[key, value], ...] pairs.
@@ -107,6 +115,13 @@ static func from_pairs(section_id: String, def_group: String, decoration: bool, 
 		def.mesh_exterior = String(kv.get("meshexterior", ""))
 	def.mesh_interior = String(kv.get("meshinterior", ""))
 	def.sprite_name = String(kv.get("spritenameofrender", ""))
+	if kv.has("seats"):
+		def.seats = maxi(parse_int(String(kv["seats"])), 0)
+	var size := String(kv.get("footprint", "")).split(",")
+	if size.size() == 2:
+		def.footprint_size = Vector2(maxf(parse_float(size[0]), 1.0), maxf(parse_float(size[1]), 1.0))
+	def.subject = String(kv.get("subject", "")).strip_edges()
+	def.category = String(kv.get("category", "")).strip_edges()
 	return def
 
 

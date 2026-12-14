@@ -1,0 +1,10 @@
+[
+	["ExampleTinkerer", [
+		["Name", "Tinkerer"],
+		["Type", "ExampleTinkerer"],
+		["Gender", "Male"],
+		["Mesh", "data\\people\\Students\\nerd_male\\nerd_male.mesh"],
+		["Walkspeed", "1.8"],
+		["Runspeed", "3.1"]
+	]]
+]

@@ -253,7 +253,7 @@ func _step_staff(dt: float) -> void:
 		if p.type == null:
 			continue
 		p.remark_wait -= dt
-		match p.type.type:
+		match p.type.role:
 			"Teacher", "Coach", "Food", "Nurse":
 				if p.remark_wait <= 0.0:
 					_teacher_check(p)
@@ -284,7 +284,7 @@ func _teacher_check(p: Person) -> void:
 		remark_staff(p, TEACH_NO_WORK)
 		return
 	var teaching := _sim.session.clock.phase() == "class"
-	var role := p.type.type
+	var role := p.type.role
 	if role == "Coach" and not teaching:
 		return
 	_teacher_remarks(p, role == "Teacher" and not teaching, _sim.students_in(room), _seats_of(role, room))
@@ -310,7 +310,7 @@ func _teacher_remarks(p: Person, idle: bool, students: Array[Person], seats: int
 
 # The building a Teacher/Coach/Food/Nurse works in: the n-th working room of their kind, as the sim assigns teachers.
 func _room_of(p: Person) -> int:
-	match p.type.type:
+	match p.type.role:
 		"Teacher", "Coach":
 			return _sim.classroom_of(p)
 		"Food":
@@ -330,7 +330,7 @@ func _nth_building(p: Person, group: String, prefix: String) -> int:
 			rooms.append(id)
 	var same: Array[Person] = []
 	for m in _sim.staff:
-		if m.type != null and m.type.type == p.type.type:
+		if m.type != null and m.type.role == p.type.role:
 			same.append(m)
 	var i := same.find(p)
 	return rooms[i] if i >= 0 and i < rooms.size() else 0

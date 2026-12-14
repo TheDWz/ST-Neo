@@ -139,7 +139,7 @@ func _passes(o: Dictionary, sim: SchoolSim) -> bool:
 			return sim.facilities() >= target
 		"teacherCount":
 			return sim.staff.filter(func(p: Person) -> bool:
-				return p.type != null and p.type.type in ["Teacher", "Coach"]).size() >= target
+				return p.type != null and p.type.role in ["Teacher", "Coach"]).size() >= target
 		"build":
 			var def := session.catalog.by_unique_name(String(o["value"]))
 			return def != null and session.built_count(def) >= int(o["how_many"])

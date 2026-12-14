@@ -196,4 +196,4 @@ func _teaching_count() -> int:
 
 
 func _is_teaching(p: Person) -> bool:
-	return p.type != null and p.type.type in ["Teacher", "Coach"]
+	return p.type != null and p.type.role in ["Teacher", "Coach"]

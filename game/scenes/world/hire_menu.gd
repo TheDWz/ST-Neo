@@ -119,7 +119,7 @@ func refresh() -> void:
 		var role: String = ROLES[_selected]
 		stats.append(_strings.lookup(String(_REFUSAL_KEYS.get(role, "")), refusal))
 	elif has_candidate:
-		var show_stats := shows_stats(candidate.type.type)
+		var show_stats := shows_stats(candidate.type.role)
 		var values := [candidate.fun, candidate.strictness, candidate.skill]
 		for i in _STATS.size():
 			if show_stats:

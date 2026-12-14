@@ -198,7 +198,7 @@ func _check_staff() -> void:
 		return
 	var cooks := 0
 	for p: Person in _sim.staff:
-		if p.type != null and p.type.type == "Food":
+		if p.type != null and p.type.role == "Food":
 			cooks += 1
 	var food := _food_buildings()
 	for s: Person in _sim.students:

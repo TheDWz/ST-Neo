@@ -318,7 +318,7 @@ func _step_workers(dt: float) -> bool:
 
 
 func _assign_job(worker: Person) -> Dictionary:
-	var stype := worker.type.type if worker.type != null else ""
+	var stype := worker.type.role if worker.type != null else ""
 	if stype == "Janitor":
 		return _pick_janitor_job()
 	if stype == "Landscaper":
@@ -411,7 +411,7 @@ func _complete_job(job: Dictionary) -> bool:
 func _workers_of(staff_type: String) -> Array[Person]:
 	var out: Array[Person] = []
 	for p in _sim.staff:
-		if p.type != null and p.type.type == staff_type:
+		if p.type != null and p.type.role == staff_type:
 			out.append(p)
 	return out
 

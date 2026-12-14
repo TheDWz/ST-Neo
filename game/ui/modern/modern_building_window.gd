@@ -34,6 +34,8 @@ func set_state(state: Dictionary) -> void:
 	(_rows["value"] as ValueRow).set_value(String(state.get("value", "")))
 	if not decoration:
 		(_rows["seats"] as ValueRow).set_value(String(state.get("seats", "")))
+		(_rows["subject"] as ValueRow).set_value(String(state.get("subject", "")))
+		(_rows["subject"] as ValueRow).visible = not String(state.get("subject", "")).is_empty()  # a mod's class
 		_set_list(_staff_list, "_staff_lines", PackedStringArray(state.get("staff", PackedStringArray())), "No staff")
 		_set_list(_student_list, "_student_lines", PackedStringArray(state.get("students", PackedStringArray())), "No students")
 	for entry: Dictionary in state.get("actions", []):
@@ -87,7 +89,8 @@ func _build(decoration: bool) -> void:
 	body.add_child(_overview)
 	_condition = StatRow.new("Condition")
 	_overview.add_child(_condition)
-	for spec: Array in [["value", "Sells for"]] if decoration else [["value", "Sells for"], ["seats", "Seats"]]:
+	for spec: Array in [["value", "Sells for"]] if decoration else [["value", "Sells for"], ["seats", "Seats"],
+			["subject", "Subject"]]:
 		var r := ValueRow.new(spec[1])
 		_rows[spec[0]] = r
 		_overview.add_child(r)

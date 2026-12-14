@@ -406,22 +406,31 @@ func hire_refusal() -> String:
 func _office_slots() -> int:
 	if not _needs_office():
 		return 0
-	return _sim.office_slots(_current_type) if _sim != null else 0
+	return _sim.office_slots(_current_role()) if _sim != null else 0
+
+
+## The job the selected type does (a mod's new type does one of the original's: StaffRoles).
+func _current_role() -> String:
+	if _sim != null and _sim.people != null:
+		var types := _sim.people.staff_of_type(_current_type)
+		if not types.is_empty():
+			return types[0].role
+	return _current_type
 
 
 ## True when the selected type hires into an office building.
 func _needs_office() -> bool:
-	return SchoolSim.OFFICE_OF.has(_current_type)
+	return SchoolSim.OFFICE_OF.has(_current_role())
 
 
 ## True for the staff types whose Fun, Strictness and Skill the original rolls.
 func _shows_stats() -> bool:
-	var key := _current_type.to_lower()
+	var key := _current_role().to_lower()
 	return key == "teacher" or key == "coach"
 
 
 func _office_refusal() -> String:
-	var building := String(_OFFICE_BUILDING_NAMES.get(_current_type,
+	var building := String(_OFFICE_BUILDING_NAMES.get(_current_role(),
 			_display_staff_type(_current_type)))
 	return "You must build more %s buildings in order to hire more staff." % building
 

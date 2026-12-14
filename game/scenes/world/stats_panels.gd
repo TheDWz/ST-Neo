@@ -199,7 +199,7 @@ func _refresh_occupants() -> void:
 
 
 func _refresh_staff() -> void:
-	var role := person.type.type
+	var role := person.type.role
 	var background := "backgroundSpecial"
 	if role == "Principal":
 		background = "backgroundPrincipal"
@@ -287,7 +287,7 @@ func window_state() -> Dictionary:
 	if person == null:
 		return _building_state() if building_id > 0 else {}
 	if person.is_staff:
-		var shows_bars := person.type.type in ["Teacher", "Coach"]
+		var shows_bars := person.type.role in ["Teacher", "Coach"]
 		var home := _sim.classroom_of(person)
 		var home_def := _sim.session.def_of(home) if home > 0 else null
 		return {"kind": "staff", "name": person.name, "role": person.type.type,
@@ -319,6 +319,7 @@ func _building_state() -> Dictionary:
 	if not definition.is_decoration:
 		var lists := occupants()
 		state["seats"] = str(_sim.seats(definition))
+		state["subject"] = definition.subject
 		state["staff"] = lists["staff"]
 		state["students"] = lists["students"]
 	return state

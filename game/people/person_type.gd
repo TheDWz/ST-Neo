@@ -6,8 +6,13 @@ extends RefCounted
 var id := ""
 ## Display name or string-table key, stored as given in the source data.
 var name := ""
-## Shared type string (e.g. "Teacher", "Jock"); student traits are keyed by it.
+## Shared type string (e.g. "Teacher", "Jock"); student traits are keyed by it. Staff of one type share a hire tab.
 var type := ""
+## Staff only: the job this type does (Teacher, Coach, Food, Janitor, Landscaper, Maintainance, Nurse or
+## Principal). The original's types do their own; a mod's new type names one with `Role=` (StaffRoles).
+var role := "":
+	get:
+		return role if not role.is_empty() else type
 ## "Male" or "Female".
 var gender := ""
 ## Game-relative model path (e.g. "data\\people\\Students\\jock\\jock.mesh").
@@ -50,6 +55,7 @@ static func from_pairs(section_id: String, pairs: Array) -> PersonType:
 
 	person.name = String(kv.get("name", ""))
 	person.type = String(kv.get("type", ""))
+	person.role = StaffRoles.normalize(String(kv.get("role", "")))
 	person.gender = String(kv.get("gender", ""))
 	person.mesh = String(kv.get("mesh", ""))
 	person.walk_speed = BuildingDef.parse_float(String(kv.get("walkspeed", "")))

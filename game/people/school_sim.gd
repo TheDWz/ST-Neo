@@ -74,6 +74,7 @@ var students: Array[Person] = []
 var staff: Array[Person] = []
 var _next_id := 1
 var _seats := {}  # def id -> student seats in its interior
+var _subjects := {}  # subject name -> its gains (subject_gains)
 var _kind_points := {}  # "def id:kind" -> points of that kind in its interior
 var _ap_cache: Dictionary = {}  # action point path -> ActionPointDef
 var _last_phase := ""
@@ -200,9 +201,34 @@ func advance(dt: float) -> void:
 		# Sick students skip their stat gains in class (they still decay).
 		step_student(students[i], null if students[i].illness != 0 else taught,
 				teacher_of.is_empty(), rules, dt, condition(room_of[i]) if i < room_of.size() else 1.0)
+		if taught != null and students[i].illness == 0 and i < room_of.size():
+			_step_subject(students[i], room_of[i], dt)
 	for s: Person in students.duplicate():
 		if s.wants_to_leave():
 			expel(s)
+
+
+## A mod subject's extra gains for a taught student in room `room_id` (BuildingDef.subject; per second, from
+## simulation.json [SUBJECTS] `Name=academics:0.02,happiness:0.01`; stats: academics, athletics, obedience, happiness).
+func _step_subject(s: Person, room_id: int, dt: float) -> void:
+	var def := session.def_of(room_id)
+	if def == null or def.subject.is_empty():
+		return
+	for stat: String in subject_gains(def.subject):
+		s.set(stat, clampf(float(s.get(stat)) + float(subject_gains(def.subject)[stat]) * dt, 0.0, 100.0))
+
+
+## Subject `name`'s gains per second: {stat: points}, from the rules' [SUBJECTS] section ({} without one).
+func subject_gains(name: String) -> Dictionary:
+	if not _subjects.has(name):
+		var gains := {}
+		for part in rules.get_text("SUBJECTS", name).split(",", false):
+			var kv := part.split(":")
+			var stat := kv[0].strip_edges().to_lower()
+			if kv.size() == 2 and stat in ["academics", "athletics", "obedience", "happiness"]:
+				gains[stat] = BuildingDef.parse_float(kv[1])
+		_subjects[name] = gains
+	return _subjects[name]
 
 
 ## One student's stats over `dt` game seconds: the INI decay always; in class with `teacher`, the
@@ -215,7 +241,7 @@ static func step_student(s: Person, teacher: Person, idle: bool, r: SimRules, dt
 	s.happiness -= r.base_happiness_degradation_factor * dt
 	if idle:
 		s.happiness -= HAPPINESS_IDLE_DRAIN * dt
-	elif teacher != null and teacher.type != null and teacher.type.type == "Coach":
+	elif teacher != null and teacher.type != null and teacher.type.role == "Coach":
 		s.athletics += (ATHLETICS_GYM_BASE + r.fitness_tick_per_skill_point * teacher.skill) * dt
 		s.obedience += (OBEDIENCE_GYM_BASE + r.obedience_tick_per_skill_point * teacher.strictness) * dt
 		s.academics += ACADEMICS_GYM_GAIN * dt
@@ -246,7 +272,7 @@ func candidates(staff_type: String, count: int = 5) -> Array[Person]:
 ## Hires a candidate. Costs nothing now; the salary is charged at each day end. Janitors, maintenance
 ## workers and landscapers need a free slot in their office buildings; false when there is none.
 func hire(p: Person) -> bool:
-	if p.type != null and OFFICE_OF.has(p.type.type) and office_slots(p.type.type) <= 0:
+	if p.type != null and OFFICE_OF.has(p.type.role) and office_slots(p.type.role) <= 0:
 		banners.post(SchoolBanners.CANNOT_HIRE)
 		return false
 	p.id = _take_id()
@@ -352,6 +378,8 @@ func coaches_of_gyms() -> Array[Person]:
 ## inside and out that aren't seated (the original filled a gym's 12 jumping-jack spots, not its 8
 ## bleacher seats: 22 students with a 10-seat classroom).
 func seats(def: BuildingDef) -> int:
+	if def.seats >= 0:
+		return def.seats
 	if not _seats.has(def.id):
 		var n := 0
 		var athletic := def.group == "athletic"
@@ -467,7 +495,7 @@ func star_parts() -> Dictionary:
 		students_pts = r.student_stats_scaler * sqrt(students.size() / STAR_STUDENTS_REF) * sum
 	var teach := 0.0
 	for p in staff:  # everyone but the principal; the divisor counts all staff
-		if p.type != null and p.type.type != "Principal":
+		if p.type != null and p.type.role != "Principal":
 			teach += (p.strictness * r.teacher_strictness + p.fun * r.teacher_fun + p.skill * r.teacher_ability) / 10.0
 	var teachers_pts := 0.0 if staff.is_empty() else r.teacher_stats_scaler * teach / staff.size()
 	var bldg := 0.0
@@ -694,7 +722,7 @@ func _coached_gyms() -> Array[int]:
 func _staff_of(staff_type: String) -> Array[Person]:
 	var out: Array[Person] = []
 	for p in staff:
-		if p.type != null and p.type.type == staff_type:
+		if p.type != null and p.type.role == staff_type:
 			out.append(p)
 	return out
 

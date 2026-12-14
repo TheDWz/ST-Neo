@@ -388,7 +388,7 @@ func _compute_plan() -> Array[Dictionary]:
 		for m in _sim.staff:
 			if _sim.classroom_of(m) != _building_id:
 				continue
-			var is_coach := is_athletic or (m.type != null and m.type.type == "Coach")
+			var is_coach := is_athletic or (m.type != null and m.type.role == "Coach")
 			var pool: Array[Dictionary] = []
 			if is_coach:
 				pool.append_array(_coach_train_points)
@@ -426,7 +426,7 @@ func _compute_plan() -> Array[Dictionary]:
 		for m in _sim.staff:
 			if _sim.classroom_of(m) != _building_id:
 				continue
-			var is_coach := is_athletic or (m.type != null and m.type.type == "Coach")
+			var is_coach := is_athletic or (m.type != null and m.type.role == "Coach")
 			var waypoints: Array[Dictionary] = []
 			if is_coach:
 				waypoints.append_array(_coach_idle_points)
@@ -466,7 +466,7 @@ func _food_worker_for(building_id: int) -> Person:
 		return null
 	var workers: Array[Person] = []
 	for m in _sim.staff:
-		if m.type != null and m.type.type == "Food":
+		if m.type != null and m.type.role == "Food":
 			workers.append(m)
 	return workers[b_idx] if b_idx < workers.size() else null
 

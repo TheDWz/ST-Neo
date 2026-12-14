@@ -1,0 +1,13 @@
+[
+	["StudentTypes", [
+		["ExampleTinkerer", ""]
+	]],
+	["ExampleTinkerer", [
+		["IQ", "6,10"],
+		["Athletic", "1,4"],
+		["Friendly", "3,8"],
+		["Cute", "2,7"],
+		["Rowdy", "1,5"],
+		["Clutz", "3,8"]
+	]]
+]

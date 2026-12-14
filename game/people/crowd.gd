@@ -595,11 +595,11 @@ func _start_wander(view: PersonView, delay: float) -> void:
 func _is_non_teacher_staff(p: Person) -> bool:
 	if p == null or not p.is_staff:
 		return false
-	return p.type == null or p.type.type.to_lower() != "teacher"
+	return p.type == null or p.type.role.to_lower() != "teacher"
 
 
 func _is_teacher(p: Person) -> bool:
-	return p != null and p.is_staff and p.type != null and p.type.type.to_lower() == "teacher"
+	return p != null and p.is_staff and p.type != null and p.type.role.to_lower() == "teacher"
 
 
 func _start_errand(view: PersonView, building_id: int, kind: String, delay: float) -> void:

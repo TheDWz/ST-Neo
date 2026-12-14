@@ -28,11 +28,17 @@ var _refusal: Quote
 var _hire: Button
 
 
-func _init() -> void:
+var _extra_jobs := PackedStringArray()
+
+
+## `extra_jobs`: a mod's new staff types (StaffRoles.extra_jobs), each a tab after the original's six.
+func _init(extra_jobs := PackedStringArray()) -> void:
 	super._init("Staff", "Hire staff", 860.0)
 	name = "HireWindow"
 	set_close_sound(_SCREEN_KEY, "close")
-	_tabs = tabs(PackedStringArray(_TAB_LABELS), PackedStringArray(_HireMenu.ROLE_BUTTONS), _SCREEN_KEY)
+	_extra_jobs = extra_jobs
+	_tabs = tabs(PackedStringArray(_TAB_LABELS) + extra_jobs, PackedStringArray(_HireMenu.ROLE_BUTTONS), _SCREEN_KEY,
+			not extra_jobs.is_empty())
 	_tabs.selected.connect(func(i: int) -> void: type_requested.emit(_role_at(i)))
 	pin_top(_tabs)  # the two columns are the body, the window's one scroller, under the tabs
 	var columns := hbox(18)
@@ -135,11 +141,13 @@ func _rebuild_rows() -> void:
 
 
 func _role_at(index: int) -> String:
+	if index >= _HireMenu.ROLE_BUTTONS.size():
+		return _extra_jobs[index - _HireMenu.ROLE_BUTTONS.size()]
 	return _HireMenu.ROLES[_HireMenu.ROLE_BUTTONS[index]]
 
 
 func _index_of_role(staff_type: String) -> int:
-	for i in _HireMenu.ROLE_BUTTONS.size():
+	for i in _HireMenu.ROLE_BUTTONS.size() + _extra_jobs.size():
 		if _role_at(i) == staff_type:
 			return i
 	return 0

@@ -243,6 +243,12 @@ static func load_from(import_dir: String) -> SimRules:
 	return rules
 
 
+## Returns the text at section/key (case-insensitive), or default when it is absent.
+func get_text(section: String, key: String, default := "") -> String:
+	var bucket: Dictionary = _values.get(section.strip_edges().to_lower(), {})
+	return String(bucket.get(key.strip_edges().to_lower(), default))
+
+
 ## Returns the number at section/key (case-insensitive), or default when it is absent.
 func get_value(section: String, key: String, default: float = 0.0) -> float:
 	var section_key := section.strip_edges().to_lower()

@@ -46,16 +46,22 @@ func families(category_id: String) -> Array[Dictionary]:
 	if session == null:
 		return out
 	var by_key := {}
-	for cat in CATEGORIES:
+	var add := func(def: BuildingDef) -> void:
+		var key := def.icon if not def.icon.is_empty() else def.id
+		if not by_key.has(key):
+			by_key[key] = {"key": key, "name": "", "defs": [] as Array[BuildingDef]}
+			out.append(by_key[key])
+		(by_key[key]["defs"] as Array[BuildingDef]).append(def)
+	for cat in categories():
 		if cat["id"] != category_id:
 			continue
 		for group: String in cat["groups"]:
 			for def in session.catalog.in_group(group):
-				var key := def.icon if not def.icon.is_empty() else def.id
-				if not by_key.has(key):
-					by_key[key] = {"key": key, "name": "", "defs": [] as Array[BuildingDef]}
-					out.append(by_key[key])
-				(by_key[key]["defs"] as Array[BuildingDef]).append(def)
+				if def.category.is_empty() or def.category.to_lower() == category_id:
+					add.call(def)
+		for def in session.catalog.all():  # a mod's building listed here from another group (Category=)
+			if def.category.to_lower() == category_id and not def.group in cat["groups"]:
+				add.call(def)
 	for family in out:
 		var defs: Array[BuildingDef] = family["defs"]
 		defs.sort_custom(func(a: BuildingDef, b: BuildingDef) -> bool:
@@ -65,6 +71,23 @@ func families(category_id: String) -> Array[Dictionary]:
 		family["name"] = display_name(defs[0])
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return (a["defs"][0] as BuildingDef).icon_order < (b["defs"][0] as BuildingDef).icon_order)
+	return out
+
+
+## The rail's tabs: CATEGORIES, plus one before Paths for each new `Category=` a mod's building names.
+func categories() -> Array[Dictionary]:
+	var out: Array[Dictionary] = CATEGORIES.duplicate()
+	if session == null:
+		return out
+	var ids := out.map(func(c: Dictionary) -> String: return c["id"])
+	var at := ids.find(PATHS)
+	for def in session.catalog.all():
+		var id := def.category.to_lower()
+		if id.is_empty() or id in ids:
+			continue
+		ids.append(id)
+		out.insert(at, {"id": id, "label": def.category, "icon": "star", "groups": []})
+		at += 1
 	return out
 
 
@@ -98,7 +121,7 @@ func card(def: BuildingDef, family: Dictionary) -> Dictionary:
 		needs = "%d staff" % def.max_staff
 	return {
 		"def_id": def.id, "name": display_name(def), "sizes": sizes, "cost": def.cost, "upkeep": def.operating_cost,
-		"seats": seats, "needs": needs, "description": description(def), "locked": missing,
+		"seats": seats, "needs": needs, "description": description(def), "locked": missing, "subject": def.subject,
 		"can_place": missing.is_empty(),
 	}
 

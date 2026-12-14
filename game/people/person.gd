@@ -111,7 +111,7 @@ static func roll_staff(staff_type: PersonType, rng: RandomNumberGenerator) -> Pe
 	var p := Person.new()
 	p.type = staff_type
 	p.is_staff = true
-	if staff_type.type != "Teacher" and staff_type.type != "Coach":
+	if staff_type.role != "Teacher" and staff_type.role != "Coach":
 		# The original shows no stats for these; they keep the INI's.
 		# shortcut: one sample (maintenance $295, INI 200) fixes neither the spread nor its shape.
 		p.fun = staff_type.fun

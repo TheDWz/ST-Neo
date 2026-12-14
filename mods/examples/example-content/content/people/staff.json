@@ -1,0 +1,16 @@
+[
+	["ExampleGuard", [
+		["Name", "Guard"],
+		["Type", "Guard"],
+		["Role", "Janitor"],
+		["Gender", "Male"],
+		["Mesh", "Data\\People\\Employees\\Janitor\\Janitor.mesh"],
+		["UIFaceID", "40"],
+		["Strictness", "0"],
+		["Skill", "0"],
+		["Fun", "0"],
+		["Salary", "180"],
+		["RangeOfInfluence", "0"],
+		["Walkspeed", "1.5"]
+	]]
+]

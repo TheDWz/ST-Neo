@@ -2,6 +2,8 @@
 extends Node
 ## The body of shot_modern_ui.gd (see there), run as a node so the autoloads exist when its scripts compile.
 
+var _place_def := "Math_Small"
+
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -23,6 +25,7 @@ func _ready() -> void:
 			"width": width = int(kv[1])
 			"dpi": dpi = int(kv[1])
 			"inset": inset = kv[1].split(",")
+			"place": _place_def = kv[1]  # window=building on this building (e.g. a mod's) instead of Math_Small
 	if dpi > 0:  # the desktop's own safe area says nothing about the simulated screen
 		UiMetrics.touch_override = 1
 		UiMetrics.dpi_override = float(dpi)
@@ -94,7 +97,10 @@ func _select(view: Control, kind: String) -> void:
 	var sim: SchoolSim = view.call("get_school_sim")
 	var session: BuildSession = view.call("get_build_session")
 	session.unlocks_enforced = false
-	var room := session.place(session.catalog.get_def("Math_Small"), session.grid.size / 2, 0)
+	var room := session.place(session.catalog.get_def(_place_def), session.grid.size / 2, 0)
+	if room > 0 and _place_def != "Math_Small":
+		var at := session.grid.corner_of(session.grid.size / 2)
+		(view.call("get_camera") as GameCamera).focus(Vector3(at.x + 3.0, 0.0, at.y + 3.0))
 	var hud := view.find_child("ModernHud", true, false) as ModernHud
 	match kind:
 		"finances", "finances_history":

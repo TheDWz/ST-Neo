@@ -121,7 +121,7 @@ static func rows(sim: SchoolSim, column: String, page: String) -> Array:
 		"allstaffmenu":
 			var role: String = _STAFF_FILTERS[page]
 			for member: Person in sim.staff:
-				if role.is_empty() or member.type.type == role:
+				if role.is_empty() or member.type.role == role:
 					items.append(member)
 		"allstudentsmenu":
 			if page == "list":

@@ -1,0 +1,20 @@
+[
+	["ExampleRoboticsLab", [
+		["UniqueName", "ExampleRoboticsLab"],
+		["Type", "Academic"],
+		["FriendlyName", "Example_RoboticsLab_Name"],
+		["Description", "Example_RoboticsLab_Desc"],
+		["Cost", "2500"],
+		["OperatingCost", "40"],
+		["DecayRate", "0.0005"],
+		["StarRatingBonus", "2"],
+		["MaxStaff", "1"],
+		["IconName", "Example_Robotics"],
+		["ClassificationIconName", "standard"],
+		["IconOrder", "50"],
+		["MeshExterior", "Data\\Mods\\Example\\robotics_lab.mesh"],
+		["Seats", "8"],
+		["Footprint", "7,6"],
+		["Subject", "Robotics"]
+	]]
+]

@@ -297,6 +297,14 @@ func text_of(key: String) -> String:
 func set_model(model: ModernBuildModel) -> void:
 	_model = model
 	close_card()
+	# A mod's new rail tabs (ModernBuildModel.categories), before Paths.
+	var column := _rail_buttons[ModernBuildModel.PATHS].get_parent() as Container
+	for cat in _categories():
+		if not _rail_buttons.has(cat["id"]):
+			_add_rail_button(cat, column)
+			column.move_child(_rail_buttons[cat["id"]], _rail_buttons[ModernBuildModel.PATHS].get_index())
+	if theme_id in ModernTheme.IDS:
+		apply_theme(theme_id, accent)  # sizes and icons for the new buttons
 
 
 func category() -> String:
@@ -545,7 +553,8 @@ func select_def(def_id: String) -> void:
 	_set_text("name", card["name"])
 	_set_text("cost", Ledger.format_money(int(card["cost"])))
 	_set_text("upkeep", Ledger.format_money(int(card["upkeep"])))
-	_set_text("seats", str(card["seats"]) if int(card["seats"]) > 0 else "-")
+	_set_text("seats", (str(card["seats"]) if int(card["seats"]) > 0 else "-")
+			+ (" " + String(card["subject"]) if not String(card.get("subject", "")).is_empty() else ""))
 	_set_text("needs", card["needs"])
 	var missing: PackedStringArray = card["locked"]
 	_set_text("description", card["description"])
@@ -585,7 +594,7 @@ func _set_category(id: String) -> void:
 	_show_cards()
 	if _card.visible:
 		var label := ""
-		for cat in ModernBuildModel.CATEGORIES:
+		for cat in _categories():
 			if cat["id"] == id:
 				label = cat["label"]
 		_set_text("category", label)
@@ -842,18 +851,27 @@ func _build_rail() -> void:
 	var column := _vbox(4)
 	_rail.add_child(_rail.scroll_content(column))  # scrolls when the buttons are taller than the screen
 	for cat in ModernBuildModel.CATEGORIES:
-		var btn := _button("RailButton", cat["label"])
-		btn.name = String(cat["id"]).capitalize()
-		_set_icon(btn, cat["icon"], 24)
-		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		btn.expand_icon = false
-		btn.tooltip_text = cat["label"]
-		_sound(btn, _RAIL_SOUNDS[cat["id"]][0], _RAIL_SOUNDS[cat["id"]][1])
-		_sized[btn] = Vector2(0, 52)
-		btn.pressed.connect(open_category.bind(cat["id"]))
-		_rail_buttons[cat["id"]] = btn
-		column.add_child(btn)
+		_add_rail_button(cat, column)
+
+
+func _add_rail_button(cat: Dictionary, column: Container) -> void:
+	var btn := _button("RailButton", cat["label"])
+	btn.name = String(cat["id"]).capitalize()
+	_set_icon(btn, cat["icon"], 24)
+	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	btn.expand_icon = false
+	btn.tooltip_text = cat["label"]
+	var sound: Array = _RAIL_SOUNDS.get(cat["id"], _RAIL_SOUNDS["academic"])
+	_sound(btn, sound[0], sound[1])
+	_sized[btn] = Vector2(0, 52)
+	btn.pressed.connect(open_category.bind(cat["id"]))
+	_rail_buttons[cat["id"]] = btn
+	column.add_child(btn)
+
+
+func _categories() -> Array[Dictionary]:
+	return _model.categories() if _model != null else ModernBuildModel.CATEGORIES
 
 
 func _build_card() -> void:
