@@ -1,0 +1,29 @@
+# ST-Neo wiki
+
+ST-Neo is a GPL-3.0 remake of School Tycoon in Godot 4.8. You bring your own copy of the original game; ST-Neo
+imports its files and plays them on Windows, Linux, macOS and Android. This wiki explains how the game is built,
+for contributors and modders. Playing the game: see the [README](https://github.com/TheDWz/ST-Neo#readme).
+
+The pages are kept in the repository under [`docs/wiki/`](https://github.com/TheDWz/ST-Neo/tree/main/docs/wiki)
+and published here with `tools/publish_wiki.sh`, so fixes go through a normal pull request.
+
+## How the game works
+
+| Page | What it covers |
+|---|---|
+| [[Architecture Overview|Architecture-Overview]] | The folders, the autoloads, how the game starts, the two UIs |
+| [[Import Pipeline|Import-Pipeline]] | What the importer reads from your disc and what it writes |
+| [[Data Files|Data-Files]] | The data the game runs on: buildings, rules, people, text, levels, challenges |
+| [[Simulation|Simulation]] | The clock, money, stats, events, the newspaper and the ticker |
+| [[People|People]] | Students and staff: jobs, hiring, goals, walking, models |
+| [[Buildings and Grounds|Buildings-and-Grounds]] | Building definitions, placement, unlocks, paths and lawns |
+| [[Saves|Saves]] | The save format and what it refers to |
+| [[User Interface|User-Interface]] | The Original UI and the modern themes |
+| [[Input and Platforms|Input-and-Platforms]] | Mouse, touch, controllers, Android, settings |
+| [[Audio|Audio]] | Sounds, music and volumes |
+| [[Testing and Tools|Testing-and-Tools]] | Running the tests, the render tools, building releases |
+
+## Modding
+
+Mod support arrives in ST-Neo 1.2: new buildings, staff jobs, student types, classes, storylines, UI themes and
+code mods made in the Godot editor. Its guides will be listed here.
