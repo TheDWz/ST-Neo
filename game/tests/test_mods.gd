@@ -160,6 +160,7 @@ func test_a_code_mod_mounts_and_starts() -> void:
 	zip.close_file()
 	zip.close()
 	UserSettings.set_mods_enabled(PackedStringArray(["codetest"]))
+	ModLoader.trust(ModLoader.read_manifest(dir))  # the player agreed to this code
 	var loader := ModLoader.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(loader)  # its _enter_tree starts the real root: harmless
 	loader.start(root)

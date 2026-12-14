@@ -29,7 +29,9 @@ Changes apply when the game starts again. On desktop press **Restart now**; on A
 again.
 
 **Mods that run code** are marked "Runs code". The first time you turn one on, the game warns you: such a mod can do
-anything the game can, including reading and writing your files.
+anything the game can, including reading and writing your files. If the mod's code changes later (an update, or the
+file replaced), the game turns the mod off at the next start, says so at the top of the list, and warns you again when
+you turn it back on. (Thanks to u/FoodAltruistic215 on Reddit for the idea.)
 
 ## Saves
 

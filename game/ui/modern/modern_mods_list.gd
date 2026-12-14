@@ -26,6 +26,9 @@ func _init(window: ModernWindow, loader: ModLoader = null) -> void:
 	if not _loader.safe_start.is_empty():
 		box.add_child(ModernWindow.Quote.new("The game didn't start last time, so these mods were turned off: %s."
 				% ", ".join(_loader.safe_start)))
+	if not _loader.code_changed.is_empty():
+		box.add_child(ModernWindow.Quote.new(("The code in these mods is new or changed since you turned them on, so "
+				+ "they're off until you turn them on again: %s.") % ", ".join(_loader.code_changed)))
 	_rows = _win.vbox(10)
 	box.add_child(_rows)
 	var actions := _win.hbox(8)
@@ -157,7 +160,7 @@ func _move(i: int, step: int) -> void:
 
 
 func _on_toggled(on: bool, mod: Dictionary, toggle: BaseButton) -> void:
-	if on and mod.code and not mod.id in UserSettings.mods_trusted():
+	if on and mod.code and not ModLoader.is_trusted(mod):
 		toggle.set_pressed_no_signal(false)  # stays off unless the player says yes
 		_warn(mod, toggle)
 		return
@@ -189,9 +192,7 @@ func _warn(mod: Dictionary, toggle: BaseButton) -> void:
 	popup.action_requested.connect(func(id: String) -> void:
 		dim.queue_free()
 		if id == "on":
-			var trusted := UserSettings.mods_trusted()
-			trusted.append(mod.id)
-			UserSettings.set_mods_trusted(trusted)
+			ModLoader.trust(mod)
 			toggle.set_pressed_no_signal(true)
 			toggle.queue_redraw()
 			_set_enabled(mod, true))

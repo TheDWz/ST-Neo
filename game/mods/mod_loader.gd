@@ -20,6 +20,8 @@ const CODE_FILES: Array[String] = ["code.pck", "code.zip"]
 var mods: Array[Dictionary] = []
 ## The mods that were on when the last start crashed (turned off this start), or empty.
 var safe_start: PackedStringArray = []
+## Code mods that were on but are now off, because their code is new or changed since the player agreed to run it.
+var code_changed: PackedStringArray = []
 ## The running code mods' main.gd nodes, keyed by mod id.
 var scripts := {}
 ## What the code mods get of the open school (null before one opens or with no code mods).
@@ -56,7 +58,14 @@ func start(root := ROOT) -> void:
 		DirAccess.remove_absolute(flag)
 		UserSettings.set_mods_enabled(PackedStringArray())
 		print("Mods: the last start did not reach the main menu; every mod is off (%s)" % ", ".join(safe_start))
-	mods = arrange(scan(abs_root), UserSettings.mods_order(), UserSettings.mods_enabled())
+	var found := scan(abs_root)
+	code_changed = PackedStringArray()
+	var enabled := UserSettings.mods_enabled()
+	var agreed := _drop_unagreed(found, enabled)
+	if agreed.size() != enabled.size():
+		UserSettings.set_mods_enabled(agreed)
+		print("Mods: code changed since it was turned on; off until turned on again (%s)" % ", ".join(code_changed))
+	mods = arrange(found, UserSettings.mods_order(), agreed)
 	var on := PackedStringArray()
 	var dirs := PackedStringArray()
 	for mod in mods:
@@ -104,7 +113,47 @@ func save_choices() -> void:
 ## that only happens at start.
 func rescan() -> void:
 	var choices := _choices()
-	mods = arrange(scan(folder()), choices[0], choices[1])
+	var found := scan(folder())
+	var agreed := _drop_unagreed(found, choices[1])
+	mods = arrange(found, choices[0], agreed)
+	if agreed.size() != choices[1].size():
+		save_choices()
+
+
+## The player agreed to run this code mod's code as it is now (id and code hash in settings [mods] trusted).
+static func is_trusted(mod: Dictionary) -> bool:
+	return trust_key(mod) in UserSettings.mods_trusted()
+
+
+## Remembers that the player agreed to run this mod's current code, replacing what they agreed to for it before.
+static func trust(mod: Dictionary) -> void:
+	var keep := PackedStringArray()
+	for key in UserSettings.mods_trusted():
+		if key != mod.id and not key.begins_with(String(mod.id) + ":"):
+			keep.append(key)
+	keep.append(trust_key(mod))
+	UserSettings.set_mods_trusted(keep)
+
+
+static func trust_key(mod: Dictionary) -> String:
+	return "%s:%s" % [mod.id, mod.code_hash]
+
+
+# `enabled` without the code mods whose current code the player has not agreed to; those go in code_changed.
+# Enabled ids with no mod in `found` stay, so a mod taken out for a while is still on when it comes back.
+func _drop_unagreed(found: Array[Dictionary], enabled: PackedStringArray) -> PackedStringArray:
+	var by_id := {}
+	for mod in found:
+		by_id[mod.id] = mod
+	var keep := PackedStringArray()
+	for id in enabled:
+		var mod: Dictionary = by_id.get(id, {})
+		if not mod.is_empty() and mod.code and not is_trusted(mod):
+			if not id in code_changed:
+				code_changed.append(id)
+		else:
+			keep.append(id)
+	return keep
 
 
 ## Unpacks the mod .zip at `zip_path` into the mods folder and finds the mods again; "" or what was wrong.
@@ -193,6 +242,14 @@ func restart() -> void:
 
 
 ## Every mod folder in `abs_root` with a readable mod.json, sorted by id; a bad one has a status saying why.
+# SHA-256 of the mod's code file, "" without one: a new or changed code file has to be agreed to again.
+static func _code_hash(dir: String) -> String:
+	for f in CODE_FILES:
+		if FileAccess.file_exists(dir.path_join(f)):
+			return FileAccess.get_sha256(dir.path_join(f))
+	return ""
+
+
 static func scan(abs_root: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var seen := {}
@@ -218,6 +275,7 @@ static func read_manifest(dir: String) -> Dictionary:
 	var mod := {"id": dir.get_file(), "name": dir.get_file(), "version": "", "author": "", "description": "",
 			"game": "", "depends": PackedStringArray(), "load_after": PackedStringArray(), "dir": dir,
 			"code": CODE_FILES.any(func(f: String) -> bool: return FileAccess.file_exists(dir.path_join(f))),
+			"code_hash": _code_hash(dir),
 			"enabled": false, "status": "", "warnings": PackedStringArray()}
 	var json := JSON.new()  # parse() reports a bad file here, not as an engine error
 	var parsed: Variant = json.data if json.parse(FileAccess.get_file_as_string(path)) == OK else null

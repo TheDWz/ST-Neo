@@ -125,11 +125,39 @@ func test_a_code_mod_asks_first_once() -> void:
 	await _frames(1)
 	check(_toggle(list, "coder").button_pressed and loader.get_mod("coder").enabled, "Turn on turns it on")
 	check_eq(UserSettings.mods_enabled(), PackedStringArray(["coder"]), "and saves it")
-	check_eq(UserSettings.mods_trusted(), PackedStringArray(["coder"]), "and trusts it")
+	check_eq(UserSettings.mods_trusted(), PackedStringArray(["coder:" + FileAccess.get_sha256(loader.get_mod("coder").dir.path_join("code.zip"))]),
+			"and trusts its code as it is now")
 	_toggle(list, "coder").button_pressed = false
 	_toggle(list, "coder").button_pressed = true
 	check(_warning(list) == null and loader.get_mod("coder").enabled, "a trusted mod turns on without asking")
 	_done(list, loader)
+
+
+# Suggested by u/FoodAltruistic215 on Reddit: a code mod asks again once its code changes.
+func test_a_code_mod_asks_again_after_its_code_changes() -> void:
+	var loader := _loader("modsui_recode")
+	var coder := loader.get_mod("coder")
+	ModLoader.trust(coder)
+	UserSettings.set_mods_trusted(PackedStringArray(["coder"]) + UserSettings.mods_trusted())  # an old id-only entry
+	UserSettings.set_mods_enabled(PackedStringArray(["coder"]))
+	check(ModLoader.is_trusted(coder), "agreed to as it is")  # test_mods starts agreed code
+	_write(String(coder.dir).path_join("code.zip"), "different zip")
+	loader.start(loader._root)
+	check(not loader.get_mod("coder").enabled, "changed code does not load")
+	check_eq(loader.code_changed, PackedStringArray(["coder"]), "and is reported")
+	check_eq(UserSettings.mods_enabled(), PackedStringArray(), "and is saved off")
+	var list := _list_in_tree(loader)
+	check("code in these mods is new or changed" in _texts(list), "the list says why")
+	_toggle(list, "coder").button_pressed = true
+	var popup := _warning(list)
+	check(popup != null, "turning it on warns again")
+	popup.action_button("on").pressed.emit()
+	await _frames(1)
+	check_eq(UserSettings.mods_trusted().size(), 1, "one entry per mod, the old ones replaced")
+	check(ModLoader.is_trusted(loader.get_mod("coder")), "the new code is agreed to")
+	loader.started()
+	_done(list, loader)
+	ModContent.dirs = PackedStringArray()
 
 
 func test_safe_start_notice() -> void:

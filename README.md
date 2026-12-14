@@ -134,6 +134,7 @@ See [AGENTS.md](AGENTS.md). The rules there apply to humans too, above all: neve
 
 ## Credits
 
+- **u/FoodAltruistic215** (Reddit): suggested that code mods ask again after their code changes, which they now do.
 - **AlphaYellow**: the School Tycoon Widescreen & FOV Fix
   ([AlphaYellowWidescreenFixes](https://github.com/alphayellow1/AlphaYellowWidescreenFixes), MIT). Its source
   confirmed how the original's camera field of view works, which ST-Neo's widescreen camera builds on.

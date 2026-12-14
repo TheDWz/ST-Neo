@@ -16,7 +16,7 @@ scene and again whenever a settings screen changes one. A missing or bad value f
 | `intro/play_original` | false | Play the original's intro before the main menu |
 | `mods/enabled` | empty | Ids of the mods turned on (Settings → Mods); applies at the next start |
 | `mods/order` | empty | Load order of the mods found, by id; mods not in it go after, by id |
-| `mods/trusted` | empty | Code mods the player has been warned about once (wiki: Modding-Guide) |
+| `mods/trusted` | empty | Code mods the player agreed to run, as `id:sha256` of the mod's code file: a new or changed code file turns the mod off until the player agrees again (wiki: Modding-Guide) |
 
 The original's Color Depth radios have nothing to control (every display is true colour) and stay disabled. The
 in-game options menu only has Save and Exit; its `settings` widget is unused in the original.
