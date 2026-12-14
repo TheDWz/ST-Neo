@@ -221,4 +221,5 @@ func test_original_settings_page_opens_the_list() -> void:
 		check(shell.find_child("ModsWindow", true, false) == null, "Close goes back to the page")
 		check(shell.get_node_or_null("shell_neosettings") != null, "which is still there")
 	shell.free()
+	NeoSettingsPage.reimport = Callable()  # the page's shell set it; later tests expect none
 	UserSettings.path = _saved_path
