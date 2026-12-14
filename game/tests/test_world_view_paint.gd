@@ -134,6 +134,69 @@ func test_world_view_paint_mode() -> void:
 	view.free()
 
 
+## The Paths menu's mode row: Line Snap paints a straight grid line, Area a filled rectangle and Smart Paths a route
+## round what is built; each shows its cells while dragging and paints them on release.
+func test_line_area_and_smart_strokes() -> void:
+	var imp_dir := OS.get_environment("ST_IMPORT")
+	if imp_dir.is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var view: Control = (load(_WORLD_VIEW_SCENE_PATH) as PackedScene).instantiate()
+	view.call("set_import_dir", imp_dir)
+	check(bool(view.call("select_level", "Farmland")), "select Farmland")
+	var session: BuildSession = view.call("get_build_session")
+	var c := session.grid.size / 2
+	view.call("begin_paint", GroundTiles.PATH, 2)
+	var money := session.ledger.money
+
+	view.call("set_paint_mode", "line")
+	view.call("_stroke_begin", c)
+	view.call("_stroke_move", c + Vector2i(4, 1))  # mostly along x: snaps to the row
+	var preview: Array[Vector2i] = view.call("stroke_preview")
+	check_eq(preview.size(), 5, "Line shows five cells along the row")
+	check_eq(preview[-1], c + Vector2i(4, 0), "the line snaps to the anchor's row")
+	check_eq(session.ground.preview_count(), 5, "the ground shows the preview")
+	check_eq(session.ground.count(), 0, "nothing is painted while dragging")
+	view.call("_stroke_end")
+	check_eq(session.ground.count(), 5, "release paints the line")
+	check_eq(session.ground.preview_count(), 0, "and the preview goes")
+	check_eq(session.ledger.money, money - 5 * session.rules.path_cost, "the line is paid per tile")
+
+	view.call("set_paint_mode", "box")
+	var corner := c + Vector2i(0, 2)
+	view.call("_stroke_begin", corner)
+	view.call("_stroke_move", corner + Vector2i(2, 1))
+	view.call("_stroke_end")
+	for y in 2:
+		for x in 3:
+			check_eq(session.ground.tile_at(corner + Vector2i(x, y)).get("kind", ""), GroundTiles.PATH, "Area fills %d,%d" % [x, y])
+	check_eq(session.ground.count(), 11, "Area painted a 3x2 rectangle")
+
+	# A wall of blocked cells between the ends: the smart route goes round it.
+	var a := c + Vector2i(0, 8)
+	var b := a + Vector2i(6, 0)
+	session.grid.block_rect(Rect2(session.grid.corner_of(a + Vector2i(3, -3)), Vector2(1, 7)))
+	view.call("set_paint_mode", "smart")
+	view.call("_stroke_begin", a)
+	view.call("_stroke_move", b)
+	var route: Array[Vector2i] = view.call("stroke_preview")
+	check_eq(route[0], a, "the route starts at the press")
+	check_eq(route[-1], b, "and ends under the pointer")
+	check(route.size() > 7, "it is longer than the straight line: it goes round the wall")
+	var ok := true
+	for i in route.size():
+		ok = ok and session.grid.state(route[i]) == LotGrid.FREE
+		if i > 0:
+			ok = ok and absi(route[i].x - route[i - 1].x) + absi(route[i].y - route[i - 1].y) == 1
+	check(ok, "every step is a free, 4-adjacent cell")
+	view.call("_stroke_end")
+	check_eq(session.ground.tile_at(b).get("kind", ""), GroundTiles.PATH, "release paints the route")
+
+	view.call("set_paint_mode", "nonsense")
+	check_eq(String(view.get("paint_mode")), "brush", "an unknown mode is the brush")
+	view.free()
+
+
 static func _ground_point(grid: LotGrid, cell: Vector2i, y: float) -> Vector3:
 	var p2 := grid.corner_of(cell) + Vector2(0.5, 0.5)
 	return Vector3(p2.x, y, p2.y)

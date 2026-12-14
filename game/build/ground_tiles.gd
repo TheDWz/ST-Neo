@@ -32,6 +32,7 @@ var _textures := {}  # file path -> Texture2D, or null when the file is missing
 var _materials := {}  # file path -> StandardMaterial3D, or null when the texture is missing
 var _trash_materials := {}  # file path -> StandardMaterial3D (alpha-blended)
 var _dirty := false
+var _preview: MultiMeshInstance3D = null  # the cells a line, area or smart stroke will paint (set_preview)
 
 
 ## Sets the import directory to read tile textures from, the grid to test cells against, and the
@@ -187,6 +188,8 @@ func _mark_dirty() -> void:
 func _rebuild() -> void:
 	_dirty = false
 	for child in get_children():
+		if child == _preview:
+			continue
 		remove_child(child)
 		child.free()
 	var batches := {}  # texture path -> {"transforms": Array[Transform3D], "cut": bool}
@@ -257,6 +260,41 @@ func _add_trash_batch(tex_path: String, transforms: Array[Transform3D]) -> void:
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.multimesh = mm
 	add_child(mmi)
+
+
+## Highlights the cells a line, area or smart stroke will paint: `cells` maps Vector2i -> true (paints there) or
+## false (refused: built on, off the lot). An empty dictionary hides the preview.
+func set_preview(cells: Dictionary) -> void:
+	if _preview == null:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.vertex_color_use_as_albedo = true
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.9, 0.9)
+		quad.material = mat
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = quad
+		_preview = MultiMeshInstance3D.new()
+		_preview.name = "PaintPreview"
+		_preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_preview.multimesh = mm
+		add_child(_preview)
+	var mm := _preview.multimesh
+	mm.instance_count = cells.size()
+	var i := 0
+	for cell: Vector2i in cells:
+		mm.set_instance_transform(i, _instance_transform(cell, 0, _TRASH_LIFT * 2.0))
+		mm.set_instance_color(i, Color(1, 1, 1, 0.5) if cells[cell] else Color(1, 0.2, 0.15, 0.55))
+		i += 1
+	_preview.visible = not cells.is_empty()
+
+
+## How many cells the preview shows (0 when hidden).
+func preview_count() -> int:
+	return _preview.multimesh.instance_count if _preview != null and _preview.visible else 0
 
 
 # shortcut: one flat height for every tile; the map's terrain height is not sampled.

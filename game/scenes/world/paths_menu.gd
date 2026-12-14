@@ -4,12 +4,15 @@ extends Node
 ## Clear Area, which starts erasing.
 
 signal paint_requested(kind: String, style: int)
+## A mode button of the bottom row: "box", "brush", "line" or "smart" (WorldView.PAINT_MODES).
+signal mode_requested(mode: String)
 
 const ERASE := "erase"
 const _TIPS := {"paths": "Paths", "terrain": "Terrain", "dozer": "Clear Area"}
 const _MODE_TIPS := {
 	"mode_box": "Area", "mode_brush": "Free Brush", "mode_line": "Line Snap", "mode_smart": "Smart Baths",
 }
+const _MODES := {"mode_box": "box", "mode_brush": "brush", "mode_line": "line", "mode_smart": "smart"}
 const _SLOTS := 16
 # Lawn palette slots the sim can paint: grass1 and flowers01. The other six lawns stay disabled.
 const _LAWN_KINDS := {0: GroundTiles.GRASS, 2: GroundTiles.FLOWERS}
@@ -27,7 +30,6 @@ func setup(screen: UiScreen, import_dir: String) -> void:
 		_screen.widget(tool).popup_text = _strings.lookup(_TIPS[tool])
 	for mode: String in _MODE_TIPS:
 		_screen.widget(mode).popup_text = _strings.lookup(_MODE_TIPS[mode])
-		_screen.widget(mode).disabled = mode != "mode_brush"  # The sim paints free strokes only.
 	_screen.widget("mode_brush").selected = true
 	_screen.widget_pressed.connect(_on_pressed)
 	set_open(false)
@@ -65,6 +67,10 @@ func _on_pressed(wname: String, instance: int) -> void:
 			paint_requested.emit(ERASE, 0)
 	elif wname == "close":
 		_show_tool("")
+	elif _MODES.has(wname):
+		for mode: String in _MODES:
+			_screen.widget(mode).selected = mode == wname
+		mode_requested.emit(_MODES[wname])
 	elif wname == "Path1" and not _screen.widget(wname, instance).disabled:
 		clear_selection()
 		_screen.widget(wname, instance).selected = true

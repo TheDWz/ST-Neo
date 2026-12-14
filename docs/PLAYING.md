@@ -117,6 +117,15 @@ In a modern interface (see [modern_ui.md](modern_ui.md)):
 - **Paths** (the build rail's button): opens the paths card. Pick a path or a lawn, then paint on the ground.
   **Clear Area** erases paths and lawns. A paint bar at the bottom shows the stroke's tiles and cost, and its **Done** button
   ends painting.
+- **How a drag paints** (the paths card's Brush / Line / Area / Smart tabs, and the original Paths menu's bottom row):
+  - **Brush** (Free Brush) paints under the pointer as you drag.
+  - **Line** (Line Snap) paints a straight line along the grid, from where you pressed.
+  - **Area** fills the rectangle between where you pressed and where you let go.
+  - **Smart** (Smart Paths) finds the shortest route between the two ends that goes round buildings and runs along
+    the paths you already have.
+
+  Line, Area and Smart show the cells while you drag and paint them when you let go. A finger and a controller's
+  held **A** work the same way.
 - **School** (the round button in the top bar): opens the school's staff, students and buildings lists, with their
   filters. Click a row to select that person or building. The window closes and the view moves to it.
 - **School report**: click the school's name or its stars.

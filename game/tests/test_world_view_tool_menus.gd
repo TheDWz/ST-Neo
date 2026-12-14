@@ -88,6 +88,12 @@ func test_paths_menu_paints_and_clears() -> void:
 	check_eq(session.ground.tile_at(cell), {"kind": GroundTiles.PATH, "style": 5}, "the chosen path style is painted")
 	check(session.ledger.money < money, "painting is paid for")
 
+	menu.widget("mode_line").pressed.emit()
+	check_eq(String(view.get("paint_mode")), "line", "Line Snap picks the line mode")
+	check(menu.widget("mode_line").selected and not menu.widget("mode_brush").selected, "and is marked as picked")
+	menu.widget("mode_brush").pressed.emit()
+	check_eq(String(view.get("paint_mode")), "brush", "Free Brush goes back to the brush")
+
 	menu.widget("terrain").pressed.emit()
 	check(menu.widget("LawnBackground").visible and not menu.widget("Path1", 8).visible, "Terrain shows the lawns")
 	check(menu.widget("Path1", 1).disabled and not menu.widget("Path1", 0).disabled, "only paintable lawns are enabled")

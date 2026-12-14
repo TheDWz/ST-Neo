@@ -4,7 +4,9 @@ extends ModernWindow
 ## The modern Paths card (the original's Paths and Landscape menus in one): Paths | Lawns | Clear Area. Paths is a
 ## grid of the 16 path swatches, Lawns has grass and flowers, Clear Area starts erasing. It shows the state it is
 ## given (`set_state`) and reports the swatch pressed as `action_requested`: "path0".."path15", "grass",
-## "flowers" or "erase"; WorldView starts the painting, as for the original's menus.
+## "flowers" or "erase"; WorldView starts the painting, as for the original's menus. The mode tabs (Brush, Line,
+## Area, Smart) report "mode_brush", "mode_line", "mode_box" or "mode_smart". On a short screen (`set_compact`) the
+## card is wider and its swatches smaller, eight to a row, so all sixteen show without scrolling.
 
 const PATH_COUNT := 16  # the walkway_NN.png textures
 const SEGMENTS := ["paths", "lawns", "clear"]
@@ -17,13 +19,20 @@ var _pages: Array[Control] = []
 var _path_title: Label
 var _path_grid: GridContainer
 var _lawn_row: HBoxContainer
+const _WIDTH := 380.0
+const _COMPACT_WIDTH := 480.0
+const _SWATCH := 76.0
+const _COMPACT_SWATCH := 48.0
+const _MODE_IDS: PackedStringArray = ["brush", "line", "box", "smart"]
+const _MODE_LABELS: PackedStringArray = ["Brush", "Line", "Area", "Smart"]
+var _modes: Tabs
 var _swatches: Dictionary = {}  # action id -> Button
 var _captions: Dictionary = {}  # "grass" / "flowers" -> the Label under its swatch
 var _built_for := "\n"  # the import dir the swatches were made for ("\n": none yet)
 
 
 func _init() -> void:
-	super._init("Ground", "Paths and lawns", 380.0)
+	super._init("Ground", "Paths and lawns", _WIDTH)
 	name = "PathsWindow"
 	set_close_sound("ingameui/buildmenu", "close")
 	_tabs = tabs(PackedStringArray(["Paths", "Lawns", "Clear Area"]))
@@ -32,6 +41,11 @@ func _init() -> void:
 		if i == 2:
 			action_requested.emit("erase"))
 	body.add_child(_tabs)
+	# How a drag paints, as the original's mode row: WorldView.PAINT_MODES.
+	_modes = tabs(PackedStringArray(_MODE_LABELS))
+	_modes.selected.connect(func(i: int) -> void: action_requested.emit("mode_" + _MODE_IDS[i]))
+	_modes.select(0, false)
+	body.add_child(_modes)
 	_path_title = label("BoldLabel", "")
 	_path_grid = grid(4, 6, 6)
 	var paths := vbox(8)
@@ -59,6 +73,16 @@ func segment() -> int:
 	return _tabs.index
 
 
+## The paint mode shown as picked: "brush", "line", "box" or "smart".
+func mode() -> String:
+	return _MODE_IDS[_modes.index]
+
+
+## Picks mode `i` (0 Brush, 1 Line, 2 Area, 3 Smart), as the player does.
+func press_mode(i: int) -> void:
+	_modes.select(i)
+
+
 ## The swatch that starts `id` ("path3", "grass", "flowers"), or null.
 func swatch(id: String) -> Button:
 	return _swatches.get(id)
@@ -80,6 +104,7 @@ func set_state(state: Dictionary) -> void:
 	if import_dir != _built_for:
 		_build_swatches()
 	_path_title.text = "Paths, %s each" % Ledger.format_money(int(state.get("path_cost", 0)))
+	_sync_title()
 	for id: String in _swatches:
 		var button := _swatches[id] as Button
 		var variation: StringName = &"SwatchSelectedButton" if id == String(state.get("paint", "")) else &"SwatchButton"
@@ -88,6 +113,19 @@ func set_state(state: Dictionary) -> void:
 	for id: String in ["grass", "flowers"]:
 		var cost := int(state.get("grass_cost" if id == "grass" else "flower_cost", 0))
 		(_captions[id] as Label).text = "%s, %s" % [id.capitalize(), Ledger.format_money(cost)]
+
+
+func set_compact(on: bool) -> void:
+	if on == is_compact():
+		return
+	super.set_compact(on)
+	width_px = _COMPACT_WIDTH if on else _WIDTH
+	_path_grid.columns = 8 if on else 4
+	_path_title.visible = not on  # the title says it instead (_sync_title)
+	_sync_title()
+	var side := _COMPACT_SWATCH if on else _SWATCH
+	for b: Button in _path_grid.get_children():
+		sized(b, Vector2(side, side))
 
 
 func _notification(what: int) -> void:
@@ -105,6 +143,14 @@ func _inset(picture: Control) -> void:
 func _show_page(i: int) -> void:
 	for k in _pages.size():
 		_pages[k].visible = k == i
+	_sync_title()
+
+
+# A compact card on its Paths page puts the cost line in its title, for the height.
+func _sync_title() -> void:
+	if _path_title != null:
+		set_title("Ground", _path_title.text if is_compact() and _tabs.index == 0 and not _path_title.text.is_empty() \
+				else "Paths and lawns")
 
 
 func _build_swatches() -> void:
@@ -116,7 +162,8 @@ func _build_swatches() -> void:
 	for style in PATH_COUNT:
 		var id := "path%d" % style
 		var b := _swatch(id, _PATH_DIR.path_join("walkway_%02d.png" % style), str(style + 1))
-		sized(b, Vector2(76, 76))
+		var side := _COMPACT_SWATCH if is_compact() else _SWATCH
+		sized(b, Vector2(side, side))
 		b.tooltip_text = "Path style %d" % (style + 1)
 		_path_grid.add_child(b)
 	for pair in [["grass", "grass1.png"], ["flowers", "flowers01.png"]]:

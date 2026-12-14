@@ -25,6 +25,7 @@ var header: VBoxContainer
 var footer: VBoxContainer
 
 var _kicker: Label
+var _column: VBoxContainer
 var _title: Label
 var _sized: Dictionary = {}  # Control -> its minimum size at scale 1
 var _separations: Dictionary = {}  # BoxContainer -> its separation at scale 1
@@ -350,6 +351,7 @@ func _init(kicker_text := "", title_text := "", width := 440.0) -> void:
 	width_px = width
 	set_padding(22.0, 20.0, 22.0)
 	var column := vbox(14)
+	_column = column
 	add_child(column)
 	var head := hbox(10)
 	var titles := vbox(0)
@@ -383,6 +385,25 @@ func _init(kicker_text := "", title_text := "", width := 440.0) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED or what == NOTIFICATION_ENTER_TREE:
 		_rescale()
+
+
+## A short screen (a phone in landscape): drops the kicker and tightens the padding so the body gets the height.
+## The host (ModernHud._layout) sets it.
+func set_compact(on: bool) -> void:
+	if _kicker.visible != on:
+		return
+	_kicker.visible = not on
+	if on:
+		set_padding(18.0, 12.0, 8.0)
+	else:
+		set_padding(22.0, 20.0, 22.0)
+	for box: BoxContainer in [_column, header, body]:
+		_separations[box] = 8 if on else 14
+	_rescale()
+
+
+func is_compact() -> bool:
+	return not _kicker.visible
 
 
 ## Puts `control` in the footer, outside the scrolling body.

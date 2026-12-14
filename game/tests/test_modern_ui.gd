@@ -335,6 +335,65 @@ func test_a_window_keeps_its_height_under_the_ticker_on_a_phone() -> void:
 	UiMetrics.dpi_override = 0.0
 
 
+## A phone in landscape: the staff menu opens over the top bar, compact, and shows every candidate, the picked one's
+## stats and Hire without scrolling. On a desktop screen it still opens under the bar.
+func test_staff_menu_fits_a_phone_without_scrolling() -> void:
+	var rows: Array = []
+	for i in 5:
+		rows.append({"name": "Candidate %d" % i, "shows_stats": true, "stats": [5, 6, 7], "wage": "$1,177 / day"})
+	var state := {"type": "teacher", "candidates": rows, "selected": 0, "refusal": "", "can_hire": true}
+	for phone in [true, false]:
+		UiMetrics.touch_override = 1 if phone else 0
+		UiMetrics.dpi_override = 420.0 if phone else 0.0
+		for id in ["chunky", "glass"]:
+			var label := "%s on a %s: " % [id, "phone" if phone else "desktop"]
+			var hud := _hud_in_tree(id, Vector2(2400, 1080) if phone else Vector2(1920, 1080))
+			hud.show_state({"ticker": "A new newspaper has been released."})
+			var win := ModernHireWindow.new()
+			hud.open_dialog(win)
+			win.set_state(state)
+			await _frames(5)
+			var bar := hud.find_child("TopBar", true, false) as Control
+			var box := win.get_global_rect().grow(0.5)
+			if phone:
+				check(win.is_compact() and win.position.y < bar.get_global_rect().end.y, label + "opens compact, over the top bar")
+			else:
+				check(not win.is_compact() and win.position.y >= bar.get_global_rect().end.y, label + "opens under the top bar")
+			var all_in := true
+			for r in win.row_count():
+				all_in = all_in and box.encloses((win.get("_rows") as Control).get_child(r).get_global_rect())
+			check(all_in, label + "all five candidates show")
+			var hire := win.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Hire")
+			check(hire.size() == 1 and box.encloses((hire[0] as Control).get_global_rect()), label + "Hire shows")
+			hud.free()
+	UiMetrics.touch_override = -1
+	UiMetrics.dpi_override = 0.0
+
+
+## The Paths card on a phone: compact, eight swatches to a row, so all sixteen and the mode tabs show (with a message
+## on the ticker, which the card stops above).
+func test_paths_card_shows_every_swatch_on_a_phone() -> void:
+	UiMetrics.touch_override = 1
+	UiMetrics.dpi_override = 420.0
+	var hud := _hud_in_tree("glass", Vector2(2400, 1080))
+	hud.show_state({"path_cost": 5, "grass_cost": 6, "flower_cost": 12, "paint": "", "ticker": "Food poisoning in the cafeteria!"})
+	hud.open_category("paths")
+	await _frames(5)
+	var card := hud.find_child("PathsWindow", true, false) as ModernPathsWindow
+	var box := card.get_global_rect().grow(0.5)
+	check(card.is_compact(), "the card is compact")
+	var all_in := true
+	for i in ModernPathsWindow.PATH_COUNT:
+		all_in = all_in and box.encloses(card.swatch("path%d" % i).get_global_rect())
+	check(all_in, "all sixteen swatches show")
+	check_eq(card.title(), "Paths, $5 each", "the title carries the cost")
+	card.press_mode(2)
+	check_eq(card.mode(), "box", "the Area tab picks the box mode")
+	hud.free()
+	UiMetrics.touch_override = -1
+	UiMetrics.dpi_override = 0.0
+
+
 func test_side_cards_stop_above_the_ticker_on_a_phone() -> void:
 	UiMetrics.touch_override = 1
 	UiMetrics.dpi_override = 420.0

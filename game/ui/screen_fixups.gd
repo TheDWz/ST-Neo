@@ -64,7 +64,7 @@ const PAD_ITEMS := {
 	"ingameui/hiremenu": ["teacher_button", "coach_button", "food_button", "maintainance_button", "janitor_button",
 			"landscaper_button", "scroll_left", "scroll_right", "hire", "close"],
 	"ingameui/objectsmenu": ["fences", "fountains", "statues", "objects", "editSigns", "trees", "bushes", "*"],
-	"ingameui/pathsmenu": ["Path1", "paths", "terrain", "dozer"],
+	"ingameui/pathsmenu": ["Path1", "paths", "terrain", "dozer", "mode_box", "mode_brush", "mode_line", "mode_smart"],
 	"ingameui/allstaffmenu": ["list", "principals", "teachers", "coaches", "janitors", "cafeteria", "maintainence",
 			"landscapers", "highlight", "up", "down", "close"],
 	"ingameui/allstudentsmenu": ["list", "averages", "thoughts", "highlight", "up", "down", "close"],

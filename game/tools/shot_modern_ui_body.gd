@@ -59,7 +59,8 @@ func _ready() -> void:
 	get_tree().quit()
 
 
-# Opens the Paths card on its Paths or Lawns segment, with a stroke painted so the paint bar shows its text.
+# Opens the Paths card on its Paths or Lawns segment, with a stroke painted so the paint bar shows its text (and on
+# Paths a Smart Paths drag under way, so its preview shows).
 func _paint(view: Control, kind: String) -> void:
 	var session: BuildSession = view.call("get_build_session")
 	var hud := view.find_child("ModernHud", true, false) as ModernHud
@@ -72,6 +73,20 @@ func _paint(view: Control, kind: String) -> void:
 	var room := session.place(session.catalog.get_def("Math_Small"), from + Vector2i(0, 8), 0)
 	(view.call("get_school_sim") as SchoolSim).health.food_poisoning.emit(room)
 	view.call("step", 0.0)
+	if kind == "paths":  # a Smart Paths drag in progress: its route round the room shows as a preview
+		hud.find_child("PathsWindow", true, false).call("press_mode", 3)
+		var lo := Vector2i(1 << 20, 1 << 20)
+		var hi := -lo
+		for y in session.grid.size.y:
+			for x in session.grid.size.x:
+				if session.grid.state(Vector2i(x, y)) == room:
+					lo = lo.min(Vector2i(x, y))
+					hi = hi.max(Vector2i(x, y))
+		var row := (lo.y + hi.y) / 2  # from one side of the room to the other: the route goes round it
+		view.call("_stroke_begin", Vector2i(lo.x - 3, row))
+		view.call("_stroke_move", Vector2i(hi.x + 3, row))
+		var mid := session.grid.corner_of(Vector2i((lo.x + hi.x) / 2, row))
+		(view.call("get_camera") as GameCamera).focus(Vector3(mid.x, 0.0, mid.y))
 
 
 # Selects a student, a teacher or a classroom, so the modern HUD shows its window.

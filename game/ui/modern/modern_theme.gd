@@ -84,9 +84,22 @@ static var _tokens: Dictionary = {
 static var _fonts: Dictionary = {}  # file name -> FontFile
 
 
-## The tokens of theme `id` (empty for an unknown id).
+## On a phone or tablet the glass themes hide more of the map behind their panels: a busy, bright world under a thin
+## tint made their text hard to read there.
+static var _touch_tokens: Dictionary = {
+	"glass": {"panel_fill": Color8(16, 30, 46, 184), "ticker_fill": Color8(16, 30, 46, 200), "saturate": 1.0, "brightness": 0.6},
+	"aero": {"panel_fill": Color8(235, 248, 255, 215), "saturate": 1.0},
+}
+static var _touch_cache: Dictionary = {}
+
+
+## The tokens of theme `id` (empty for an unknown id); a touch device's glass overrides included.
 static func tokens(id: String) -> Dictionary:
-	return _tokens.get(id, {})
+	if not UiMetrics.is_touch() or not _touch_tokens.has(id):
+		return _tokens.get(id, {})
+	if not _touch_cache.has(id):
+		_touch_cache[id] = (_tokens[id] as Dictionary).merged(_touch_tokens[id], true)
+	return _touch_cache[id]
 
 
 ## Normalises a setting value ("Glass", " glass ") to an id: one of IDS or ORIGINAL.

@@ -12,7 +12,8 @@ signal pause_requested
 ## "history" (a click on the ticker: the message history), "report" (a click on the school's name and stars: the
 ## school report), "focus" (the ticker's pin) or "paint_done" (the paint bar).
 signal action_requested(action: String)
-## A swatch of the Paths card was pressed: "path0".."path15", "grass", "flowers" or "erase" (ModernPathsWindow).
+## A swatch of the Paths card was pressed: "path0".."path15", "grass", "flowers" or "erase", or a paint mode tab:
+## "mode_brush", "mode_line", "mode_box" or "mode_smart" (ModernPathsWindow).
 signal paint_requested(id: String)
 signal place_requested(def_id: String)
 ## A button of the open selection window was pressed: its id (see ModernPersonWindow, ModernBuildingWindow).
@@ -43,6 +44,8 @@ const _CARD_WIDTH := 330.0
 var theme_id := ModernTheme.IDS[0]
 var accent := 0
 var ui_scale := 1.0
+## Below this many px of safe height at scale 1, windows and dialogs open over the top bar, compact.
+const SHORT_SCREEN_PX := 520.0
 ## Root of the player's import: where the interface sounds are (WorldView sets it).
 var import_dir := ""
 
@@ -666,23 +669,29 @@ func _layout() -> void:
 	_rail.max_height = bottom - below
 	_card.max_height = bottom - below
 	_paths_card.max_height = bottom - below
+	_paths_card.set_compact(safe.size.y / s < SHORT_SCREEN_PX)  # before its width: compact is wider
 	_paths_card.custom_minimum_size.x = _paths_card.width_px * s
 	_paths_card.size = Vector2(_paths_card.width_px * s, 0.0)
 	_paths_card.position = Vector2(right - m - _paths_card.size.x, below)
 	_fit_items()
+	# A short screen (a phone in landscape) gives windows and dialogs the top bar's height too: they open over it.
+	var short := safe.size.y / s < SHORT_SCREEN_PX
+	var win_top := safe.position.y + m if short else below
 	if _window != null:
 		var ws := _fit_window(_window, safe)
-		_window.max_height = bottom - below
+		_window.set_compact(short)
+		_window.max_height = bottom - win_top
 		_window.custom_minimum_size.x = _window.width_px * ws
 		_window.size = Vector2(_window.width_px * ws, 0.0)
-		_window.position = Vector2(centre - _window.size.x * 0.5, below) if _modal \
-				else Vector2(right - m - _window.size.x, below)
+		_window.position = Vector2(centre - _window.size.x * 0.5, win_top) if _modal \
+				else Vector2(right - m - _window.size.x, win_top)
 	if _dialog != null:
 		var ds := _fit_window(_dialog, safe)
-		_dialog.max_height = bottom - below
+		_dialog.set_compact(short)
+		_dialog.max_height = bottom - win_top
 		_dialog.custom_minimum_size.x = _dialog.width_px * ds
 		_dialog.size = Vector2(_dialog.width_px * ds, 0.0)
-		_dialog.position = Vector2(centre - _dialog.size.x * 0.5, below)
+		_dialog.position = Vector2(centre - _dialog.size.x * 0.5, win_top)
 	_ticker.size = Vector2.ZERO
 	_centre_ticker()
 	# The ticker's own size follows its text on the next frame; keep it centred then.

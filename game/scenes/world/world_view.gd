@@ -213,6 +213,14 @@ var _last_paint_cell := Vector2i.ZERO
 var _stroke_tiles := 0
 var _stroke_cost := 0
 var _stroke_refusal := ""
+## How a drag paints (the Paths menu's mode row): "brush" paints under the pointer as it goes; "line" (a straight
+## line along the grid), "box" (a filled rectangle) and "smart" (a route round buildings that reuses paths) show the
+## cells while dragging and paint them on release.
+const PAINT_MODES: PackedStringArray = ["brush", "line", "box", "smart"]
+var paint_mode := "brush"
+var _stroke_anchor := Vector2i.ZERO
+var _stroke_to := Vector2i.ZERO
+var _stroke_preview: Array[Vector2i] = []
 var _last_day := -1
 var _last_students := -1
 var _last_stars_text := ""
@@ -1690,6 +1698,7 @@ func _load_imported_menus() -> void:
 		_paths_screen.add_child(_paths_menu)
 		_paths_menu.setup(_paths_screen, _resolved_import_dir)
 		_paths_menu.paint_requested.connect(_on_paths_paint)
+		_paths_menu.mode_requested.connect(set_paint_mode)
 	_banner_history_screen = _load_world_screen("ingameui/bannerhistorymenu")
 	if _banner_history_screen != null:
 		_banner_history_dialog = _BannerHistoryDialog.new()
@@ -2383,12 +2392,119 @@ func _clear_paint() -> void:
 
 
 func _reset_paint_stroke() -> void:
+	_set_stroke_preview([])
 	_painting_stroke = false
 	_has_last_paint_cell = false
 	_last_paint_cell = Vector2i.ZERO
 	_stroke_tiles = 0
 	_stroke_cost = 0
 	_stroke_refusal = ""
+
+
+## Sets how a drag paints: one of PAINT_MODES (anything else is "brush"). A stroke in progress is dropped.
+func set_paint_mode(mode: String) -> void:
+	paint_mode = mode if mode in PAINT_MODES else "brush"
+	if _session != null:
+		_reset_paint_stroke()
+
+
+# A drag starts on `cell` (mouse, finger or the pad's A).
+func _stroke_begin(cell: Vector2i) -> void:
+	_reset_paint_stroke()
+	_painting_stroke = true
+	if paint_mode == "brush":
+		_paint_stroke_to(cell)
+	else:
+		_stroke_anchor = cell
+		_stroke_to = cell
+		_set_stroke_preview(_stroke_cells(cell, cell))
+
+
+func _stroke_move(cell: Vector2i) -> void:
+	if not _painting_stroke:
+		return
+	if paint_mode == "brush":
+		_paint_stroke_to(cell)
+	elif cell != _stroke_to:  # a smart route is a search: only when the pointer reaches another cell
+		_stroke_to = cell
+		_set_stroke_preview(_stroke_cells(_stroke_anchor, cell))
+
+
+# The drag ends: a line, area or smart stroke paints the cells it showed.
+func _stroke_end() -> void:
+	if _painting_stroke and paint_mode != "brush" and _session != null:
+		var cells := _stroke_preview.duplicate()
+		_set_stroke_preview([])
+		_stroke_tiles = 0
+		_stroke_cost = 0
+		_stroke_refusal = ""
+		for c in cells:
+			_apply_paint_cell(c)
+		_update_paint_status()
+	_set_stroke_preview([])
+	_painting_stroke = false
+	_has_last_paint_cell = false
+
+
+func _set_stroke_preview(cells: Array[Vector2i]) -> void:
+	_stroke_preview = cells
+	if _session == null or _session.ground == null:
+		return
+	var shown := {}
+	for c in cells:
+		shown[c] = _paint_kind == _ERASE_KIND or _session.check_paint(c, _paint_kind, _paint_style) != "blocked"
+	_session.ground.set_preview(shown)
+
+
+# The cells a `paint_mode` stroke from `a` to `b` covers, in painting order.
+func _stroke_cells(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	match paint_mode:
+		"line":  # along whichever grid axis the drag mostly follows
+			return _line_cells(a, Vector2i(b.x, a.y) if absi(b.x - a.x) >= absi(b.y - a.y) else Vector2i(a.x, b.y))
+		"box":
+			var out: Array[Vector2i] = []
+			for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
+				for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
+					out.append(Vector2i(x, y))
+			return out
+		"smart":
+			return _smart_route(a, b)
+	return _line_cells(a, b)
+
+
+## Smart paths: the shortest route from `a` to `b` in grid steps that goes round buildings and anything else the
+## ground can't take, preferring cells that already have this path (so it joins the paths there). Erasing, or no
+## route inside the search area, gives the straight line.
+func _smart_route(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	if a == b or _paint_kind == _ERASE_KIND:
+		return _line_cells(a, b)
+	var margin := 12
+	var region := Rect2i(Vector2i(mini(a.x, b.x), mini(a.y, b.y)) - Vector2i(margin, margin),
+			(b - a).abs() + Vector2i(2 * margin + 1, 2 * margin + 1))
+	if region.get_area() > 22500:  # shortcut: a 150x150 search at most per move; a longer drag goes straight
+		return _line_cells(a, b)
+	var astar := AStarGrid2D.new()
+	astar.region = region
+	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	astar.update()
+	for y in range(region.position.y, region.end.y):
+		for x in range(region.position.x, region.end.x):
+			var c := Vector2i(x, y)
+			var reason := _session.check_paint(c, _paint_kind, _paint_style)
+			if reason == "blocked":
+				astar.set_point_solid(c)
+			elif reason == "same":
+				astar.set_point_weight_scale(c, 0.5)
+	if astar.is_point_solid(a) or astar.is_point_solid(b):
+		return _line_cells(a, b)
+	var route := astar.get_id_path(a, b)
+	return route if not route.is_empty() else _line_cells(a, b)
+
+
+## The cells a line, area or smart drag would paint now (empty while none is in progress).
+func stroke_preview() -> Array[Vector2i]:
+	return _stroke_preview
 
 
 func _paint_stroke_to(cell: Vector2i) -> void:
@@ -2556,7 +2672,7 @@ func _pad_follow_centre() -> void:
 		set_hire_ground_point(p)
 	elif not _paint_kind.is_empty():
 		if _pad_painting:
-			_paint_stroke_to(_session.grid.cell_at(Vector2(p.x, p.z)))
+			_stroke_move(_session.grid.cell_at(Vector2(p.x, p.z)))
 	elif _ghost != null:
 		set_ghost_ground_point(p)
 
@@ -2571,8 +2687,7 @@ func _pad_button(jb: InputEventJoypadButton) -> bool:
 		return true
 	if jb.button_index == JOY_BUTTON_A and not jb.pressed and _pad_painting:
 		_pad_painting = false
-		_painting_stroke = false
-		_has_last_paint_cell = false
+		_stroke_end()
 		return true
 	if not jb.pressed or not _pad_owns_view():
 		return false
@@ -2614,9 +2729,7 @@ func _pad_confirm() -> void:
 		confirm_hire_at(p)
 	elif not _paint_kind.is_empty():
 		_pad_painting = true
-		_reset_paint_stroke()
-		_painting_stroke = true
-		_paint_stroke_to(_session.grid.cell_at(Vector2(p.x, p.z)))
+		_stroke_begin(_session.grid.cell_at(Vector2(p.x, p.z)))
 	elif _ghost != null:
 		set_ghost_ground_point(p)
 		confirm_placement(false)
@@ -2771,17 +2884,17 @@ func _handle_viewport_input(event: InputEvent) -> void:
 		if not _paint_kind.is_empty():
 			if (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0 \
 					and TouchInput.fingers() < 2:  # a second finger pans instead
-				if not _painting_stroke:
-					_reset_paint_stroke()
-					_painting_stroke = true
 				var hit: Variant = _ground_point_at(_viewport_pos_from_event(mm.position))
 				if hit is Vector3:
 					var p := hit as Vector3
-					_paint_stroke_to(_session.grid.cell_at(Vector2(p.x, p.z)))
+					var cell := _session.grid.cell_at(Vector2(p.x, p.z))
+					if _painting_stroke:
+						_stroke_move(cell)
+					else:
+						_stroke_begin(cell)
 				_viewport_container.accept_event()
 			elif _painting_stroke:
-				_painting_stroke = false
-				_has_last_paint_cell = false
+				_stroke_end()
 		elif _hiring_candidate != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0:
 			var hit: Variant = _ground_point_at(_viewport_pos_from_event(mm.position))
 			if hit is Vector3:
@@ -2795,15 +2908,12 @@ func _handle_viewport_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if not _paint_kind.is_empty():
 				if mb.pressed:
-					_reset_paint_stroke()
-					_painting_stroke = true
 					var hit: Variant = _ground_point_at(_viewport_pos_from_event(mb.position))
 					if hit is Vector3:
 						var p := hit as Vector3
-						_paint_stroke_to(_session.grid.cell_at(Vector2(p.x, p.z)))
+						_stroke_begin(_session.grid.cell_at(Vector2(p.x, p.z)))
 				else:
-					_painting_stroke = false
-					_has_last_paint_cell = false
+					_stroke_end()
 				_viewport_container.accept_event()
 				return
 			if mb.pressed:
@@ -3872,6 +3982,9 @@ func _place_text() -> String:
 
 
 func _on_modern_paint(id: String) -> void:
+	if id.begins_with("mode_"):
+		set_paint_mode(id.substr(5))
+		return
 	if id.begins_with("path"):
 		begin_paint(GroundTiles.PATH, int(id.substr(4)))
 	else:

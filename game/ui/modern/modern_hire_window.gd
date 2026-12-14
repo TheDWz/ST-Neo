@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name ModernHireWindow
 extends ModernWindow
-## The modern hire menu (the original's Hire Staff screen): the job tabs, the rolled candidates as rows (name, the
-## stats as bars for teachers and coaches, the wage) and Hire for the picked one. It shows the state it is given
+## The modern hire menu (the original's Hire Staff screen): the job tabs, then two columns: the rolled candidates as
+## compact rows (name and wage) and the picked one's details (the stats as bars for teachers and coaches, the wage),
+## and Hire for the picked one. It shows the state it is given
 ## (`set_state`, built by WorldView from StaffPanel) and reports `type_requested(staff_type)`,
 ## `candidate_requested(index)`, `hire_requested` and `menu_requested(widget)` (Create Student and Havoc, which the
 ## host opens in the original hire menu); the host does the rest, as for the original.
@@ -22,6 +23,7 @@ const _STAT_NAMES := ["Fun", "Strictness", "Skill"]
 var _state: Dictionary = {}
 var _tabs: Tabs
 var _rows: VBoxContainer
+var _detail: VBoxContainer
 var _refusal: Quote
 var _hire: Button
 
@@ -32,20 +34,32 @@ func _init() -> void:
 	set_close_sound(_SCREEN_KEY, "close")
 	_tabs = tabs(PackedStringArray(_TAB_LABELS), PackedStringArray(_HireMenu.ROLE_BUTTONS), _SCREEN_KEY)
 	_tabs.selected.connect(func(i: int) -> void: type_requested.emit(_role_at(i)))
-	pin_top(_tabs)  # the candidates are the body, the window's one scroller, between the tabs and the buttons
-	_rows = body
+	pin_top(_tabs)  # the two columns are the body, the window's one scroller, under the tabs
+	var columns := hbox(18)
+	body.add_child(columns)
+	_rows = vbox(6)
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(_rows)
+	_detail = vbox(8)
 	_refusal = Quote.new()
 	pin(_refusal)
+	# The right column: the picked candidate's details (rebuilt with the rows), then the buttons under them.
+	var right := vbox(14)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.3
+	right.add_child(_detail)
+	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var row := hbox(8)
-	pin(row)
+	right.add_child(row)
 	for pair: Array in [["Create student", "createStudent_button"], ["Havoc", "Havok_Button"]]:
 		var other := button(pair[0], &"Button", PackedStringArray([_SCREEN_KEY, pair[1]]))
+		other.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		other.pressed.connect(menu_requested.emit.bind(pair[1]))
 		row.add_child(other)
 	_hire = primary("Hire", PackedStringArray([_SCREEN_KEY, "hire"]))
-	_hire.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hire.pressed.connect(hire_requested.emit)
-	row.add_child(_hire)
+	right.add_child(_hire)
+	columns.add_child(right)
 
 
 ## `state`: "type" (the staff type shown), "candidates" (each {name, shows_stats, stats: [fun, strictness, skill]
@@ -83,28 +97,41 @@ func press_tab(index: int) -> void:
 
 func _rebuild_rows() -> void:
 	clear(_rows)
+	clear(_detail)
 	var candidates: Array = _state.get("candidates", [])
 	var picked := int(_state.get("selected", -1))
 	for i in candidates.size():
 		var c: Dictionary = candidates[i]
-		var card := vbox(6)
+		var row := hbox(10)
 		var pick := button(String(c["name"]), &"SelectedButton" if i == picked else &"TabButton")
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pick.clip_text = true
 		pick.pressed.connect(candidate_requested.emit.bind(i))
-		card.add_child(pick)
-		var stats: Array = c["stats"]
-		if bool(c["shows_stats"]):
-			for k in _STAT_NAMES.size():
-				var bar := StatRow.new(_STAT_NAMES[k])
-				bar.set_value(clampf(float(stats[k]) / 10.0, 0.0, 1.0), str(stats[k]))
-				card.add_child(bar)
-		else:
-			card.add_child(label(&"MutedLabel", "Fun, Strictness and Skill: -"))
-		var wage := ValueRow.new("Wage")
-		wage.set_value(String(c["wage"]))
-		card.add_child(wage)
-		_rows.add_child(card)
+		row.add_child(pick)  # child 0: press_candidate presses it
+		var wage_label := label(&"MutedLabel", String(c["wage"]))
+		wage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		sized(wage_label, Vector2(92, 0))  # one column, whatever the wage's width
+		row.add_child(wage_label)
+		_rows.add_child(row)
+	if picked < 0 or picked >= candidates.size():
+		_detail.add_child(label(&"MutedLabel", "Pick a candidate"))
+		return
+	var c: Dictionary = candidates[picked]
+	var name_label := label(&"BoldLabel", String(c["name"]))
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.custom_minimum_size.x = 10.0
+	_detail.add_child(name_label)
+	var stats: Array = c["stats"]
+	if bool(c["shows_stats"]):
+		for k in _STAT_NAMES.size():
+			var bar := StatRow.new(_STAT_NAMES[k])
+			bar.set_value(clampf(float(stats[k]) / 10.0, 0.0, 1.0), str(stats[k]))
+			_detail.add_child(bar)
+	else:
+		_detail.add_child(label(&"MutedLabel", "Fun, Strictness and Skill: -"))
+	var wage := ValueRow.new("Wage")
+	wage.set_value(String(c["wage"]))
+	_detail.add_child(wage)
 
 
 func _role_at(index: int) -> String:
