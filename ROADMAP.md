@@ -308,7 +308,7 @@ render.
 
 Details: `docs/plans/m12-controller.md`.
 
-## M13 — Mod support (1.2)
+## M13 — Mod support (1.2) ✅
 Mods from a mods folder or "Install from file", turned on and ordered in Settings → Mods in both interfaces, applied
 at the next start. The owner chose both data and code mods, with a warning the first time a code mod is turned on.
 
@@ -318,12 +318,16 @@ theme and a code mod) install, run, save and load, and the wiki explains how to 
 - [x] **A. Loader:** `ModLoader` (autoload `Mods`), `ModContent` merging mods' `content/` over the import, safe start.
 - [x] **B. Data-driven lists:** staff roles (`StaffRoles`, `Role=`), new building keys (Seats, Footprint, Subject,
   Category), subjects in the sim, mod jobs in the hire window, the example content mod.
-- [ ] **C. Themes:** `ModernTheme.register`, `themes/*.json`, the example theme.
-- [ ] **D. Storylines:** `ModStories`, `stories/*.json`, the example story.
+- [x] **C. Themes:** `ModernTheme.register`, `themes/*.json`, the example theme.
+- [x] **D. Storylines:** `ModStories`, `stories/*.json`, the example story.
 - [x] **E. Code mods:** `StNeoMod` hooks, `ModGame`, `tools/make_mod.sh`, the example code mod.
-- [ ] **F. Settings → Mods** in both interfaces: switches, order, install from file, restart, the code warning.
+- [x] **F. Settings → Mods** in both interfaces: switches, order, install from file, restart, the code warning.
 - [x] **G. Saves:** the mods a save used; a save whose mods are gone loads without what they added.
-- [ ] **H. Docs and release:** the wiki's modding pages, README, 1.2 builds.
+- [x] **H. Docs and release:** the wiki's modding pages, README, 1.2 builds.
+- [x] **1.2 release:** version 1.2 (Android code 8), tag `v1.2`, builds and signed APKs on the GitHub release (2026-12-14).
+
+**Accepted gaps:** "Install from file" has not been tried on a real phone; GDScript cannot catch a code mod's
+errors, so a broken code mod can misbehave (safe start covers a crash at start).
 
 ## Later
 - Quality-of-life features the original lacked
