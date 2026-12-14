@@ -257,22 +257,40 @@ func test_load_game_imports_an_original_save() -> void:
 	_press(shell, "playselect", "LoadGame")
 	var load_screen := _screen(shell, "loadgame")
 	if load_screen != null:
-		var import_button := load_screen.get_node_or_null("ImportSts") as Button
+		var import_button := load_screen.get_node_or_null("ImportSave") as Button
 		check(import_button != null, "the screen has the import button")
 		check(import_button != null and import_button.theme != null and import_button.custom_minimum_size.y > 0.0,
 				"styled and sized, not the engine's default")
 		var sts := TestCase.st_data().path_join("Data/CHALLENGES/GAMES/e0010.sts")
-		check(shell.call("import_sts", sts), "an original save imports")
-		check(shell.call("import_sts", sts), "and again, beside the first")
+		check(shell.call("import_save", sts), "an original save imports")
+		check(shell.call("import_save", sts), "and again, beside the first")
 		check_eq(load_screen.text_label("save_list_rows").text, "e0010\ne0010 (2)", "both are listed, neither replaced")
 		load_screen.widget("hilite", 0).pressed.emit()
 		check(load_screen.text_label("save_info").text.contains("Students: 30"), "its info shows its students")
+		# One of ours, and a zip of ours (Export saves), import too; the bytes decide, not the name.
+		var mine := tmp_dir().path_join("mine.sav")
+		var out := FileAccess.open(mine, FileAccess.WRITE)
+		out.store_buffer(FileAccess.get_file_as_bytes(SaveGame.path_of("e0010")))
+		out.close()
+		check(shell.call("import_save", mine), "a save of ours imports")
+		var zipped := tmp_dir().path_join("saves.zip")
+		var packer := ZIPPacker.new()
+		packer.open(zipped)
+		packer.start_file("mine.stsave")
+		packer.write_file(FileAccess.get_file_as_bytes(mine))
+		packer.close_file()
+		packer.close()
+		check(shell.call("import_save", zipped), "a zip of saves imports")
+		check_eq(load_screen.text_label("save_list_rows").text, "e0010\ne0010 (2)\nmine\nmine (2)",
+				"each beside the others")
+		check_eq(String(SaveGame.load_save("mine (2)").get("info", {}).get("name", "")), "mine (2)",
+				"under its new name, which Load opens")
 		expected_errors = 1  # the reader's own error for the junk file
 		var junk := saves.path_join("junk.sts")
 		var f := FileAccess.open(junk, FileAccess.WRITE)
 		f.store_string("not a save")
 		f.close()
-		check(not shell.call("import_sts", junk), "a file that isn't a save is refused")
+		check(not shell.call("import_save", junk), "a file that isn't a save is refused")
 		check(load_screen.text_label("save_info").text.contains("Could not import junk.sts"), "and says so")
 	shell.free()
 	ImportJob.remove_dir_recursive(saves)

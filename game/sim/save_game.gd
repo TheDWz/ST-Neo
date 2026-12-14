@@ -9,7 +9,7 @@ extends RefCounted
 const FORMAT := 1
 const EXTENSION := ".stsave"
 ## First four bytes of every file FileAccess.open_compressed writes.
-const _MAGIC := 0x46504347
+const MAGIC := 0x46504347
 const _FLOAT_KEY := "$float"
 
 ## Where saves live. Tests point it at a scratch directory.
@@ -156,7 +156,7 @@ static func _read(path: String) -> Dictionary:
 		return {}
 	# A stray file here would make the compressed reader log an error, so check Godot's magic ("GCPF") first.
 	var raw := FileAccess.open(path, FileAccess.READ)
-	if raw == null or raw.get_length() < 4 or raw.get_32() != _MAGIC:
+	if raw == null or raw.get_length() < 4 or raw.get_32() != MAGIC:
 		return {}
 	raw.close()
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_GZIP)

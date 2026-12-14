@@ -67,7 +67,7 @@ only the fields below. The bytes the spec leaves unexplained, and the animations
 emoticons, are skipped.
 
 **Where they come from.** The importer (version 14) converts every `.sts` on the disc (the 27 challenge schools) into
-`<import>/challenges/games/<name>.stsave`. Load Game's **Import .sts...** button (ours, under the list) converts a
+`<import>/challenges/games/<name>.stsave`. Load Game's **Import save...** button (ours, under the list) takes our own `.stsave`, a zip from **Export saves**, or converts a
 player's own `.sts` into `user://saves/<file name>.stsave`, or `<file name> (2)` and so on beside an existing save. Such
 a save has the usual `info` (the level from the scenario path, the day, the money, the student count) but its `state`
 is `{"sts": <the reader's lists>}`. The lot's cells and the buildings' footprints only exist once a level is loaded,
