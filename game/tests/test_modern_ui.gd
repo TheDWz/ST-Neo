@@ -394,6 +394,25 @@ func test_paths_card_shows_every_swatch_on_a_phone() -> void:
 	UiMetrics.dpi_override = 0.0
 
 
+## The build card on a phone: the list beside the details, so the cost and Place show without scrolling.
+func test_build_card_shows_cost_and_place_on_a_phone() -> void:
+	UiMetrics.touch_override = 1
+	UiMetrics.dpi_override = 420.0
+	var hud := _hud_in_tree("chunky", Vector2(2400, 1080))
+	hud.show_state({"ticker": "A new newspaper has been released."})
+	hud.open_category("academic")
+	await _frames(5)
+	var card := hud.find_child("BuildingCard", true, false) as Control
+	var box := card.get_global_rect().grow(0.5)
+	var cost := ((hud.get("_cells") as Dictionary)["cost"] as Control).get_parent() as Control
+	check(box.encloses(cost.get_global_rect()), "the Cost cell shows")
+	check(box.encloses((hud.find_child("PlaceButton", true, false) as Control).get_global_rect()), "Place shows")
+	check(not (hud.get("_preview") as Control).visible, "the model preview makes room")
+	hud.free()
+	UiMetrics.touch_override = -1
+	UiMetrics.dpi_override = 0.0
+
+
 func test_side_cards_stop_above_the_ticker_on_a_phone() -> void:
 	UiMetrics.touch_override = 1
 	UiMetrics.dpi_override = 420.0

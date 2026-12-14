@@ -40,6 +40,7 @@ const _MARGIN := 16.0
 const _BAR_HEIGHT := 64.0
 const _RAIL_WIDTH := 84.0
 const _CARD_WIDTH := 330.0
+const _COMPACT_CARD_WIDTH := 640.0  # a short screen: the list and the details side by side
 
 var theme_id := ModernTheme.IDS[0]
 var accent := 0
@@ -62,6 +63,8 @@ var _rail: ModernPanel
 var _card: ModernPanel
 var _ticker: ModernPanel
 var _paths_card: ModernPathsWindow
+var _card_split: BoxContainer
+var _card_compact := false
 var _paint_bar: ModernPaintBar
 var _pin: Button
 var _labels: Dictionary = {}  # key -> Label, see text_of()
@@ -598,8 +601,21 @@ func _set_category(id: String) -> void:
 func _fit_items() -> void:
 	if _items_scroll == null:
 		return
-	var cap := minf(250.0 * ui_scale, _card.max_height * 0.45)
+	# Side by side, the list may take the card's height less its header and Place button; stacked, under half.
+	var cap := _card.max_height - 130.0 * ui_scale if _card_compact else minf(250.0 * ui_scale, _card.max_height * 0.45)
 	_items_scroll.custom_minimum_size.y = clampf(_items.get_combined_minimum_size().y, minf(66.0 * ui_scale, cap), cap)
+
+
+# A short screen: the build card puts its list beside the details and drops the model preview (placing shows the
+# building itself) so the price and the Place button show without scrolling.
+func _set_card_compact(on: bool) -> void:
+	if on == _card_compact or _card_split == null:
+		return
+	_card_compact = on
+	_card_split.vertical = not on
+	_items_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL if on else Control.SIZE_FILL
+	_preview.visible = not on
+	_description.max_lines_visible = 2 if on else 4
 
 
 func _rebuild_items() -> void:
@@ -661,8 +677,10 @@ func _layout() -> void:
 	_rail.position = Vector2(left + m, below)
 	_rail.custom_minimum_size.x = _RAIL_WIDTH * s
 	_rail.size = Vector2(_RAIL_WIDTH * s, 0.0)
-	_card.custom_minimum_size.x = _CARD_WIDTH * s
-	_card.size = Vector2(_CARD_WIDTH * s, 0.0)
+	_set_card_compact(safe.size.y / s < SHORT_SCREEN_PX)
+	var card_width := _COMPACT_CARD_WIDTH if _card_compact else _CARD_WIDTH
+	_card.custom_minimum_size.x = card_width * s
+	_card.size = Vector2(card_width * s, 0.0)
 	_card.position = Vector2(right - m - _card.size.x, below)
 	var centre := (left + right) * 0.5
 	var bottom := safe.end.y - m
@@ -860,6 +878,13 @@ func _build_card() -> void:
 	column.add_child(head)
 	var content := _vbox(10)  # everything but the header scrolls when the card is taller than the screen
 	column.add_child(_card.scroll_content(content))
+	# The list over the details; on a short screen side by side (_set_card_compact).
+	_card_split = BoxContainer.new()
+	_card_split.vertical = true
+	_separations[_card_split] = 10
+	content.add_child(_card_split)
+	var details := _vbox(10)
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	_items_scroll = TouchScroll.new()
 	_items_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -869,17 +894,18 @@ func _build_card() -> void:
 	_items.add_theme_constant_override("v_separation", 5)
 	_items_scroll.add_child(_items)
 	_items.minimum_size_changed.connect(_fit_items)
-	content.add_child(_items_scroll)
+	_card_split.add_child(_items_scroll)
+	_card_split.add_child(details)
 
 	var name_label := _label("HeadingLabel", "name")
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	content.add_child(name_label)
+	details.add_child(name_label)
 	_size_row = _hbox(6)
-	content.add_child(_size_row)
+	details.add_child(_size_row)
 
 	_preview = BuildingPreview.new()
 	_sized[_preview] = Vector2(0, 120)
-	content.add_child(_preview)
+	details.add_child(_preview)
 
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -901,17 +927,17 @@ func _build_card() -> void:
 		v.add_child(value)
 		cell.add_child(v)
 		grid.add_child(cell)
-	content.add_child(grid)
+	details.add_child(grid)
 
 	_description = _label("BodyLabel", "description")
 	_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_description.max_lines_visible = 4
 	_description.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	content.add_child(_description)
+	details.add_child(_description)
 	_locked_note = Label.new()
 	_locked_note.theme_type_variation = &"BoldLabel"
 	_locked_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	content.add_child(_locked_note)
+	details.add_child(_locked_note)
 
 	_place = _button("AccentButton", "Place building")
 	_place.name = "PlaceButton"
