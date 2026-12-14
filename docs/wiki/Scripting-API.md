@@ -29,7 +29,7 @@ As a Node it also gets `_process`, `_input` and the rest, all game long.
 | `people` | `PeopleCatalog`: every student and staff type. |
 | `hud()` | The modern HUD, or null in the Original UI. |
 | `post_ticker(text)` | Shows a line on the ticker. |
-| `open_window(window: ModernWindow) -> bool` | Opens a window in the modern HUD (false in the Original UI). Build it with the `ModernWindow` kit (`label`, `button`, `primary`, `body`...). |
+| `open_window(window: ModernWindow)` | Opens a window over the school in either UI (in the Original UI it uses the player's modern theme, Chunky when none). Build it with the `ModernWindow` kit (`label`, `button`, `primary`, `body`...). |
 | `add_rail_button(id, label, icon, on_pressed)` | A button on the modern rail before Paths; kept for this school, so it appears if the player switches to a modern theme. `icon`: a `ModernIcons` name such as `star`. |
 
 [How the game works](Home) explains these classes. The example in `mods/examples/example-code` uses most of them.

@@ -6,8 +6,8 @@ A mod is a folder in the mods folder (see [Modding Guide](Modding-Guide)):
 my-mod/
   mod.json         required: who the mod is
   content/         data and files merged over the player's import
-  themes/*.json    modern UI themes (Themes)
-  stories/*.json   storylines (Storylines)
+  themes/*.json    modern UI themes (see Themes)
+  stories/*.json   storylines (see Storylines)
   code.zip         optional, code mods only: built by tools/make_mod.sh (Scripting API)
 ```
 
