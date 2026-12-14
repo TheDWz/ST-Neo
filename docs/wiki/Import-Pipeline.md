@@ -1,6 +1,6 @@
 # Import Pipeline
 
-ST-Neo never ships School Tycoon's content. `ImportJob` (`game/importer/import_job.gd`) reads the player's own disc and writes everything the game needs to the import directory (`user://import`). Game code reads only from that directory. Startup is covered in [[Architecture Overview|Architecture-Overview]], and the formats of the content files in [[Data Files|Data-Files]].
+ST-Neo never ships School Tycoon's content. `ImportJob` (`game/importer/import_job.gd`) reads the player's own disc and writes everything the game needs to the import directory (`user://import`). Game code reads only from that directory. Startup is covered in [Architecture Overview](Architecture-Overview), and the formats of the content files in [Data Files](Data-Files).
 
 ## Accepted sources
 

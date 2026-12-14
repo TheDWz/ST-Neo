@@ -1,6 +1,6 @@
 # Data Files
 
-Most of the game's content is the disc's own `.ini` and `.eng` files, converted to JSON by the importer ([[Import Pipeline|Import-Pipeline]]). This page lists the files the game runs on, their key fields, and the class that loads each one. Paths are relative to the import directory and always lowercase.
+Most of the game's content is the disc's own `.ini` and `.eng` files, converted to JSON by the importer ([Import Pipeline](Import-Pipeline)). This page lists the files the game runs on, their key fields, and the class that loads each one. Paths are relative to the import directory and always lowercase.
 
 ## The two JSON shapes
 
@@ -136,4 +136,4 @@ Details: [docs/challenges.md](https://github.com/TheDWz/ST-Neo/blob/main/docs/ch
 
 `SaveGame` writes `user://saves/<name>.stsave`: gzip-compressed JSON (`format` 1) holding `info` and `state`. The challenge `.stsave` files that the importer makes from the original's `.sts` hold `{"sts": …}` as their state. `WorldView.load_game()` converts that state with `StsReader.to_state()`. See [docs/saves.md](https://github.com/TheDWz/ST-Neo/blob/main/docs/saves.md), and [docs/formats.md](https://github.com/TheDWz/ST-Neo/blob/main/docs/formats.md) for the disc formats.
 
-Back to [[Architecture Overview|Architecture-Overview]].
+Back to [Architecture Overview](Architecture-Overview).

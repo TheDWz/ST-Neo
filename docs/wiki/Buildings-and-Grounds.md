@@ -1,6 +1,6 @@
 # Buildings and Grounds
 
-This page covers what can be built, how it is placed on the lot, how unlocks work, and how paths and lawns are painted. Money is in [[Simulation|Simulation]] and walking is in [[People|People]].
+This page covers what can be built, how it is placed on the lot, how unlocks work, and how paths and lawns are painted. Money is in [Simulation](Simulation) and walking is in [People](People).
 
 ## Classes
 

@@ -76,4 +76,4 @@ The soundtrack is a set of segments. One segment plays at a time, and at most on
 | `SoundTriggers` | `game/people/sound_triggers.gd` | Per-model `.sndt` triggers that fire as an animation plays. `gain()` applies distance falloff between a min and max radius; `zoom_gain()` scales the level with map zoom |
 | `AmbientSound` | `game/world/ambient_sound.gd` | Map ambience: a looping bed, or weighted random one-shots, on the `Ambient` bus |
 
-All three classes take a seedable `rng`, or expose signals such as `played`, `fired` and `one_shot_played`, so tests can check them without hearing audio (see [[Testing and Tools|Testing-and-Tools]]). The sliders are described in [[Input and Platforms|Input-and-Platforms]].
+All three classes take a seedable `rng`, or expose signals such as `played`, `fired` and `one_shot_played`, so tests can check them without hearing audio (see [Testing and Tools](Testing-and-Tools)). The sliders are described in [Input and Platforms](Input-and-Platforms).

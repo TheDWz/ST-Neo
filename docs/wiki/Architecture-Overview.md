@@ -14,7 +14,7 @@ Other top-level folders in the repo:
 
 | Folder | What it holds |
 |---|---|
-| `importer/` | Disc readers and converters: `ImportJob`, `GameFiles`, `DiscSource`, `CabReader`, `ZipArchive`, `MeshDecoder`/`MeshBuilder`, `TexDecoder`, `UiBin`/`UiLayout`, `KvText`, `EngText`, `SgtExtract`, `MsAdpcm`, `StsReader`, `CdfFont`. See [[Import Pipeline\|Import-Pipeline]]. |
+| `importer/` | Disc readers and converters: `ImportJob`, `GameFiles`, `DiscSource`, `CabReader`, `ZipArchive`, `MeshDecoder`/`MeshBuilder`, `TexDecoder`, `UiBin`/`UiLayout`, `KvText`, `EngText`, `SgtExtract`, `MsAdpcm`, `StsReader`, `CdfFont`. See [Import Pipeline](Import-Pipeline). |
 | `scenes/` | The scenes and their scripts. `importer/` is the first-run importer. `shell/` holds the front-end menus, intro, tutorial and the ST-Neo settings page. `world/` holds `world_view.tscn` with the in-game HUD, menus and dialogs. `interior/` shows building interiors. `viewer/` holds the model, audio and particle browsers. |
 | `world/` | `World` (terrain, sky, fog, sun and map attachments), `Scenario` (levels and scenario files), `GameCamera`, `AmbientSound`. |
 | `build/` | `BuildingCatalog`/`BuildingDef`, `BuildSession` (placement, money, calendar), `LotGrid`, `Footprint`, `GroundTiles`. |
@@ -72,7 +72,7 @@ Ways to override it:
 - **Tests:** they read the `ST_IMPORT` environment variable.
 - **Dev tools:** the `game/tools/*.gd` scripts take `<import_dir>` as an argument.
 
-Loaders never hard-code the location. They take the import directory as a parameter and turn `user://` into an absolute path with a `_resolve_path()` helper. See [[Import Pipeline|Import-Pipeline]].
+Loaders never hard-code the location. They take the import directory as a parameter and turn `user://` into an absolute path with a `_resolve_path()` helper. See [Import Pipeline](Import-Pipeline).
 
 ## Two UIs on one game
 
@@ -119,4 +119,4 @@ Tests live in `game/tests/test_*.gd`. Each test file extends `TestCase` and uses
 - Screenshot scripts: `shot_scene.gd`, `shot_original_ui.gd`, `shot_modern_ui.gd`, `shot_pad.gd`, `shot_pad_menus.gd`. Each starts a matching `*_body.gd`, because a `-s` script compiles before the autoloads exist.
 - Comparison scripts: `compare_ui.gd`, `compare_renders.gd`, `compare_world.gd`.
 
-Next: [[Import Pipeline|Import-Pipeline]] · [[Data Files|Data-Files]]
+Next: [Import Pipeline](Import-Pipeline) · [Data Files](Data-Files)

@@ -5,7 +5,7 @@ ST-Neo has two interfaces. Both call the same game logic in `WorldView` (`game/s
 - **Original UI** (the default on desktop) rebuilds the original's 800x600 bitmap screens from the player's own import.
 - **Modern UI** is ST-Neo's own drawn interface. It comes in four themes and contains no original art.
 
-The player picks one with the `ui/theme` setting (see [[Input and Platforms|Input-and-Platforms]]). Design notes are in [docs/modern_ui.md](https://github.com/TheDWz/ST-Neo/blob/main/docs/modern_ui.md).
+The player picks one with the `ui/theme` setting (see [Input and Platforms](Input-and-Platforms)). Design notes are in [docs/modern_ui.md](https://github.com/TheDWz/ST-Neo/blob/main/docs/modern_ui.md).
 
 ## Original UI
 
@@ -112,7 +112,7 @@ A `ModernWindow` is a `ModernPanel` with a kicker, a title, a Close button, a `h
 | `Chart` | Line chart (finances) |
 | `SliderRow` | `HSlider` with a formatted value |
 | `sized`, `hbox`, `vbox`, `grid`, `icon` | Sizes and spacing that are rescaled when the theme changes |
-| `hook_sound(...)` | Plays the hover/click sounds of the matching original widget (see [[Audio|Audio]]) |
+| `hook_sound(...)` | Plays the hover/click sounds of the matching original widget (see [Audio](Audio)) |
 
 ### Window scripts
 

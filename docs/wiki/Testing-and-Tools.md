@@ -83,4 +83,4 @@ If you have no display, run the tool under `gamescope --backend headless … --r
 3. Exports **Android** (`ST-Neo.apk`, signed with the debug key). This step is skipped, with the reason printed, when the SDK (`ANDROID_HOME`), the `android_release.apk` template or the keystore (`GODOT_ANDROID_KEYSTORE_DEBUG_*`) is missing.
 4. Smoke-tests the Linux build: it runs `--headless -- --smoke` with a fresh `XDG_DATA_HOME` and expects the line `ST-Neo smoke: importer reached`.
 
-`game/export_presets.cfg` sets `exclude_filter="tests/*, tools/*"` on every preset, so exports contain only game code and no game data. Android settings are described in [[Input and Platforms|Input-and-Platforms]].
+`game/export_presets.cfg` sets `exclude_filter="tests/*, tools/*"` on every preset, so exports contain only game code and no game data. Android settings are described in [Input and Platforms](Input-and-Platforms).

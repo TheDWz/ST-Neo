@@ -11,17 +11,17 @@ and published here with `tools/publish_wiki.sh`, so fixes go through a normal pu
 
 | Page | What it covers |
 |---|---|
-| [[Architecture Overview|Architecture-Overview]] | The folders, the autoloads, how the game starts, the two UIs |
-| [[Import Pipeline|Import-Pipeline]] | What the importer reads from your disc and what it writes |
-| [[Data Files|Data-Files]] | The data the game runs on: buildings, rules, people, text, levels, challenges |
-| [[Simulation|Simulation]] | The clock, money, stats, events, the newspaper and the ticker |
-| [[People|People]] | Students and staff: jobs, hiring, goals, walking, models |
-| [[Buildings and Grounds|Buildings-and-Grounds]] | Building definitions, placement, unlocks, paths and lawns |
-| [[Saves|Saves]] | The save format and what it refers to |
-| [[User Interface|User-Interface]] | The Original UI and the modern themes |
-| [[Input and Platforms|Input-and-Platforms]] | Mouse, touch, controllers, Android, settings |
-| [[Audio|Audio]] | Sounds, music and volumes |
-| [[Testing and Tools|Testing-and-Tools]] | Running the tests, the render tools, building releases |
+| [Architecture Overview](Architecture-Overview) | The folders, the autoloads, how the game starts, the two UIs |
+| [Import Pipeline](Import-Pipeline) | What the importer reads from your disc and what it writes |
+| [Data Files](Data-Files) | The data the game runs on: buildings, rules, people, text, levels, challenges |
+| [Simulation](Simulation) | The clock, money, stats, events, the newspaper and the ticker |
+| [People](People) | Students and staff: jobs, hiring, goals, walking, models |
+| [Buildings and Grounds](Buildings-and-Grounds) | Building definitions, placement, unlocks, paths and lawns |
+| [Saves](Saves) | The save format and what it refers to |
+| [User Interface](User-Interface) | The Original UI and the modern themes |
+| [Input and Platforms](Input-and-Platforms) | Mouse, touch, controllers, Android, settings |
+| [Audio](Audio) | Sounds, music and volumes |
+| [Testing and Tools](Testing-and-Tools) | Running the tests, the render tools, building releases |
 
 ## Modding
 

@@ -1,6 +1,6 @@
 # Simulation
 
-This page covers the school simulation: the clock, the money, the stats, events, the newspaper, objectives and the ticker. All of it is plain GDScript and runs on game time. Nothing here draws anything; the views read this state. For people and movement see [[People|People]]. For placement see [[Buildings and Grounds|Buildings-and-Grounds]]. For saving see [[Saves|Saves]].
+This page covers the school simulation: the clock, the money, the stats, events, the newspaper, objectives and the ticker. All of it is plain GDScript and runs on game time. Nothing here draws anything; the views read this state. For people and movement see [People](People). For placement see [Buildings and Grounds](Buildings-and-Grounds). For saving see [Saves](Saves).
 
 ## Who owns what
 
@@ -29,7 +29,7 @@ This page covers the school simulation: the clock, the money, the stats, events,
 
 1. calls `SchoolClock.advance(real_delta)`, which scales by `speed` and emits `day_ended(day)` for every finished day;
 2. calls `SchoolSim.advance(game_dt)`, which steps banners, events, grounds and repairs, the class/break switch, needs, stat changes and dropouts;
-3. calls `Crowd.advance(game_dt)` (see [[People|People]]);
+3. calls `Crowd.advance(game_dt)` (see [People](People));
 4. calls `ChallengeRun.tick(sim)` when a challenge is running;
 5. steps `EventView`/`GroundsView`, then the HUD.
 
@@ -106,7 +106,7 @@ See https://github.com/TheDWz/ST-Neo/blob/main/docs/newspaper.md for stories. `S
 "Thoughts" are two separate systems:
 
 - **Remarks** (`SchoolComments`): students record remark categories (index into `SchoolComments.KEYS`) in `Person.remarks`. Every 10 s the school posts the first category that more than 75% of students made in the last 100 s, at most once per day. The student window shows a student's `latest_remark()`, and the Recent Thoughts list (`StatsLists.thoughts`) counts students per category. Staff remarks go into `Person.history`. See https://github.com/TheDWz/ST-Neo/blob/main/docs/comments.md and https://github.com/TheDWz/ST-Neo/blob/main/docs/staff_comments.md.
-- **Emoticons** over heads: `PersonView.current_emoticon()` (see [[People|People]]).
+- **Emoticons** over heads: `PersonView.current_emoticon()` (see [People](People)).
 
 ## Objectives and challenges
 

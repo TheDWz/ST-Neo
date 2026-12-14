@@ -1,6 +1,6 @@
 # Input and platforms
 
-ST-Neo plays with mouse and keyboard, touch, or a gamepad, on Windows, Linux, macOS and Android. Three autoloads in `game/project.godot` handle input: `PadCursor`, `TouchInput` and `GameLog`. The UI side is covered in [[User Interface|User-Interface]].
+ST-Neo plays with mouse and keyboard, touch, or a gamepad, on Windows, Linux, macOS and Android. Three autoloads in `game/project.godot` handle input: `PadCursor`, `TouchInput` and `GameLog`. The UI side is covered in [User Interface](User-Interface).
 
 Repo docs: [touch.md](https://github.com/TheDWz/ST-Neo/blob/main/docs/touch.md), [android.md](https://github.com/TheDWz/ST-Neo/blob/main/docs/android.md), [settings.md](https://github.com/TheDWz/ST-Neo/blob/main/docs/settings.md).
 
@@ -120,4 +120,4 @@ Godot turns the first finger into the left mouse button, so every button already
 | `intro/play_original` | false | `original_intro()` |
 | `input/prompts` | `auto` | `pad_prompts()` |
 
-docs/settings.md does not yet list `ui/accent` or `input/prompts`, and it still says the volumes are only stored. In the code, `apply_volume` drives the audio buses (see [[Audio|Audio]]).
+docs/settings.md does not yet list `ui/accent` or `input/prompts`, and it still says the volumes are only stored. In the code, `apply_volume` drives the audio buses (see [Audio](Audio)).

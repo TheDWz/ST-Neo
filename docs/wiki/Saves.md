@@ -1,6 +1,6 @@
 # Saves
 
-ST-Neo writes its own save format. The full specification, including how the original's `.sts` files are converted, is in https://github.com/TheDWz/ST-Neo/blob/main/docs/saves.md. This page is a short map of the code and what modders need to watch for. See [[Simulation|Simulation]], [[People|People]] and [[Buildings and Grounds|Buildings-and-Grounds]] for the classes being saved.
+ST-Neo writes its own save format. The full specification, including how the original's `.sts` files are converted, is in https://github.com/TheDWz/ST-Neo/blob/main/docs/saves.md. This page is a short map of the code and what modders need to watch for. See [Simulation](Simulation), [People](People) and [Buildings and Grounds](Buildings-and-Grounds) for the classes being saved.
 
 ## Where saves live
 

@@ -1,6 +1,6 @@
 # People
 
-Students and staff are both `Person` objects. The simulation decides what each person should be doing. The view layer then walks them there and animates them. Keep this split in mind: `SchoolSim` owns goals and stats, while `Crowd` and `PersonView` only act them out. Stat effects of errands, repairs, detention and treatment land instantly in the sim, whether or not the walking has finished. See [[Simulation|Simulation]] for the stat model.
+Students and staff are both `Person` objects. The simulation decides what each person should be doing. The view layer then walks them there and animates them. Keep this split in mind: `SchoolSim` owns goals and stats, while `Crowd` and `PersonView` only act them out. Stat effects of errands, repairs, detention and treatment land instantly in the sim, whether or not the walking has finished. See [Simulation](Simulation) for the stat model.
 
 ## Classes
 
