@@ -73,6 +73,8 @@ var queue: Array[int] = []
 ## Every issue made this session, oldest first: {day: int, types: Array[int]} with the lead story first.
 var issues: Array[Dictionary] = []
 ## Students who left and staff fired since the last newspaper day.
+## Mod storylines' stories ({headline, article}) for the next issue; they take filler slots (ModStories).
+var texts: Array[Dictionary] = []
 var students_left := 0
 var staff_fired := 0
 
@@ -95,7 +97,7 @@ func setup(sim: SchoolSim) -> void:
 ## The pending stories and counters. The issue archive is not saved: it restarts at each load (docs/newspaper.md).
 func to_dict() -> Dictionary:
 	return {"queue": Array(queue), "students_left": students_left, "staff_fired": staff_fired,
-			"graph": _graph.duplicate(true)}
+			"graph": _graph.duplicate(true), "texts": texts.duplicate(true)}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -104,6 +106,9 @@ func from_dict(d: Dictionary) -> void:
 		queue.append(int(type))
 	students_left = int(d["students_left"])
 	staff_fired = int(d["staff_fired"])
+	texts.clear()
+	for t: Dictionary in d.get("texts", []):
+		texts.append({"headline": String(t.get("headline", "")), "article": String(t.get("article", ""))})
 	_graph.clear()
 	for sample: Array in d["graph"]:
 		var ints: Array = []
@@ -116,6 +121,11 @@ func from_dict(d: Dictionary) -> void:
 func begin() -> void:
 	add(NEW_SCHOOL)
 	make_issue()
+
+
+## Puts a mod's own story (its text, not one of the game's types) in the next issue.
+func add_text(headline: String, article: String) -> void:
+	texts.append({"headline": headline, "article": article})
 
 
 ## Queues a story of `type` unless one of that type is already pending (or `type` is not a story).
@@ -132,7 +142,10 @@ static func sort_key(type: int) -> int:
 ## Fills the queue to five with fillers, takes the five most important stories as a new issue and
 ## empties the queue. Returns the issue.
 func make_issue() -> Dictionary:
-	while queue.size() < SLOTS:
+	var own := texts.slice(0, SLOTS - 1)  # the lead stays one of the game's stories (it picks the photo)
+	for i in own.size():
+		texts.pop_front()
+	while queue.size() < SLOTS - own.size():
 		var filler := _sim.rng.randi_range(FILLER_FIRST, FILLER_LAST)
 		if filler != BIRTHDAY or not _sim.staff.is_empty():
 			add(filler)
@@ -141,9 +154,11 @@ func make_issue() -> Dictionary:
 		order.append([sort_key(queue[i]), i])
 	order.sort()
 	var types: Array[int] = []
-	for pair: Array in order.slice(0, SLOTS):
+	for pair: Array in order.slice(0, SLOTS - own.size()):
 		types.append(queue[pair[1]])
 	var issue := {"day": maxi(_sim.session.clock.day, 1), "types": types}
+	if not own.is_empty():
+		issue["texts"] = own
 	issues.append(issue)
 	queue.clear()
 	issued.emit(issue)

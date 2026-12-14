@@ -278,3 +278,22 @@ func test_every_story_has_text_and_view_pages() -> void:
 	check_eq(paper.shown_index(), 3, "a new issue while open jumps to the newest")
 	paper.free()
 	sim.session.free()
+
+
+func test_mod_stories_take_filler_slots_and_are_saved() -> void:
+	var sim := _bare_sim()
+	sim.news.add_text("Robot Club Rolls Out", "It waters the flower beds.")
+	var saved := sim.news.to_dict()
+	var again := _bare_sim()
+	again.news.from_dict(saved)
+	check_eq(again.news.texts.size(), 1, "a waiting mod story is saved")
+	var issue := again.news.make_issue()
+	check_eq(issue["types"].size(), SchoolNews.SLOTS - 1, "it takes one of the game's five slots")
+	check(again.news.texts.is_empty(), "and is used up")
+	var shown := NewspaperView.stories_of(StringTable.new(), issue)
+	check_eq(shown[SchoolNews.SLOTS - 1], {"headline": "Robot Club Rolls Out", "article": "It waters the flower beds."},
+			"the page shows it after the game's stories")
+	for i in 6:
+		again.news.add_text("Story %d" % i, "")
+	check_eq((again.news.make_issue()["texts"] as Array).size(), SchoolNews.SLOTS - 1, "never the lead story")
+	check_eq(again.news.texts.size(), 2, "the rest wait for the next issue")
