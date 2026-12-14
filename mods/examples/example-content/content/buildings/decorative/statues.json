@@ -1,0 +1,13 @@
+[
+	["ExampleRobotStatue", [
+		["Mesh", "Data\\Mods\\Example\\robot_statue.mesh"],
+		["FriendlyName", "Example_RobotStatue_Name"],
+		["IconName", "Example_RobotStatue"],
+		["Cost", "350"],
+		["Decay", "0.0005"],
+		["StarRatingBonus", "1"],
+		["RangeOfInfluence", "6"],
+		["EntertainmentBonus", "2"],
+		["Footprint", "1,1"]
+	]]
+]
