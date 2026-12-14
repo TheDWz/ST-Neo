@@ -532,6 +532,7 @@ func _start_saved_world() -> void:
 		_set_wrapped_text("save_info", ("This school used mods that are not on: %s. Press Start again to load it "
 				+ "anyway, without their buildings and people.") % ", ".join(missing))
 		return
+	print("Loading save \"%s\": %s, day %s" % [info["name"], info.get("level", "?"), info.get("day", "?")])
 	_load_anyway = ""
 	_start_world(String(info["level"]), save)
 

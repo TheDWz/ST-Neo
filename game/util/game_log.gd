@@ -37,10 +37,56 @@ func _init() -> void:
 	var file := FileAccess.open(DIR.path_join("latest.log"), FileAccess.WRITE)
 	if file == null:
 		return
-	file.store_string("ST-Neo log, session started %s\nGodot %s on %s\n" % [_stamp(Time.get_datetime_string_from_system()),
-			Engine.get_version_info()["string"], OS.get_name()])
+	file.store_string("ST-Neo log, session started %s\nST-Neo %s, Godot %s on %s %s (%s)\n" % [
+			_stamp(Time.get_datetime_string_from_system()), ProjectSettings.get_setting("application/config/version", "?"),
+			Engine.get_version_info()["string"], OS.get_name(), OS.get_version(), OS.get_model_name()])
 	file.flush()
 	OS.add_logger(FileLog.new(file))
+	if OS.has_feature("android"):
+		_android_exits(file)
+
+
+## Android records why the app's last processes ended (a crash in the engine, out of memory, ...), which the app's own
+## log can't: writes the last few into this log, and a native crash's report (tombstone, protobuf) or an ANR's traces
+## next to it as exit-<time>.trace, for Export logs. Through JavaClassWrapper and the AndroidRuntime singleton.
+func _android_exits(file: FileAccess) -> void:
+	if not Engine.has_singleton("AndroidRuntime"):
+		file.store_string("Android exit reasons: no AndroidRuntime\n")
+		return
+	var context: Variant = Engine.get_singleton("AndroidRuntime").call("getActivity")  # a Context
+	var manager: Variant = context.call("getSystemService", "activity") if context != null else null
+	var exits: Variant = manager.call("getHistoricalProcessExitReasons", context.call("getPackageName"), 0, 3) \
+			if manager != null else null
+	if exits == null:
+		file.store_string("Android exit reasons: not available\n")
+		return
+	var keep := PackedStringArray()
+	for i: int in exits.call("size"):
+		var info: Variant = exits.call("get", i)
+		var reason: int = info.call("getReason")
+		var when := Time.get_datetime_string_from_unix_time(int(info.call("getTimestamp")) / 1000
+				+ int(Time.get_time_zone_from_system()["bias"]) * 60)
+		file.store_string("Android: an earlier run ended %s: %s (%s), memory %d MB\n" % [_stamp(when),
+				_EXIT_REASONS.get(reason, str(reason)), info.call("getDescription"), int(info.call("getRss")) / 1024])
+		if reason in [5, 6]:  # REASON_CRASH_NATIVE, REASON_ANR: Android keeps a report
+			var name := "exit-%s.trace" % _stamp(when)
+			keep.append(name)
+			if not FileAccess.file_exists(DIR.path_join(name)):
+				var stream: Variant = info.call("getTraceInputStream")
+				if stream != null:
+					var out := FileAccess.open(DIR.path_join(name), FileAccess.WRITE)
+					out.store_buffer(stream.call("readAllBytes"))
+					stream.call("close")
+	for old in DirAccess.get_files_at(DIR):
+		if old.begins_with("exit-") and not old in keep:
+			DirAccess.remove_absolute(DIR.path_join(old))
+	file.flush()
+
+
+const _EXIT_REASONS := {0: "unknown", 1: "exit itself", 2: "signaled", 3: "low memory", 4: "crash (Java)",
+		5: "crash (native)", 6: "not responding", 7: "init failure", 8: "permission change", 9: "excessive resources",
+		10: "user requested", 11: "user stopped", 12: "dependency died", 13: "other", 14: "freezer",
+		15: "package state change", 16: "package updated"}
 
 
 ## Renames `dir`/latest.log to log-<start time>.log and deletes all but the newest `keep` of those.
@@ -68,7 +114,7 @@ static func rotate(dir: String, keep: int) -> void:
 ## Zips every log in `log_dir` into `out_dir` (the Downloads folder unless given) as ST-Neo-logs-<now>.zip, so a
 ## player can attach them to a bug report (on Android the logs are in the app's private storage). Its path, or "".
 static func export_logs(out_dir := "", log_dir := DIR) -> String:
-	return zip_files(log_dir, out_dir, "ST-Neo-logs", ".log")
+	return zip_files(log_dir, out_dir, "ST-Neo-logs", "")  # the logs and Android's exit reports
 
 
 ## Zips the files ending in `suffix` under `src` (subfolders too, by their path under it) into `out_dir` (the
