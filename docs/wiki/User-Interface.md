@@ -46,7 +46,7 @@ The player picks one with the `ui/theme` setting (see [[Input and Platforms|Inpu
 - It adds a few buttons of its own (`_add_shell_button`): the page switch and "Import .sts...". These use a modern theme (Chunky when the UI is Original) at `UiMetrics.scale_for()`.
 - `OriginalIntro` and `IntroMovie` play the original intro from the import when `intro/play_original` is on.
 - **`NeoSettingsPage`** (`neo_settings.gd`) is the second page of the options screen. It is built as a `UiScreen` from the options screen's background, radio button and font, plus generated panel images.
-  - Rows: UI size, window mode, interface theme (cycles Original → Glass → Aero → Chunky → Notebook), intro, controller icons, re-import.
+  - Rows: UI size, window mode, interface theme (cycles Original → Glass → Aero → Chunky → Notebook, then any mod themes), intro, controller icons, re-import.
   - On Android the window rows and the controller-icon row are dropped, and a note is shown in their place.
 
 ## Modern UI (`game/ui/modern`)
@@ -56,8 +56,8 @@ The player picks one with the `ui/theme` setting (see [[Input and Platforms|Inpu
 ### ModernTheme
 `ModernTheme.make(id, accent, scale)` (`modern_theme.gd`) turns a token table into a Godot `Theme`. All pixel values are for a 720 px high window. The same value is stored as `theme.set_meta("modern", {id, scale, accent})`, and `info_of(node)` reads it back.
 
-- `IDS = ["glass", "aero", "chunky", "notebook"]`; `ORIGINAL = "original"`.
-- `normalize()` maps any value it does not recognise to `original`.
+- `IDS` starts as `BUILT_IN = ["glass", "aero", "chunky", "notebook"]`; mod themes are added after them. `ORIGINAL = "original"`.
+- `normalize()` maps any value it does not recognise to `original`. That includes a saved mod theme whose mod is not loaded.
 - `setting()` reads `ui/theme`. When the key is unset it returns `original`, except on Android, where it returns `chunky`.
 - Each theme has three `accents`. `accent_setting()` reads `ui/accent` (0–2, default 0). No settings screen writes `ui/accent`; to change it, edit `settings.cfg` by hand.
 
@@ -73,6 +73,26 @@ The player picks one with the `ui/theme` setting (see [[Input and Platforms|Inpu
 - `ModernStyle` draws the gel gloss, the bottom edge and the controller focus ring.
 - `ModernIcons` draws ST-Neo's own SVG stroke icons at whatever size is asked for.
 - Theme types: Label variations `HeadingLabel`, `BoldLabel`, `MutedLabel`, `BodyLabel`, `ValueLabel`, `AccentLabel`, `NegativeLabel`, `GoodLabel`, `KickerLabel`, `TickerLabel`. Button variations `SelectedButton`, `AccentButton`, `RoundButton`, `RailButton`, `RailSelectedButton`, `SwatchButton`, `TabButton`. Panels `ModernPanel`, `ModernTicker`, `StatCell`, `TabTrack`, `QuoteBox`, `StatBar`.
+
+#### Theme mods
+A mod can add themes: one file per theme, `themes/<id>.json` in the mod's folder. The file name is the theme id (lower-case letters, digits and `_`, not starting with a digit; not a built-in id). Example: `mods/examples/example-theme`.
+
+```json
+{"name": "Sunset", "base": "glass", "tokens": {"text": "#fff8f0", "panel_fill": "#3a1846a8", "accents": ["#ff9a4d", "#ff6f91", "#ffd166"]}}
+```
+
+- At start, `ModLoader` registers each enabled mod's themes with `ModernTheme.register(id, name, tokens, base, dir)`. The theme gets `base`'s token table (default `glass`) with `tokens` merged over it, so list only what changes.
+- Only tokens the base has are accepted; see the tables in `modern_theme.gd`. Pick the base whose look flags you want.
+- Values are converted to the base token's type:
+  - colours: `"#rrggbb"`, `"#rrggbbaa"`, or `[r, g, b]` / `[r, g, b, a]` from 0 to 1;
+  - colour lists (`accents`, `sheen`): a list of colours;
+  - offsets (`shadow_off`, `hi1_off`): `[x, y]`;
+  - numbers;
+  - look flags (`glass`, `gel`): `false` turns the flag off.
+- `body_font` and `heading_font` name a built-in font (`Inter.ttf`, `NotoSans.ttf`, `Fredoka.ttf`, `Nunito.ttf`, `Kalam-Bold.ttf`) or a `.ttf` / `.otf` path inside the mod's folder.
+- A bad theme file is skipped. The rest of the mod still loads. The reason goes in the mod's `warnings` list (`Mods.mods`) and the log.
+- The touch overrides above apply to the built-in Glass and Aero only.
+- The new theme appears in the settings' interface list under its `name`.
 
 ### ModernHud layout (`modern_hud.gd`)
 `ModernHud` only displays what it is given (`show_state(dict)`, `set_model(ModernBuildModel)`) and reports input through signals: `speed_requested`, `pause_requested`, `action_requested`, `paint_requested`, `place_requested`, `window_action`, `window_closed`.

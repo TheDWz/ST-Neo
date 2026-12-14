@@ -15,8 +15,10 @@ extends RefCounted
 ## variation StatBar; PanelContainer variation QuoteBox; the HSeparator, HSlider and VScrollBar styles.
 
 const ORIGINAL := "original"
-const IDS: PackedStringArray = ["glass", "aero", "chunky", "notebook"]
-const NAMES := {"glass": "Glass", "aero": "Aero", "chunky": "Chunky", "notebook": "Notebook"}
+const BUILT_IN: PackedStringArray = ["glass", "aero", "chunky", "notebook"]
+## Every theme: the built-in ones first (in that order), then those mods registered (register()).
+static var IDS: PackedStringArray = BUILT_IN.duplicate()  # a copy: appending to it would change the constant
+static var NAMES: Dictionary = {"glass": "Glass", "aero": "Aero", "chunky": "Chunky", "notebook": "Notebook"}
 
 const _FONT_DIR := "res://ui/modern/fonts/"
 const _BUTTON_STATES: PackedStringArray = ["normal", "hover", "pressed", "disabled", "focus"]
@@ -102,10 +104,88 @@ static func tokens(id: String) -> Dictionary:
 	return _touch_cache[id]
 
 
-## Normalises a setting value ("Glass", " glass ") to an id: one of IDS or ORIGINAL.
+## Normalises a setting value ("Glass", " glass ") to an id: one of IDS or ORIGINAL (also for a mod theme whose mod
+## is not loaded).
 static func normalize(value: String) -> String:
 	var id := value.strip_edges().to_lower().replace(" ", "_").replace("-", "_")
 	return id if id in IDS else ORIGINAL
+
+
+## Adds a mod's theme `id` called `name`: theme `base`'s tokens with `changes` over them, so a mod lists only what it
+## changes, and only tokens the base has. Values are as JSON gives them, converted by the base token's type: a
+## colour is "#rrggbb", "#rrggbbaa" or [r, g, b] / [r, g, b, a] from 0 to 1; a list of colours (accents, sheen) is a
+## list of those; an offset is [x, y]; false removes a look flag (glass, gel); a font (body_font, heading_font) is a
+## built-in font's file name or a .ttf/.otf path inside the mod's folder `dir`. Registering an id again replaces it.
+## Returns "" or what was wrong (nothing is added then).
+static func register(id: String, name: String, changes: Dictionary, base := "glass", dir := "") -> String:
+	# normalize() must give the id back unchanged, or the saved setting would never find it
+	if not id.is_valid_ascii_identifier() or id != id.to_lower() or id == ORIGINAL:
+		return "the theme id %s must be lower-case letters, digits and _" % id
+	if id in BUILT_IN:
+		return "%s is a built-in theme" % id
+	if not _tokens.has(base) or base == id:
+		return "there is no theme %s to base it on" % base
+	var t: Dictionary = (_tokens[base] as Dictionary).duplicate()
+	for key: Variant in changes:
+		if not t.has(key):
+			return "%s has no token %s" % [base, key]
+		var value: Variant = _token_value(t[key], changes[key], dir)
+		if value == null:
+			return "token %s: %s is not a %s" % [key, JSON.stringify(changes[key]),
+					"font in the game or the mod" if t[key] is String else type_string(typeof(t[key]))]
+		if value is bool and not value:
+			t.erase(key)  # the look flags are read by has()
+		else:
+			t[key] = value
+	_tokens[id] = t
+	NAMES[id] = name.strip_edges() if not name.strip_edges().is_empty() else id.capitalize()
+	if not id in IDS:
+		IDS.append(id)
+	return ""
+
+
+## Removes every mod theme (the loader starts over; tests clean up).
+static func reset_mod_themes() -> void:
+	for id in IDS:
+		if not id in BUILT_IN:
+			_tokens.erase(id)
+			NAMES.erase(id)
+	IDS = BUILT_IN.duplicate()
+
+
+# A JSON value `v` as the type of the base token `like`, or null when it is not one.
+static func _token_value(like: Variant, v: Variant, dir: String) -> Variant:
+	var nums := func(a: Variant, sizes: Array) -> bool:
+		return a is Array and (a as Array).size() in sizes and (a as Array).all(func(n: Variant) -> bool: return n is float or n is int)
+	match typeof(like):
+		TYPE_COLOR:
+			if v is String and Color.html_is_valid(v):
+				return Color.html(v)
+			if nums.call(v, [3, 4]):
+				return Color(v[0], v[1], v[2], v[3] if (v as Array).size() == 4 else 1.0)
+		TYPE_ARRAY:
+			if v is Array and not (v as Array).is_empty():
+				var out := (v as Array).map(func(c: Variant) -> Variant: return _token_value(Color.WHITE, c, dir))
+				return null if out.has(null) else out
+		TYPE_INT:
+			return int(v) if v is float or v is int else null
+		TYPE_FLOAT:
+			return float(v) if v is float or v is int else null
+		TYPE_BOOL:
+			return v if v is bool else null
+		TYPE_VECTOR2:
+			return Vector2(v[0], v[1]) if nums.call(v, [2]) else null
+		TYPE_STRING:  # a font file
+			if not v is String:
+				return null
+			var file := v as String
+			if file.is_valid_filename() and ResourceLoader.exists(_FONT_DIR + file):
+				return file
+			var path := dir.path_join(file)
+			if not dir.is_empty() and not file.is_absolute_path() and not ".." in file.split("/") \
+					and file.get_extension().to_lower() in ["ttf", "otf"] and FileAccess.file_exists(path):
+				return path
+	return null
 
 
 ## The player's choice: `ui/theme` in the user settings (ORIGINAL when unset or unknown; Chunky, the one with the
@@ -128,10 +208,16 @@ static func accent_color(id: String, accent: int = 0) -> Color:
 	return list[clampi(accent, 0, list.size() - 1)] if not list.is_empty() else Color.WHITE
 
 
+## Font `file` (a file name in the built-in font folder, or a mod's font as an absolute path) at `weight`.
 static func font(file: String, weight: int) -> Font:
 	var key := "%s@%d" % [file, weight]
 	if not _fonts.has(key):
-		var base := load(_FONT_DIR + file) as FontFile
+		var base: FontFile
+		if file.is_absolute_path():  # a mod's font file (register() checked it is one)
+			base = FontFile.new()
+			base.load_dynamic_font(file)
+		else:
+			base = load(_FONT_DIR + file) as FontFile
 		var variation := FontVariation.new()
 		variation.base_font = base
 		variation.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}

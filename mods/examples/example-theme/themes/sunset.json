@@ -1,0 +1,24 @@
+{
+	"name": "Sunset",
+	"base": "glass",
+	"tokens": {
+		"text": "#fff8f0",
+		"body": "#fff0e4",
+		"muted": "#ffd9c2",
+		"good": "#a8f0b8",
+		"negative": "#ffb0a8",
+		"panel_fill": "#47195cbc",
+		"ticker_fill": "#47195cd4",
+		"ctl_fill": "#ffb27a40",
+		"cell_fill": "#ffffff26",
+		"ctl_border": "#ffc89a80",
+		"sel_fill": "#fff1e2f0",
+		"sel_text": "#3a1846",
+		"accents": ["#ff9a4d", "#ff6f91", "#ffd166"],
+		"on_accent": "#2e0f3a",
+		"focus_edge": "#2e0f3a",
+		"rim": "#ffc8a080",
+		"shadow": "#2a083c66",
+		"brightness": 0.8
+	}
+}

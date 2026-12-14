@@ -1,0 +1,8 @@
+{
+	"id": "example-theme",
+	"name": "Example: Sunset theme",
+	"version": "1.0",
+	"author": "ST-Neo",
+	"description": "Sunset, a warm orange and purple take on the Glass interface. Pick it under Interface in the settings. A starting point for your own theme.",
+	"game": "1.2"
+}

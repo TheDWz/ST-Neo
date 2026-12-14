@@ -135,7 +135,7 @@ func _neo_page(theme_id: String) -> Control:
 	ids.append_array(ModernTheme.IDS)
 	var labels := PackedStringArray()
 	for id: String in ids:
-		labels.append(id.capitalize())
+		labels.append(ModernTheme.NAMES.get(id, id.capitalize()))
 	var themes := tabs(labels)
 	themes.select(ids.find(theme_id), false)
 	themes.selected.connect(func(i: int) -> void: theme_requested.emit(ids[i]))

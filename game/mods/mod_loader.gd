@@ -4,7 +4,7 @@ extends Node
 ##
 ## A mod is a folder in user://mods with a mod.json; a .zip dropped there is unpacked into one at the next start.
 ## At start the enabled mods (settings [mods]) are put in load order, their content/ folders handed to ModContent,
-## and a mod with code has its code.pck or code.zip mounted and its res://mods/<id>/main.gd started.
+## their themes/<id>.json files registered as modern UI themes (ModernTheme.register), and a mod with code has its code.pck or code.zip mounted and its res://mods/<id>/main.gd started.
 ## Changes apply at the next start: Godot cannot unmount a pack. Wiki: Mod-Format, Scripting-API.
 
 const ROOT := "user://mods"
@@ -15,7 +15,8 @@ const _ID_CHARS := "abcdefghijklmnopqrstuvwxyz0123456789_-"
 const CODE_FILES: Array[String] = ["code.pck", "code.zip"]
 
 ## Every mod found, in load order: {id, name, version, author, description, game, depends, load_after, dir, code,
-## enabled, status}. status: "" (loaded or off), or why it did not load.
+## enabled, status, warnings}. status: "" (loaded or off), or why it did not load. warnings: the parts of a loaded
+## mod that were skipped (a bad theme file), one line each.
 var mods: Array[Dictionary] = []
 ## The mods that were on when the last start crashed (turned off this start), or empty.
 var safe_start: PackedStringArray = []
@@ -59,6 +60,10 @@ func start(root := ROOT) -> void:
 			on.append(mod.id)
 			dirs.append(mod.dir)
 	ModContent.dirs = dirs
+	ModernTheme.reset_mod_themes()
+	for mod in mods:
+		if mod.id in on:
+			_register_themes(mod)
 	if on.is_empty():
 		return
 	var f := FileAccess.open(flag, FileAccess.WRITE)
@@ -133,7 +138,7 @@ static func read_manifest(dir: String) -> Dictionary:
 	var mod := {"id": dir.get_file(), "name": dir.get_file(), "version": "", "author": "", "description": "",
 			"game": "", "depends": PackedStringArray(), "load_after": PackedStringArray(), "dir": dir,
 			"code": CODE_FILES.any(func(f: String) -> bool: return FileAccess.file_exists(dir.path_join(f))),
-			"enabled": false, "status": ""}
+			"enabled": false, "status": "", "warnings": PackedStringArray()}
 	var json := JSON.new()  # parse() reports a bad file here, not as an engine error
 	var parsed: Variant = json.data if json.parse(FileAccess.get_file_as_string(path)) == OK else null
 	if not parsed is Dictionary:
@@ -282,6 +287,28 @@ func _start_code(mod: Dictionary) -> void:
 	add_child(m)
 	scripts[mod.id] = m
 	m._mod_loaded()
+
+
+## Registers the mod's themes/<id>.json ({"name", "base", "tokens"}); a bad one is skipped and noted in its warnings.
+static func _register_themes(mod: Dictionary) -> void:
+	var dir := String(mod.dir).path_join("themes")
+	if not DirAccess.dir_exists_absolute(dir):
+		return
+	var warnings: PackedStringArray = mod.warnings
+	for file in DirAccess.get_files_at(dir):
+		if file.get_extension().to_lower() != "json":
+			continue
+		var json := JSON.new()  # parse() reports a bad file here, not as an engine error
+		var data: Variant = json.data if json.parse(FileAccess.get_file_as_string(dir.path_join(file))) == OK else null
+		var err := "not a JSON object"
+		if data is Dictionary:
+			var d := data as Dictionary
+			err = "\"tokens\" must be an object" if not d.get("tokens", {}) is Dictionary else ModernTheme.register(
+					file.get_basename(), String(d.get("name", "")), d.get("tokens", {}), String(d.get("base", "glass")), mod.dir)
+		if not err.is_empty():
+			warnings.append("themes/%s: %s" % [file, err])
+			push_warning("Mods: %s: themes/%s: %s" % [mod.id, file, err])
+	mod.warnings = warnings
 
 
 static func _remove_tree(dir: String) -> void:
