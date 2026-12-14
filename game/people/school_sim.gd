@@ -70,6 +70,8 @@ const FEMALE_FIRST_NAMES := 10
 const SURNAMES := 10
 ## The import's student names (ui/student_names_text.json), in that order.
 var student_names: Array = []
+## People a loaded save had whose type no longer exists (its mod is gone).
+var dropped := 0
 var students: Array[Person] = []
 var staff: Array[Person] = []
 var _next_id := 1
@@ -146,6 +148,9 @@ func from_dict(d: Dictionary) -> void:
 	for pair: Array in [[students, d["students"]], [staff, d["staff"]]]:
 		for saved: Dictionary in pair[1]:
 			var p := Person.from_dict(saved, people)
+			if p.type == null:  # a type from a mod that is gone (the player chose to load anyway)
+				dropped += 1
+				continue
 			(pair[0] as Array).append(p)
 			by_id[p.id] = p
 	_next_id = int(d["next_id"])

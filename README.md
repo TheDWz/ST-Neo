@@ -47,7 +47,22 @@ original's look there are four modern interfaces (Glass, Aero, Chunky, Notebook)
 gamepad and touch controls, and an Android build. See [ROADMAP.md](ROADMAP.md) for what each milestone covered
 and what is known to differ.
 
+## Mods
+
+From 1.2, ST-Neo has mods: new buildings with their own models, classes, staff jobs, student types, student
+storylines and UI themes, and code mods made in the Godot editor that can change almost anything. Install them
+from **Settings → Mods** (Install from file, or drop a `.zip` in the mods folder), turn them on and restart.
+Mods that run code are marked and ask before they turn on. Mods are made by players, not by the ST-Neo project:
+only use mods you trust. How to install and make them: the [wiki](https://github.com/TheDWz/ST-Neo/wiki), starting
+with the [Modding Guide](https://github.com/TheDWz/ST-Neo/wiki/Modding-Guide) and
+[Making a Mod](https://github.com/TheDWz/ST-Neo/wiki/Making-a-Mod). Working examples are in
+[mods/examples/](mods/examples).
+
 ## For developers
+
+- **How the game works:** the [wiki](https://github.com/TheDWz/ST-Neo/wiki) explains the architecture, the import,
+  the data files, the simulation, saves, the UI and the tools. Its pages live in [docs/wiki/](docs/wiki) and are
+  published with `tools/publish_wiki.sh`.
 
 - **In Godot:** open `game/` and run it. The first screen imports your disc (drive, `.iso`, `.bin`/`.cue`,
   an installed copy, or a `.zip` of either) into `user://import/`: models as `.glb`, textures and UI images as PNG, sounds and music as

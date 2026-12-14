@@ -1,0 +1,8 @@
+{
+	"id": "example-code",
+	"name": "Example: School report",
+	"version": "1.0",
+	"author": "ST-Neo",
+	"description": "A code mod: adds a Report button to the modern rail, posts a weekly line on the ticker and keeps a count in your save.",
+	"game": "1.2"
+}

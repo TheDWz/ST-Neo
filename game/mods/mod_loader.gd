@@ -21,6 +21,8 @@ var mods: Array[Dictionary] = []
 var safe_start: PackedStringArray = []
 ## The running code mods' main.gd nodes, keyed by mod id.
 var scripts := {}
+## What the code mods get of the open school (null before one opens or with no code mods).
+var game: ModGame = null
 
 var _root := ROOT
 
@@ -30,7 +32,9 @@ func _init() -> void:
 
 
 func _enter_tree() -> void:
-	start()
+	# The test runner never loads the player's mods: tests start their own (start(root)).
+	if not "res://tests/run.gd" in OS.get_cmdline_args():
+		start()
 
 
 ## Finds, orders and loads the enabled mods from `root` (tests pass their own).
@@ -94,6 +98,56 @@ func save_choices() -> void:
 			enabled.append(mod.id)
 	UserSettings.set_mods_order(order)
 	UserSettings.set_mods_enabled(enabled)
+
+
+## A school opened (a new level or before a save is put back): hands every code mod a fresh ModGame.
+func level_loaded(view: Node) -> void:
+	game = ModGame.new(view) if not scripts.is_empty() else null
+	for m: StNeoMod in scripts.values():
+		m._level_loaded(game)
+
+
+## The school's day ended (game.session.clock.day is the day that ended).
+func day_ended() -> void:
+	for m: StNeoMod in scripts.values():
+		m._day_ended(game)
+
+
+## Every code mod's saved state by id, and every loaded mod's id and version, for a save.
+func save_states() -> Dictionary:
+	var states := {}
+	for id: String in scripts:
+		var d: Dictionary = (scripts[id] as StNeoMod)._save_state()
+		if not d.is_empty():
+			states[id] = d
+	return states
+
+
+## The loaded mods as [{id, version}] (a save's info.mods).
+func loaded_list() -> Array:
+	var out := []
+	for mod in mods:
+		if mod.enabled and String(mod.status).is_empty():
+			out.append({"id": mod.id, "version": mod.version})
+	return out
+
+
+## Of a save's info.mods, the names (or ids) of the mods that are not loaded now.
+func missing_from(saved: Array) -> PackedStringArray:
+	var missing := PackedStringArray()
+	var loaded := {}
+	for m: Dictionary in loaded_list():
+		loaded[m.id] = true
+	for m: Variant in saved:
+		if m is Dictionary and not loaded.has(String(m.get("id", ""))):
+			missing.append(String(m.get("id", "")))
+	return missing
+
+
+## Gives each code mod its part of a loaded save (`states` from save_states()).
+func load_states(states: Dictionary) -> void:
+	for id: String in scripts:
+		(scripts[id] as StNeoMod)._load_state(states.get(id, {}))
 
 
 ## Whether the game can restart itself to apply mod changes (not on Android, where the player reopens it).

@@ -854,7 +854,7 @@ func _build_rail() -> void:
 		_add_rail_button(cat, column)
 
 
-func _add_rail_button(cat: Dictionary, column: Container) -> void:
+func _add_rail_button(cat: Dictionary, column: Container, on_pressed := Callable()) -> void:
 	var btn := _button("RailButton", cat["label"])
 	btn.name = String(cat["id"]).capitalize()
 	_set_icon(btn, cat["icon"], 24)
@@ -865,9 +865,18 @@ func _add_rail_button(cat: Dictionary, column: Container) -> void:
 	var sound: Array = _RAIL_SOUNDS.get(cat["id"], _RAIL_SOUNDS["academic"])
 	_sound(btn, sound[0], sound[1])
 	_sized[btn] = Vector2(0, 52)
-	btn.pressed.connect(open_category.bind(cat["id"]))
+	btn.pressed.connect(on_pressed if on_pressed.is_valid() else open_category.bind(cat["id"]))
 	_rail_buttons[cat["id"]] = btn
 	column.add_child(btn)
+
+
+## A code mod's own rail button (ModGame.add_rail_button): before Paths, calls `on_pressed`.
+func add_custom_rail_button(id: String, label: String, icon: String, on_pressed: Callable) -> void:
+	if _rail_buttons.has(id):
+		return
+	var column := _rail_buttons[ModernBuildModel.PATHS].get_parent() as Container
+	_add_rail_button({"id": id, "label": label, "icon": icon}, column, on_pressed)
+	column.move_child(_rail_buttons[id], _rail_buttons[ModernBuildModel.PATHS].get_index())
 
 
 func _categories() -> Array[Dictionary]:

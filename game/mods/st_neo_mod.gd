@@ -23,7 +23,8 @@ func _day_ended(_game: ModGame) -> void:
 	pass
 
 
-## What this mod keeps in a save (JSON types); given back to _load_state when that save is loaded.
+## What this mod keeps in a save (JSON types: whole numbers come back as floats); given back to _load_state
+## when that save is loaded.
 func _save_state() -> Dictionary:
 	return {}
 

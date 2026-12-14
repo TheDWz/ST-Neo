@@ -1,0 +1,42 @@
+# Mods: installing and using them
+
+From ST-Neo 1.2, mods can add buildings, classes, staff jobs, student types, storylines and UI themes, and code mods
+can change almost anything. Mods are made by players, not by the ST-Neo project: only turn on mods you trust.
+
+## Installing a mod
+
+A mod is a folder, or a `.zip` of one, holding a `mod.json`.
+
+- **In the game:** Settings → **Mods** → **Install from file…** and pick the `.zip`.
+- **By hand:** put the `.zip` (or the unpacked folder) in the mods folder. A `.zip` is unpacked the next time
+  the game starts.
+
+| System | Mods folder |
+|---|---|
+| Windows | `%APPDATA%\Godot\app_userdata\ST-Neo\mods` |
+| Linux | `~/.local/share/godot/app_userdata/ST-Neo/mods` |
+| macOS | `~/Library/Application Support/Godot/app_userdata/ST-Neo/mods` |
+| Android | use **Install from file…** |
+
+On desktop, **Open mods folder** in the Mods settings opens it for you.
+
+## Turning mods on and off
+
+Settings → **Mods** lists every mod found, with its version, author and status. Use the switch to turn a mod on or
+off and the arrows to change the load order: a mod lower in the list wins when two mods change the same thing.
+
+Changes apply when the game starts again. On desktop press **Restart now**; on Android close the game and open it
+again.
+
+**Mods that run code** are marked "Runs code". The first time you turn one on, the game warns you: such a mod can do
+anything the game can, including reading and writing your files.
+
+## Saves
+
+A save remembers which mods it was played with. If you load a save whose mods are off or gone, the game says which
+ones and asks you to press Start again to load it anyway; the buildings and people those mods added are left out.
+
+## If the game will not start
+
+If the game closes before reaching the main menu, the next start turns every mod off and tells you which ones were
+on. Turn them back on one at a time to find the one that broke. See [Troubleshooting](Troubleshooting).

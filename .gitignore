@@ -41,3 +41,4 @@ __pycache__/
 /.claude/settings.local.json
 /.claude/log_hook.py
 /log-last100.md
+mods/examples/*/code.zip

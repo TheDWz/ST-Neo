@@ -594,8 +594,11 @@ func save_game(save_name: String) -> Error:
 	var state := {"session": _session.to_dict(), "sim": _sim.to_dict(), "crowd": _crowd.to_dict()}
 	if _challenge != null:
 		state["challenge"] = _challenge.to_dict()
+	var mod_states := Mods.save_states()
+	if not mod_states.is_empty():
+		state["mods"] = mod_states
 	return SaveGame.save(save_name, _level_name, _session.clock.day, _session.ledger.money,
-			_sim.students.size(), state)
+			_sim.students.size(), state, "", Mods.loaded_list())
 
 
 ## Starts the level `save` (a SaveGame.load_save() result) was made on and puts the saved school back in it.
@@ -613,11 +616,15 @@ func load_game(save: Dictionary, challenge: ChallengeRun = null) -> bool:
 			return false
 	elif state.has("challenge"):
 		challenge = ChallengeRun.from_dict(state["challenge"], _resolved_import_dir)
-	if not _session.from_dict(state["session"]):
+	# A save made with mods that are gone now: the player chose to load it anyway (Shell), so what came from them
+	# is left out instead of refusing the save.
+	var mods_gone := not Mods.missing_from(save["info"].get("mods", [])).is_empty()
+	if not _session.from_dict(state["session"], mods_gone):
 		return false
 	_nav.refresh()
 	_sim.from_dict(state["sim"])
 	_crowd.from_dict(state["crowd"])
+	Mods.load_states(state.get("mods", {}))
 	# The archive restarts at every load (docs/newspaper.md): its one issue is dated to the loaded day.
 	for issue in _sim.news.issues:
 		issue["day"] = maxi(_session.clock.day, 1)
@@ -636,6 +643,9 @@ func load_game(save: Dictionary, challenge: ChallengeRun = null) -> bool:
 	if _sim.bankrupt:
 		_on_bankruptcy_changed(0)
 	_set_challenge(challenge)
+	if _session.dropped + _sim.dropped > 0:
+		_sim.banners.ticker.show("Left out from missing mods: %d buildings, %d people." % [_session.dropped,
+				_sim.dropped])
 	return true
 
 
@@ -645,6 +655,11 @@ func start_challenge(run: ChallengeRun) -> bool:
 	var path := _resolved_import_dir.path_join("challenges/games").path_join(run.game + SaveGame.EXTENSION)
 	var save := SaveGame.load_file(path)
 	return not save.is_empty() and load_game(save, run)
+
+
+## The modern HUD, or null in the Original UI (for code mods: ModGame.hud()).
+func get_modern_hud() -> ModernHud:
+	return _modern_hud if _ui_theme != "original" else null
 
 
 ## The challenge being played, or null in Instant Action.
@@ -2244,6 +2259,7 @@ func _load_level_at(index: int) -> bool:
 	_sim.banners.begin()
 	_sim.news.begin()
 	_sync_modern_model()
+	Mods.level_loaded(self)
 	return true
 
 
@@ -3348,6 +3364,7 @@ func _on_bankruptcy_changed(days_left: int) -> void:
 func _on_day_ended(day: int) -> void:
 	print("Day %d ended on %s: %s, %d students" % [day, _level_name, Ledger.format_money(_session.ledger.money),
 			_sim.students.size() if _sim != null else 0])
+	Mods.day_ended()
 	if autosave and day >= 2:
 		save_game(AUTOSAVE_NAME)
 
@@ -3526,6 +3543,8 @@ func set_ui_theme(id: String, accent: int = 0) -> void:
 func _sync_modern_model() -> void:
 	if _modern_hud != null:
 		_modern_hud.set_model(ModernBuildModel.new(_session, _sim, _resolved_import_dir) if _session != null else null)
+		if Mods.game != null and Mods.game.view == self:
+			Mods.game.sync_hud()  # code mods' rail buttons, when the HUD came after the school
 
 
 ## Fills the modern UI's selection window (or closes it) from the selected building or person. The window is

@@ -25,6 +25,8 @@ var sales_scalar := 0.5
 ## A challenge school that starts built moves no money at its Day 0 -> 1 change (measured: Cheapskate kept
 ## its $1,000 into Day 1; a school built during Day 0 is charged, docs/challenges.md).
 var quiet_day0_end := false
+## Buildings a loaded save had that no longer exist (their mod is gone); see from_dict(drop_missing).
+var dropped := 0
 var import_dir := ""
 var _root: Node3D
 var _footprints := {}  # def id -> Footprint
@@ -85,21 +87,30 @@ func to_dict() -> Dictionary:
 
 ## Loads what to_dict() saved into this freshly set-up session (the same level). Rebuilds the building
 ## nodes and emits `placed` for each so the views and the nav grid follow; nothing is charged.
-## False if the save doesn't fit the lot or names a building this import lacks.
-func from_dict(d: Dictionary) -> bool:
+## False if the save doesn't fit the lot or names a building this import lacks; with `drop_missing` (the player chose
+## to load a save whose mods are gone) such buildings are left out instead and counted in `dropped`.
+func from_dict(d: Dictionary, drop_missing := false) -> bool:
 	assert(_placed.is_empty(), "BuildSession.from_dict wants a fresh session")
+	var missing := {}
 	for item: Dictionary in d["placed"]:
 		if catalog.get_def(String(item["def"])) == null:
-			push_warning("BuildSession: the save has a building this import lacks: %s" % item["def"])
-			return false
+			if not drop_missing:
+				push_warning("BuildSession: the save has a building this import lacks: %s" % item["def"])
+				return false
+			missing[int(item["id"])] = true
 	if not grid.from_dict(d["grid"]):
 		return false
+	for id: int in missing:
+		grid.release(id)
+	dropped = missing.size()
 	ledger.from_dict(d["ledger"])
 	clock.from_dict(d["clock"])
 	sales_scalar = float(d["sales_scalar"])
 	quiet_day0_end = bool(d.get("quiet_day0_end", false))
 	ground.from_dict(d["ground"])
 	for item: Dictionary in d["placed"]:
+		if missing.has(int(item["id"])):
+			continue
 		var def := catalog.get_def(String(item["def"]))
 		var cell := Vector2i(int(item["cell"][0]), int(item["cell"][1]))
 		var rot := int(item["rot"])

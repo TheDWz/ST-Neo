@@ -25,5 +25,15 @@ and published here with `tools/publish_wiki.sh`, so fixes go through a normal pu
 
 ## Modding
 
-Mod support arrives in ST-Neo 1.2: new buildings, staff jobs, student types, classes, storylines, UI themes and
-code mods made in the Godot editor. Its guides will be listed here.
+Mods add buildings, classes, staff jobs, student types, storylines and UI themes; code mods made in the Godot
+editor can change almost anything.
+
+| Page | What it covers |
+|---|---|
+| [Modding Guide](Modding-Guide) | For players: installing mods, turning them on, saves |
+| [Making a Mod](Making-a-Mod) | A first data mod, models, a first code mod, sharing |
+| [Mod Format](Mod-Format) | mod.json, how content merges, every key a mod can use |
+| [Storylines](Storylines) | Student stories: triggers, choices, effects |
+| [Themes](Themes) | Modern UI themes |
+| [Scripting API](Scripting-API) | StNeoMod hooks and ModGame |
+| [Troubleshooting](Troubleshooting) | When a mod doesn't load |

@@ -36,7 +36,7 @@ static func free_name(base: String, folder := "") -> String:
 ## Writes `state` as the save `save_name` (replacing one of that name). `level` is the level's unique name;
 ## `day`, `money` and `students` fill the info the Save and Load screens show. `folder` replaces `dir`.
 static func save(save_name: String, level: String, day: int, money: int, students: int, state: Dictionary,
-		folder := "") -> Error:
+		folder := "", mods: Array = []) -> Error:
 	var path := path_of(save_name, folder)
 	if path.is_empty():
 		return ERR_INVALID_PARAMETER
@@ -45,6 +45,8 @@ static func save(save_name: String, level: String, day: int, money: int, student
 		return made
 	var info := {"name": save_name.strip_edges(), "saved_at": int(Time.get_unix_time_from_system()),
 			"level": level, "day": day, "money": money, "students": students}
+	if not mods.is_empty():
+		info["mods"] = mods  # [{id, version}]: the mods the school was played with (loading warns if one is gone)
 	# Written beside the target and renamed over it, so a failed write never destroys an older save.
 	var temp := path + ".tmp"
 	var file := FileAccess.open_compressed(temp, FileAccess.WRITE, FileAccess.COMPRESSION_GZIP)

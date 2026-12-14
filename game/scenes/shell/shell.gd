@@ -70,6 +70,7 @@ var _challenge_tab := 0
 var _challenge_row := 0
 var _credits: Label  # the text moving inside the credits window (null off that screen)
 var _credits_time := 0.0
+var _load_anyway := ""  # the save whose missing-mods notice was shown: Start again loads it
 
 
 func _ready() -> void:
@@ -478,6 +479,14 @@ func _start_saved_world() -> void:
 	if save.is_empty():
 		_set_wrapped_text("save_info", "Could not read that save.")
 		return
+	# Made with mods that are off or gone: say so once; Start again loads it without what they added.
+	var missing := Mods.missing_from(save["info"].get("mods", []))
+	if not missing.is_empty() and _load_anyway != String(info["name"]):
+		_load_anyway = String(info["name"])
+		_set_wrapped_text("save_info", ("This school used mods that are not on: %s. Press Start again to load it "
+				+ "anyway, without their buildings and people.") % ", ".join(missing))
+		return
+	_load_anyway = ""
 	_start_world(String(info["level"]), save)
 
 
