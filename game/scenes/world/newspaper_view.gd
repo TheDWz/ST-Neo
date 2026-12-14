@@ -121,7 +121,12 @@ static func stories_of(stories: StringTable, issue: Dictionary) -> Array[Diction
 	var keys := stories.keys()
 	var types: Array = issue.get("types", [])
 	var out: Array[Dictionary] = []
+	var texts: Array = issue.get("texts", [])  # mod stories after the game's (SchoolNews.add_text)
 	for i in _SLOT_FIELDS.size():
+		if i >= types.size() and i - types.size() < texts.size():
+			var t: Dictionary = texts[i - types.size()]
+			out.append({"headline": String(t["headline"]), "article": String(t["article"])})
+			continue
 		var at := SchoolNews.text_index(types[i]) if i < types.size() else -1
 		out.append({"headline": _story_at(stories, keys, at), "article": _story_at(stories, keys, at + 1 if at >= 0 else -1)})
 	return out
