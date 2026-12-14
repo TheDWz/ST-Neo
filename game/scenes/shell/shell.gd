@@ -361,7 +361,8 @@ func _add_shell_button(button_name: String, text: String, preset: Control.Layout
 	button.theme_type_variation = &"AccentButton"
 	_screen.add_child(button)
 	var restyle := func() -> void:
-		var scale := UiMetrics.scale_for(get_viewport_rect().size.y)
+		# The HUD's cap: a phone's DPI alone would make these a fifth of the screen high.
+		var scale := UiMetrics.scale_for(get_viewport_rect().size.y, get_viewport_rect().size)
 		button.theme = _shell_theme(scale)
 		button.custom_minimum_size = Vector2(0.0, 44.0 * scale)
 		button.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, roundi(16.0 * scale))
@@ -491,6 +492,9 @@ func _add_sts_import() -> void:
 	_screen.add_child(dialog)
 	button.pressed.connect(dialog.popup_centered)
 	dialog.file_selected.connect(import_sts)
+	# Saves live in the app's own storage, out of reach on a phone: this puts a copy in Downloads (bug reports).
+	_add_shell_button("ExportSaves", "Export saves", Control.PRESET_TOP_LEFT).pressed.connect(func() -> void:
+		_set_wrapped_text("save_info", GameLog.export_for_player("saves")[1]))
 
 
 ## Converts the original's save at `path` into a save of ours named after the file (never over an existing one)
