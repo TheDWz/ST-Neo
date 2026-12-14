@@ -73,7 +73,8 @@ static func export_logs(out_dir := "", log_dir := DIR) -> String:
 
 ## Zips the files ending in `suffix` under `src` (subfolders too, by their path under it) into `out_dir` (the
 ## Downloads folder unless given) as <prefix>-<now>.zip. Its path, or "".
-static func zip_files(src: String, out_dir: String, prefix: String, suffix: String) -> String:
+## With `exact`, `suffix` is the one file name to take.
+static func zip_files(src: String, out_dir: String, prefix: String, suffix: String, exact := false) -> String:
 	if out_dir.is_empty():
 		out_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
 	if out_dir.is_empty():
@@ -83,28 +84,37 @@ static func zip_files(src: String, out_dir: String, prefix: String, suffix: Stri
 	var zip := ZIPPacker.new()
 	if zip.open(path) != OK:
 		return ""
-	_zip_dir(zip, src, "", suffix)
+	_zip_dir(zip, src, "", suffix, exact)
 	zip.close()
 	return path
 
 
-static func _zip_dir(zip: ZIPPacker, dir: String, under: String, suffix: String) -> void:
+static func _zip_dir(zip: ZIPPacker, dir: String, under: String, suffix: String, exact: bool) -> void:
 	var names := Array(DirAccess.get_files_at(dir))
 	names.sort()
 	for name: String in names:
-		if name.ends_with(suffix):
+		if name == suffix if exact else name.ends_with(suffix):
 			zip.start_file(under.path_join(name))
 			zip.write_file(FileAccess.get_file_as_bytes(dir.path_join(name)))
 			zip.close_file()
 	for sub in DirAccess.get_directories_at(dir):
-		_zip_dir(zip, dir.path_join(sub), under.path_join(sub), suffix)
+		if not exact:
+			_zip_dir(zip, dir.path_join(sub), under.path_join(sub), suffix, exact)
 
 
-## Exports for a button, "logs" or "saves" (every SaveGame), into Downloads: [saved, what to tell the player]. On
-## Android without All files access the Downloads folder may refuse the file: then it asks for access and says to
-## press again.
-static func export_for_player(what := "logs") -> Array:
-	var path := export_logs() if what == "logs" else zip_files(SaveGame.dir, "", "ST-Neo-saves", SaveGame.EXTENSION)
+## Exports for a button, "logs" or "saves", into Downloads: [saved, what to tell the player]. `save_name` exports
+## only that save, else every save. On Android without All files access the Downloads folder may refuse the file:
+## then it asks for access and says to press again.
+static func export_for_player(what := "logs", save_name := "") -> Array:
+	var path := ""
+	if what == "logs":
+		path = export_logs()
+	elif save_name.is_empty():
+		path = zip_files(SaveGame.dir, "", "ST-Neo-saves", SaveGame.EXTENSION)
+	else:
+		path = zip_files(SaveGame.dir, "", "ST-Neo-save-" + save_name.validate_filename(),
+				SaveGame.path_of(save_name).get_file(), true)
+		what = "save"
 	if not path.is_empty():
 		print("Exported %s to %s" % [what, path])
 		return [true, "%s saved in Downloads: %s" % [what.capitalize(), path.get_file()]]

@@ -466,6 +466,9 @@ func _on_options_radio(instance: int) -> void:
 
 func _on_save_selected(info: Dictionary) -> void:
 	_screen.widget("Start").disabled = info.is_empty()
+	var export := _screen.find_child("ExportSaves", false, false) as Button
+	if export != null:
+		export.text = "Export saves" if info.is_empty() else "Export this save"
 	var heading := _strings.lookup("Load Game Info:", "Load Game Info:")
 	if info.is_empty():
 		_set_wrapped_text("save_info", heading)
@@ -493,8 +496,9 @@ func _add_sts_import() -> void:
 	button.pressed.connect(dialog.popup_centered)
 	dialog.file_selected.connect(import_sts)
 	# Saves live in the app's own storage, out of reach on a phone: this puts a copy in Downloads (bug reports).
+	# The selected save, or every save with none selected.
 	_add_shell_button("ExportSaves", "Export saves", Control.PRESET_TOP_LEFT).pressed.connect(func() -> void:
-		_set_wrapped_text("save_info", GameLog.export_for_player("saves")[1]))
+		_set_wrapped_text("save_info", GameLog.export_for_player("saves", String(_saves.selected().get("name", "")))[1]))
 
 
 ## Converts the original's save at `path` into a save of ours named after the file (never over an existing one)

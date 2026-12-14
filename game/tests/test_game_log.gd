@@ -45,3 +45,30 @@ func test_export_zips_every_log() -> void:
 	for d in [dir, out]:
 		for n in DirAccess.get_files_at(d):
 			DirAccess.remove_absolute(d.path_join(n))
+
+
+func test_export_one_save_or_all() -> void:
+	var saved_dir := SaveGame.dir
+	SaveGame.dir = "user://test_tmp/game_log_saves"
+	var out := "user://test_tmp/game_log_saves_out"
+	for d in [SaveGame.dir, out]:
+		DirAccess.make_dir_recursive_absolute(d)
+		for n in DirAccess.get_files_at(d):
+			DirAccess.remove_absolute(d.path_join(n))
+	for n in ["autosave", "NewSave"]:
+		FileAccess.open(SaveGame.path_of(n), FileAccess.WRITE).store_string(n)
+	var one := GameLog.zip_files(SaveGame.dir, out, "one", SaveGame.path_of("autosave").get_file(), true)
+	var zip := ZIPReader.new()
+	zip.open(one)
+	check_eq(Array(zip.get_files()), ["autosave.stsave"], "only the chosen save")
+	zip.close()
+	var every := GameLog.zip_files(SaveGame.dir, out, "all", SaveGame.EXTENSION)
+	zip.open(every)
+	var names := Array(zip.get_files())
+	names.sort()
+	check_eq(names, ["NewSave.stsave", "autosave.stsave"], "or every save")
+	zip.close()
+	for d in [SaveGame.dir, out]:
+		for n in DirAccess.get_files_at(d):
+			DirAccess.remove_absolute(d.path_join(n))
+	SaveGame.dir = saved_dir
