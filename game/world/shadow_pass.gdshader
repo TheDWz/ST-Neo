@@ -7,11 +7,14 @@ render_mode blend_mul, depth_draw_never, specular_disabled, ambient_light_disabl
 uniform sampler2D alpha_tex : hint_default_white;
 uniform bool use_alpha = false;
 uniform float shadow_level = 0.25;
+// The Mobile renderer writes colour at half scale (headroom in its 10-bit buffer), which halves a multiply
+// pass; world.gd sets 2 there so a lit surface still multiplies by 1.
+uniform float out_scale = 1.0;
 
 varying float ground;
 
 void fragment() {
-	ALBEDO = vec3(1.0);
+	ALBEDO = vec3(out_scale);
 	// Shadows fall on near-flat ground (terrain, lawns, walkways, curb tops), not on walls or ramps: the original's
 	// buildings show none on themselves, and shadow-mapped walls came out hatched and banded.
 	ground = smoothstep(0.985, 0.995, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);

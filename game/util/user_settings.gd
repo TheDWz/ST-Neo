@@ -180,6 +180,9 @@ static func apply_display() -> void:
 
 ## Fullscreen is the exclusive kind; "borderless" is a window covering the desktop, which Godot calls MODE_FULLSCREEN.
 static func apply_window(window: Window) -> void:
+	if OS.has_feature("android"):
+		window.mode = Window.MODE_FULLSCREEN  # Android's immersive mode: hides the status and navigation bars
+		return
 	match window_mode():
 		WindowMode.FULLSCREEN:
 			window.mode = Window.MODE_EXCLUSIVE_FULLSCREEN

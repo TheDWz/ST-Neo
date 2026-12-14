@@ -55,6 +55,8 @@ var _start_point = null  # Vector3 of the map's "spawn" point (the school gate),
 var _ground_height = null  # float once ground_height() has measured it
 var _sun_dir = null  # Vector3 the map's sunlight travels along in Godot space, or null
 var _shadow_level := DEFAULT_SHADOW_LEVEL
+## The Mobile renderer (Android's) writes colour at half scale, so multiply layers need twice the colour there.
+static var _mobile := RenderingServer.get_current_rendering_method() == "mobile"
 var _camera_bounds := AABB()
 
 
@@ -537,6 +539,8 @@ func add_shadow_pass(root: Node) -> void:
 			continue
 		for s in mesh.get_surface_count():
 			var mat := ((mi as MeshInstance3D).get_active_material(s) if mi is MeshInstance3D else mesh.surface_get_material(s)) as BaseMaterial3D
+			if mat != null and mat.blend_mode == BaseMaterial3D.BLEND_MODE_MUL and _mobile:
+				mat.albedo_color = Color(2, 2, 2).linear_to_srgb()  # the Mobile renderer halves a multiply layer
 			if mat == null or mat.blend_mode != BaseMaterial3D.BLEND_MODE_MIX \
 					or mat.transparency not in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]:
 				continue
@@ -547,6 +551,7 @@ func add_shadow_pass(root: Node) -> void:
 				p.shader = _SHADOW_PASS
 				p.set_shader_parameter("shadow_level", _shadow_level)
 				p.set_shader_parameter("use_alpha", cut)
+				p.set_shader_parameter("out_scale", 2.0 if _mobile else 1.0)
 				if cut:
 					p.set_shader_parameter("alpha_tex", mat.albedo_texture)
 				passes[key] = p
