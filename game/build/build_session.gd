@@ -25,6 +25,8 @@ var sales_scalar := 0.5
 ## A challenge school that starts built moves no money at its Day 0 -> 1 change (measured: Cheapskate kept
 ## its $1,000 into Day 1; a school built during Day 0 is charged, docs/challenges.md).
 var quiet_day0_end := false
+## UniqueNames unlocked whatever their prerequisites (a mod storyline's "unlock" effect; ModStories.unlocked).
+var unlocked_names := {}
 ## Buildings a loaded save had that no longer exist (their mod is gone); see from_dict(drop_missing).
 var dropped := 0
 var import_dir := ""
@@ -266,7 +268,8 @@ func _rank(def: BuildingDef) -> int:
 ## A name matching no building is skipped (met), and a type already standing is unlocked whatever it needs.
 func missing_prerequisites(def: BuildingDef) -> Array[BuildingDef]:
 	var missing: Array[BuildingDef] = []
-	if not def.locked or def.lock_type.to_lower() != "prereq" or built_count(def) > 0:
+	if not def.locked or def.lock_type.to_lower() != "prereq" or built_count(def) > 0 \
+			or unlocked_names.has(def.unique_name):
 		return missing
 	for key in def.lock_values:
 		var required := catalog.by_unique_name(key)

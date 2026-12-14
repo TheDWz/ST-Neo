@@ -36,13 +36,10 @@ func post_ticker(text: String) -> void:
 	sim.banners.ticker.show(text)
 
 
-## Opens `window` as the modern HUD's dialog (closed by its own close button). False in the Original UI.
-## shortcut: no Original UI host yet; add one if mods need windows there.
-func open_window(window: ModernWindow) -> bool:
-	if hud() == null:
-		return false
-	hud().open_dialog(window)
-	return true
+## Opens `window` over the school: the modern HUD's dialog, or over the Original UI in the player's modern
+## theme (Chunky when none). It closes with its own close button or `window.closed.emit()`.
+func open_window(window: ModernWindow) -> void:
+	view.call("open_mod_window", window)
 
 
 ## Adds a button to the modern rail (before Paths) calling `on_pressed`; kept while this school is open, so it

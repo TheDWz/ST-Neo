@@ -63,5 +63,33 @@ func test_the_example_mod_runs_in_a_school() -> void:
 	check(guard.size() == 1 and guard[0].type.role == "Janitor", "a guard is rolled with the janitor's role")
 	check(sim.people.get_type("ExampleTinkerer") != null and
 			sim.people.get_type("ExampleTinkerer").traits.has("iq"), "the new student type has its trait ranges")
+
+	# The robot club story: a student's wish on Day 2, the lab (built above) brings a popup, funding it costs $500.
+	var stories: ModStories = view.get("_stories")
+	check(stories != null and "robot-club" in stories.story_ids(), "the mod's story runs: %s" % [
+			stories.errors if stories != null else "none"])
+	for i in 3:
+		var kid := Person.new()
+		kid.type = sim.people.students()[0]
+		kid.id = 9000 + i
+		kid.name = "Kid %d" % i
+		sim.students.append(kid)
+	session.clock.day = 2
+	session.clock.day_ended.emit(2)
+	check("robot" in String(view.call("get_ticker_text")).to_lower(), "Day 2's ticker line: %s" % view.call("get_ticker_text"))
+	session.clock.day = 3
+	session.clock.day_ended.emit(3)
+	var popup := view.find_child("StoryPopup", true, false) as ModernWindow
+	check(popup != null, "the lab brings the popup")
+	if popup != null:
+		var money := session.ledger.money
+		var fund: Button = null
+		for b in popup.find_children("*", "Button", true, false):
+			if (b as Button).text.begins_with("Fund"):
+				fund = b
+		check(fund != null, "with the Fund choice")
+		if fund != null:
+			fund.pressed.emit()
+			check_eq(session.ledger.money, money - 500, "funding costs $500")
 	view.queue_free()
 	ModContent.dirs = PackedStringArray()

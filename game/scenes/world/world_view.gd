@@ -117,6 +117,7 @@ var _hud_text: StringTable = null
 var _ui_theme := ModernTheme.ORIGINAL
 var _ui_theme_set := false
 var _modern_hud: ModernHud = null
+var _stories: ModStories = null  # the enabled mods' storylines for this school (null when there are none)
 var _modern_day := -1  # the clock day _modern_day_money was taken on
 var _modern_day_money := 0
 var _modern_window_at := 0  # Time.get_ticks_msec() of the last refresh of the modern selection window
@@ -594,6 +595,8 @@ func save_game(save_name: String) -> Error:
 	var state := {"session": _session.to_dict(), "sim": _sim.to_dict(), "crowd": _crowd.to_dict()}
 	if _challenge != null:
 		state["challenge"] = _challenge.to_dict()
+	if _stories != null:
+		state["stories"] = _stories.to_dict()
 	var mod_states := Mods.save_states()
 	if not mod_states.is_empty():
 		state["mods"] = mod_states
@@ -624,6 +627,10 @@ func load_game(save: Dictionary, challenge: ChallengeRun = null) -> bool:
 	_nav.refresh()
 	_sim.from_dict(state["sim"])
 	_crowd.from_dict(state["crowd"])
+	if _stories != null:
+		_stories.from_dict(state.get("stories", {}))
+		for p: Dictionary in _stories.pending_popups():  # popups the save was waiting on
+			_on_story_popup(p["story"], p["step"], p["title"], p["text"], p["choices"])
 	Mods.load_states(state.get("mods", {}))
 	# The archive restarts at every load (docs/newspaper.md): its one issue is dated to the loaded day.
 	for issue in _sim.news.issues:
@@ -655,6 +662,70 @@ func start_challenge(run: ChallengeRun) -> bool:
 	var path := _resolved_import_dir.path_join("challenges/games").path_join(run.game + SaveGame.EXTENSION)
 	var save := SaveGame.load_file(path)
 	return not save.is_empty() and load_game(save, run)
+
+
+## Opens a modern window over the school in either UI: the modern HUD's dialog, or over the Original UI in the
+## player's modern theme (Chunky when none). For mod storylines and code mods (ModGame.open_window).
+func open_mod_window(win: ModernWindow) -> void:
+	if get_modern_hud() != null:
+		_modern_hud.open_dialog(win)
+		return
+	var dim := ColorRect.new()
+	dim.name = "ModWindow"
+	dim.color = Color(0, 0, 0, 0.4)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var centre := CenterContainer.new()
+	dim.add_child(centre)
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	win.import_dir = _resolved_import_dir
+	win.closed.connect(dim.queue_free)
+	win.minimum_size_changed.connect(func() -> void: win.size.y = 0.0)
+	centre.add_child(win)
+	var height := get_viewport_rect().size.y
+	var scale := UiMetrics.scale_for(height, get_viewport_rect().size)
+	var look := ModernTheme.setting()
+	win.theme = ModernTheme.make(ModernTheme.IDS[2] if look == ModernTheme.ORIGINAL else look,
+			ModernTheme.accent_setting(), scale)
+	win.set_compact(height / scale < ModernHud.SHORT_SCREEN_PX)
+	win.max_height = height - 32.0 * scale
+
+
+# The enabled mods' storylines (wiki: Storylines) start with the school: popups open here, newspaper stories go in
+# the next issue, unlocks lift a building's prerequisites.
+func _start_stories() -> void:
+	var stories := ModStories.load_all(ModContent.mod_folders("stories"))
+	for line in stories.errors:
+		print("Stories: ", line)
+	if stories.story_ids().is_empty():
+		return
+	_stories = stories
+	_stories.school_name = _school_title
+	_stories.popup_requested.connect(_on_story_popup)
+	_stories.news_requested.connect(_sim.news.add_text)
+	_session.unlocked_names = _stories.unlocked
+	_stories.attach(_sim)
+
+
+# A story asks the player to choose: a window with its choices, one under the other, and no close button.
+func _on_story_popup(story_id: String, step_id: String, title: String, text: String,
+		choices: PackedStringArray) -> void:
+	var win := ModernWindow.new("Story", title, 420.0)
+	win.name = "StoryPopup"
+	(win.find_child("Close", true, false) as Control).visible = false
+	var message := win.label(&"BodyLabel", text)
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	win.body.add_child(message)
+	var labels := choices if not choices.is_empty() else PackedStringArray(["OK"])
+	for i in labels.size():
+		var btn := win.primary(labels[i]) if i == 0 else win.button(labels[i])
+		btn.pressed.connect(func() -> void:
+			win.closed.emit()
+			if _stories != null:
+				_stories.choose(story_id, step_id, i))
+		win.body.add_child(btn)
+	open_mod_window(win)
 
 
 ## The modern HUD, or null in the Original UI (for code mods: ModGame.hud()).
@@ -2259,11 +2330,15 @@ func _load_level_at(index: int) -> bool:
 	_sim.banners.begin()
 	_sim.news.begin()
 	_sync_modern_model()
+	_start_stories()
 	Mods.level_loaded(self)
 	return true
 
 
 func _clear_session() -> void:
+	if _stories != null:
+		_stories.detach()
+		_stories = null
 	_music_emergency = false
 	_challenge = null
 	_result_pause = false
