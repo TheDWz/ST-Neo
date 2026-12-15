@@ -114,7 +114,7 @@ func _show_screen(key: String) -> bool:
 
 	match key:
 		"main":
-			_screen.widget("Update").hide()
+			ShellTitle.dress(_screen.widget("Update"), import_dir)  # the title where Run Updater was
 		"loadprogress":
 			# hint16 says to use the "run updater" button, which ST-Neo hides (there is no updater).
 			var keys := _hints.keys().filter(func(k: Variant) -> bool: return String(k) != "hint16")
