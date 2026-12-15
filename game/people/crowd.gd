@@ -180,6 +180,15 @@ func advance(game_dt: float) -> void:
 				_start_grounds_job(view, job)
 		if view.step(game_dt):
 			_on_view_finished(view, phase)
+		# Only the cells a walk enters count, not the one it starts on: a reloaded school then wears the same.
+		if not view.is_moving():
+			view.last_cell = PersonView.NO_CELL
+		else:
+			var cell := _session.grid.cell_at(view.current_xz())
+			if view.last_cell != cell:
+				if view.last_cell != PersonView.NO_CELL:
+					_sim.grounds.stepped_on(cell)
+				view.last_cell = cell
 		if _worker_fx.has(view):
 			var em := _worker_fx[view] as PsysEmitter
 			if is_instance_valid(em) and game_dt > 0.0:

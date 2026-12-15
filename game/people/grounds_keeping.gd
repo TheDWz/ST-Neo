@@ -41,6 +41,12 @@ var _sim: SchoolSim
 var _path_cond: Dictionary = {}  # Vector2i -> float (0.0..1.0)
 var _deco_cond: Dictionary = {}  # placed id (int) -> float (0.0..1.0)
 var _step_accum := 0.0
+## Path cells people stepped onto lately, the oldest overwritten: each wear step lands on one, so busy paths get
+## filthy and quiet ones stay clean, as in the original (which wears the tile under each step; its saves show a few
+## tiles at 0 and the median near 1). Empty without a crowd (headless sims, tests): then any path tile.
+var _trail: Array[Vector2i] = []
+var _trail_next := 0
+const _TRAIL_SIZE := 4096
 
 
 func setup(sim: SchoolSim) -> void:
@@ -66,7 +72,11 @@ func to_dict() -> Dictionary:
 			job["cell"] = [job["cell"].x, job["cell"].y]
 		job["worker"] = worker.id
 		jobs.append(job)
-	return {"paths": paths, "decorations": decos, "jobs": jobs, "step_accum": _step_accum}
+	var trail := []
+	for cell in _trail:
+		trail.append([cell.x, cell.y])
+	return {"paths": paths, "decorations": decos, "jobs": jobs, "step_accum": _step_accum, "trail": trail,
+			"trail_next": _trail_next}
 
 
 ## `by_id` maps person ids to the restored staff, for the workers of the saved jobs.
@@ -89,6 +99,10 @@ func from_dict(d: Dictionary, by_id: Dictionary) -> void:
 			job["building_id"] = int(saved["building_id"])
 		active_jobs[worker] = job
 	_step_accum = float(d["step_accum"])
+	_trail.clear()
+	for c: Array in d.get("trail", []):  # saves before 1.2.2 have none
+		_trail.append(Vector2i(int(c[0]), int(c[1])))
+	_trail_next = int(d.get("trail_next", 0))
 
 
 ## Disables wear and restoration (for deterministic tests).
@@ -246,6 +260,17 @@ func _sync_paths() -> bool:
 	return changed
 
 
+## A walker just stepped onto `cell` (the crowd calls this): path wear goes where people walk.
+func stepped_on(cell: Vector2i) -> void:
+	if not _path_cond.has(cell):
+		return
+	if _trail.size() < _TRAIL_SIZE:
+		_trail.append(cell)
+	else:
+		_trail[_trail_next] = cell
+		_trail_next = (_trail_next + 1) % _TRAIL_SIZE
+
+
 func _wear_paths(dt: float) -> bool:
 	if _path_cond.is_empty() or _sim.students.is_empty():
 		return false
@@ -262,8 +287,9 @@ func _wear_paths(dt: float) -> bool:
 	var count := cells.size()
 	var changed := false
 	for _i in steps:
-		var cell: Vector2i = cells[_sim.rng.randi_range(0, count - 1)]
-		var prev := float(_path_cond[cell])
+		var cell: Vector2i = _trail[_sim.rng.randi_range(0, _trail.size() - 1)] if not _trail.is_empty() \
+				else cells[_sim.rng.randi_range(0, count - 1)]
+		var prev := float(_path_cond.get(cell, 0.0))  # 0: a trail cell no longer painted, skipped
 		if prev > 0.0:
 			_path_cond[cell] = maxf(0.0, prev - dmg)
 			changed = true
