@@ -238,7 +238,8 @@ func test_pad_places_turns_keeps_placing_and_cancels() -> void:
 	_centre_on(view, session, open)
 	view.call("_pad_follow_centre")
 	check(reticle.visible, "the reticle shows while a pad places")
-	var last: Vector3 = view.get("_last_ground_point")
+	var placement := view.get("placement") as PlacementGhost
+	var last: Vector3 = placement.point
 	check_eq(session.grid.cell_at(Vector2(last.x, last.z)), open, "the ghost is under the view's centre")
 	# The view moves under the ghost: the d-pad and the left stick pan, and the ghost goes with them.
 	view.call("_input", _button(JOY_BUTTON_DPAD_RIGHT, true))
@@ -246,7 +247,7 @@ func test_pad_places_turns_keeps_placing_and_cancels() -> void:
 	view.call("_input", _button(JOY_BUTTON_DPAD_RIGHT, false))
 	check(_centre_cell(view, session) != open, "the d-pad moved the view")
 	view.call("_pad_follow_centre")
-	last = view.get("_last_ground_point")
+	last = placement.point
 	check_eq(session.grid.cell_at(Vector2(last.x, last.z)), _centre_cell(view, session), "the ghost followed the d-pad")
 	var before: Vector3 = cam.target
 	view.call("_input", _stick(JOY_AXIS_LEFT_X, 1.0))
@@ -257,13 +258,13 @@ func test_pad_places_turns_keeps_placing_and_cancels() -> void:
 	# Y turns, A places and ends, X places and keeps going, B cancels.
 	_centre_on(view, session, open)
 	view.call("_pad_follow_centre")
-	check_eq(int(view.get("_ghost_rot")), 0, "not turned yet")
+	check_eq(placement.rot, 0, "not turned yet")
 	_press(view, JOY_BUTTON_Y)
-	check_eq(int(view.get("_ghost_rot")), 1, "Y turns the building")
+	check_eq(placement.rot, 1, "Y turns the building")
 	var money := session.ledger.money
 	_press(view, JOY_BUTTON_A)
 	check(session.ledger.money < money, "A places it")
-	check(view.get("_ghost") == null, "and the placing ends")
+	check(placement.node == null, "and the placing ends")
 	check(not reticle.visible or not view.call("_pad_owns_view"), "no tool, no pad ownership")
 	view.call("_pad_follow_centre")
 	check(not reticle.visible, "the reticle goes with the tool")
@@ -274,9 +275,9 @@ func test_pad_places_turns_keeps_placing_and_cancels() -> void:
 	money = session.ledger.money
 	_press(view, JOY_BUTTON_X)
 	check(session.ledger.money < money, "X places")
-	check(view.get("_ghost") != null, "and keeps placing")
+	check(placement.node != null, "and keeps placing")
 	_press(view, JOY_BUTTON_B)
-	check(view.get("_ghost") == null, "B cancels")
+	check(placement.node == null, "B cancels")
 	_done(view)
 
 
@@ -322,7 +323,7 @@ func test_pad_moves_and_bulldozes_a_building() -> void:
 	check(id > 0, "a soda machine to move")
 	view.call("select_building", id)
 	view.call("_on_stats_action", "move")
-	check_eq(int(view.get("_moving_building")), id, "moving it")
+	check_eq((view.get("placement") as PlacementGhost).moving, id, "moving it")
 	var target := open + Vector2i(0, 6)
 	_centre_on(view, session, target)
 	view.call("_pad_follow_centre")
@@ -457,14 +458,15 @@ func test_original_ui_pad_tool_takes_x_and_y_from_the_menus() -> void:
 	check(bool(view.call("begin_placement", "SodaMachineA")), "placing a soda machine")
 	_centre_on(view, session, _open_cell(session))
 	view.call("_pad_follow_centre")
-	var rot := int(view.get("_ghost_rot"))
+	var placement := view.get("placement") as PlacementGhost
+	var rot := placement.rot
 	_press(view, JOY_BUTTON_Y)
-	check(int(view.get("_ghost_rot")) == (rot + 1) % 4, "Y turns the building while placing")
+	check(placement.rot == (rot + 1) % 4, "Y turns the building while placing")
 	check(not menus.busy(), "Y does not open the right-hand menus while placing")
 	_press(view, JOY_BUTTON_X)
-	check(view.get("_ghost") != null and not menus.busy(), "X keeps placing and opens no menu")
+	check(placement.node != null and not menus.busy(), "X keeps placing and opens no menu")
 	_press(view, JOY_BUTTON_B)
-	check(view.get("_ghost") == null, "B cancels placing")
+	check(placement.node == null, "B cancels placing")
 	view.call("_pad_follow_centre")
 	_press(view, JOY_BUTTON_X)
 	check(menus.busy(), "with no tool on, X opens the left-hand menus again")

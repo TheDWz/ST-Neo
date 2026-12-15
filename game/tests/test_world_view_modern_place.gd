@@ -151,6 +151,7 @@ func test_moving_a_person_or_building_shows_the_bar() -> void:
 	view.call("set_ghost_ground_point", Vector3(-500.0, 0.0, -500.0))
 	check_eq(_bar(view).text_label.text, "Can't place building there", "a ghost on a bad spot says so")
 	_bar(view).done.pressed.emit()
-	check(view.get("_moving_building") == 0 and not _bar(view).visible, "Cancel ends the move and the bar")
+	check((view.get("placement") as PlacementGhost).moving == 0 and not _bar(view).visible,
+			"Cancel ends the move and the bar")
 	check(session.placed_ids().has(id), "the building stays where it was")
 	view.free()

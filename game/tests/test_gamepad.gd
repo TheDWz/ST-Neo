@@ -264,7 +264,7 @@ func test_pad_menus_groups_and_build() -> void:
 	check(build.widget("build_button").visible, "A on a size shows its card")
 	check(_tap_until(view, JOY_BUTTON_DPAD_RIGHT, "build_button"), "the card's build button is reachable")
 	_tap(view, JOY_BUTTON_A)
-	check(view.get("_ghost") != null, "A on the card starts placement")
+	check((view.get("placement") as PlacementGhost).node != null, "A on the card starts placement")
 	check(not build.visible and not menus.busy(), "the menu closes and the pad is the camera's again")
 	view.free()
 

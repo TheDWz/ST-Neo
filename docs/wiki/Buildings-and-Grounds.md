@@ -85,6 +85,8 @@ Some buildings are found by `UniqueName` prefix: `NursesOffice*` (treatment), `D
 
 5. `place()` takes the cells, spends the cost, starts the clock (non-decorations only), instances the `.glb`, clears painted path under the body and emits `placed(id)`. `relocate()` moves a building without charging or resetting its age. `remove(id, sell)` refunds `sale_value()` and emits `removed(id, refund)`.
 
+While a building is being placed or moved, `WorldView.placement` (`PlacementGhost`, `game/scenes/world/placement_ghost.gd`) holds its see-through model, rotation and cell, and asks `check()` why a spot is refused. `WorldView` shows the reason and the brackets.
+
 `LotGrid.for_world()` blocks the map's own footprints and unwalkable areas before any player building.
 
 ## Unlocks

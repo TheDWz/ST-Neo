@@ -51,7 +51,7 @@ func test_modern_hud_follows_the_game() -> void:
 		check_eq(hud.text_of("upkeep"), Ledger.format_money(def.operating_cost), "the card shows its upkeep")
 		check_eq(hud.text_of("seats"), str(sim.seats(def)) if sim.seats(def) > 0 else "-", "the card shows its seats")
 		(hud.find_child("PlaceButton", true, false) as Button).pressed.emit()
-		check(view.get("_placing_def") == def, "Place building starts placing it")
+		check((view.get("placement") as PlacementGhost).def == def, "Place building starts placing it")
 		check(not hud.find_child("BuildingCard", true, false).visible, "the card closes once placing starts")
 		view.call("cancel_placement")
 

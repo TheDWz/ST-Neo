@@ -7,8 +7,6 @@ extends Control
 signal quit_requested
 
 const _IMPORT_DIR_ARG := "--import-dir="
-const _GHOST_OK_COLOR := Color(0.2, 1.0, 0.2, 0.45)
-const _GHOST_BAD_COLOR := Color(1.0, 0.2, 0.2, 0.45)
 const _HUD_SCREEN := "ingameui/hud"
 const AUTOSAVE_NAME := "autosave"
 const _BuildMenu := preload("res://scenes/world/build_menu.gd")
@@ -83,6 +81,8 @@ const _PAD_ICON_PX := 26.0
 var import_dir: String = "user://import"
 ## Painting the ground (begin_paint()): its tool, mode and stroke.
 var painter := GroundPainter.new()
+## The building being placed or moved (begin_placement()).
+var placement := PlacementGhost.new()
 ## Writes the "autosave" save at every day change from Day 2 on (the shell turns it on; tests leave it off).
 var autosave := false
 ## The connected pads' ids; tests replace it to fake a pad.
@@ -203,17 +203,9 @@ var _nav: NavGrid = null
 var _crowd: Crowd = null
 var _events_view: EventView = null
 var _grounds_view: GroundsView = null
-var _placing_def: BuildingDef = null
-var _ghost: Node3D = null
-var _ghost_mat: StandardMaterial3D = null  # decorations only: a building's ghost looks like the building
 var _brackets: SelectionBrackets = null  # around the selected building or the building ghost
-var _ghost_rot := 0
-var _ghost_cell := Vector2i.ZERO
-var _has_ghost_point := false
-var _last_ground_point := Vector3.ZERO
 var _hiring_candidate: Person = null
 var _moving_staff: Person
-var _moving_building := 0
 var _hire_ghost: Node3D = null
 var _hire_ghost_mat: StandardMaterial3D = null
 var _bulldozing := false
@@ -445,13 +437,13 @@ func handle_key_input(event: InputEvent) -> bool:
 		if _hiring_candidate != null:
 			cancel_hire()
 			return true
-		if _moving_staff != null or _moving_building != 0:
+		if _moving_staff != null or placement.moving != 0:
 			cancel_placement()
 			return true
 		if not painter.kind.is_empty():
 			end_paint()
 			return true
-		if _ghost != null or _bulldozing:
+		if placement.node != null or _bulldozing:
 			cancel_placement()
 			return true
 		if _modern_active() and _modern_hud.category() != "":
@@ -924,7 +916,7 @@ func select_building_at(p: Vector3) -> int:
 func clear_building_selection() -> void:
 	_bind()
 	_selected_building_id = 0
-	if _ghost == null:
+	if placement.node == null:
 		_show_brackets(null)
 	if _stats_panels != null:
 		_stats_panels.clear()
@@ -1139,7 +1131,7 @@ func begin_hire(candidate: Person) -> bool:
 	else:
 		_pose_ghost_idle(ghost)
 
-	var mat := _tint_ghost(ghost)
+	var mat := PlacementGhost.tint_model(ghost)
 
 	ghost.name = "HireGhost"
 	_world.add_child(ghost)
@@ -1170,7 +1162,7 @@ func set_hire_ground_point(p: Vector3) -> void:
 	_hire_ghost.position = Vector3(centre.x, _world.ground_height(), centre.y)
 	var walkable := _session.grid.in_bounds(cell) and _session.walkable(cell)
 	if _hire_ghost_mat != null:
-		_hire_ghost_mat.albedo_color = _GHOST_OK_COLOR if walkable else _GHOST_BAD_COLOR
+		_hire_ghost_mat.albedo_color = PlacementGhost.OK_COLOR if walkable else PlacementGhost.BAD_COLOR
 
 
 ## Drops the active hire candidate on `p` if its cell is walkable. Returns true on success.
@@ -1239,18 +1231,9 @@ func begin_placement(def_id: String) -> bool:
 	_start_tool()
 	_build_panel.hide_path_styles()
 
-	# The original draws a building's ghost as the building, with red or green corner brackets; decorations
-	# get no brackets, so theirs keeps the tint.
-	var mat: StandardMaterial3D = null
-	if def.is_decoration:
-		mat = _tint_ghost(ghost)
-
 	ghost.name = "PlacementGhost"
 	_world.add_child(ghost)
-	_ghost = ghost
-	_ghost_mat = mat
-	_placing_def = def
-	_ghost_rot = 0
+	placement.start(def, ghost)
 
 	var mid := _session.grid.corner_of(_session.grid.size / 2)
 	set_ghost_ground_point(Vector3(mid.x, _world.ground_height(), mid.y))
@@ -1260,58 +1243,50 @@ func begin_placement(def_id: String) -> bool:
 ## Snaps the active ghost's footprint centre to ground point `p`, tints it, and updates the status.
 func set_ghost_ground_point(p: Vector3) -> void:
 	_bind()
-	if _session == null or _placing_def == null or _ghost == null:
+	if _session == null or placement.node == null:
 		return
-	_last_ground_point = p
-	_has_ghost_point = true
-	var fp := _session.footprint(_placing_def)
-	var cell := _session.grid.cell_at(Vector2(p.x, p.z)) - fp.cell_size(_ghost_rot) / 2
-	_ghost_cell = cell
-	var planned := _session.plan(_placing_def, cell, _ghost_rot)
-	_ghost.transform = planned["transform"] as Transform3D
-	var reason := _session.check(_placing_def, cell, _ghost_rot, _moving_building)
-	if _ghost_mat != null:
-		_ghost_mat.albedo_color = _GHOST_OK_COLOR if reason.is_empty() else _GHOST_BAD_COLOR
-	else:
-		_show_brackets(_ghost, reason.is_empty())
+	var reason := placement.move_to(p)
+	if placement.tint == null:  # the original draws a building's ghost as the building, in red or green brackets
+		_show_brackets(placement.node, reason.is_empty())
 	_status_label.text = BuildSession.refusal_text(reason)
 
 
 ## Rotates the active placement ghost 90 degrees and re-applies the last ground point.
 func rotate_ghost() -> void:
 	_bind()
-	if _placing_def == null or _ghost == null:
+	if placement.node == null:
 		return
-	_ghost_rot = (_ghost_rot + 1) % 4
-	if _has_ghost_point:
-		set_ghost_ground_point(_last_ground_point)
+	placement.rot = (placement.rot + 1) % 4
+	if placement.has_point:
+		set_ghost_ground_point(placement.point)
 
 
 ## Places the active building at the ghost's current cell. Returns its id, or 0 on failure.
 func confirm_placement(keep_tool: bool) -> int:
 	_bind()
-	if _session == null or _placing_def == null or _ghost == null or not _has_ghost_point:
+	if _session == null or placement.node == null or not placement.has_point:
 		return 0
-	var reason := _session.check(_placing_def, _ghost_cell, _ghost_rot, _moving_building)
+	var reason := placement.refusal()
 	if not reason.is_empty():
 		_status_label.text = BuildSession.refusal_text(reason)
 		_ui_sound("cannot_do")
 		return 0
-	if _moving_building != 0:
-		var moved := _moving_building
-		if not _session.relocate(moved, _ghost_cell, _ghost_rot):
+	if placement.moving != 0:
+		var moved := placement.moving
+		if not _session.relocate(moved, placement.cell, placement.rot):
 			return 0
 		_ui_sound("place_building")
 		cancel_placement()
 		select_building(moved)
 		return moved
-	var id := _session.place(_placing_def, _ghost_cell, _ghost_rot)
+	var def := placement.def
+	var id := _session.place(def, placement.cell, placement.rot)
 	if id <= 0:
 		return 0
 	_ui_sound("place_building")  # buildings and decorations alike (docs/audio.md Q7, measured)
-	_world_sounds.building_selected(_placing_def)  # the original auto-selects a placed building (audio.md Q7)
+	_world_sounds.building_selected(def)  # the original auto-selects a placed building (audio.md Q7)
 	if keep_tool:
-		set_ghost_ground_point(_last_ground_point)
+		set_ghost_ground_point(placement.point)
 	else:
 		cancel_placement()
 	return id
@@ -2231,6 +2206,7 @@ func _load_level_at(index: int) -> bool:
 	_nav = NavGrid.new()
 	_nav.setup(_session)
 	painter.session = _session
+	placement.session = _session
 	painter.nav = _nav
 
 	var people_catalog := PeopleCatalog.load_from(_resolved_import_dir) \
@@ -2405,6 +2381,7 @@ func _clear_session() -> void:
 		_session.free()
 		_session = null
 		painter.session = null
+		placement.session = null
 	_last_day = -1
 	_last_students = -1
 	_last_stars_text = ""
@@ -2438,16 +2415,9 @@ func _clear_hire_ghost() -> void:
 
 
 func _clear_ghost() -> void:
-	_moving_building = 0
-	if _ghost != null:
-		if _ghost.get_parent() != null:
-			_ghost.get_parent().remove_child(_ghost)
-		_ghost.free()
-		_ghost = null
+	if placement.node != null:
 		_show_brackets(null)
-	_ghost_mat = null
-	_placing_def = null
-	_has_ghost_point = false
+	placement.clear()
 
 
 ## Sets how a drag paints: one of GroundPainter.MODES (anything else is "brush"). A stroke in progress is dropped.
@@ -2520,7 +2490,7 @@ func _touch_in_use() -> bool:
 
 ## A tap on the world while the pause banner is up resumes the game, unless a tool is using the tap.
 func _tap_resumes() -> bool:
-	if _hud == null or not _hud.widget("pause_overlay").visible or _ghost != null or _bulldozing \
+	if _hud == null or not _hud.widget("pause_overlay").visible or placement.node != null or _bulldozing \
 			or not painter.kind.is_empty() or _hiring_candidate != null or _moving_staff != null:
 		return false
 	_toggle_pause()
@@ -2539,7 +2509,7 @@ func _pad_centre() -> Vector2:
 ## True while a pad drives a placement tool and nothing else (a dialog, the newspaper) has the buttons.
 func _pad_owns_view() -> bool:
 	return PadGlyphs.active() and _session != null and is_visible_in_tree() and not is_interior_open() \
-			and (_ghost != null or _hiring_candidate != null or not painter.kind.is_empty() or _bulldozing \
+			and (placement.node != null or _hiring_candidate != null or not painter.kind.is_empty() or _bulldozing \
 			or _moving_staff != null) and not _pad_modal_open() and not (_pad_menus != null and _pad_menus.busy())
 
 
@@ -2576,7 +2546,7 @@ func _pad_follow_centre() -> void:
 	elif not painter.kind.is_empty():
 		if _pad_painting:
 			painter.stroke_move(_session.grid.cell_at(Vector2(p.x, p.z)))
-	elif _ghost != null:
+	elif placement.node != null:
 		set_ghost_ground_point(p)
 
 
@@ -2605,11 +2575,11 @@ func _pad_button(jb: InputEventJoypadButton) -> bool:
 			else:
 				cancel_placement()
 		JOY_BUTTON_X:
-			if _ghost == null:
+			if placement.node == null:
 				return false
 			confirm_placement(true)
 		JOY_BUTTON_Y:
-			if _ghost == null:
+			if placement.node == null:
 				return false
 			rotate_ghost()
 		_:
@@ -2633,7 +2603,7 @@ func _pad_confirm() -> void:
 	elif not painter.kind.is_empty():
 		_pad_painting = true
 		painter.stroke_begin(_session.grid.cell_at(Vector2(p.x, p.z)))
-	elif _ghost != null:
+	elif placement.node != null:
 		set_ghost_ground_point(p)
 		confirm_placement(false)
 	elif _bulldozing:
@@ -2767,7 +2737,7 @@ func _handle_viewport_input(event: InputEvent) -> void:
 					_status_label.text = "blocked"  # the modern bar words it
 			_viewport_container.accept_event()
 		return
-	if _ghost == null and _hiring_candidate == null and not _bulldozing and painter.kind.is_empty():
+	if placement.node == null and _hiring_candidate == null and not _bulldozing and painter.kind.is_empty():
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
 			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
@@ -2805,7 +2775,7 @@ func _handle_viewport_input(event: InputEvent) -> void:
 			var hit: Variant = _ground_point_at(_viewport_pos_from_event(mm.position))
 			if hit is Vector3:
 				set_hire_ground_point(hit as Vector3)
-		elif _ghost != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0 and not TouchInput.active:
+		elif placement.node != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0 and not TouchInput.active:
 			var hit: Variant = _ground_point_at(_viewport.get_mouse_position())
 			if hit is Vector3:
 				set_ghost_ground_point(hit as Vector3)
@@ -2830,7 +2800,7 @@ func _handle_viewport_input(event: InputEvent) -> void:
 				else:
 					var hit: Variant = _ground_point_at(_viewport_pos_from_event(mb.position) if TouchInput.active \
 							else _viewport.get_mouse_position())
-					if _ghost != null:
+					if placement.node != null:
 						if hit is Vector3:
 							set_ghost_ground_point(hit as Vector3)
 						if not TouchInput.active:  # a finger only moves the ghost: the bar's Place button places
@@ -2847,7 +2817,7 @@ func _handle_viewport_input(event: InputEvent) -> void:
 				if mb.pressed:
 					end_paint()
 				_viewport_container.accept_event()
-			elif _ghost != null:
+			elif placement.node != null:
 				if mb.pressed:
 					rotate_ghost()
 				_viewport_container.accept_event()
@@ -2885,7 +2855,7 @@ func _on_touch_ended() -> void:
 func _sync_touch_bar() -> void:
 	if _touch_bar == null:
 		return
-	var show_bar := TouchInput.active and _ghost != null and is_visible_in_tree()
+	var show_bar := TouchInput.active and placement.node != null and is_visible_in_tree()
 	if show_bar and not _touch_bar.visible:
 		_touch_bar.set_modern_theme(_modern_hud.theme if _modern_active() else null,
 				_modern_hud.ui_scale if _modern_active() else UiMetrics.scale_for(
@@ -2949,9 +2919,9 @@ func _on_stats_action(action: String) -> void:
 			var node := _session.node_of(id)
 			var rot := _session.rotation_of(id)
 			if node != null and begin_placement(_session.def_of(id).id):
-				_moving_building = id
-				_ghost_rot = rot
-				var plan := _session.footprint(_placing_def).placed_rects(node.transform)
+				placement.moving = id
+				placement.rot = rot
+				var plan := _session.footprint(placement.def).placed_rects(node.transform)
 				var bounds := plan[0]
 				for rect: Rect2 in plan:
 					bounds = bounds.merge(rect)
@@ -3287,7 +3257,7 @@ func _on_buildings_changed(_id: int) -> void:
 
 
 func _on_buildings_removed(id: int, _refund: int) -> void:
-	if _moving_building == id:
+	if placement.moving == id:
 		cancel_placement()
 	if _build_menu != null:
 		_build_menu.refresh()
@@ -3375,7 +3345,7 @@ func _refresh_hud(force_card: bool = false) -> void:
 		fill.visible = half_stars > 0
 		if fill.frame != maxi(0, half_stars - 1):
 			fill.frame = half_stars - 1
-		_hud.widget("trash").visible = _ghost != null or _hire_ghost != null
+		_hud.widget("trash").visible = placement.node != null or _hire_ghost != null
 		_refresh_hud_focus()
 		_refresh_hud_speed(_session.clock.speed)
 		_refresh_hud_nav()
@@ -3881,7 +3851,7 @@ func _paint_id() -> String:
 ## was refused. A building's own touch bar already cancels its move for a finger.
 func _place_text() -> String:
 	var who: Person = _hiring_candidate if _hiring_candidate != null else _moving_staff
-	if who == null and (_moving_building == 0 or _placing_def == null or _touch_bar.visible):
+	if who == null and (placement.moving == 0 or placement.def == null or _touch_bar.visible):
 		return ""
 	var noun := "staff" if who != null else "building"
 	var reason := _status_label.text
@@ -3889,7 +3859,7 @@ func _place_text() -> String:
 	if reason in ids or reason in ids.map(BuildSession.refusal_text):  # the label holds the id or its player text
 		return "Not enough money" if reason in ["money", BuildSession.refusal_text("money")] \
 				else "Can't place %s there" % noun
-	var what := _building_display_name(_placing_def) if who == null else who.display_name()
+	var what := _building_display_name(placement.def) if who == null else who.display_name()
 	return "%s free ground to place %s" % ["Tap" if _touch_in_use() else "Click", what]
 
 
@@ -4030,25 +4000,6 @@ func _show_brackets(target: Node3D, ok := true) -> void:
 ## The corner brackets now drawn (null before the first selection or without the import's art).
 func get_selection_brackets() -> SelectionBrackets:
 	return _brackets if is_instance_valid(_brackets) and _brackets.visible else null
-
-
-# Gives every mesh of `ghost` one see-through, unshaded material (tinted by its colour) and returns it.
-static func _tint_ghost(ghost: Node) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = _GHOST_OK_COLOR
-	_apply_ghost_material(ghost, mat)
-	return mat
-
-
-static func _apply_ghost_material(root: Node, mat: Material) -> void:
-	if root is MeshInstance3D:
-		var mi := root as MeshInstance3D
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for child in root.get_children():
-		_apply_ghost_material(child, mat)
 
 
 static func _resolve_path(path: String) -> String:

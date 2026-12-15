@@ -252,26 +252,27 @@ func test_tap_moves_the_ghost_and_the_bar_places() -> void:
 	var touch: Node = TouchInput
 	check(bool(view.call("begin_placement", "SodaMachineA")), "placing a soda machine")
 	var money := session.ledger.money
-	var cell_before: Vector2i = view.get("_ghost_cell")
+	var placement := view.get("placement") as PlacementGhost
+	var cell_before: Vector2i = placement.cell
 	var spot := Vector2(view.get("_viewport_container").size) * 0.3
 	touch.active = true
 	touch._input(_click(MOUSE_BUTTON_LEFT, spot, true, InputEvent.DEVICE_ID_EMULATION))
 	touch._input(_touch(0, spot, true))
 	view.call("_on_viewport_gui_input", _click(MOUSE_BUTTON_LEFT, spot, true, InputEvent.DEVICE_ID_EMULATION))
-	check_eq(view.get("_ghost_cell"), cell_before, "the press alone moves nothing: the finger may be about to pan")
+	check_eq(placement.cell, cell_before, "the press alone moves nothing: the finger may be about to pan")
 	touch._input(_click(MOUSE_BUTTON_LEFT, spot, false, InputEvent.DEVICE_ID_EMULATION))
 	view.call("_on_viewport_gui_input", _click(MOUSE_BUTTON_LEFT, spot, false, InputEvent.DEVICE_ID_EMULATION))
 	touch._input(_touch(0, spot, false))
-	check(view.get("_ghost_cell") != cell_before, "a tap moves the ghost")
+	check(placement.cell != cell_before, "a tap moves the ghost")
 	check_eq(session.ledger.money, money, "...and does not place")
-	check(view.get("_ghost") != null, "the ghost stays")
+	check(placement.node != null, "the ghost stays")
 
 	var bar: TouchBuildBar = view.get("_touch_bar")
 	view.call("_sync_touch_bar")
 	check(bar.visible, "the bar shows while placing, after touch")
-	var rot: int = view.get("_ghost_rot")
+	var rot: int = placement.rot
 	_press(bar, "Rotate")
-	check_eq(view.get("_ghost_rot"), (rot + 1) % 4, "Rotate turns the ghost")
+	check_eq(placement.rot, (rot + 1) % 4, "Rotate turns the ghost")
 	_press(bar, "Place")
 	check(session.ledger.money < money, "Place places")
 	view.call("_sync_touch_bar")
@@ -280,7 +281,7 @@ func test_tap_moves_the_ghost_and_the_bar_places() -> void:
 	check(bool(view.call("begin_placement", "SodaMachineA")), "placing again")
 	view.call("_sync_touch_bar")
 	_press(bar, "Cancel")
-	check(view.get("_ghost") == null, "Cancel drops the ghost")
+	check(placement.node == null, "Cancel drops the ghost")
 	touch.active = false
 	view.call("_sync_touch_bar")
 	check(not bar.visible, "no bar for a mouse")
@@ -330,10 +331,11 @@ func test_long_press_rotates_the_ghost_and_mouse_still_places() -> void:
 	var session: BuildSession = view.call("get_build_session")
 	var touch: Node = TouchInput
 	check(bool(view.call("begin_placement", "SodaMachineA")), "placing")
-	var rot: int = view.get("_ghost_rot")
+	var placement := view.get("placement") as PlacementGhost
+	var rot: int = placement.rot
 	touch.active = true
 	view.call("_on_viewport_gui_input", _click(MOUSE_BUTTON_RIGHT, Vector2(50, 50), true, InputEvent.DEVICE_ID_EMULATION))
-	check_eq(view.get("_ghost_rot"), (rot + 1) % 4, "the long press's right click rotates the ghost")
+	check_eq(placement.rot, (rot + 1) % 4, "the long press's right click rotates the ghost")
 	view.call("_on_touch_long_pressed", Vector2.ZERO)
 	check(view.get("_touch_tip"), "and asks for the HUD tooltip")
 	touch.active = false
@@ -348,7 +350,7 @@ func test_long_press_rotates_the_ghost_and_mouse_still_places() -> void:
 	cam.focus(cam.target + Vector3(mid_2d.x, 0, mid_2d.y) - Vector3(under.x, 0, under.z))
 	view.call("_on_viewport_gui_input", _click(MOUSE_BUTTON_LEFT, at, true))
 	check(session.ledger.money < money, "a mouse click still places at once")
-	check(view.get("_ghost") == null, "...and frees the ghost without shift")
+	check(placement.node == null, "...and frees the ghost without shift")
 	view.free()
 
 

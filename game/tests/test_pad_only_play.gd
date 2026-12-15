@@ -216,7 +216,7 @@ func _free_spot(view: Control, session: BuildSession, def: BuildingDef) -> Vecto
 # Steers the placing ghost (a portable classroom) onto open ground with the left stick, then A places it.
 func _place_where_free(view: Control, label: String) -> void:
 	var session: BuildSession = view.call("get_build_session")
-	var def: BuildingDef = view.get("_placing_def")
+	var def: BuildingDef = (view.get("placement") as PlacementGhost).def
 	check(def != null, label + ": a building is being placed")
 	if def == null:
 		return

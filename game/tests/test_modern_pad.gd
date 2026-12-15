@@ -90,7 +90,8 @@ func _flow(theme: String) -> void:
 	check(_tap_until(view, JOY_BUTTON_DPAD_DOWN, "PlaceButton"), label + "the d-pad reaches the card's Place button")
 	check(_focused(view).has_focus(), label + "which has Godot focus")
 	_tap(view, JOY_BUTTON_A)
-	check(view.get("_placing_def") != null and view.get("_ghost") != null, label + "A on it starts placement")
+	var placement := view.get("placement") as PlacementGhost
+	check(placement.def != null and placement.node != null, label + "A on it starts placement")
 	check(hud.category() == "" and not menus.busy(), label + "the card closes and the pad is the camera's again")
 	view.call("cancel_placement")
 
