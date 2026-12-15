@@ -23,8 +23,10 @@ On desktop, **Open mods folder** in the Mods settings opens it for you.
 
 ## Turning mods on and off
 
-Settings → **Mods** lists every mod found, with its version, author and status. Use the switch to turn a mod on or
-off and the arrows to change the load order: a mod lower in the list wins when two mods change the same thing.
+The Mods list (**ST-Neo** → **Mods...** on the main menu, or the Settings window's **Mods** tab in a school) shows
+every mod found, with its version, author and status. Use the switch to turn a mod on or off and the arrows to change
+the load order: a mod lower in the list wins when two mods change the same thing. A mod with settings has a config
+wheel next to its switch: its settings are saved as you change them and apply at once.
 
 Changes apply when the game starts again. On desktop press **Restart now**; on Android close the game and open it
 again.

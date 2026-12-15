@@ -100,6 +100,7 @@ ST-Neo settings page:
 - **Play the original intro**: off by default. When on, ST-Neo plays the original's logos and intro film from your game before the main menu.
 - **Re-import the game files**: see "Import again" above.
 - **Export logs**: saves the game's logs in Downloads, for a bug report.
+- **Mods...**: the Mods list: turn mods on and off, change their order and, with the config wheel, their settings.
 - **Check for updates**: asks GitHub for the latest release. If it is newer than yours, its download page opens in
   your browser. Nothing is sent about you or your game.
 

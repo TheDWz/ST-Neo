@@ -15,8 +15,8 @@ const _ID_CHARS := "abcdefghijklmnopqrstuvwxyz0123456789_-"
 const CODE_FILES: Array[String] = ["code.pck", "code.zip"]
 
 ## Every mod found, in load order: {id, name, version, author, description, game, depends, load_after, dir, code,
-## enabled, status, warnings}. status: "" (loaded or off), or why it did not load. warnings: the parts of a loaded
-## mod that were skipped (a bad theme file), one line each.
+## settings (ModSettings definitions), enabled, status, warnings}. status: "" (loaded or off), or why it did not
+## load. warnings: the parts of a mod that were skipped (a bad setting or theme file), one line each.
 var mods: Array[Dictionary] = []
 ## The mods that were on when the last start crashed (turned off this start), or empty.
 var safe_start: PackedStringArray = []
@@ -276,7 +276,7 @@ static func read_manifest(dir: String) -> Dictionary:
 			"game": "", "depends": PackedStringArray(), "load_after": PackedStringArray(), "dir": dir,
 			"code": CODE_FILES.any(func(f: String) -> bool: return FileAccess.file_exists(dir.path_join(f))),
 			"code_hash": _code_hash(dir),
-			"enabled": false, "status": "", "warnings": PackedStringArray()}
+			"settings": [], "enabled": false, "status": "", "warnings": PackedStringArray()}
 	var json := JSON.new()  # parse() reports a bad file here, not as an engine error
 	var parsed: Variant = json.data if json.parse(FileAccess.get_file_as_string(path)) == OK else null
 	if not parsed is Dictionary:
@@ -289,6 +289,9 @@ static func read_manifest(dir: String) -> Dictionary:
 	for key in ["depends", "load_after"]:
 		if m.get(key) is Array:
 			mod[key] = PackedStringArray((m[key] as Array).map(func(v: Variant) -> String: return String(v)))
+	var settings := ModSettings.parse(m.get("settings"))
+	mod.settings = settings.defs
+	mod.warnings = settings.warnings
 	if not valid_id(mod.id):
 		mod.status = "id must be lower-case letters, digits, - and _"
 	elif not String(mod.game).is_empty() and version_less(game_version(), mod.game):

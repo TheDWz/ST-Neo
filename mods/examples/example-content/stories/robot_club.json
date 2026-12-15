@@ -3,7 +3,7 @@
 	"steps": [
 		{
 			"id": "wish",
-			"trigger": {"day": 2},
+			"trigger": {"all": [{"day": 2}, {"setting": "robot_club", "is": true}]},
 			"who": {"pick": "student"},
 			"show": {"ticker": "{name} keeps sketching robots in class. A robot club at {school}, maybe?"}
 		},

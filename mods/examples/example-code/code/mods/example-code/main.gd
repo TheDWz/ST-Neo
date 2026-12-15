@@ -1,9 +1,9 @@
 extends StNeoMod
-## The example code mod: a rail button that opens a small window, a weekly ticker line, and a number kept in the
-## save. Built into code.zip by tools/make_mod.sh. Wiki: Scripting-API.
+## The example code mod: a rail button that opens a small window, a ticker report every few days (two settings in
+## mod.json), and a number kept in the save. Built into code.zip by tools/make_mod.sh. Wiki: Scripting-API.
 
 var _game: ModGame
-var _weeks := 0  # weekly reports posted in this school (saved)
+var _weeks := 0  # reports posted in this school (saved)
 
 
 func _level_loaded(game: ModGame) -> void:
@@ -14,10 +14,16 @@ func _level_loaded(game: ModGame) -> void:
 
 func _day_ended(game: ModGame) -> void:
 	var day := game.session.clock.day
-	if day > 0 and day % 7 == 0:
+	var every := int(setting("report_every"))  # numbers come back as floats
+	if setting("weekly_report") and day > 0 and day % every == 0:
 		_weeks += 1
-		game.post_ticker("Week %d report: %d students, %s in the bank." % [_weeks, game.sim.students.size(),
+		game.post_ticker("Report %d: %d students, %s in the bank." % [_weeks, game.sim.students.size(),
 				Ledger.format_money(game.session.ledger.money)])
+
+
+func _setting_changed(key: String, value: Variant) -> void:
+	if key == "weekly_report" and _game != null:
+		_game.post_ticker("Reports are %s." % ("on" if value else "off"))
 
 
 func _save_state() -> Dictionary:
@@ -37,7 +43,7 @@ func _open_report() -> void:
 	average = average / students.size() if not students.is_empty() else 0.0
 	win.body.add_child(win.label(&"Label", "%d students, %d staff" % [students.size(), _game.sim.staff.size()]))
 	win.body.add_child(win.label(&"Label", "Average academics: %d" % roundi(average)))
-	win.body.add_child(win.label(&"MutedLabel", "Weekly reports so far: %d" % _weeks))
+	win.body.add_child(win.label(&"MutedLabel", "Reports so far: %d" % _weeks))
 	var close := win.primary("Close")
 	close.pressed.connect(win.closed.emit)
 	win.body.add_child(close)

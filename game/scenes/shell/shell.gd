@@ -137,8 +137,8 @@ func _show_screen(key: String) -> bool:
 			Music.reset_duck_fade()
 		"neosettings":
 			NeoSettingsPage.reimport = ImporterScreen.reimport.bind(get_tree())
+			NeoSettingsPage.open_mods = _open_mods
 			NeoSettingsPage.refresh(_screen)
-			_add_shell_button("ModsButton", "Mods...", Control.PRESET_BOTTOM_RIGHT).pressed.connect(_open_mods)
 		"creditsscreen":
 			_start_credits()
 		"challenge":

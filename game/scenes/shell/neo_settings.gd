@@ -34,6 +34,7 @@ const _ROWS: Array[Dictionary] = [
 	{"key": "prompts", "at": Vector2(36, 410), "text": "Controller icons: Auto"},
 	{"key": "export_logs", "at": Vector2(420, 370), "text": "Export logs"},
 	{"key": "updates", "at": Vector2(420, 410), "text": "Check for updates"},
+	{"key": "mods", "at": Vector2(36, 450), "text": "Mods..."},
 ]
 const _HEADINGS := [
 	["UI SIZE", Vector2(36, 108)], ["WINDOW", Vector2(420, 108)],
@@ -47,10 +48,15 @@ static var _headings: Array = _HEADINGS
 ## Whether this is the Android build (tests and renders set it).
 static var android := OS.has_feature("android")
 const _WINDOW_KEYS := ["windowed", "fullscreen", "borderless"]
-const _GAME_FILES_UP := {"reimport": Vector2(420, 150), "export_logs": Vector2(420, 190), "updates": Vector2(420, 230)}
+const _GAME_FILES_UP := {
+	"reimport": Vector2(420, 150), "export_logs": Vector2(420, 190), "updates": Vector2(420, 230),
+	"mods": Vector2(420, 270),
+}
 
 ## What "Re-import" calls: the shell sets it to ImporterScreen.reimport; unset, pressing it only says so.
 static var reimport := Callable()
+## What "Mods..." calls: the shell sets it to open its Mods window (ModernModsList).
+static var open_mods := Callable()
 
 
 ## The page as a UiScreen, or null when the import has no options screen.
@@ -161,7 +167,8 @@ static func _texts() -> Array:
 	for i in ANDROID_NOTE.size():
 		out.append({"name": "note%d" % i, "rect": [36, 410 + i * 24, 360, 24], "font": _FONT, "size": 16,
 				"color": "#14286e", "align": "left"})
-	var below: Vector2 = _rows[_row("updates")]["at"] + Vector2(0, 40)  # the status line, under the Game files rows
+	# The status line, under the Game files rows (on a phone, under Mods... at their foot).
+	var below: Vector2 = _rows[_row("mods" if android else "updates")]["at"] + Vector2(0, 40)
 	out.append({"name": "status", "rect": [below.x, below.y, 340, 60], "font": _FONT, "size": 16, "color": "#14286e",
 			"align": "left"})
 	return out
@@ -228,6 +235,9 @@ static func press(screen: UiScreen, instance: int, window: Window) -> void:
 					screen.set_text("status", found[0])
 				if not String(found[1]).is_empty():
 					OS.shell_open(found[1]))
+		"mods":
+			if open_mods.is_valid():
+				open_mods.call()
 		"reimport":
 			if reimport.is_valid():
 				reimport.call()

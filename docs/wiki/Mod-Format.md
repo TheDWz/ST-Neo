@@ -33,6 +33,34 @@ my-mod/
 | `game` | The oldest ST-Neo version the mod works with. Older games refuse it ("needs ST-Neo 1.2 or newer"). |
 | `depends` | Ids of mods that must be installed and on. The mod is placed after them. |
 | `load_after` | Ids of mods to load before this one when they are on (no error when they are not). |
+| `settings` | Settings the player can change with the mod's config wheel in the Mods list (see below). |
+
+## Settings
+
+A mod can give the player settings. List them in `mod.json`; the Mods list shows a config wheel next to the mod's
+switch, and the game builds the settings page from the list:
+
+```json
+"settings": [
+	{"key": "weekly_report", "label": "Post a weekly report", "type": "toggle", "default": true},
+	{"key": "report_every", "label": "Days between reports", "type": "number", "min": 1, "max": 28, "default": 7},
+	{"key": "tone", "label": "Report tone", "type": "choice", "options": ["Plain", "Cheerful"], "default": "Plain"},
+	{"key": "club_name", "label": "Club name", "type": "text", "default": "Robot Club", "help": "Shown in stories."}
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `key` | Required. Lower-case letters, digits, `-` and `_`; unique in the mod. |
+| `label` | Required. What the settings page calls it. |
+| `type` | `toggle` (on or off), `choice` (one of `options`), `number` (from `min` to `max` in steps of `step`, default 1) or `text` (up to 100 characters). |
+| `default` | The value until the player changes it. A missing or wrong one becomes off, the first option, `min` or empty text. |
+| `help` | Optional: a line under the label. |
+
+A setting with a mistake is left out and named under the mod in the Mods list ("Skipped: ..."). The player's values
+are kept in ST-Neo's settings file, also while the mod is off, and apply at once: no restart. Stories read them
+with the `setting` trigger ([Storylines](Storylines)), code mods with `setting()` ([Scripting API](Scripting-API)).
+Data files (`content/`) can't depend on a setting: they are merged once, at start.
 
 ## content/: data merged over the import
 

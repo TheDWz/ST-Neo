@@ -189,6 +189,16 @@ static func set_mods_trusted(ids: PackedStringArray) -> Error:
 	return _write("mods", "trusted", ids)
 
 
+## A mod's settings as the player set them (ModSettings): key -> value.
+static func mod_settings(id: String) -> Dictionary:
+	var d: Variant = _read("mod_settings", id, {})
+	return (d as Dictionary).duplicate() if d is Dictionary else {}
+
+
+static func set_mod_settings(id: String, values: Dictionary) -> Error:
+	return _write("mod_settings", id, values)
+
+
 static func apply(window: Window) -> void:
 	apply_display()
 	for channel in VOLUME_CHANNELS:

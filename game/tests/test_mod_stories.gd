@@ -438,3 +438,40 @@ func test_the_example_story() -> void:
 	for day in range(5, 8):
 		_end_day(sim, day)
 		check_eq(news.size(), 1 if day >= 7 else 0, "the newspaper story three days later (Day %d)" % day)
+
+
+func test_setting_trigger_follows_the_mods_setting() -> void:
+	var saved := UserSettings.path
+	UserSettings.path = tmp_dir().path_join("stories_setting.cfg")
+	DirAccess.remove_absolute(UserSettings.path)
+	var club := {"key": "club", "label": "Club", "type": "toggle", "default": false}
+	var steps := [{"id": "on", "trigger": {"all": [{"day": 1}, {"setting": "club", "is": true}]}, "once": false,
+			"show": {"ticker": "club on"}}]
+	var dir := _folder({})
+	var manifest := FileAccess.open(dir.get_base_dir().path_join("mod.json"), FileAccess.WRITE)
+	manifest.store_string(JSON.stringify({"id": "clubmod", "settings": [club]}))
+	manifest.close()
+	var f := FileAccess.open(dir.path_join("s.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"id": "s", "steps": steps}))
+	f.close()
+	f = FileAccess.open(dir.path_join("t.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"id": "t", "steps": [
+		{"id": "a", "trigger": {"setting": "nope", "is": true}},
+		{"id": "b", "trigger": {"setting": "club", "is": "yes"}},
+	]}))
+	f.close()
+	var stories := ModStories.load_all(PackedStringArray([dir]))
+	check_eq(stories.story_ids(), PackedStringArray(["s"]), "the good story loads")
+	check_eq(stories.errors, PackedStringArray([
+		"mod%d/stories/t.json: a: \"setting\" names no setting in this mod's mod.json: \"nope\"" % _folder_n,
+		"mod%d/stories/t.json: b: \"setting\" \"club\" needs \"is\": a value it can have" % _folder_n,
+	]), "an unknown key or a value it can't have is an error")
+	var sim := _bare_sim()
+	stories.attach(sim)
+	_kept.append(stories)
+	_end_day(sim, 1)
+	check(not _shown(sim, "club on"), "off by default")
+	ModSettings.set_value("clubmod", ModSettings.parse([club]).defs[0], true)
+	_end_day(sim, 2)
+	check(_shown(sim, "club on"), "fires once the player turns it on")
+	UserSettings.path = saved

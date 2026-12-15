@@ -43,6 +43,7 @@ A step: `{"id", "trigger", "who", "show", "effects", "once"}`. Only `id` is requ
 | `{"event": "tornado"}` | A `tornado`, `earthquake`, `hurricane` or `fire` happened since the last day end. |
 | `{"after": "<step id>", "days": N}` | That step fired, at least N days ago (default 0). |
 | `{"chance": 0.1}` | A 10% roll at each check. |
+| `{"setting": "<key>", "is": <value>}` | The story's mod has that setting ([Mod Format](Mod-Format#settings)) at that value: let the player turn a story on or off. |
 | `{"all": [ ... ]}` | Every trigger in the list holds. |
 
 A step with no trigger fires only as a popup choice's `next`.

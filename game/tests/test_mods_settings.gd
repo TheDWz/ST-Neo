@@ -28,7 +28,12 @@ func _loader(name: String) -> ModLoader:
 	DirAccess.remove_absolute(UserSettings.path)
 	var root := _fresh(name)
 	_write(root.path_join("alpha/mod.json"), JSON.stringify({"id": "alpha", "name": "Alpha Pack", "version": "1.2",
-			"author": "Sam", "description": "New desks."}))
+			"author": "Sam", "description": "New desks.", "settings": [
+				{"key": "loud", "label": "Loud bell", "type": "toggle", "default": false, "help": "Rings twice."},
+				{"key": "size", "label": "Desk size", "type": "choice", "options": ["Small", "Big"], "default": "Big"},
+				{"key": "count", "label": "Desks", "type": "number", "min": 1, "max": 9, "default": 4},
+				{"key": "motto", "label": "Motto", "type": "text", "default": "Sit down"},
+				{"key": "oops", "type": "toggle"}]}))
 	_write(root.path_join("coder/mod.json"), JSON.stringify({"id": "coder", "name": "Coder", "version": "0.3"}))
 	_write(root.path_join("coder/code.zip"), "zip")
 	_write(root.path_join("broken/mod.json"), "{ not json")
@@ -238,10 +243,11 @@ func test_original_settings_page_opens_the_list() -> void:
 	shell.import_dir = import_dir
 	tree.root.add_child(shell)
 	check(shell.call("_show_screen", "neosettings"), "the ST-Neo page opens")
-	var button := shell.find_child("ModsButton", true, false) as Button
-	check(button != null, "it has a Mods button")
-	if button != null:
-		button.pressed.emit()
+	var page := shell.get_node_or_null("shell_neosettings") as UiScreen
+	var row := NeoSettingsPage._row("mods")
+	check(page != null and row >= 0 and page.widget("radial", row) != null, "it has a Mods... row")
+	if page != null and row >= 0:
+		page.widget("radial", row).pressed.emit()
 		var win := shell.find_child("ModsWindow", true, false) as Control
 		check(win != null and win.find_child("ModsList", true, false) is ModernModsList, "which opens the list")
 		(win.find_child("Close", true, false) as Button).pressed.emit()
@@ -249,5 +255,32 @@ func test_original_settings_page_opens_the_list() -> void:
 		check(shell.find_child("ModsWindow", true, false) == null, "Close goes back to the page")
 		check(shell.get_node_or_null("shell_neosettings") != null, "which is still there")
 	shell.free()
-	NeoSettingsPage.reimport = Callable()  # the page's shell set it; later tests expect none
+	NeoSettingsPage.reimport = Callable()  # the page's shell set these; later tests expect none
+	NeoSettingsPage.open_mods = Callable()
 	UserSettings.path = _saved_path
+
+
+func test_the_config_wheel_opens_a_mods_settings_and_saves_them() -> void:
+	var loader := _loader("modsui_wheel")
+	var list := _list_in_tree(loader)
+	check(list.row_of("alpha").find_child("Settings", true, false) is Button, "a mod with settings has a wheel")
+	check(list.row_of("coder").find_child("Settings", true, false) == null, "one without has none")
+	check("Skipped: settings 5: \"oops\" needs a \"label\"" in _texts(list.row_of("alpha")), "a bad setting is named")
+	(list.row_of("alpha").find_child("Settings", true, false) as Button).pressed.emit()
+	var page := list.settings_page()
+	check(page != null and page.is_visible_in_tree(), "the wheel opens the settings page")
+	check(list.row_of("alpha") == null or not list.row_of("alpha").is_visible_in_tree(), "in place of the list")
+	if page != null:
+		check("Loud bell" in _texts(page) and "Rings twice." in _texts(page), "with each label and its help")
+		check_eq(page.get_child_count(), 5, "a heading and a row per good setting")
+		(page.find_child("loud", true, false).find_child("Control", true, false) as BaseButton).button_pressed = true
+		check_eq(UserSettings.mod_settings("alpha"), {"loud": true}, "a toggle is saved at once")
+		(page.find_child("size", true, false).find_child("Control", true, false) as ModernWindow.Tabs).select(0)
+		check_eq(UserSettings.mod_settings("alpha").get("size"), "Small", "a choice is saved")
+		(page.find_child("count", true, false).find_child("Control", true, false) as ModernWindow.SliderRow).slider.value = 7
+		check_eq(UserSettings.mod_settings("alpha").get("count"), 7.0, "a number is saved")
+		(page.find_child("motto", true, false).find_child("Control", true, false) as LineEdit).text_changed.emit("Hush")
+		check_eq(UserSettings.mod_settings("alpha").get("motto"), "Hush", "text is saved")
+		(page.find_child("Back", true, false) as Button).pressed.emit()
+		check(list.settings_page() == null and list.row_of("alpha").is_visible_in_tree(), "Back returns to the list")
+	_done(list, loader)

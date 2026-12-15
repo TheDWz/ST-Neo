@@ -4,5 +4,23 @@
 	"version": "1.0",
 	"author": "ST-Neo",
 	"description": "A code mod: adds a Report button to the modern rail, posts a weekly line on the ticker and keeps a count in your save.",
-	"game": "1.2"
+	"game": "1.2",
+	"settings": [
+		{
+			"key": "weekly_report",
+			"label": "Post a weekly report",
+			"type": "toggle",
+			"default": true,
+			"help": "A line on the ticker with your students and money."
+		},
+		{
+			"key": "report_every",
+			"label": "Days between reports",
+			"type": "number",
+			"min": 1,
+			"max": 28,
+			"step": 1,
+			"default": 7
+		}
+	]
 }

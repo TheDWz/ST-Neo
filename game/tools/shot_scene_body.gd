@@ -8,8 +8,8 @@ extends Node
 ## Each optional step clicks (or, with a leading ~, hovers) a widget of a UiScreen node such as
 ## ingameui_hud:ObjectsButton before the world shot, which is then saved as world_farmland_menu_*.png.
 ## With SHOT_SAVE=<a .stsave file> (e.g. <import>/challenges/games/e0010.stsave) the world shots show that save.
-## With SHOT_SHELL=<screen>[:<button>] (e.g. neosettings:ModsButton) the shell shot shows that screen, after pressing
-## that one of our buttons on it, and is the only shot. SHOT_SIZE=<w>x<h> renders at that size and SHOT_DPI=<n> as a
+## With SHOT_SHELL=<screen>[:<button>...] (e.g. neosettings:_open_mods:Settings) the shell shot shows that screen,
+## after pressing each of our buttons named (or calling the shell method of that name), and is the only shot. SHOT_SIZE=<w>x<h> renders at that size and SHOT_DPI=<n> as a
 ## touch screen of that DPI (a Pixel 9a: SHOT_SIZE=2424x1080 SHOT_DPI=422).
 
 var _SIZE := Vector2i(1920, 1080)
@@ -79,8 +79,13 @@ func _render_shell(import_dir: String, step := "") -> Image:
 	if not step.is_empty():
 		var parts := step.split(":")
 		shell.call("_show_screen", parts[0])
-		if parts.size() > 1:
-			(shell.find_child(parts[1], true, false) as Button).pressed.emit()
+		for part in parts.slice(1):  # our buttons, pressed in turn, or a shell method (_open_mods)
+			var button := shell.find_child(part, true, false) as Button
+			if button != null:
+				button.pressed.emit()
+			else:
+				shell.call(part)
+			await get_tree().process_frame
 		for _i in 5:
 			await get_tree().process_frame
 	var img := vp.get_texture().get_image()

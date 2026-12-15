@@ -23,6 +23,7 @@ extends RefCounted
 ## - `{"event": "tornado|earthquake|hurricane|fire"}`: one happened since the last day end.
 ## - `{"after": "<step id>", "days": N}`: that step has fired, N days ago or more (`days` defaults to 0).
 ## - `{"chance": 0.1}`: a 10% roll at each check.
+## - `{"setting": "<key>", "is": <value>}`: the story's mod has that setting (mod.json "settings") at that value.
 ## - `{"all": [trigger, ...]}`: every trigger in the list holds.
 ##
 ## "who" picks the person the story is about, remembered by the story for later steps (and their `{name}`):
@@ -54,6 +55,7 @@ const MAX_CHOICES := 3
 const TRIGGER_KEYS := {
 	"all": ["all"], "day": ["day"], "every_days": ["every_days"], "stat": ["stat", "below", "above", "of"],
 	"built": ["built"], "hired": ["hired"], "event": ["event"], "after": ["after", "days"], "chance": ["chance"],
+	"setting": ["setting", "is"],
 }
 const EFFECT_KEYS := {"money": ["money"], "stat": ["stat", "add", "to"], "event": ["event"], "unlock": ["unlock"]}
 const STEP_KEYS := ["id", "trigger", "who", "show", "effects", "once"]
@@ -65,7 +67,8 @@ var unlocked := {}
 ## What `{school}` says in story text.
 var school_name := "the school"
 
-var _stories: Array[Dictionary] = []  # {"id", "steps": Array, "by_id": {step id: step}}, in load order
+var _stories: Array[Dictionary] = []  # {"id", "steps", "by_id": {step id: step}, "mod", "settings"}, in load order
+var _settings: Array = []  # the settings of the mod whose story is being checked (its "setting" triggers)
 var _state := {}  # story id -> {"fired": {step id: day}, "who": person id, "name": String, "chosen": {step id: true}}
 var _seen := {}  # event kinds since the last day end
 var _popups: Array[Dictionary] = []  # popups waiting for a choice: {"story", "step", "title", "text", "choices"}
@@ -266,6 +269,9 @@ func _holds(t: Dictionary, story: Dictionary, step: Dictionary, day: int) -> boo
 			return day >= at + int(t.get("days", 0)) and int(fired.get(step["id"], -1)) < at
 		"chance":
 			return _rng.randf() < float(t["chance"])
+		"setting":
+			var def := ModSettings.find(story["settings"], t["setting"])
+			return ModSettings.value(story["mod"], def) == ModSettings.coerce(def, t["is"])
 	return false
 
 
@@ -368,6 +374,8 @@ func _parse(path: String) -> Dictionary:
 			or not d.get("steps") is Array or (d["steps"] as Array).is_empty():
 		errors.append("%s: needs {\"id\": \"...\", \"steps\": [...]}" % where)
 		return {}
+	var mod := ModLoader.read_manifest(path.get_base_dir().get_base_dir())
+	_settings = mod.get("settings", [])
 	var before := errors.size()
 	var by_id := {}
 	for step: Variant in d["steps"]:
@@ -395,7 +403,8 @@ func _parse(path: String) -> Dictionary:
 		step["once"] = step.get("once", true)
 	if errors.size() > before:
 		return {}
-	return {"id": d["id"], "steps": d["steps"], "by_id": by_id}
+	return {"id": d["id"], "steps": d["steps"], "by_id": by_id, "settings": _settings,
+			"mod": String(mod.get("id", path.get_base_dir().get_base_dir().get_file()))}
 
 
 static func _choices(step: Dictionary) -> Array:
@@ -487,6 +496,13 @@ func _check_trigger(t: Variant, ids: Dictionary, out: PackedStringArray) -> void
 		"chance":
 			if not _is_number(v) or float(v) < 0.0 or float(v) > 1.0:
 				out.append("\"chance\" must be between 0 and 1")
+		"setting":
+			var def := ModSettings.find(_settings, String(v)) if v is String else {}
+			if def.is_empty():
+				out.append("\"setting\" names no setting in this mod's mod.json: \"%s\"" % v)
+			elif not t.has("is") or typeof(ModSettings.coerce(def, t["is"])) != typeof(t["is"]) \
+					or ModSettings.coerce(def, t["is"]) != t["is"]:
+				out.append("\"setting\" \"%s\" needs \"is\": a value it can have" % v)
 
 
 func _check_show(show: Variant, ids: Dictionary, out: PackedStringArray) -> void:

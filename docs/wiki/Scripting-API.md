@@ -13,6 +13,8 @@ adds it as a child of the `Mods` autoload and calls its hooks. See [Making a Mod
 | `_day_ended(game: ModGame)` | Each school day ended (`game.session.clock.day`). |
 | `_save_state() -> Dictionary` | When the game saves: what to keep (JSON types; whole numbers come back as floats). |
 | `_load_state(state: Dictionary)` | When a save is loaded: what `_save_state` returned then, or `{}`. |
+| `setting(key) -> Variant` | The player's value for one of the mod's settings ([Mod Format](Mod-Format#settings)), or null for a key `mod.json` doesn't declare. Numbers come back as floats. |
+| `_setting_changed(key, value)` | The player changed a setting in the Mods list, at once (no restart). |
 
 As a Node it also gets `_process`, `_input` and the rest, all game long.
 

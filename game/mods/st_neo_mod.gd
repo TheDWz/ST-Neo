@@ -31,3 +31,16 @@ func _save_state() -> Dictionary:
 
 func _load_state(_state: Dictionary) -> void:
 	pass
+
+
+## The player's value for this mod's setting `key` (declared in mod.json "settings"), or null for an unknown key.
+## Numbers come back as floats.
+func setting(key: String) -> Variant:
+	var loader := get_parent() as ModLoader
+	var def := ModSettings.find(loader.get_mod(mod_id).get("settings", []) if loader != null else [], key)
+	return ModSettings.value(mod_id, def) if not def.is_empty() else null
+
+
+## The player changed setting `key` to `value` in the Mods list (at once, no restart).
+func _setting_changed(_key: String, _value: Variant) -> void:
+	pass

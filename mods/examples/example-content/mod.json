@@ -4,5 +4,14 @@
 	"version": "1.0",
 	"author": "ST-Neo",
 	"description": "A robotics lab that teaches Robotics, a security guard job, and a new kind of student. A starting point for your own mod.",
-	"game": "1.2"
+	"game": "1.2",
+	"settings": [
+		{
+			"key": "robot_club",
+			"label": "Robot club story",
+			"type": "toggle",
+			"default": true,
+			"help": "A student who dreams of a robot club. Turn it off and the story never starts."
+		}
+	]
 }
