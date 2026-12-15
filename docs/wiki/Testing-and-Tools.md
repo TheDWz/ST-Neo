@@ -88,5 +88,6 @@ If you have no display, run the tool under `gamescope --backend headless … --r
 
 ## Other scripts (`tools/`)
 
+- `tools/lint.sh`: runs gdlint over the game's GDScript with `game/gdlintrc` (120-character lines, files under 1,000 lines). It needs gdtoolkit 4 (`uv tool install "gdtoolkit==4.*"` or `pip install "gdtoolkit==4.*"`). It exits non-zero on any problem. Keep it at 0. A file over 1,000 lines carries `# gdlint: disable=max-file-lines` on its first line until it is split.
 - `tools/make_mod.sh <mod folder> [out.zip]`: packs a code mod's `code/` into `code.zip` and the mod into a zip to share ([Making a Mod](Making-a-Mod)).
 - `tools/publish_wiki.sh`: pushes `docs/wiki/*.md` to this wiki; pages removed there are removed here. Android settings are described in [Input and Platforms](Input-and-Platforms).

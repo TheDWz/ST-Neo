@@ -57,7 +57,7 @@ The player picks one with the `ui/theme` setting (see [Input and Platforms](Inpu
 ### ModernTheme
 `ModernTheme.make(id, accent, scale)` (`modern_theme.gd`) turns a token table into a Godot `Theme`. All pixel values are for a 720 px high window. The same value is stored as `theme.set_meta("modern", {id, scale, accent})`, and `info_of(node)` reads it back.
 
-- `IDS` starts as `BUILT_IN = ["glass", "aero", "chunky", "notebook"]`; mod themes are added after them. `ORIGINAL = "original"`.
+- `ids` starts as `BUILT_IN = ["glass", "aero", "chunky", "notebook"]`; mod themes are added after them. `ORIGINAL = "original"`.
 - `normalize()` maps any value it does not recognise to `original`. That includes a saved mod theme whose mod is not loaded.
 - `setting()` reads `ui/theme`. When the key is unset it returns `original`, except on Android, where it returns `chunky`.
 - Each theme has three `accents`. `accent_setting()` reads `ui/accent` (0–2, default 0). No settings screen writes `ui/accent`; to change it, edit `settings.cfg` by hand.

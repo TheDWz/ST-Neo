@@ -73,4 +73,6 @@ Keep `ST_DATA` outside the repo.
   Tests live in `game/tests/test_*.gd`, extend `TestCase`, and use `check()`/`check_eq()`/`skip()`.
   Any engine or script error during a test fails it. A test that deliberately triggers one sets
   `expected_errors`. Tests that need game files call `TestCase.st_data()` and `skip()` when it's empty.
+- Lint: `tools/lint.sh` (gdlint, settings in `game/gdlintrc`) reports no problems. Don't add
+  `gdlint: ignore`/`disable` comments to quiet it, except `max-file-lines` on a file waiting to be split.
 - Before committing: `git status` shows no game-derived files.
