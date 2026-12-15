@@ -7,6 +7,7 @@ Instructions for AI coding agents and human contributors working on ST-Neo.
 ST-Neo is a GPL-3.0 remake of the School Tycoon (2004) engine in **Godot 4.7** (standard build,
 not .NET). It loads all game content from the player's own disc. Plan: [ROADMAP.md](ROADMAP.md).
 Format knowledge: [docs/formats.md](docs/formats.md).
+Making a mod rather than changing the game: read [AGENTS-modding.md](AGENTS-modding.md).
 
 ## Hard rules (never break these)
 
