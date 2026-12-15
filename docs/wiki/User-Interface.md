@@ -43,7 +43,8 @@ The player picks one with the `ui/theme` setting (see [Input and Platforms](Inpu
 - `shell.gd` runs the front end. `_ROUTES` maps a button on each `shell/*` screen to the next screen.
 - It fills in Instant Action, Challenge, Load Game (`SaveList`), Tutorial (`TutorialStages`) and Credits.
 - It wires the options screen's radio buttons and volume sliders to `UserSettings`.
-- It adds a few buttons of its own (`_add_shell_button`): the page switch and "Import save..." (`.sts`, `.stsave` or an Export saves zip). These use a modern theme (Chunky when the UI is Original) at `UiMetrics.scale_for()`.
+- The main menu's Run Updater spot shows an "ST-Neo" title (`ShellTitle`, drawn at run time from the player's font) that opens ST-Neo's own settings page (`NeoSettingsPage`).
+- It adds a few buttons of its own (`_add_shell_button`) on Load Game: "Import save..." (`.sts`, `.stsave` or an Export saves zip) and "Export saves". These use a modern theme (Chunky when the UI is Original) at `UiMetrics.scale_for()`.
 - `OriginalIntro` and `IntroMovie` play the original intro from the import when `intro/play_original` is on.
 - **`NeoSettingsPage`** (`neo_settings.gd`) is the second page of the options screen. It is built as a `UiScreen` from the options screen's background, radio button and font, plus generated panel images. Its **Mods...** button (over the page, bottom right) opens `ModernModsList` in a small modern window (Chunky with the original interface).
   - Rows: UI size, window mode, interface theme (cycles Original → Glass → Aero → Chunky → Notebook, then any mod themes), intro, controller icons, re-import.
