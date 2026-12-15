@@ -382,7 +382,8 @@ func test_one_finger_paints_two_pan() -> void:
 	view.call("begin_paint", "path", 0)
 	touch.active = true
 	view.call("_on_viewport_gui_input", _click(MOUSE_BUTTON_LEFT, Vector2(300, 300), true, InputEvent.DEVICE_ID_EMULATION))
-	check(view.get("_painting_stroke"), "a finger begins a stroke on touching down")
+	var painter := view.get("painter") as GroundPainter
+	check(painter.stroking, "a finger begins a stroke on touching down")
 	cam.target = Vector3.ZERO
 	view.call("_on_touch_pan", Vector2(30, 0), 1)
 	check_eq(cam.target, Vector3.ZERO, "and one finger does not pan")
@@ -393,7 +394,7 @@ func test_one_finger_paints_two_pan() -> void:
 	motion.device = InputEvent.DEVICE_ID_EMULATION
 	motion.position = Vector2(310, 300)
 	view.call("_on_viewport_gui_input", motion)
-	check(not view.get("_painting_stroke"), "a second finger ends the stroke")
+	check(not painter.stroking, "a second finger ends the stroke")
 	view.call("_on_touch_pan", Vector2(30, 0), 2)
 	check(cam.target != Vector3.ZERO, "and two fingers pan")
 	touch._input(_touch(1, Vector2(340, 300), false))

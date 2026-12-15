@@ -9,7 +9,6 @@ signal quit_requested
 const _IMPORT_DIR_ARG := "--import-dir="
 const _GHOST_OK_COLOR := Color(0.2, 1.0, 0.2, 0.45)
 const _GHOST_BAD_COLOR := Color(1.0, 0.2, 0.2, 0.45)
-const _ERASE_KIND := "erase"
 const _HUD_SCREEN := "ingameui/hud"
 const AUTOSAVE_NAME := "autosave"
 const _BuildMenu := preload("res://scenes/world/build_menu.gd")
@@ -75,10 +74,6 @@ const EVENT_NAMES := {
 	SchoolOffers.SCHOOL_DANCE: "School Dance",
 }
 
-## How a drag paints (the Paths menu's mode row): "brush" paints under the pointer as it goes; "line" (a straight
-## line along the grid), "box" (a filled rectangle) and "smart" (a route round buildings that reuses paths) show the
-## cells while dragging and paint them on release.
-const PAINT_MODES: PackedStringArray = ["brush", "line", "box", "smart"]
 
 ## Our own line for the pause banner under touch (the original's text names the space bar). Not an imported string.
 const _TAP_TO_CONTINUE := "tap to continue"
@@ -86,7 +81,8 @@ const _DAY1_MUSIC_DELAY := 20.0  # measured "about 20 s" after the Day 0 -> 1 ch
 const _PAD_ICON_PX := 26.0
 ## Import directory holding terrain/ and scenario/; overridden by --import-dir=PATH when standalone.
 var import_dir: String = "user://import"
-var paint_mode := "brush"
+## Painting the ground (begin_paint()): its tool, mode and stroke.
+var painter := GroundPainter.new()
 ## Writes the "autosave" save at every day change from Day 2 on (the shell turns it on; tests leave it off).
 var autosave := false
 ## The connected pads' ids; tests replace it to fake a pad.
@@ -221,17 +217,6 @@ var _moving_building := 0
 var _hire_ghost: Node3D = null
 var _hire_ghost_mat: StandardMaterial3D = null
 var _bulldozing := false
-var _paint_kind := ""
-var _paint_style := 0
-var _painting_stroke := false
-var _has_last_paint_cell := false
-var _last_paint_cell := Vector2i.ZERO
-var _stroke_tiles := 0
-var _stroke_cost := 0
-var _stroke_refusal := ""
-var _stroke_anchor := Vector2i.ZERO
-var _stroke_to := Vector2i.ZERO
-var _stroke_preview: Array[Vector2i] = []
 var _last_day := -1
 var _last_students := -1
 var _last_stars_text := ""
@@ -249,6 +234,11 @@ var _pad_popup: ModernWindow = null  # the modern UI's controls window, while it
 
 
 var _pad_subtitle_icon: TextureRect = null  # the View icon in the pause banner's subtitle
+
+
+func _init() -> void:
+	painter.sound = _ui_sound
+	painter.stroke_changed.connect(_show_paint_status)
 
 
 func _ready() -> void:
@@ -458,7 +448,7 @@ func handle_key_input(event: InputEvent) -> bool:
 		if _moving_staff != null or _moving_building != 0:
 			cancel_placement()
 			return true
-		if not _paint_kind.is_empty():
+		if not painter.kind.is_empty():
 			end_paint()
 			return true
 		if _ghost != null or _bulldozing:
@@ -1136,7 +1126,7 @@ func begin_hire(candidate: Person) -> bool:
 	close_interior()
 	clear_building_selection()
 	_clear_ghost()
-	_clear_paint()
+	painter.clear()
 	_clear_hire_ghost()
 	_bulldozing = false
 	_build_panel.set_bulldoze_pressed(false)
@@ -1262,7 +1252,7 @@ func begin_placement(def_id: String) -> bool:
 	close_interior()
 	clear_building_selection()
 	_clear_ghost()
-	_clear_paint()
+	painter.clear()
 	_clear_hire_ghost()
 	_bulldozing = false
 	_build_panel.set_bulldoze_pressed(false)
@@ -1354,7 +1344,7 @@ func confirm_placement(keep_tool: bool) -> int:
 func cancel_placement() -> void:
 	_bind()
 	_clear_ghost()
-	_clear_paint()
+	painter.clear()
 	_clear_hire_ghost()
 	_bulldozing = false
 	_build_panel.set_bulldoze_pressed(false)
@@ -1368,7 +1358,7 @@ func begin_bulldoze() -> void:
 	close_interior()
 	clear_building_selection()
 	_clear_ghost()
-	_clear_paint()
+	painter.clear()
 	_clear_hire_ghost()
 	if _session == null:
 		_bulldozing = false
@@ -1428,21 +1418,14 @@ func begin_paint(kind: String, style: int = 0) -> void:
 	_clear_hire_ghost()
 	_bulldozing = false
 	_build_panel.set_bulldoze_pressed(false)
-	var normalized := kind.strip_edges().to_lower()
-	if _session == null or (normalized != GroundTiles.PATH and normalized != GroundTiles.GRASS
-			and normalized != GroundTiles.FLOWERS and normalized != _ERASE_KIND):
-		_clear_paint()
-		return
-	_paint_kind = normalized
-	_paint_style = style if normalized == GroundTiles.PATH else 0
-	_reset_paint_stroke()
-	_status_label.text = _paint_label(_paint_kind)
+	if painter.begin(kind.strip_edges().to_lower(), style):
+		_status_label.text = GroundPainter.label(painter.kind)
 
 
 ## Ends ground-painting mode and clears panel selection and status text.
 func end_paint() -> void:
 	_bind()
-	_clear_paint()
+	painter.clear()
 	_build_panel.clear_selection()
 	if _paths_menu != null:
 		_paths_menu.clear_selection()
@@ -1452,15 +1435,9 @@ func end_paint() -> void:
 ## Paints or erases the ground cell under ground point `p`. Returns true on success.
 func paint_at(p: Vector3) -> bool:
 	_bind()
-	if _session == null or _paint_kind.is_empty():
+	if _session == null or painter.kind.is_empty():
 		return false
-	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
-	_stroke_tiles = 0
-	_stroke_cost = 0
-	_stroke_refusal = ""
-	var ok := _apply_paint_cell(cell)
-	_update_paint_status()
-	return ok
+	return painter.paint_cell(_session.grid.cell_at(Vector2(p.x, p.z)))
 
 
 func _bind() -> void:
@@ -2275,6 +2252,8 @@ func _load_level_at(index: int) -> bool:
 
 	_nav = NavGrid.new()
 	_nav.setup(_session)
+	painter.session = _session
+	painter.nav = _nav
 
 	var people_catalog := PeopleCatalog.load_from(_resolved_import_dir) \
 			if DirAccess.dir_exists_absolute(_resolved_import_dir.path_join("people")) \
@@ -2388,7 +2367,7 @@ func _clear_session() -> void:
 	if _graphs_menu != null:
 		_graphs_menu.set_sim(null)
 	_clear_ghost()
-	_clear_paint()
+	painter.clear()
 	_clear_hire_ghost()
 	_bulldozing = false
 	if _grounds_view != null:
@@ -2435,6 +2414,7 @@ func _clear_session() -> void:
 			_sim.banners.popup.disconnect(_ui_sound)
 		_sim = null
 	_nav = null
+	painter.nav = null
 	if _session != null:
 		if _session.ledger.changed.is_connected(_on_money_changed):
 			_session.ledger.changed.disconnect(_on_money_changed)
@@ -2446,6 +2426,7 @@ func _clear_session() -> void:
 			_session.get_parent().remove_child(_session)
 		_session.free()
 		_session = null
+		painter.session = null
 	_last_day = -1
 	_last_students = -1
 	_last_stars_text = ""
@@ -2491,180 +2472,21 @@ func _clear_ghost() -> void:
 	_has_ghost_point = false
 
 
-func _clear_paint() -> void:
-	_paint_kind = ""
-	_paint_style = 0
-	_reset_paint_stroke()
-
-
-func _reset_paint_stroke() -> void:
-	_set_stroke_preview([])
-	_painting_stroke = false
-	_has_last_paint_cell = false
-	_last_paint_cell = Vector2i.ZERO
-	_stroke_tiles = 0
-	_stroke_cost = 0
-	_stroke_refusal = ""
-
-
-## Sets how a drag paints: one of PAINT_MODES (anything else is "brush"). A stroke in progress is dropped.
+## Sets how a drag paints: one of GroundPainter.MODES (anything else is "brush"). A stroke in progress is dropped.
 func set_paint_mode(mode: String) -> void:
-	paint_mode = mode if mode in PAINT_MODES else "brush"
-	if _session != null:
-		_reset_paint_stroke()
-
-
-# A drag starts on `cell` (mouse, finger or the pad's A).
-func _stroke_begin(cell: Vector2i) -> void:
-	_reset_paint_stroke()
-	_painting_stroke = true
-	if paint_mode == "brush":
-		_paint_stroke_to(cell)
-	else:
-		_stroke_anchor = cell
-		_stroke_to = cell
-		_set_stroke_preview(_stroke_cells(cell, cell))
-
-
-func _stroke_move(cell: Vector2i) -> void:
-	if not _painting_stroke:
-		return
-	if paint_mode == "brush":
-		_paint_stroke_to(cell)
-	elif cell != _stroke_to:  # a smart route is a search: only when the pointer reaches another cell
-		_stroke_to = cell
-		_set_stroke_preview(_stroke_cells(_stroke_anchor, cell))
-
-
-# The drag ends: a line, area or smart stroke paints the cells it showed.
-func _stroke_end() -> void:
-	if _painting_stroke and paint_mode != "brush" and _session != null:
-		var cells := _stroke_preview.duplicate()
-		_set_stroke_preview([])
-		_stroke_tiles = 0
-		_stroke_cost = 0
-		_stroke_refusal = ""
-		for c in cells:
-			_apply_paint_cell(c)
-		_update_paint_status()
-	_set_stroke_preview([])
-	_painting_stroke = false
-	_has_last_paint_cell = false
-
-
-func _set_stroke_preview(cells: Array[Vector2i]) -> void:
-	_stroke_preview = cells
-	if _session == null or _session.ground == null:
-		return
-	var shown := {}
-	for c in cells:
-		shown[c] = _paint_kind == _ERASE_KIND or _session.check_paint(c, _paint_kind, _paint_style) != "blocked"
-	_session.ground.set_preview(shown)
-
-
-# The cells a `paint_mode` stroke from `a` to `b` covers, in painting order.
-func _stroke_cells(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
-	match paint_mode:
-		"line":  # along whichever grid axis the drag mostly follows
-			return _line_cells(a, Vector2i(b.x, a.y) if absi(b.x - a.x) >= absi(b.y - a.y) else Vector2i(a.x, b.y))
-		"box":
-			var out: Array[Vector2i] = []
-			for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
-				for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
-					out.append(Vector2i(x, y))
-			return out
-		"smart":
-			return _smart_route(a, b)
-	return _line_cells(a, b)
-
-
-## Smart paths: the shortest route from `a` to `b` in grid steps that goes round buildings and anything else the
-## ground can't take, preferring cells that already have this path (so it joins the paths there). Erasing, or no
-## route inside the search area, gives the straight line.
-func _smart_route(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
-	if a == b or _paint_kind == _ERASE_KIND:
-		return _line_cells(a, b)
-	var margin := 12
-	var region := Rect2i(Vector2i(mini(a.x, b.x), mini(a.y, b.y)) - Vector2i(margin, margin),
-			(b - a).abs() + Vector2i(2 * margin + 1, 2 * margin + 1))
-	if region.get_area() > 22500:  # shortcut: a 150x150 search at most per move; a longer drag goes straight
-		return _line_cells(a, b)
-	var astar := AStarGrid2D.new()
-	astar.region = region
-	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
-	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
-	astar.update()
-	for y in range(region.position.y, region.end.y):
-		for x in range(region.position.x, region.end.x):
-			var c := Vector2i(x, y)
-			var reason := _session.check_paint(c, _paint_kind, _paint_style)
-			if reason == "blocked":
-				astar.set_point_solid(c)
-			elif reason == "same":
-				astar.set_point_weight_scale(c, 0.5)
-	if astar.is_point_solid(a) or astar.is_point_solid(b):
-		return _line_cells(a, b)
-	var route := astar.get_id_path(a, b)
-	return route if not route.is_empty() else _line_cells(a, b)
+	painter.set_mode(mode)
 
 
 ## The cells a line, area or smart drag would paint now (empty while none is in progress).
 func stroke_preview() -> Array[Vector2i]:
-	return _stroke_preview
+	return painter.preview
 
 
-func _paint_stroke_to(cell: Vector2i) -> void:
-	if not _has_last_paint_cell:
-		_has_last_paint_cell = true
-		_last_paint_cell = cell
-		_apply_paint_cell(cell)
-		_update_paint_status()
-		return
-	if cell == _last_paint_cell:
-		return
-	var cells := _line_cells(_last_paint_cell, cell)
-	for i in range(1, cells.size()):
-		_apply_paint_cell(cells[i])
-	_last_paint_cell = cell
-	_update_paint_status()
-
-
-func _apply_paint_cell(cell: Vector2i) -> bool:
-	if _paint_kind == _ERASE_KIND:
-		if _session.unpaint(cell):
-			if _nav != null:
-				_nav.refresh_cell(cell)
-			if _stroke_tiles == 0:
-				_ui_sound("bulldozer")  # once per drag that clears something
-			_stroke_tiles += 1
-			return true
-		return false
-	var reason := _session.check_paint(cell, _paint_kind, _paint_style)
-	if reason == "same":
-		return true
-	if not reason.is_empty():
-		_stroke_refusal = reason
-		return false
-	var money_before := _session.ledger.money
-	if not _session.paint(cell, _paint_kind, _paint_style):
-		_stroke_refusal = "blocked"
-		return false
-	if _nav != null:
-		_nav.refresh_cell(cell)
-	_stroke_tiles += 1
-	_stroke_cost += money_before - _session.ledger.money
-	return true
-
-
-func _update_paint_status() -> void:
-	if _stroke_tiles > 0:
-		var unit := "tile" if _stroke_tiles == 1 else "tiles"
-		if _paint_kind == _ERASE_KIND:
-			_status_label.text = "Erase: %d %s" % [_stroke_tiles, unit]
-		else:
-			_status_label.text = "%s: %d %s, $%d" % [_paint_label(_paint_kind), _stroke_tiles, unit, _stroke_cost]
-	elif not _stroke_refusal.is_empty():
-		_status_label.text = BuildSession.refusal_text(_stroke_refusal)
+# The painter's stroke changed: what it did so far goes on the status line (unchanged while it has done nothing).
+func _show_paint_status() -> void:
+	var text := painter.status()
+	if not text.is_empty():
+		_status_label.text = text
 
 
 func _viewport_pos_from_event(local_pos: Vector2) -> Vector2:
@@ -2721,7 +2543,7 @@ func _touch_in_use() -> bool:
 ## A tap on the world while the pause banner is up resumes the game, unless a tool is using the tap.
 func _tap_resumes() -> bool:
 	if _hud == null or not _hud.widget("pause_overlay").visible or _ghost != null or _bulldozing \
-			or not _paint_kind.is_empty() or _hiring_candidate != null or _moving_staff != null:
+			or not painter.kind.is_empty() or _hiring_candidate != null or _moving_staff != null:
 		return false
 	_toggle_pause()
 	return true
@@ -2739,7 +2561,7 @@ func _pad_centre() -> Vector2:
 ## True while a pad drives a placement tool and nothing else (a dialog, the newspaper) has the buttons.
 func _pad_owns_view() -> bool:
 	return PadGlyphs.active() and _session != null and is_visible_in_tree() and not is_interior_open() \
-			and (_ghost != null or _hiring_candidate != null or not _paint_kind.is_empty() or _bulldozing \
+			and (_ghost != null or _hiring_candidate != null or not painter.kind.is_empty() or _bulldozing \
 			or _moving_staff != null) and not _pad_modal_open() and not (_pad_menus != null and _pad_menus.busy())
 
 
@@ -2773,9 +2595,9 @@ func _pad_follow_centre() -> void:
 	var p := hit as Vector3
 	if _hiring_candidate != null:
 		set_hire_ground_point(p)
-	elif not _paint_kind.is_empty():
+	elif not painter.kind.is_empty():
 		if _pad_painting:
-			_stroke_move(_session.grid.cell_at(Vector2(p.x, p.z)))
+			painter.stroke_move(_session.grid.cell_at(Vector2(p.x, p.z)))
 	elif _ghost != null:
 		set_ghost_ground_point(p)
 
@@ -2790,7 +2612,7 @@ func _pad_button(jb: InputEventJoypadButton) -> bool:
 		return true
 	if jb.button_index == JOY_BUTTON_A and not jb.pressed and _pad_painting:
 		_pad_painting = false
-		_stroke_end()
+		painter.stroke_end()
 		return true
 	if not jb.pressed or not _pad_owns_view():
 		return false
@@ -2800,7 +2622,7 @@ func _pad_button(jb: InputEventJoypadButton) -> bool:
 		JOY_BUTTON_B:
 			if _hiring_candidate != null:
 				cancel_hire()
-			elif not _paint_kind.is_empty():
+			elif not painter.kind.is_empty():
 				end_paint()
 			else:
 				cancel_placement()
@@ -2830,9 +2652,9 @@ func _pad_confirm() -> void:
 		_handle_viewport_input(click)
 	elif _hiring_candidate != null:
 		confirm_hire_at(p)
-	elif not _paint_kind.is_empty():
+	elif not painter.kind.is_empty():
 		_pad_painting = true
-		_stroke_begin(_session.grid.cell_at(Vector2(p.x, p.z)))
+		painter.stroke_begin(_session.grid.cell_at(Vector2(p.x, p.z)))
 	elif _ghost != null:
 		set_ghost_ground_point(p)
 		confirm_placement(false)
@@ -2927,7 +2749,7 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 		var tap := event as InputEventMouseButton
 		if tap.pressed:
 			_touch_on_world = true
-		if not _paint_kind.is_empty():
+		if not painter.kind.is_empty():
 			_handle_viewport_input(event)  # painting follows the finger from the first touch
 			return
 		# A finger may be about to pan or press for long, so its click waits until it lifts: only a tap acts.
@@ -2967,7 +2789,7 @@ func _handle_viewport_input(event: InputEvent) -> void:
 					_status_label.text = "blocked"  # the modern bar words it
 			_viewport_container.accept_event()
 		return
-	if _ghost == null and _hiring_candidate == null and not _bulldozing and _paint_kind.is_empty():
+	if _ghost == null and _hiring_candidate == null and not _bulldozing and painter.kind.is_empty():
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
 			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
@@ -2987,20 +2809,20 @@ func _handle_viewport_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		if not _paint_kind.is_empty():
+		if not painter.kind.is_empty():
 			if (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0 \
 					and TouchInput.fingers() < 2:  # a second finger pans instead
 				var hit: Variant = _ground_point_at(_viewport_pos_from_event(mm.position))
 				if hit is Vector3:
 					var p := hit as Vector3
 					var cell := _session.grid.cell_at(Vector2(p.x, p.z))
-					if _painting_stroke:
-						_stroke_move(cell)
+					if painter.stroking:
+						painter.stroke_move(cell)
 					else:
-						_stroke_begin(cell)
+						painter.stroke_begin(cell)
 				_viewport_container.accept_event()
-			elif _painting_stroke:
-				_stroke_end()
+			elif painter.stroking:
+				painter.stroke_end()
 		elif _hiring_candidate != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0:
 			var hit: Variant = _ground_point_at(_viewport_pos_from_event(mm.position))
 			if hit is Vector3:
@@ -3012,14 +2834,14 @@ func _handle_viewport_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if not _paint_kind.is_empty():
+			if not painter.kind.is_empty():
 				if mb.pressed:
 					var hit: Variant = _ground_point_at(_viewport_pos_from_event(mb.position))
 					if hit is Vector3:
 						var p := hit as Vector3
-						_stroke_begin(_session.grid.cell_at(Vector2(p.x, p.z)))
+						painter.stroke_begin(_session.grid.cell_at(Vector2(p.x, p.z)))
 				else:
-					_stroke_end()
+					painter.stroke_end()
 				_viewport_container.accept_event()
 				return
 			if mb.pressed:
@@ -3043,7 +2865,7 @@ func _handle_viewport_input(event: InputEvent) -> void:
 				if mb.pressed:
 					cancel_hire()
 				_viewport_container.accept_event()
-			elif not _paint_kind.is_empty():
+			elif not painter.kind.is_empty():
 				if mb.pressed:
 					end_paint()
 				_viewport_container.accept_event()
@@ -3058,7 +2880,7 @@ func _touch_camera() -> GameCamera:
 
 
 func _on_touch_pan(relative: Vector2, fingers: int) -> void:
-	if _touch_camera() != null and (fingers > 1 or _paint_kind.is_empty()):  # one finger paints while painting
+	if _touch_camera() != null and (fingers > 1 or painter.kind.is_empty()):  # one finger paints while painting
 		_camera.drag_pan(relative / float(maxi(1, _viewport_container.stretch_shrink)))
 
 
@@ -3696,7 +3518,7 @@ func _refresh_modern_hud() -> void:
 		"students": _sim.students.size() if _sim != null else 0, "capacity": _sim.capacity() if _sim != null else 0,
 		"speed": _session.clock.speed, "ticker": get_ticker_text(), "ticker_focus": ticker_location() != 0,
 		"paint": _paint_id() if place.is_empty() else "place",
-		"paint_text": place if not place.is_empty() else _status_label.text if not _paint_kind.is_empty() else "",
+		"paint_text": place if not place.is_empty() else _status_label.text if not painter.kind.is_empty() else "",
 		"paint_button": "Cancel" if not place.is_empty() else "Done",
 		"path_cost": _session.rules.path_cost, "grass_cost": _session.rules.grass_cost,
 		"flower_cost": _session.rules.flower_cost,
@@ -3725,7 +3547,7 @@ func _on_modern_action(action: String) -> void:
 		"focus":
 			focus_ticker_location()
 		"paint_done":
-			if _paint_kind.is_empty():
+			if painter.kind.is_empty():
 				cancel_placement()  # the Cancel of a hire or a move
 			else:
 				end_paint()
@@ -4074,7 +3896,7 @@ func _open_modern_bankruptcy(days_left: int) -> void:
 
 # The id of the Paths card swatch painting is using ("path3", "grass", "flowers", "erase"), "" when not painting.
 func _paint_id() -> String:
-	return "path%d" % _paint_style if _paint_kind == GroundTiles.PATH else _paint_kind
+	return "path%d" % painter.style if painter.kind == GroundTiles.PATH else painter.kind
 
 
 ## The modern bar's text while hiring or moving a person or building ("" when not): what to do, or why the last drop
@@ -4210,40 +4032,6 @@ func _on_viewport_mouse_entered() -> void:
 
 func _on_viewport_mouse_exited() -> void:
 	_hovered = false
-
-
-static func _paint_label(kind: String) -> String:
-	match kind:
-		GroundTiles.PATH:
-			return "Path"
-		GroundTiles.GRASS:
-			return "Grass"
-		GroundTiles.FLOWERS:
-			return "Flowers"
-		_ERASE_KIND:
-			return "Erase"
-	return kind.capitalize()
-
-
-static func _line_cells(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
-	var out: Array[Vector2i] = [a]
-	var x := a.x
-	var y := a.y
-	var dx := absi(b.x - a.x)
-	var dy := absi(b.y - a.y)
-	var sx := 1 if a.x < b.x else -1
-	var sy := 1 if a.y < b.y else -1
-	var ix := 0
-	var iy := 0
-	while ix < dx or iy < dy:
-		if ix < dx and (iy == dy or (2 * ix + 1) * dy <= (2 * iy + 1) * dx):
-			ix += 1
-			x += sx
-		else:
-			iy += 1
-			y += sy
-		out.append(Vector2i(x, y))
-	return out
 
 
 # Corner brackets around `target` (null hides them), red when `ok` is false. Made on first use from the import.

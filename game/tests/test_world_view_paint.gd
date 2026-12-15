@@ -3,14 +3,9 @@ extends TestCase
 ## begin_paint/paint_at/end_paint, costs, erasing, refusal status, line walk, and mode handoff.
 
 const _WORLD_VIEW_SCENE_PATH := "res://scenes/world/world_view.tscn"
-const _WORLD_VIEW_SCRIPT_PATH := "res://scenes/world/world_view.gd"
 
 
 func test_line_cells_walk_has_no_holes() -> void:
-	var script: GDScript = load(_WORLD_VIEW_SCRIPT_PATH)
-	check(script != null, "world_view.gd loads")
-	if script == null:
-		return
 	var cases: Array[Array] = [
 		[Vector2i(4, 4), Vector2i(4, 4)],
 		[Vector2i(0, 0), Vector2i(5, 0)],
@@ -21,7 +16,7 @@ func test_line_cells_walk_has_no_holes() -> void:
 	for pair: Array in cases:
 		var a: Vector2i = pair[0]
 		var b: Vector2i = pair[1]
-		var cells: Array[Vector2i] = script.call("_line_cells", a, b)
+		var cells: Array[Vector2i] = GroundPainter.line_cells(a, b)
 		check(not cells.is_empty(), "line walk non-empty for %s -> %s" % [a, b])
 		check_eq(cells[0], a, "line walk starts at %s" % a)
 		check_eq(cells[cells.size() - 1], b, "line walk ends at %s" % b)
@@ -153,23 +148,24 @@ func test_line_area_and_smart_strokes() -> void:
 	var money := session.ledger.money
 
 	view.call("set_paint_mode", "line")
-	view.call("_stroke_begin", c)
-	view.call("_stroke_move", c + Vector2i(4, 1))  # mostly along x: snaps to the row
+	var painter := view.get("painter") as GroundPainter
+	painter.stroke_begin(c)
+	painter.stroke_move(c + Vector2i(4, 1))  # mostly along x: snaps to the row
 	var preview: Array[Vector2i] = view.call("stroke_preview")
 	check_eq(preview.size(), 5, "Line shows five cells along the row")
 	check_eq(preview[-1], c + Vector2i(4, 0), "the line snaps to the anchor's row")
 	check_eq(session.ground.preview_count(), 5, "the ground shows the preview")
 	check_eq(session.ground.count(), 0, "nothing is painted while dragging")
-	view.call("_stroke_end")
+	painter.stroke_end()
 	check_eq(session.ground.count(), 5, "release paints the line")
 	check_eq(session.ground.preview_count(), 0, "and the preview goes")
 	check_eq(session.ledger.money, money - 5 * session.rules.path_cost, "the line is paid per tile")
 
 	view.call("set_paint_mode", "box")
 	var corner := c + Vector2i(0, 2)
-	view.call("_stroke_begin", corner)
-	view.call("_stroke_move", corner + Vector2i(2, 1))
-	view.call("_stroke_end")
+	painter.stroke_begin(corner)
+	painter.stroke_move(corner + Vector2i(2, 1))
+	painter.stroke_end()
 	for y in 2:
 		for x in 3:
 			check_eq(session.ground.tile_at(corner + Vector2i(x, y)).get("kind", ""), GroundTiles.PATH,
@@ -181,8 +177,8 @@ func test_line_area_and_smart_strokes() -> void:
 	var b := a + Vector2i(6, 0)
 	session.grid.block_rect(Rect2(session.grid.corner_of(a + Vector2i(3, -3)), Vector2(1, 7)))
 	view.call("set_paint_mode", "smart")
-	view.call("_stroke_begin", a)
-	view.call("_stroke_move", b)
+	painter.stroke_begin(a)
+	painter.stroke_move(b)
 	var route: Array[Vector2i] = view.call("stroke_preview")
 	check_eq(route[0], a, "the route starts at the press")
 	check_eq(route[-1], b, "and ends under the pointer")
@@ -193,11 +189,11 @@ func test_line_area_and_smart_strokes() -> void:
 		if i > 0:
 			ok = ok and absi(route[i].x - route[i - 1].x) + absi(route[i].y - route[i - 1].y) == 1
 	check(ok, "every step is a free, 4-adjacent cell")
-	view.call("_stroke_end")
+	painter.stroke_end()
 	check_eq(session.ground.tile_at(b).get("kind", ""), GroundTiles.PATH, "release paints the route")
 
 	view.call("set_paint_mode", "nonsense")
-	check_eq(String(view.get("paint_mode")), "brush", "an unknown mode is the brush")
+	check_eq(painter.mode, "brush", "an unknown mode is the brush")
 	view.free()
 
 

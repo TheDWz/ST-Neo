@@ -361,9 +361,10 @@ func test_pad_paints_a_stroke_while_a_is_held() -> void:
 	_centre_on(view, session, open + Vector2i(8, 0))
 	view.call("_pad_follow_centre")
 	check_eq(money - session.ledger.money, spent, "and nothing more is painted")
-	check(view.get("_paint_kind") != "", "the brush is still on")
+	var painter := view.get("painter") as GroundPainter
+	check(painter.kind != "", "the brush is still on")
 	_press(view, JOY_BUTTON_B)
-	check_eq(view.get("_paint_kind"), "", "B ends painting")
+	check_eq(painter.kind, "", "B ends painting")
 	_done(view)
 
 

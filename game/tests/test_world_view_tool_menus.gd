@@ -89,10 +89,11 @@ func test_paths_menu_paints_and_clears() -> void:
 	check(session.ledger.money < money, "painting is paid for")
 
 	menu.widget("mode_line").pressed.emit()
-	check_eq(String(view.get("paint_mode")), "line", "Line Snap picks the line mode")
+	var painter := view.get("painter") as GroundPainter
+	check_eq(painter.mode, "line", "Line Snap picks the line mode")
 	check(menu.widget("mode_line").selected and not menu.widget("mode_brush").selected, "and is marked as picked")
 	menu.widget("mode_brush").pressed.emit()
-	check_eq(String(view.get("paint_mode")), "brush", "Free Brush goes back to the brush")
+	check_eq(painter.mode, "brush", "Free Brush goes back to the brush")
 
 	menu.widget("terrain").pressed.emit()
 	check(menu.widget("LawnBackground").visible and not menu.widget("Path1", 8).visible, "Terrain shows the lawns")

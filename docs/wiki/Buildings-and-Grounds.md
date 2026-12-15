@@ -101,14 +101,16 @@ A def with `Locked` and `LockType` `prereq` stays locked while `missing_prerequi
 
 `BuildSession.check_paint()` / `paint()` charge `PathCost`, `GrassCost` or `FlowerCost` per tile. Repainting the same tile is free. `unpaint()` refunds nothing. The Paths menu (`game/scenes/world/paths_menu.gd`) offers 16 path swatches and two lawn swatches (grass, flowers). Clear Area erases.
 
-**Paint modes** (`WorldView.PAINT_MODES`, `set_paint_mode()`):
+Painting itself is `GroundPainter` (`game/scenes/world/ground_painter.gd`): the tool, the mode and the stroke in progress. `WorldView` owns one as `painter`, feeds it cells from the mouse, fingers and pad, and shows its `status()` on the status line.
+
+**Paint modes** (`GroundPainter.MODES`, `set_paint_mode()`):
 
 | Mode | Behaviour |
 |---|---|
 | `brush` | Paints under the pointer while dragging, filling gaps with a line |
 | `line` | Straight line along the main drag axis, previewed, painted on release |
 | `box` | Filled rectangle, previewed, painted on release |
-| `smart` | `_smart_route()`: an A* path round anything `check_paint` blocks, with existing same-style path at half cost. Falls back to a straight line when erasing, when there is no route, or when the search area is over 150×150 |
+| `smart` | `GroundPainter._smart_route()`: an A* path round anything `check_paint` blocks, with existing same-style path at half cost. Falls back to a straight line when erasing, when there is no route, or when the search area is over 150×150 |
 
 The preview is drawn by `GroundTiles.set_preview()`: white cells will be painted, red cells are refused.
 

@@ -71,8 +71,9 @@ func _paint(view: Control, kind: String) -> void:
 	hud.open_category("paths", 0 if kind == "paths" else 1)
 	view.call("begin_paint", GroundTiles.PATH if kind == "paths" else GroundTiles.FLOWERS, 4)
 	var from := session.grid.size / 2
-	view.call("_paint_stroke_to", from)
-	view.call("_paint_stroke_to", from + Vector2i(6, 0))
+	var painter := view.get("painter") as GroundPainter
+	painter.brush_to(from)
+	painter.brush_to(from + Vector2i(6, 0))
 	session.unlocks_enforced = false  # a located message, so the ticker shows its pin
 	var room := session.place(session.catalog.get_def("Math_Small"), from + Vector2i(0, 8), 0)
 	(view.call("get_school_sim") as SchoolSim).health.food_poisoning.emit(room)
@@ -87,8 +88,8 @@ func _paint(view: Control, kind: String) -> void:
 					lo = lo.min(Vector2i(x, y))
 					hi = hi.max(Vector2i(x, y))
 		var row := (lo.y + hi.y) / 2  # from one side of the room to the other: the route goes round it
-		view.call("_stroke_begin", Vector2i(lo.x - 3, row))
-		view.call("_stroke_move", Vector2i(hi.x + 3, row))
+		painter.stroke_begin(Vector2i(lo.x - 3, row))
+		painter.stroke_move(Vector2i(hi.x + 3, row))
 		var mid := session.grid.corner_of(Vector2i((lo.x + hi.x) / 2, row))
 		(view.call("get_camera") as GameCamera).focus(Vector3(mid.x, 0.0, mid.y))
 

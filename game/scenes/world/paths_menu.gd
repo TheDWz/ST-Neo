@@ -4,7 +4,7 @@ extends Node
 ## Clear Area, which starts erasing.
 
 signal paint_requested(kind: String, style: int)
-## A mode button of the bottom row: "box", "brush", "line" or "smart" (WorldView.PAINT_MODES).
+## A mode button of the bottom row: "box", "brush", "line" or "smart" (GroundPainter.MODES).
 signal mode_requested(mode: String)
 
 const ERASE := "erase"

@@ -352,7 +352,8 @@ func _chunky_hire_teacher(size: Vector2i) -> void:
 # Paints with the tool in hand: A is held while the left stick moves the view along the ground, then let go.
 func _paint_a_stroke(view: Control, label: String) -> void:
 	var session: BuildSession = view.call("get_build_session")
-	check(not String(view.get("_paint_kind")).is_empty(), label + ": a paving tool is on")
+	var painter := view.get("painter") as GroundPainter
+	check(not String(painter.kind).is_empty(), label + ": a paving tool is on")
 	var cell := _free_cell(view, session)
 	check(cell.x >= 0, label + ": open ground exists")
 	check(_steer(view, session, cell), label + ": the stick moved the view over open ground")
@@ -363,7 +364,7 @@ func _paint_a_stroke(view: Control, label: String) -> void:
 	check(_steer(view, session, cell + Vector2i(4, 0)), label + ": the stick carries the view 4 cells along")
 	_send(view, _button(JOY_BUTTON_A, false))
 	var spent := money - session.ledger.money
-	var cost := session.ground_cost(String(view.get("_paint_kind")))
+	var cost := session.ground_cost(String(painter.kind))
 	check(cost > 0 and spent >= 3 * cost, label + ": 3 or more cells were painted (spent $%d, $%d each)" % [spent, cost])
 	check(_path_cells(session) - painted >= 3,
 			label + ": 3 or more path cells now exist (%d -> %d)" % [painted, _path_cells(session)])
@@ -392,7 +393,8 @@ func _original_paint_path(size: Vector2i) -> void:
 	check(paths != null and paths.visible, "original: RB three times reaches Paths")
 	check(_name_of(_focused(view)).begins_with("Path1"), "original: the menu opens with the highlight on a path swatch")
 	_tap(view, JOY_BUTTON_A)
-	check_eq(view.get("_paint_kind"), GroundTiles.PATH, "original: A on the swatch takes the path brush")
+	check_eq((view.get("painter") as GroundPainter).kind, GroundTiles.PATH,
+			"original: A on the swatch takes the path brush")
 	check(not paths.visible and not view.get("_pad_menus").busy(),
 			"original: and closes the Paths menu, giving the view back")
 	_paint_a_stroke(view, "original")
@@ -417,7 +419,7 @@ func _chunky_paint_path(size: Vector2i) -> void:
 		tries += 1
 	check(_focused(view) == swatch, "chunky: the d-pad reaches a path swatch")
 	_tap(view, JOY_BUTTON_A)
-	check_eq(view.get("_paint_kind"), GroundTiles.PATH, "chunky: A on a swatch takes the path brush")
+	check_eq((view.get("painter") as GroundPainter).kind, GroundTiles.PATH, "chunky: A on a swatch takes the path brush")
 	check(hud.category() == "" and not view.get("_pad_menus").busy(),
 			"chunky: and closes the Paths card, giving the view back")
 	_paint_a_stroke(view, "chunky")

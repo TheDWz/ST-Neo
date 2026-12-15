@@ -41,7 +41,7 @@ func _init() -> void:
 		if i == 2:
 			action_requested.emit("erase"))
 	body.add_child(_tabs)
-	# How a drag paints, as the original's mode row: WorldView.PAINT_MODES.
+	# How a drag paints, as the original's mode row: GroundPainter.MODES.
 	_modes = tabs(PackedStringArray(_MODE_LABELS))
 	_modes.selected.connect(func(i: int) -> void: action_requested.emit("mode_" + _MODE_IDS[i]))
 	_modes.select(0, false)
