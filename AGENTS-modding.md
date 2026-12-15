@@ -34,7 +34,9 @@ Start from the closest of the working examples in `mods/examples/`, not from scr
 4. **Don't touch the player's real mods folder, `settings.cfg` or saves** without asking: test in a copy (see
    below).
    - Never add a code mod to `[mods] trusted` yourself. Only the player accepts the warning.
-5. A code mod reads and writes files only inside its own `mod_dir`. Keep its state in `_save_state`.
+5. **Code mods are written in Godot 4.8** (standard build, not .NET), with this repository's `game/` project open in
+   the editor. The game runs them on the same engine, so don't use features from other Godot versions.
+6. A code mod reads and writes files only inside its own `mod_dir`. Keep its state in `_save_state`.
 
 ## Layout
 

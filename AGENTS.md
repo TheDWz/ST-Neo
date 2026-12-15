@@ -4,7 +4,7 @@ Instructions for AI coding agents and human contributors working on ST-Neo.
 
 ## What this is
 
-ST-Neo is a GPL-3.0 remake of the School Tycoon (2004) engine in **Godot 4.7** (standard build,
+ST-Neo is a GPL-3.0 remake of the School Tycoon (2004) engine in **Godot 4.8** (standard build,
 not .NET). It loads all game content from the player's own disc. Plan: [ROADMAP.md](ROADMAP.md).
 Format knowledge: [docs/formats.md](docs/formats.md).
 Making a mod rather than changing the game: read [AGENTS-modding.md](AGENTS-modding.md).
@@ -30,7 +30,7 @@ Making a mod rather than changing the game: read [AGENTS-modding.md](AGENTS-modd
 | `tools/` | Dependency-free Python 3 research tools (disc → ISO, installer extraction, texture decoding) |
 | `docs/` | Format specs and reverse-engineering notes |
 | `windows-kit/` | Notes and scripts for running the *original* game on Windows 10/11 |
-| `game/` | The Godot 4.7 project: `importer/` (disc → assets), `tests/` |
+| `game/` | The Godot 4.8 project: `importer/` (disc → assets), `tests/` |
 | `docs/plans/` | Detailed plans for the current milestone |
 
 ## Getting dev data
@@ -65,7 +65,7 @@ Keep `ST_DATA` outside the repo.
 
 - Tools: run them against `$ST_DATA` and confirm their checks pass (e.g. `isextract.py` → `0 bad`;
   `tex2png.py` over every `.tex` with no failures).
-- Godot tests (headless; set `GODOT` to your Godot 4.7 binary):
+- Godot tests (headless; set `GODOT` to your Godot 4.8 binary):
   ```
   "$GODOT" --headless --path game --import          # once, or after adding class_name scripts
   "$GODOT" --headless --path game -s res://tests/run.gd
