@@ -1123,13 +1123,7 @@ func begin_hire(candidate: Person) -> bool:
 	_bind()
 	if _session == null or _sim == null or _crowd == null or candidate == null or candidate.type == null:
 		return false
-	close_interior()
-	clear_building_selection()
-	_clear_ghost()
-	painter.clear()
-	_clear_hire_ghost()
-	_bulldozing = false
-	_build_panel.set_bulldoze_pressed(false)
+	_start_tool()
 	_build_panel.clear_selection()
 
 	var ghost := _crowd.duplicate_model_for(candidate.type)
@@ -1145,11 +1139,7 @@ func begin_hire(candidate: Person) -> bool:
 	else:
 		_pose_ghost_idle(ghost)
 
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = _GHOST_OK_COLOR
-	_apply_ghost_material(ghost, mat)
+	var mat := _tint_ghost(ghost)
 
 	ghost.name = "HireGhost"
 	_world.add_child(ghost)
@@ -1164,8 +1154,7 @@ func begin_hire(candidate: Person) -> bool:
 		if centre is Vector3 and _session.grid.in_bounds(_session.grid.cell_at(Vector2(centre.x, centre.z))):
 			start = centre as Vector3
 	set_hire_ground_point(start)
-	var label_name := candidate.name if not candidate.name.is_empty() else candidate.type.type
-	_status_label.text = "Drop %s (right-click to cancel)" % label_name
+	_status_label.text = "Drop %s (right-click to cancel)" % candidate.display_name()
 	return true
 
 
@@ -1199,9 +1188,7 @@ func confirm_hire_at(p: Vector3) -> bool:
 	_clear_hire_ghost()
 	if not _sim.hire(candidate):
 		return false  # the sim has put its refusal on the ticker
-	var label_name := \
-			candidate.name if not candidate.name.is_empty() else (candidate.type.type if candidate.type != null else "Staff")
-	_set_status("Hired %s" % label_name)
+	_set_status("Hired %s" % candidate.display_name())
 	return true
 
 
@@ -1217,7 +1204,7 @@ func fire_staff(member: Person) -> bool:
 	_bind()
 	if _sim == null or member == null or not _sim.staff.has(member):
 		return false
-	var label_name := member.name if not member.name.is_empty() else (member.type.type if member.type != null else "Staff")
+	var label_name := member.display_name()
 	_sim.fire(member)
 	_set_status("Fired %s" % label_name)
 	return true
@@ -1249,24 +1236,14 @@ func begin_placement(def_id: String) -> bool:
 	if ghost == null:
 		return false
 
-	close_interior()
-	clear_building_selection()
-	_clear_ghost()
-	painter.clear()
-	_clear_hire_ghost()
-	_bulldozing = false
-	_build_panel.set_bulldoze_pressed(false)
+	_start_tool()
 	_build_panel.hide_path_styles()
 
 	# The original draws a building's ghost as the building, with red or green corner brackets; decorations
 	# get no brackets, so theirs keeps the tint.
 	var mat: StandardMaterial3D = null
 	if def.is_decoration:
-		mat = StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = _GHOST_OK_COLOR
-		_apply_ghost_material(ghost, mat)
+		mat = _tint_ghost(ghost)
 
 	ghost.name = "PlacementGhost"
 	_world.add_child(ghost)
@@ -1343,11 +1320,7 @@ func confirm_placement(keep_tool: bool) -> int:
 ## Ends any active placement, hire, bulldoze, or ground-painting mode and frees the ghost.
 func cancel_placement() -> void:
 	_bind()
-	_clear_ghost()
-	painter.clear()
-	_clear_hire_ghost()
-	_bulldozing = false
-	_build_panel.set_bulldoze_pressed(false)
+	_end_tools()
 	_build_panel.clear_selection()
 	_status_label.text = ""
 
@@ -1355,19 +1328,29 @@ func cancel_placement() -> void:
 ## Activates bulldoze mode (cancelling any active placement ghost, hire, or ground painting).
 func begin_bulldoze() -> void:
 	_bind()
-	close_interior()
-	clear_building_selection()
-	_clear_ghost()
-	painter.clear()
-	_clear_hire_ghost()
+	_start_tool()
 	if _session == null:
-		_bulldozing = false
-		_build_panel.set_bulldoze_pressed(false)
 		return
 	_bulldozing = true
 	_build_panel.clear_selection()
 	_build_panel.set_bulldoze_pressed(true)
 	_status_label.text = "Bulldoze"
+
+
+# A tool is starting: the interior and the selection close and any other tool ends.
+func _start_tool() -> void:
+	close_interior()
+	clear_building_selection()
+	_end_tools()
+
+
+# Ends whatever tool is on (placing or moving, hiring, painting, bulldozing); the status line is the caller's.
+func _end_tools() -> void:
+	_clear_ghost()
+	painter.clear()
+	_clear_hire_ghost()
+	_bulldozing = false
+	_build_panel.set_bulldoze_pressed(false)
 
 
 ## Sells whatever placed building occupies the grid cell under `p`. Returns the refund, or -1.
@@ -1412,12 +1395,7 @@ func _sell_building(building_id: int) -> int:
 ## ending any active placement ghost or bulldoze mode.
 func begin_paint(kind: String, style: int = 0) -> void:
 	_bind()
-	close_interior()
-	clear_building_selection()
-	_clear_ghost()
-	_clear_hire_ghost()
-	_bulldozing = false
-	_build_panel.set_bulldoze_pressed(false)
+	_start_tool()
 	if painter.begin(kind.strip_edges().to_lower(), style):
 		_status_label.text = GroundPainter.label(painter.kind)
 
@@ -3911,8 +3889,7 @@ func _place_text() -> String:
 	if reason in ids or reason in ids.map(BuildSession.refusal_text):  # the label holds the id or its player text
 		return "Not enough money" if reason in ["money", BuildSession.refusal_text("money")] \
 				else "Can't place %s there" % noun
-	var what := \
-			_building_display_name(_placing_def) if who == null else (who.name if not who.name.is_empty() else who.type.type)
+	var what := _building_display_name(_placing_def) if who == null else who.display_name()
 	return "%s free ground to place %s" % ["Tap" if _touch_in_use() else "Click", what]
 
 
@@ -4053,6 +4030,16 @@ func _show_brackets(target: Node3D, ok := true) -> void:
 ## The corner brackets now drawn (null before the first selection or without the import's art).
 func get_selection_brackets() -> SelectionBrackets:
 	return _brackets if is_instance_valid(_brackets) and _brackets.visible else null
+
+
+# Gives every mesh of `ghost` one see-through, unshaded material (tinted by its colour) and returns it.
+static func _tint_ghost(ghost: Node) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = _GHOST_OK_COLOR
+	_apply_ghost_material(ghost, mat)
+	return mat
 
 
 static func _apply_ghost_material(root: Node, mat: Material) -> void:

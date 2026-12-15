@@ -48,6 +48,13 @@ var salary := 0
 
 
 ## Every field as plain values. The type is saved by its section id.
+## The name shown for this person: their name, or their job ("Staff" without one) for someone unnamed.
+func display_name() -> String:
+	if not name.is_empty():
+		return name
+	return type.type if type != null else "Staff"
+
+
 func to_dict() -> Dictionary:
 	var marks := {}
 	for category: int in remarks:
