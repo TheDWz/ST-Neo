@@ -32,8 +32,15 @@ import on the device is still to be seen with the release build.
 
 ## Internet
 
-The app has the `INTERNET` permission (granted at install, no prompt) for one thing: the ST-Neo settings page's
-**Check for updates**, which asks GitHub's API for the latest release (`UpdateCheck`).
+The app has the `INTERNET` permission (granted at install, no prompt) for one thing: updates (`UpdateCheck`, the
+main menu's daily check and the ST-Neo settings page's **Check for updates**), which ask GitHub's API for the latest
+release and, when the player presses **Update**, download its APK (`ST-Neo-arm64.apk` on arm64, else `ST-Neo.apk`)
+into `user://updates/`.
+
+Installing it needs `REQUEST_INSTALL_PACKAGES` (a custom permission in the export preset). `OS.shell_open` on the
+APK's path goes through the Godot template's FileProvider to Android's installer, so no Java of our own is needed.
+The first time, Android sends the player to "Install unknown apps" for ST-Neo; Android only accepts an APK signed
+with the same key, so releases must keep using the release key.
 
 ## Reading the disc image
 - Android hides other apps' files from an app without the **All files access** permission

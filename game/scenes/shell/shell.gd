@@ -99,6 +99,23 @@ func _open_main_menu() -> void:
 	_show_screen("main")
 	Music.volume()
 	Music.music_menu()
+	_check_for_update()
+
+
+# Once a day, an exported build asks GitHub for a newer release and offers it over the main menu, unless the player
+# skipped that one. Quiet when there is none or GitHub can't be reached; never in the editor or the tests.
+func _check_for_update() -> void:
+	if not OS.has_feature("template"):
+		return
+	UpdateCheck.cleanup()
+	var today := floori(Time.get_unix_time_from_system() / 86400.0)
+	if today == UserSettings.update_last_check():
+		return
+	UserSettings.set_update_last_check(today)
+	UpdateCheck.start(self, func(found: Dictionary) -> void:
+		if found["newer"] and found["tag"] != UserSettings.update_skipped() and _screen != null \
+				and _screen.screen_key == "shell/main":
+			_open_update(found))
 
 
 func _show_screen(key: String) -> bool:
@@ -138,6 +155,7 @@ func _show_screen(key: String) -> bool:
 		"neosettings":
 			NeoSettingsPage.reimport = ImporterScreen.reimport.bind(get_tree())
 			NeoSettingsPage.open_mods = _open_mods
+			NeoSettingsPage.open_update = _open_update
 			NeoSettingsPage.refresh(_screen)
 		"creditsscreen":
 			_start_credits()
@@ -394,6 +412,26 @@ func _open_mods() -> void:
 		win.theme = _shell_theme(scale)
 		win.set_compact(height / scale < ModernHud.SHORT_SCREEN_PX)
 		win.max_height = height - 32.0 * scale)
+
+
+# The update prompt (ModernUpdateWindow) over the current screen, like the Mods window.
+func _open_update(found: Dictionary) -> void:
+	var dim := ColorRect.new()
+	dim.name = "UpdateDim"
+	dim.color = Color(0, 0, 0, 0.4)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_screen.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var centre := CenterContainer.new()
+	dim.add_child(centre)
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var win := ModernUpdateWindow.new(found)
+	win.import_dir = import_dir
+	win.closed.connect(dim.queue_free)
+	centre.add_child(win)
+	_follow_size(win, func() -> void:
+		var scale := UiMetrics.scale_for(get_viewport_rect().size.y, get_viewport_rect().size)
+		win.theme = _shell_theme(scale))
 
 
 func _on_widget_pressed(widget_name: String, instance: int) -> void:

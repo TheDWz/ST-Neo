@@ -257,6 +257,7 @@ func test_original_settings_page_opens_the_list() -> void:
 	shell.free()
 	NeoSettingsPage.reimport = Callable()  # the page's shell set these; later tests expect none
 	NeoSettingsPage.open_mods = Callable()
+	NeoSettingsPage.open_update = Callable()
 	UserSettings.path = _saved_path
 
 

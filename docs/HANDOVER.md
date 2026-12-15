@@ -69,6 +69,10 @@ M10 (Android and touch) is done: `ROADMAP.md`, `docs/plans/m10-android-touch.md`
 `docs/touch.md`. Android release signing uses ST-Neo's own key, kept outside git in `~/.config/st-neo/` (never commit
 it).
 
+In-app updates (`UpdateCheck`, `ModernUpdateWindow`, docs/PLAYING.md) find files on the GitHub release by name:
+`ST-Neo-arm64.apk`, `ST-Neo.apk`, `ST-Neo.exe`, `ST-Neo.x86_64`. Keep those names on every release, and sign APKs
+with the release key, or players' updates break.
+
 M11 (modern UI parity) is done: `docs/plans/m11-modern-parity.md`. The modern HUD now has the Paths card and
 paint bar (`ModernPathsWindow`, `ModernPaintBar`), the School window (`ModernSchoolWindow`, list rules shared with the
 original's lists in `StatsLists.rows`), the School report (`ModernReportWindow`) and the ticker pin. A modern list

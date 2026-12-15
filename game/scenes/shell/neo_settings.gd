@@ -57,6 +57,8 @@ const _GAME_FILES_UP := {
 static var reimport := Callable()
 ## What "Mods..." calls: the shell sets it to open its Mods window (ModernModsList).
 static var open_mods := Callable()
+## What "Check for updates" calls with a newer release (UpdateCheck.verdict()): the shell opens its update prompt.
+static var open_update := Callable()
 
 
 ## The page as a UiScreen, or null when the import has no options screen.
@@ -230,11 +232,11 @@ static func press(screen: UiScreen, instance: int, window: Window) -> void:
 			screen.set_text("status", "Logs saved in Downloads." if result[0] else String(result[1]))
 		"updates":
 			screen.set_text("status", "Checking for updates...")
-			UpdateCheck.start(screen, func(found: Array) -> void:
+			UpdateCheck.start(screen, func(found: Dictionary) -> void:
 				if is_instance_valid(screen):
-					screen.set_text("status", found[0])
-				if not String(found[1]).is_empty():
-					OS.shell_open(found[1]))
+					screen.set_text("status", found["text"])
+				if found["newer"] and open_update.is_valid():
+					open_update.call(found))
 		"mods":
 			if open_mods.is_valid():
 				open_mods.call()

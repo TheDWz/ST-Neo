@@ -189,6 +189,24 @@ static func set_mods_trusted(ids: PackedStringArray) -> Error:
 	return _write("mods", "trusted", ids)
 
 
+## The day (since 1970) the main menu last asked GitHub for an update (UpdateCheck), 0 for never.
+static func update_last_check() -> int:
+	return int(_read("updates", "last_check", 0))
+
+
+static func set_update_last_check(day: int) -> Error:
+	return _write("updates", "last_check", day)
+
+
+## The release tag the player chose to skip ("Skip this version"): the main menu doesn't offer it again.
+static func update_skipped() -> String:
+	return String(_read("updates", "skipped", ""))
+
+
+static func set_update_skipped(tag: String) -> Error:
+	return _write("updates", "skipped", tag)
+
+
 ## A mod's settings as the player set them (ModSettings): key -> value.
 static func mod_settings(id: String) -> Dictionary:
 	var d: Variant = _read("mod_settings", id, {})

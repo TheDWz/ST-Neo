@@ -101,8 +101,18 @@ ST-Neo settings page:
 - **Re-import the game files**: see "Import again" above.
 - **Export logs**: saves the game's logs in Downloads, for a bug report.
 - **Mods...**: the Mods list: turn mods on and off, change their order and, with the config wheel, their settings.
-- **Check for updates**: asks GitHub for the latest release. If it is newer than yours, its download page opens in
-  your browser. Nothing is sent about you or your game.
+- **Check for updates**: asks GitHub for the latest release. If it is newer than yours, a prompt offers **Update**,
+  **Later** or **Skip this version**. Nothing is sent about you or your game.
+
+The main menu also checks by itself, at most once a day, and shows the same prompt (not for a version you skipped).
+Nothing downloads until you press **Update**. Then:
+- **Android**: the new APK downloads and Android's installer opens; confirm there. The first time, Android asks
+  you to allow ST-Neo to install apps: allow it, come back and press **Install**. Your games and import are kept.
+- **Windows and Linux**: the new program downloads next to the old one, replaces it, and **Restart now** starts
+  it. If ST-Neo's folder can't be written to, the button opens the download page instead.
+- **macOS**: the button opens the download page.
+
+Every download is checked against the size and SHA-256 GitHub lists for that release before it is used.
 
 Settings are saved as soon as you change them.
 
