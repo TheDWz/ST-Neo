@@ -68,7 +68,6 @@ var unlocked := {}
 var school_name := "the school"
 
 var _stories: Array[Dictionary] = []  # {"id", "steps", "by_id": {step id: step}, "mod", "settings"}, in load order
-var _settings: Array = []  # the settings of the mod whose story is being checked (its "setting" triggers)
 var _state := {}  # story id -> {"fired": {step id: day}, "who": person id, "name": String, "chosen": {step id: true}}
 var _seen := {}  # event kinds since the last day end
 var _popups: Array[Dictionary] = []  # popups waiting for a choice: {"story", "step", "title", "text", "choices"}
@@ -85,11 +84,13 @@ static func load_all(folders: PackedStringArray) -> ModStories:
 	var out := ModStories.new()
 	var by_id := {}
 	for folder in folders:
+		var mod := ModLoader.read_manifest(folder.get_base_dir())  # once per mod: its id and settings
+		var mod_id := String(mod.get("id", folder.get_base_dir().get_file()))
 		var files := Array(DirAccess.get_files_at(folder)).filter(
 				func(f: String) -> bool: return f.get_extension().to_lower() == "json")
 		files.sort()
 		for f: String in files:
-			var story := out._parse(folder.path_join(f))
+			var story := out._parse(folder.path_join(f), mod_id, mod.get("settings", []))
 			if not story.is_empty():
 				by_id[story["id"]] = story
 	for story: Dictionary in by_id.values():
@@ -363,7 +364,7 @@ static func _kind(d: Dictionary, kinds := TRIGGER_KEYS) -> String:
 
 
 # The story in `path`, checked, or {} (with its problems in `errors`).
-func _parse(path: String) -> Dictionary:
+func _parse(path: String, mod_id: String, settings: Array) -> Dictionary:
 	var where := path.get_base_dir().get_base_dir().get_file().path_join("stories").path_join(path.get_file())
 	var json := JSON.new()
 	if json.parse(FileAccess.get_file_as_string(path)) != OK:
@@ -374,8 +375,6 @@ func _parse(path: String) -> Dictionary:
 			or not d.get("steps") is Array or (d["steps"] as Array).is_empty():
 		errors.append("%s: needs {\"id\": \"...\", \"steps\": [...]}" % where)
 		return {}
-	var mod := ModLoader.read_manifest(path.get_base_dir().get_base_dir())
-	_settings = mod.get("settings", [])
 	var before := errors.size()
 	var by_id := {}
 	for step: Variant in d["steps"]:
@@ -391,7 +390,7 @@ func _parse(path: String) -> Dictionary:
 	var targets := {}
 	for step: Dictionary in d["steps"]:
 		var problems := PackedStringArray()
-		_check_step(step, by_id, picks, problems)
+		_check_step(step, by_id, picks, settings, problems)
 		for c: Variant in _choices(step):
 			if c is Dictionary and by_id.has(c.get("next")):
 				targets[c["next"]] = true
@@ -403,8 +402,7 @@ func _parse(path: String) -> Dictionary:
 		step["once"] = step.get("once", true)
 	if errors.size() > before:
 		return {}
-	return {"id": d["id"], "steps": d["steps"], "by_id": by_id, "settings": _settings,
-			"mod": String(mod.get("id", path.get_base_dir().get_base_dir().get_file()))}
+	return {"id": d["id"], "steps": d["steps"], "by_id": by_id, "settings": settings, "mod": mod_id}
 
 
 static func _choices(step: Dictionary) -> Array:
@@ -418,12 +416,12 @@ static func _is_number(v: Variant) -> bool:
 	return v is int or v is float
 
 
-func _check_step(step: Dictionary, ids: Dictionary, picks: bool, out: PackedStringArray) -> void:
+func _check_step(step: Dictionary, ids: Dictionary, picks: bool, settings: Array, out: PackedStringArray) -> void:
 	for k: String in step:
 		if not k in STEP_KEYS:
 			out.append("unknown key \"%s\"" % k)
 	if step.has("trigger"):
-		_check_trigger(step["trigger"], ids, out)
+		_check_trigger(step["trigger"], ids, settings, out)
 	if step.has("once") and not step["once"] is bool:
 		out.append("\"once\" must be true or false")
 	if step.has("who"):
@@ -453,7 +451,7 @@ func _check_step(step: Dictionary, ids: Dictionary, picks: bool, out: PackedStri
 				_check_effect(e, out)
 
 
-func _check_trigger(t: Variant, ids: Dictionary, out: PackedStringArray) -> void:
+func _check_trigger(t: Variant, ids: Dictionary, settings: Array, out: PackedStringArray) -> void:
 	if not t is Dictionary:
 		out.append("a trigger must be an object")
 		return
@@ -471,7 +469,7 @@ func _check_trigger(t: Variant, ids: Dictionary, out: PackedStringArray) -> void
 				out.append("\"all\" needs a list of triggers")
 			else:
 				for sub: Variant in v:
-					_check_trigger(sub, ids, out)
+					_check_trigger(sub, ids, settings, out)
 		"day", "every_days":
 			if not _is_number(v) or int(v) < (0 if kind == "day" else 1):
 				out.append("\"%s\" needs a whole number of days" % kind)
@@ -497,7 +495,7 @@ func _check_trigger(t: Variant, ids: Dictionary, out: PackedStringArray) -> void
 			if not _is_number(v) or float(v) < 0.0 or float(v) > 1.0:
 				out.append("\"chance\" must be between 0 and 1")
 		"setting":
-			var def := ModSettings.find(_settings, String(v)) if v is String else {}
+			var def := ModSettings.find(settings, String(v)) if v is String else {}
 			if def.is_empty():
 				out.append("\"setting\" names no setting in this mod's mod.json: \"%s\"" % v)
 			elif not t.has("is") or typeof(ModSettings.coerce(def, t["is"])) != typeof(t["is"]) \

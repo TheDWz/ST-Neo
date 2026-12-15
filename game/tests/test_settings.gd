@@ -207,15 +207,9 @@ func test_neo_settings_page_edits_the_settings() -> void:
 	check_eq(UserSettings.window_mode(), UserSettings.WindowMode.FULLSCREEN, "Fullscreen is stored")
 	check_eq(window.mode, Window.MODE_EXCLUSIVE_FULLSCREEN, "and applied")
 	check(page.widget("radial", 6).selected and not page.widget("radial", 5).selected, "and shown")
-	NeoSettingsPage.press(page, 8, window)
-	check_eq(page.text_label("status").text, "Re-import is not available here.", "re-import is a stub")
-	var calls := [0]
-	NeoSettingsPage.reimport = func() -> void: calls[0] += 1
-	NeoSettingsPage.press(page, 8, window)
-	NeoSettingsPage.reimport = Callable()
-	check_eq(calls[0], 1, "re-import calls the importer's function once it is set")
+	check_eq(NeoSettingsPage.press(page, 8, window), "reimport", "re-import is the shell's to do")
 	check_eq(page.text_label("row9").text, "Controller icons: Auto", "controller icons start on Auto")
-	NeoSettingsPage.press(page, 9, window)
+	check_eq(NeoSettingsPage.press(page, 9, window), "", "the page stores its own settings")
 	check_eq(UserSettings.pad_prompts(), PadGlyphs.XBOX, "the next choice is stored")
 	check_eq(page.text_label("row9").text, "Controller icons: Xbox", "and named")
 	NeoSettingsPage.press(page, 9, window)
@@ -249,8 +243,7 @@ func test_neo_settings_rows_press_on_their_label_and_a_phone_has_no_window_block
 	check(phone.widget("radial", 9) == null and phone.widget("radial", 8) != null, "a phone has nine rows")
 	var window := Window.new()
 	NeoSettingsPage.refresh(phone)
-	NeoSettingsPage.press(phone, 5, window)  # Re-import, moved up
-	check_eq(phone.text_label("status").text, "Re-import is not available here.", "and its keys follow the rows")
+	check_eq(NeoSettingsPage.press(phone, 5, window), "reimport", "and its keys follow the rows (Re-import, moved up)")
 	check(phone.text_label("heading3") == null, "the Window heading is gone")
 	NeoSettingsPage.android = OS.has_feature("android")
 	window.free()

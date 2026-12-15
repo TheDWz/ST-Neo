@@ -103,6 +103,15 @@ func get_mod(id: String) -> Dictionary:
 	return {}
 
 
+## Stores the player's value `v` for setting `def` of mod `id` (ModSettings) and tells the mod's running code
+## (`_setting_changed`), if any.
+func set_setting(id: String, def: Dictionary, v: Variant) -> void:
+	var now: Variant = ModSettings.set_value(id, def, v)
+	var script: Variant = scripts.get(id)
+	if script is StNeoMod:
+		(script as StNeoMod)._setting_changed(String(def["key"]), now)
+
+
 ## Saves the load order and the enabled set (from `mods`' order and `enabled` flags); applies at the next start.
 func save_choices() -> void:
 	var choices := _choices()

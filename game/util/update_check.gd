@@ -14,6 +14,7 @@ const DIR := "user://updates"
 const _GITHUB := "https://github.com/"
 
 static var _cleaned := false
+static var _exe := ""  # install(): the executable it replaced, for restart()
 var _progress := Callable()  # download(): told the fraction done each frame
 var _size := 0
 
@@ -142,11 +143,18 @@ static func verify_file(path: String, size: int, sha256: String) -> String:
 
 
 ## Installs a verified download: Android opens the system installer (the player confirms there); Windows and Linux
-## swap the executable (then restart). Returns "" or what went wrong.
+## swap the executable (then restart()). Returns "" or what went wrong.
 static func install(path: String) -> String:
 	if OS.has_feature("android"):
 		return "" if OS.shell_open(path) == OK else "Android couldn't open the installer."
-	return "" if swap(path, OS.get_executable_path()) == OK else "Couldn't replace ST-Neo's program file."
+	_exe = OS.get_executable_path()  # before the swap: afterwards Linux reports the replaced file
+	return "" if swap(path, _exe) == OK else "Couldn't replace ST-Neo's program file."
+
+
+## Starts the swapped-in executable with this run's arguments and quits this one.
+static func restart(tree: SceneTree) -> void:
+	OS.create_process(_exe, OS.get_cmdline_args())
+	tree.quit()
 
 
 ## Puts the new executable `new_path` in place of `exe`. A running Windows .exe can be renamed but not replaced, so it

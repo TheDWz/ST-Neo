@@ -71,17 +71,14 @@ static func value(mod_id: String, def: Dictionary) -> Variant:
 	return coerce(def, stored[def["key"]]) if stored.has(def["key"]) else def["default"]
 
 
-## Stores `v` for the setting `def` of mod `mod_id` and tells the mod's running code (`_setting_changed`), if any.
-static func set_value(mod_id: String, def: Dictionary, v: Variant) -> void:
+## Stores `v`, coerced, for the setting `def` of mod `mod_id` and returns what was stored. ModLoader.set_setting()
+## also tells the mod's running code.
+static func set_value(mod_id: String, def: Dictionary, v: Variant) -> Variant:
 	var stored := UserSettings.mod_settings(mod_id)
 	var now: Variant = coerce(def, v)
 	stored[def["key"]] = now
 	UserSettings.set_mod_settings(mod_id, stored)
-	var loop := Engine.get_main_loop() as SceneTree
-	var loader := loop.root.get_node_or_null("Mods") as ModLoader if loop != null else null
-	var script: Variant = loader.scripts.get(mod_id) if loader != null else null
-	if script is StNeoMod:
-		(script as StNeoMod)._setting_changed(String(def["key"]), now)
+	return now
 
 
 ## The definition named `key` in `defs`, or {}.

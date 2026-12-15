@@ -17,7 +17,6 @@ const _COVERS := {"neo/cover_l": Rect2(8, 34, 270, 56), "neo/cover_r": Rect2(526
 const _DOT_CENTRE := Vector2(14.5, 14.0)
 const _DOT_RING := 13.0
 const _DOT_FILL := 9.5
-const _NOT_AVAILABLE := "Re-import is not available here."
 ## Shown on Android only, under the interface row (two lines: a text field does not wrap).
 const ANDROID_NOTE := ["The original interface is small on", "phones. Chunky is easier to tap."]
 ## One radio button per row: where it sits on the 800x600 canvas, its text, and what pressing it does.
@@ -53,12 +52,6 @@ static var _headings: Array = _HEADINGS
 ## Whether this is the Android build (tests and renders set it).
 static var android := OS.has_feature("android")
 
-## What "Re-import" calls: the shell sets it to ImporterScreen.reimport; unset, pressing it only says so.
-static var reimport := Callable()
-## What "Mods..." calls: the shell sets it to open its Mods window (ModernModsList).
-static var open_mods := Callable()
-## What "Check for updates" calls with a newer release (UpdateCheck.verdict()): the shell opens its update prompt.
-static var open_update := Callable()
 
 
 ## The page as a UiScreen, or null when the import has no options screen.
@@ -208,8 +201,9 @@ static func _row(key: String) -> int:
 	return _rows.find_custom(func(r: Dictionary) -> bool: return r["key"] == key)
 
 
-## Radio `instance` was pressed: store the setting, apply it, redraw.
-static func press(screen: UiScreen, instance: int, window: Window) -> void:
+## Radio `instance` was pressed: store the setting, apply it, redraw. Returns the key of a row only the shell can act
+## on ("updates", "mods", "reimport"), else "".
+static func press(screen: UiScreen, instance: int, window: Window) -> String:
 	var key: String = _rows[instance]["key"]
 	screen.set_text("status", "")
 	match key:
@@ -230,24 +224,12 @@ static func press(screen: UiScreen, instance: int, window: Window) -> void:
 		"export_logs":
 			var result := GameLog.export_for_player()
 			screen.set_text("status", "Logs saved in Downloads." if result[0] else String(result[1]))
-		"updates":
-			screen.set_text("status", "Checking for updates...")
-			UpdateCheck.start(screen, func(found: Dictionary) -> void:
-				if is_instance_valid(screen):
-					screen.set_text("status", found["text"])
-				if found["newer"] and open_update.is_valid():
-					open_update.call(found))
-		"mods":
-			if open_mods.is_valid():
-				open_mods.call()
-		"reimport":
-			if reimport.is_valid():
-				reimport.call()
-			else:
-				screen.set_text("status", _NOT_AVAILABLE)
+		"updates", "mods", "reimport":
+			return key
 	if key in ["windowed", "fullscreen", "borderless"]:
 		UserSettings.apply_window(window)  # not the size: a window the player resized stays that size
 	else:
 		UserSettings.apply_display()
 	screen.relayout()
 	refresh(screen)
+	return ""

@@ -71,16 +71,15 @@ func test_values_are_stored_and_a_running_mod_is_told() -> void:
 	var probe := Probe.new()
 	probe.mod_id = "probe"
 	loader.add_child(probe)
-	Mods.scripts["probe"] = probe
-	ModSettings.set_value("probe", defs[1], "Plain")
-	ModSettings.set_value("probe", defs[2], 30)
+	loader.scripts["probe"] = probe
+	loader.set_setting("probe", defs[1], "Plain")
+	loader.set_setting("probe", defs[2], 30)
 	check_eq(UserSettings.mod_settings("probe"), {"tone": "Plain", "every": 22.0}, "stored, coerced")
 	check_eq(ModSettings.value("probe", defs[1]), "Plain", "and read back")
 	check_eq(probe.heard, [["tone", "Plain"], ["every", 22.0]], "the running mod hears each change")
 	check_eq(probe.setting("tone"), "Plain", "setting() gives the value")
 	check_eq(probe.setting("loud"), true, "or the default")
 	check_eq(probe.setting("nope"), null, "null for a key the mod doesn't declare")
-	Mods.scripts.erase("probe")
 	loader.free()
 	UserSettings.path = saved
 

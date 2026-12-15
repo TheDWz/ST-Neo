@@ -153,9 +153,6 @@ func _show_screen(key: String) -> bool:
 			_refresh_options()
 			Music.reset_duck_fade()
 		"neosettings":
-			NeoSettingsPage.reimport = ImporterScreen.reimport.bind(get_tree())
-			NeoSettingsPage.open_mods = _open_mods
-			NeoSettingsPage.open_update = _open_update
 			NeoSettingsPage.refresh(_screen)
 		"creditsscreen":
 			_start_credits()
@@ -388,39 +385,46 @@ func _shell_theme(scale: float) -> Theme:
 # Calls `restyle` now and whenever the window resizes, while `node` is in the tree.
 func _follow_size(node: Node, restyle: Callable) -> void:
 	restyle.call()
-	get_viewport().size_changed.connect(restyle)
-	node.tree_exiting.connect(get_viewport().size_changed.disconnect.bind(restyle))
+	var viewport := get_viewport()
+	viewport.size_changed.connect(restyle)
+	node.tree_exiting.connect(func() -> void: viewport.size_changed.disconnect(restyle))  # a node may follow twice
 
 
 # The mods list (ModernModsList) in a modern window over ST-Neo's settings page; closing it shows the page again.
 func _open_mods() -> void:
-	var dim := ColorRect.new()
-	dim.name = "ModsWindow"
-	dim.color = Color(0, 0, 0, 0.4)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	_screen.add_child(dim)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var centre := CenterContainer.new()
-	dim.add_child(centre)
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var win := ModernWindow.new("ST-Neo", "Mods", 560.0)
-	win.import_dir = import_dir
 	win.body.add_child(ModernModsList.new(win))
-	win.closed.connect(dim.queue_free)
 	win.minimum_size_changed.connect(func() -> void: win.size.y = 0.0)
-	centre.add_child(win)
+	_popup(win, "ModsWindow")
 	_follow_size(win, func() -> void:
 		var height := get_viewport_rect().size.y
 		var scale := UiMetrics.scale_for(height, get_viewport_rect().size)
-		win.theme = _shell_theme(scale)
 		win.set_compact(height / scale < ModernHud.SHORT_SCREEN_PX)
 		win.max_height = height - 32.0 * scale)
 
 
-# The update prompt (ModernUpdateWindow) over the current screen, like the Mods window.
+# The ST-Neo page's "Check for updates": the answer on its status line, and the update prompt for a newer release
+# (even one the player skipped).
+func _check_updates_now() -> void:
+	var page := _screen
+	page.set_text("status", "Checking for updates...")
+	UpdateCheck.start(page, func(found: Dictionary) -> void:
+		if is_instance_valid(page):
+			page.set_text("status", found["text"])
+		if found["newer"]:
+			_open_update(found))
+
+
+# The update prompt (ModernUpdateWindow) over the current screen.
 func _open_update(found: Dictionary) -> void:
+	_popup(ModernUpdateWindow.new(found), "UpdateDim")
+
+
+# Shows `win` centred over the current screen on a dim layer named `dim_name`, which goes when the window closes. The
+# window gets the shell's modern theme, following the window size.
+func _popup(win: ModernWindow, dim_name: String) -> void:
 	var dim := ColorRect.new()
-	dim.name = "UpdateDim"
+	dim.name = dim_name
 	dim.color = Color(0, 0, 0, 0.4)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_screen.add_child(dim)
@@ -428,13 +432,11 @@ func _open_update(found: Dictionary) -> void:
 	var centre := CenterContainer.new()
 	dim.add_child(centre)
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var win := ModernUpdateWindow.new(found)
 	win.import_dir = import_dir
 	win.closed.connect(dim.queue_free)
 	centre.add_child(win)
 	_follow_size(win, func() -> void:
-		var scale := UiMetrics.scale_for(get_viewport_rect().size.y, get_viewport_rect().size)
-		win.theme = _shell_theme(scale))
+		win.theme = _shell_theme(UiMetrics.scale_for(get_viewport_rect().size.y, get_viewport_rect().size)))
 
 
 func _on_widget_pressed(widget_name: String, instance: int) -> void:
@@ -472,7 +474,13 @@ func _on_widget_pressed(widget_name: String, instance: int) -> void:
 				_on_options_radio(instance)
 		NeoSettingsPage.KEY:
 			if widget_name == "radial":
-				NeoSettingsPage.press(_screen, instance, get_window())
+				match NeoSettingsPage.press(_screen, instance, get_window()):
+					"reimport":
+						ImporterScreen.reimport(get_tree())
+					"mods":
+						_open_mods()
+					"updates":
+						_check_updates_now()
 		"shell/tutorial":
 			if widget_name == "next" or widget_name == "prev":
 				_tutorial_page += 1 if widget_name == "next" else -1

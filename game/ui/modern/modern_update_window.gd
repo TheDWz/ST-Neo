@@ -10,7 +10,6 @@ var _found: Dictionary
 var _req: UpdateCheck  # the download, while it runs
 var _path := ""  # the verified download
 var _self_update: bool
-var _exe := OS.get_executable_path()  # read before the swap: afterwards Linux reports the replaced file
 
 
 ## `found` is UpdateCheck.verdict()'s answer for a newer release; `self_update` whether this build can install it
@@ -60,8 +59,7 @@ func _on_action(id: String) -> void:
 		"install":
 			_install()
 		"restart":
-			OS.create_process(_exe, OS.get_cmdline_args())
-			get_tree().quit()
+			UpdateCheck.restart(get_tree())
 
 
 func _download() -> void:

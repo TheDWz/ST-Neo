@@ -145,28 +145,28 @@ func _setting_row(id: String, def: Dictionary) -> Control:
 			var t := _win.toggle()
 			t.button_pressed = bool(now)
 			t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			t.toggled.connect(func(on: bool) -> void: ModSettings.set_value(id, def, on))
+			t.toggled.connect(func(on: bool) -> void: _loader.set_setting(id, def, on))
 			row.add_child(t)
 			control = t
 		"choice":
 			var options := PackedStringArray(def.options)
 			var tabs := _win.tabs(options, PackedStringArray(), "", true)
 			tabs.select(options.find(String(now)), false)
-			tabs.selected.connect(func(i: int) -> void: ModSettings.set_value(id, def, options[i]))
+			tabs.selected.connect(func(i: int) -> void: _loader.set_setting(id, def, options[i]))
 			text.add_child(tabs)
 			control = tabs
 		"number":
 			var step := float(def.step)
 			var slider := ModernWindow.SliderRow.new(float(def.min), float(def.max), step, float(now),
 					func(v: float) -> String: return str(int(v)) if is_equal_approx(step, roundf(step)) else str(v))
-			slider.slider.value_changed.connect(func(v: float) -> void: ModSettings.set_value(id, def, v))
+			slider.slider.value_changed.connect(func(v: float) -> void: _loader.set_setting(id, def, v))
 			text.add_child(slider)
 			control = slider
 		"text":
 			var edit := LineEdit.new()
 			edit.text = String(now)
 			edit.max_length = ModSettings.TEXT_MAX
-			edit.text_changed.connect(func(v: String) -> void: ModSettings.set_value(id, def, v))
+			edit.text_changed.connect(func(v: String) -> void: _loader.set_setting(id, def, v))
 			text.add_child(edit)
 			control = edit
 	control.name = "Control"
