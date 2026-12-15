@@ -1,0 +1,12 @@
+# gdlint (gdtoolkit 4) settings for ST-Neo: tools/lint.sh. Defaults apply to everything not listed here.
+max-line-length: 120
+# Preloaded classes are PascalCase, private ones with a leading underscore (_HireMenu).
+load-constant-name: (_?([A-Z][a-z0-9]*)+|_?[A-Z][A-Z0-9]*(_[A-Z0-9]+)*)
+# match with a return per branch is house style; test files and autoloads are lists of small functions.
+disable:
+- max-returns
+- max-public-methods
+excluded_directories: !!set
+  .git: null
+  .godot: null
+  addons: null
