@@ -147,7 +147,8 @@ static func coupons(texts: StringTable, offers: SchoolOffers) -> Array[Dictionar
 		var price := offers.price(event_id) if known else 0
 		out.append({
 			"event_id": event_id, "price": price,
-			"label": "%s%s" % [texts.lookup(String(_EVENT_TEXT[event_id][0])), Ledger.format_money(price)] if known else texts.lookup("No Coupon Available."),
+			"label": "%s%s" % [texts.lookup(String(_EVENT_TEXT[event_id][0])), Ledger.format_money(price)] if known
+					else texts.lookup("No Coupon Available."),
 			"description": texts.lookup(String(_EVENT_TEXT[event_id][1])) if known else texts.lookup("No_Event_Desc"),
 			"cost": "%s %s" % [texts.lookup("DIALOG_COST"), Ledger.format_money(price)],
 		})

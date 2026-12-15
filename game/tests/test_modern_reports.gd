@@ -50,7 +50,7 @@ func _paper() -> Dictionary:
 
 
 func test_finances_window_shows_its_state_in_every_theme() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		for height: int in [720, 1080]:
 			var hud := _hud(id, height)
 			var win := ModernFinancesWindow.new()
@@ -95,7 +95,8 @@ func test_chart_maps_values_to_its_plot() -> void:
 	var plot := chart.plot_rect()
 	var pts := chart.points(0)
 	check_eq(pts.size(), 3, "a point per day")
-	check(is_equal_approx(pts[0].x, plot.position.x) and is_equal_approx(pts[2].x, plot.end.x), "first and last day span the plot")
+	check(is_equal_approx(pts[0].x, plot.position.x) and is_equal_approx(pts[2].x, plot.end.x),
+			"first and last day span the plot")
 	check(is_equal_approx(pts[2].y, plot.end.y - plot.size.y * 0.4), "$4,000 of $10,000 is 40 % up")
 	check(is_equal_approx(chart.points(1)[0].y, plot.end.y - plot.size.y * 0.05), "$500 is 5 % up")
 	# Empty, single-day and flat series are drawn without error (a flat one has no fill to triangulate).
@@ -118,7 +119,7 @@ func test_chart_draws_in_a_frame() -> void:
 
 
 func test_newspaper_window_shows_its_state_and_reports_buttons() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		for height: int in [720, 1080]:
 			var hud := _hud(id, height)
 			var win := ModernNewspaperWindow.new()
@@ -156,7 +157,7 @@ func test_newspaper_window_shows_its_state_and_reports_buttons() -> void:
 
 
 func test_objectives_window_shows_goal_times_and_the_result_panel() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		var hud := _hud(id)
 		var win := ModernObjectivesWindow.new()
 		hud.open_window(win, true)
@@ -168,9 +169,11 @@ func test_objectives_window_shows_goal_times_and_the_result_panel() -> void:
 		check_eq(win.time_text("time_left"), "", tag + ": no time strip in Instant Action")
 		check(win.closable(), tag + ": it can be closed")
 		check(not win.action_button("play").get_parent().visible, tag + ": no Play or Quit while playing")
-		win.set_state({"kind": "playing", "description": "Enrol 50 students.", "time_limit": "20", "time_left": "12.72", "best_time": "9.50"})
+		win.set_state({"kind": "playing", "description": "Enrol 50 students.", "time_limit": "20", "time_left": "12.72",
+				"best_time": "9.50"})
 		check_eq(win.goal(), "Enrol 50 students.", tag + ": the challenge's goal")
-		check_eq([win.time_text("time_limit"), win.time_text("time_left"), win.time_text("best_time")], ["20", "12.72", "9.50"], tag + ": the time strip")
+		check_eq([win.time_text("time_limit"), win.time_text("time_left"), win.time_text("best_time")],
+				["20", "12.72", "9.50"], tag + ": the time strip")
 		check_eq(win.caption("time_left"), "Time left", tag + ": caption while playing")
 		win.set_state({"kind": "pass", "description": "", "time_limit": "", "time_left": "12.00", "best_time": "12.00"})
 		check_eq(win.title(), "Challenge passed", tag + ": the pass panel")
@@ -186,7 +189,7 @@ func test_objectives_window_shows_goal_times_and_the_result_panel() -> void:
 
 
 func test_history_window_lists_messages_in_a_scroll() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		var hud := _hud(id, 1080)
 		var win := ModernHistoryWindow.new()
 		hud.open_window(win, true)
@@ -211,8 +214,8 @@ func test_the_huds_buttons_and_ticker_ask_for_the_reports() -> void:
 	var buttons := {}
 	for button in hud.find_children("*", "Button", true, false):
 		buttons[(button as Button).tooltip_text] = button
-	for name_: String in ["Newspaper", "Finances", "Objectives (O)"]:
-		(buttons[name_] as Button).pressed.emit()
+	for item_name: String in ["Newspaper", "Finances", "Objectives (O)"]:
+		(buttons[item_name] as Button).pressed.emit()
 	check_eq(asked, ["newspaper", "finances", "objectives"] as Array[String], "the round buttons ask for their reports")
 	hud.show_state({"ticker": "School is open", "speed": 1})
 	_listen()
@@ -235,7 +238,8 @@ func test_the_summary_totals_are_pinned_and_a_four_digit_profit_reads_with_a_com
 	state["profit"] = Ledger.format_money(3663 - 903)
 	win.set_state(state)
 	check_eq(win.total("profit")[1], "$2,760", "the profit shows as given, comma and all")
-	check(win.footer.visible and win.footer.get_child(0).get_child_count() == 3, "income, expenses and profit sit in the footer, outside the scrolling body")
+	check(win.footer.visible and win.footer.get_child(0).get_child_count() == 3,
+			"income, expenses and profit sit in the footer, outside the scrolling body")
 	win.select_page(1)
 	check(not win.footer.visible, "the chart pages have no footer")
 	win.free()
@@ -287,12 +291,14 @@ func test_report_buttons_sound_like_the_originals() -> void:
 	var fin := ModernFinancesWindow.new()
 	hud.open_window(fin, true)
 	fin.set_state(_finances())
-	var tabs := fin.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return (b as Button).text in ModernFinancesWindow.PAGES)
+	var tabs := fin.find_children("*", "Button", true, false).filter(
+			func(b: Node) -> bool: return (b as Button).text in ModernFinancesWindow.PAGES)
 	check_eq(tabs.size(), 7, "seven tabs")
 	var morale: Button = tabs[4]
 	morale.mouse_entered.emit()
 	morale.pressed.emit()
-	check_eq(_heard, ["alt_rollover_b", "ingame_downclick_b"] as Array[String], "Morale is the Graphs column's morale_button")
+	check_eq(_heard, ["alt_rollover_b", "ingame_downclick_b"] as Array[String],
+			"Morale is the Graphs column's morale_button")
 	_heard.clear()
 	(tabs[0] as Button).pressed.emit()
 	check(_heard.is_empty(), "Summary has no sound in the original, so none here")
@@ -355,7 +361,7 @@ func test_report_window_shows_the_report_card_panels_values() -> void:
 	var card := {"academics": 74, "athletics": 91, "obedience": 59, "happiness": 80, "facilities": 65}
 	var panel := ReportCardPanel.new()
 	panel.update_card(card)
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		var hud := _hud(id, 1080)
 		var win := ModernReportWindow.new()
 		hud.open_window(win)

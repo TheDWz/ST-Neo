@@ -5,6 +5,8 @@ extends RefCounted
 ## The keys below are the lookup keys of the import's banner text table (ui/banner_messages_text.json);
 ## the wording itself comes from there at run time.
 
+## A line from POPUP_LINES went up on the ticker: play `sound` (a UiSounds name).
+signal popup(sound: String)
 const WELCOME := "Welcome to School Tycoon . . . you rule the school!"
 const NEWSPAPER := "A new newspaper has been released."
 const BUILD_CLASSROOM := "Build a classroom to attract students."
@@ -32,6 +34,7 @@ const POPUP_LINES := {
 	NEED_DETENTION: "popup", FOOD_POISONING: "popup", DISASTERS["tornado"]: "popup",
 	DISASTERS["earthquake"]: "popup", FIRE: "general/fire_alarm",
 }
+
 const EVENT_OFFERS := {
 	SchoolOffers.STAFF_MEETING: "Staff Meeting Available.",
 	SchoolOffers.TEACHER_CONFERENCE: "Teacher's Conference Available.",
@@ -39,17 +42,14 @@ const EVENT_OFFERS := {
 	SchoolOffers.SCIENCE_FAIR: "Science Fair Available.",
 	SchoolOffers.SCHOOL_DANCE: "School Dance Available.",
 }
-
 const CLASSROOM_EVERY := 10.0
 ## Students check for missing staff on a 12 s cycle.
 const STAFF_CHECK_EVERY := 12.0
 const FULL_DELAY := 10.0
 const MILLIONAIRE_MONEY := 1000000
+
 ## A building counts as broken at its 0.33 condition floor, give or take float error.
 const _BROKEN_AT := Ledger.WORN_OUT + 1e-6
-
-## A line from POPUP_LINES went up on the ticker: play `sound` (a UiSounds name).
-signal popup(sound: String)
 
 var ticker := BannerTicker.new()
 ## The remarks behind the comment lines.

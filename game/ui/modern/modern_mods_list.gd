@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name ModernModsList
 extends VBoxContainer
-## The mods (ModLoader): a row per mod with its on/off switch, load-order arrows and, for a mod with settings, a
-## config wheel that opens its settings page (ModSettings); then Open mods folder, Install from file and Restart. Used by the modern Settings window's Mods tab and, over the original's screens, by the
-## shell's Mods window. Choices are saved at once and apply at the next start (Godot cannot unmount a pack).
+## The mods (ModLoader): a row per mod with its on/off switch, load-order arrows and, for a mod with settings, a config
+## wheel that opens its settings page (ModSettings); then Open mods folder, Install from file and Restart. Used by the
+## modern Settings window's Mods tab and, over the original's screens, by the shell's Mods window. Choices are saved at
+## once and apply at the next start (Godot cannot unmount a pack).
 
-const WARNING := "This mod runs its own code, with the same access to your files as the game. Only turn on mods you trust."
+const WARNING := \
+		"This mod runs its own code, with the same access to your files as the game. Only turn on mods you trust."
 
 var _win: ModernWindow  # the window whose kit builds the rows (its scale and theme)
 var _loader: ModLoader
@@ -280,7 +282,8 @@ func _set_enabled(mod: Dictionary, on: bool) -> void:
 	_changed()
 
 
-# The code warning, over everything: the HUD has one dialog slot (the Settings window), so this covers the screen itself.
+# The code warning, over everything: the HUD has one dialog slot (the Settings window), so this covers
+# the screen itself.
 func _warn(mod: Dictionary, toggle: BaseButton) -> void:
 	var dim := ColorRect.new()
 	dim.name = "CodeWarning"

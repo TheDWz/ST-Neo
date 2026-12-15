@@ -47,7 +47,8 @@ func test_building_click_shows_name_condition_and_preview() -> void:
 		check(is_equal_approx(stats.widget("graph").fill_fraction, sim.condition(id)), "live condition bar")
 		check(bool(view.call("is_preview_interior_active")), "first tab shows the live preview")
 		var card := _screen(view, "hud").widget("reportcard")
-		check_eq((view.call("get_preview_interior_view") as Control).get_global_rect().position, card.get_global_rect().position,
+		check_eq((view.call("get_preview_interior_view") as Control).get_global_rect().position,
+				card.get_global_rect().position,
 				"the live preview sits over the report card")
 		stats.widget("tab2").pressed.emit()
 		check(stats.widget("tab2").selected, "occupants tab is selected")

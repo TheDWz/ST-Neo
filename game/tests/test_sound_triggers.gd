@@ -124,7 +124,8 @@ func test_gain_by_camera_distance_and_zoom() -> void:
 	var t := SoundTriggers.parse(_entries("x.wav", "Idle", 0.0))[0]
 	check_eq(SoundTriggers.gain(t, true, 5.0, 0.2), 0.5 * 0.2, "inside Min: scalar times zoom gain")
 	check_eq(SoundTriggers.gain(t, true, 100.0, 1.0), 0.0, "silent at the radius")
-	check(SoundTriggers.gain(t, true, 50.0, 1.0) < 0.5 and SoundTriggers.gain(t, true, 50.0, 1.0) > 0.0, "falls in between")
+	check(SoundTriggers.gain(t, true, 50.0, 1.0) < 0.5 and SoundTriggers.gain(t, true, 50.0, 1.0) > 0.0,
+			"falls in between")
 	check_eq(SoundTriggers.gain(t, false, 5.0, 0.2), 0.125, "perspective pair (10, 2) at 5: inverse distance fade")
 	check_eq(SoundTriggers.gain(t, false, 10.0, 0.2), 0.0, "perspective: silent at its own radius")
 	check_eq(SoundTriggers.gain(t, false, 1.0, 0.2), 0.5, "perspective: no zoom gain")
@@ -160,6 +161,7 @@ func test_bully_triggers_from_the_import() -> void:
 	check_eq(t.size(), 84, "Bully has 84 triggers")
 	var typing := 0
 	for x in t:
-		if String(x["wav"]).to_lower().contains("keyboardtype") and not SoundTriggers.resolve(import_dir, x["wav"]).is_empty():
+		if (String(x["wav"]).to_lower().contains("keyboardtype")
+				and not SoundTriggers.resolve(import_dir, x["wav"]).is_empty()):
 			typing += 1
 	check(typing > 0, "the keyboard sounds resolve to imported files")

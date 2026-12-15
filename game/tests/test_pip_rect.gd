@@ -3,7 +3,8 @@ extends TestCase
 ## The building/person preview (PIP) sits exactly over the report card's art at every window size and UI scale.
 
 const _WORLD := preload("res://scenes/world/world_view.tscn")
-const _SIZES: Array[Vector2i] = [Vector2i(800, 600), Vector2i(1280, 960), Vector2i(2560, 1338), Vector2i(1920, 1080), Vector2i(1024, 768)]
+const _SIZES: Array[Vector2i] = \
+		[Vector2i(800, 600), Vector2i(1280, 960), Vector2i(2560, 1338), Vector2i(1920, 1080), Vector2i(1024, 768)]
 
 
 func test_preview_covers_report_card_at_any_size() -> void:
@@ -23,7 +24,7 @@ func test_preview_covers_report_card_at_any_size() -> void:
 	var sim: SchoolSim = view.call("get_school_sim")
 	var session := sim.session
 	var cell := session.grid.size / 2
-	var id := session.place(session.catalog.get_def("Math_Small"), cell, 0)
+	var _id := session.place(session.catalog.get_def("Math_Small"), cell, 0)
 	var corner := session.grid.corner_of(cell)
 	var point := Vector3(corner.x + 2.5, session.world.start_point().y, corner.y + 2.5)
 	var camera: GameCamera = view.call("get_camera")

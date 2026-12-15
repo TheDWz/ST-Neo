@@ -1,8 +1,8 @@
 extends TestCase
-## Checks WorldSounds on a synthetic import: the select voice 0.5 s after a pick, the dangle repeat and
-## its stop on the drop, the Select click (_hi and random picks), the LoopWindow loop and its
-## cancel, and the disasters (hurricane and tornado loops, one earthquake) and the fire loops. Time runs on a fake clock through tick(). With ST_IMPORT, checks that the
-## people folders and building keys of the real import resolve.
+## Checks WorldSounds on a synthetic import: the select voice 0.5 s after a pick, the dangle repeat and its stop on the
+## drop, the Select click (_hi and random picks), the LoopWindow loop and its cancel, and the disasters (hurricane and
+## tornado loops, one earthquake) and the fire loops. Time runs on a fake clock through tick(). With ST_IMPORT, checks
+## that the people folders and building keys of the real import resolve.
 
 const _SAMPLE_RATE := 22050
 const _FRAMES := _SAMPLE_RATE / 10
@@ -125,7 +125,8 @@ func test_student_voice_after_a_pick() -> void:
 	check_eq(voices.size(), 1, "one select voice per pick")
 	if voices.size() == 1:
 		var entry: Array = voices[0]
-		check(absf(float(entry[0]) - 0.5) <= 2.0 * _STEP, "the voice starts 0.5 s after the click (at %.3f)" % float(entry[0]))
+		check(absf(float(entry[0]) - 0.5) <= 2.0 * _STEP,
+				"the voice starts 0.5 s after the click (at %.3f)" % float(entry[0]))
 		check(String(entry[2]).ends_with("femalenerd/select_0.wav") or String(entry[2]).ends_with("femalenerd/select_1.wav"),
 				"a select_* file from the student's folder (%s)" % entry[2])
 

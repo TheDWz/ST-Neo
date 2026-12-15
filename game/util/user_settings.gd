@@ -5,16 +5,24 @@ class_name UserSettings
 
 enum WindowMode { WINDOWED, FULLSCREEN, BORDERLESS }
 
-## Tests point this at a scratch file.
-static var path := "user://settings.cfg"
-
 ## The original's three "Screen Size" radios, as windowed sizes. Any other size works too: resize the window,
 ## or set `[display] width` and `height` in the file.
 const RESOLUTIONS: Array[Vector2i] = [Vector2i(800, 600), Vector2i(1024, 768), Vector2i(1280, 960)]
+
 ## What the original's "Detail" radios (Low, Medium, High) control in ST-Neo: the sun's shadow map size.
 const SHADOW_MAP_SIZES: Array[int] = [1024, 2048, 4096]
 const VOLUME_CHANNELS: Array[String] = ["sound_effects", "music", "ambient"]
 const _MIN_WINDOW := Vector2i(320, 240)
+## The original's default volumes (docs/audio.md: settings.dat holds 1.0, 0.5, 0.7).
+const VOLUME_DEFAULTS := {"sound_effects": 1.0, "music": 0.5, "ambient": 0.7}
+
+
+## The audio bus each of VOLUME_CHANNELS drives (default_bus_layout.tres).
+const VOLUME_BUSES := {"sound_effects": "SFX", "music": "Music", "ambient": "Ambient"}
+
+
+## Tests point this at a scratch file.
+static var path := "user://settings.cfg"
 
 
 static func _read(section: String, key: String, default: Variant) -> Variant:
@@ -87,14 +95,6 @@ static func set_shadows(on: bool) -> Error:
 	return _write("display", "shadows", on)
 
 
-## The original's default volumes (docs/audio.md: settings.dat holds 1.0, 0.5, 0.7).
-const VOLUME_DEFAULTS := {"sound_effects": 1.0, "music": 0.5, "ambient": 0.7}
-
-
-## The audio bus each of VOLUME_CHANNELS drives (default_bus_layout.tres).
-const VOLUME_BUSES := {"sound_effects": "SFX", "music": "Music", "ambient": "Ambient"}
-
-
 ## Volume 0..1 of one of VOLUME_CHANNELS.
 static func volume(channel: String) -> float:
 	var fallback: float = VOLUME_DEFAULTS.get(channel, 1.0)
@@ -143,7 +143,7 @@ static func set_ui_sharp_scaling(on: bool) -> Error:
 	return _write("ui", "sharp_scaling", on)
 
 
-## The interface: "original" or one of the modern themes (ModernTheme.IDS). ModernTheme.setting() reads it.
+## The interface: "original" or one of the modern themes (ModernTheme.ids). ModernTheme.setting() reads it.
 static func ui_theme() -> String:
 	return ModernTheme.setting()
 

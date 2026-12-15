@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name ModernHud
 extends Control
@@ -27,14 +28,16 @@ const _SPEED_LABELS: Array[String] = ["Speed 1x (1)", "Speed 2x (2)", "Speed 3x 
 const _ACTIONS: Array[Array] = [
 	["school", "school", "School (L)", "StaffStatsButton"],
 	["newspaper", "newspaper", "Newspaper", "newspaper"], ["finances", "finances", "Finances", "GraphsButton"],
-	["objectives", "objectives", "Objectives (O)", "ObjectivesButton"], ["options", "options", "Options (Esc)", "SaveButton"],
+	["objectives", "objectives", "Objectives (O)", "ObjectivesButton"],
+			["options", "options", "Options (Esc)", "SaveButton"],
 ]
 # The original's widget (screen key, name) each rail category sounds like (UiSounds).
 const _RAIL_SOUNDS := {
 	"academic": ["ingameui/buildmenu", "academic_button"], "admin": ["ingameui/buildmenu", "admin_button"],
 	"athletic": ["ingameui/buildmenu", "athletic_button"], "fun": ["ingameui/buildmenu", "fun_button"],
 	"food": ["ingameui/buildmenu", "food_button"], "restrooms": ["ingameui/buildmenu", "toilet_button"],
-	"grounds": ["ingameui/hud", "ObjectsButton"], "paths": ["ingameui/hud", "PathsButton"], "staff": ["ingameui/hud", "HireStaffButton"],
+	"grounds": ["ingameui/hud", "ObjectsButton"], "paths": ["ingameui/hud", "PathsButton"],
+			"staff": ["ingameui/hud", "HireStaffButton"],
 }
 const _MARGIN := 16.0
 const _BAR_HEIGHT := 64.0
@@ -42,22 +45,24 @@ const _RAIL_WIDTH := 84.0
 const _CARD_WIDTH := 330.0
 const _COMPACT_CARD_WIDTH := 640.0  # a short screen: the list and the details side by side
 
-var theme_id := ModernTheme.IDS[0]
-var accent := 0
-var ui_scale := 1.0
 ## Below this many px of safe height at scale 1, windows and dialogs open over the top bar, compact.
 const SHORT_SCREEN_PX := 520.0
+var theme_id := ModernTheme.ids[0]
+var accent := 0
+var ui_scale := 1.0
 ## Root of the player's import: where the interface sounds are (WorldView sets it).
 var import_dir := ""
 
+## WorldView's PadMenus: the badges follow its open group and highlight (set_pad_menus).
+var pad_menus: Node = null
 var _model: ModernBuildModel = null
 var _category := ""
 var _families: Array[Dictionary] = []
 var _family := -1
 var _def: BuildingDef = null
 var _speed_now := -1
-var _state: Dictionary = {}
 
+var _state: Dictionary = {}
 var _top: ModernPanel
 var _rail: ModernPanel
 var _card: ModernPanel
@@ -87,8 +92,6 @@ var _modal := false
 var _dim: ColorRect
 var _dialog: ModernWindow = null  # the open modal window (settings, save, hire, pop-ups), see open_dialog
 var _dialog_dim: ColorRect
-## WorldView's PadMenus: the badges follow its open group and highlight (set_pad_menus).
-var pad_menus: Node = null
 var _pad_focus := false  # the buttons take Godot focus: a pad is in use (see sync_pad_focus)
 var _actions: Dictionary = {}  # the top bar's action id -> Button
 var _badges: ModernPadBadges
@@ -213,9 +216,9 @@ func _notification(what: int) -> void:
 			_layout()
 
 
-## Switches to theme `id` (one of ModernTheme.IDS) with its accent number, at the scale of the current height.
+## Switches to theme `id` (one of ModernTheme.ids) with its accent number, at the scale of the current height.
 func apply_theme(id: String, accent_index: int = 0) -> void:
-	assert(id in ModernTheme.IDS, "unknown modern theme: " + id)
+	assert(id in ModernTheme.ids, "unknown modern theme: " + id)
 	theme_id = id
 	accent = accent_index
 	ui_scale = _wanted_scale() if size.y > 0.0 else 1.0
@@ -250,7 +253,8 @@ func apply_theme(id: String, accent_index: int = 0) -> void:
 ## Shows the school's numbers: "school" (String), "stars" (float), "money", "money_change", "day", "students",
 ## "capacity" (int), "speed" (int, 0 = paused) and "ticker" (String); "ticker_focus" (bool: the message points at a
 ## building, which shows the pin), and for painting "paint" (the id of the swatch in use, "" for none), "paint_text"
-## (the paint bar's line) and "paint_button" (its button, "Done"; a hire or move is "place" with a "Cancel" button), and the Paths card's "path_cost", "grass_cost" and "flower_cost".
+## (the paint bar's line) and "paint_button" (its button, "Done"; a hire or move is "place" with a "Cancel" button), and
+## the Paths card's "path_cost", "grass_cost" and "flower_cost".
 func show_state(state: Dictionary) -> void:
 	_state = state
 	_set_text("school", String(state.get("school", "")))
@@ -303,7 +307,7 @@ func set_model(model: ModernBuildModel) -> void:
 		if not _rail_buttons.has(cat["id"]):
 			_add_rail_button(cat, column)
 			column.move_child(_rail_buttons[cat["id"]], _rail_buttons[ModernBuildModel.PATHS].get_index())
-	if theme_id in ModernTheme.IDS:
+	if theme_id in ModernTheme.ids:
 		apply_theme(theme_id, accent)  # sizes and icons for the new buttons
 
 
@@ -444,7 +448,8 @@ func set_pad_menus(menus: Node) -> void:
 ## PadMenus.groups: X the rail's categories, Y the top bar's actions, and under `window_key` the placeholder for a
 ## window no group opened.
 func pad_groups(window_key: int) -> Dictionary:
-	return {JOY_BUTTON_X: _rail_buttons.values(), JOY_BUTTON_Y: _ACTIONS.map(func(spec: Array) -> Button: return _actions[spec[0]]),
+	return {JOY_BUTTON_X: _rail_buttons.values(),
+			JOY_BUTTON_Y: _ACTIONS.map(func(spec: Array) -> Button: return _actions[spec[0]]),
 			window_key: [_window_token]}
 
 
@@ -462,7 +467,8 @@ func _shown(list: Array) -> Array:
 	return list.filter(func(c: Control) -> bool: return c.is_visible_in_tree())
 
 
-## Whether the pad's menu `opener` (a rail button, a top bar action, or the window placeholder) has its card or window open.
+## Whether the pad's menu `opener` (a rail button, a top bar action, or the window placeholder) has its card
+## or window open.
 func pad_is_open(opener: Control) -> bool:
 	if opener == _window_token:
 		return (_dialog != null and not _dialog is ModernPadControlsWindow) or _window != null
@@ -1041,7 +1047,8 @@ func _label(variation: StringName, key: String) -> Label:
 
 
 # Makes `control` play the hover and click sounds of the original's widget `wname` on screen `key`.
-func _sound(control: Control, key: String, wname: String, container := "", instance := 0, selected := Callable()) -> void:
+func _sound(control: Control, key: String, wname: String, container := "", instance := 0,
+		selected := Callable()) -> void:
 	ModernWindow.hook_sound(control, func() -> String: return import_dir, key, wname, container, instance, selected)
 
 

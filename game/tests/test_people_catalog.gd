@@ -109,7 +109,8 @@ func test_fixture_parsing_and_lookups() -> void:
 		check_eq(male.traits.size(), 2, "student has two trait ranges")
 		check_eq(male.traits.get("iq", Vector2i.ZERO), Vector2i(2, 7), "student IQ range")
 		check_eq(male.traits.get("athletic", Vector2i.ZERO), Vector2i(1, 5), "student Athletic range")
-		check_eq(male.raw.get("select", ""), "data\\sounds\\people\\male_click.wav", "student raw stores extra keys lowercased")
+		check_eq(male.raw.get("select", ""), "data\\sounds\\people\\male_click.wav",
+				"student raw stores extra keys lowercased")
 		check_eq(PeopleCatalog.glb_path(dir, male),
 				dir.path_join("people/students/normal_male/normal_male.glb"), "glb_path maps the student mesh")
 		check_eq(PeopleCatalog.glb_path(dir, null), "", "glb_path of null is empty")

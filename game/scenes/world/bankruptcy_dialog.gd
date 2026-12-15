@@ -5,7 +5,8 @@ extends Node
 signal continued
 signal quit_requested
 
-const _WARNING_KEY := "until you lose your school!.  You will need to cut costs by firing staff or selling buildings in order to get your income back up."
+const _WARNING_KEY := ("until you lose your school!.  You will need to cut costs by firing staff or selling buildings "
+		+ "in order to get your income back up.")
 const _LOST_KEY := "Sorry, you lost the game.  Press Quit to return to the main menu and play again!"
 # Cream body box inside the 296x232 panel at (252, 184): canvas y=322..372.
 # Layout's measured `message` rect starts at y=222; shift down into the cream box.

@@ -234,7 +234,8 @@ func test_synthetic_variable_frames_and_layout() -> void:
 	check_eq((btn_states["hover"] as Dictionary)["image"], "main.bin/0.png", "ActionBtn hover image path")
 	check_eq((btn_states["hover"] as Dictionary)["src"], [2, 1, 14, 8], "ActionBtn hover src crop converted to [x,y,w,h]")
 	check_eq((btn_states["hover"] as Dictionary)["rect"], [100, 50, 14, 8], "ActionBtn hover drawn rect")
-	check_eq(((btn_states["pressed"] as Dictionary)["layers"] as Array).size(), 2, "ActionBtn pressed preserves both layers")
+	check_eq(((btn_states["pressed"] as Dictionary)["layers"] as Array).size(), 2,
+			"ActionBtn pressed preserves both layers")
 	check_eq((btn_states["pressed"] as Dictionary)["rect"], [104, 51, 14, 8], "ActionBtn pressed union rect")
 
 	var tab := _widget_by_name(layout, "Tab1")
@@ -303,7 +304,8 @@ func test_synthetic_import_job_emits_layout_json() -> void:
 			_check_rect_near(bg.get("rect", []), [252, 184, 296, 232], "bankrupcywarning Background0")
 			_check_rect_near(quit.get("rect", []), [256, 381, 51, 31], "bankrupcywarning Quit")
 			check_eq(quit.get("position_source", ""), "measured_panel+bin", "Quit combines panel origin + bin offset")
-			check_eq(((quit["states"] as Dictionary)["hover"] as Dictionary)["image"], "bankrupcywarning.bin/1.png", "Quit hover PNG path")
+			check_eq(((quit["states"] as Dictionary)["hover"] as Dictionary)["image"], "bankrupcywarning.bin/1.png",
+					"Quit hover PNG path")
 			var texts: Array = layout.get("texts", [])
 			check_eq(texts.size(), 1, "bankrupcywarning emits 1 text field")
 			if texts.size() == 1:
@@ -344,17 +346,22 @@ func test_main_menu_and_hud_match_screenshots() -> void:
 			_check_rect_near(w["rect"], expected_main[wname], "Main %s" % wname)
 	# Also verify hovered Update button position from q2.png (hover art is wider/shifted from normal).
 	var update_w := _widget_by_name(main_layout, "Update")
-	_check_rect_near(((update_w["states"] as Dictionary)["hover"] as Dictionary)["rect"], [134, 333, 555, 114], "Main Update hover")
-	check_eq(((update_w["states"] as Dictionary)["normal"] as Dictionary)["image"], "main.bin/7.png", "Main Update normal image")
-	check_eq(((update_w["states"] as Dictionary)["hover"] as Dictionary)["image"], "main.bin/8.png", "Main Update hover image")
+	_check_rect_near(((update_w["states"] as Dictionary)["hover"] as Dictionary)["rect"], [134, 333, 555, 114],
+			"Main Update hover")
+	check_eq(((update_w["states"] as Dictionary)["normal"] as Dictionary)["image"], "main.bin/7.png",
+			"Main Update normal image")
+	check_eq(((update_w["states"] as Dictionary)["hover"] as Dictionary)["image"], "main.bin/8.png",
+			"Main Update hover image")
 
 	# 2. PlaySelect (verified against play.png, tolerance 0 px — decoded directly from PlaySelect.bin).
 	var play_bytes := FileAccess.get_file_as_bytes(root.path_join("Data/UI/SHELL/PlaySelect/PlaySelect.bin"))
 	var play_layout := UiLayout.build_from_bytes("shell/playselect", {"playselect.bin": play_bytes})
 	_check_rect_near(_widget_by_name(play_layout, "Back")["rect"], [23, 501, 202, 84], "PlaySelect Back")
 	_check_rect_near(_widget_by_name(play_layout, "Challenge")["rect"], [122, 175, 549, 78], "PlaySelect Challenge")
-	_check_rect_near(_widget_by_name(play_layout, "InstantAction")["rect"], [155, 262, 501, 74], "PlaySelect InstantAction")
-	_check_rect_near(_widget_by_name(play_layout, "LoadGame")["rect"], [217, 334, 381, 92], "PlaySelect LoadGame (cropped src)")
+	_check_rect_near(_widget_by_name(play_layout, "InstantAction")["rect"], [155, 262, 501, 74],
+			"PlaySelect InstantAction")
+	_check_rect_near(_widget_by_name(play_layout, "LoadGame")["rect"], [217, 334, 381, 92],
+			"PlaySelect LoadGame (cropped src)")
 	_check_rect_near(_widget_by_name(play_layout, "Tutorial")["rect"], [237, 413, 330, 99], "PlaySelect Tutorial")
 
 	# 3. LoadGame (verified against load.png, tolerance 0 px — decoded directly from LoadGame.bin).
@@ -405,7 +412,8 @@ func test_main_menu_and_hud_match_screenshots() -> void:
 			_check_rect_near(w["rect"], expected_hud[wname], "HUD %s" % wname)
 	# Speed radio buttons (1x, 2x, 4x)
 	var radial_w := _widget_by_name(hud_layout, "radial", "hud.bin")
-	check_eq(radial_w.get("instances", []), [[147, 580, 13, 13], [163, 580, 13, 13], [179, 580, 13, 13]], "HUD 1x/2x/4x speed radials")
+	check_eq(radial_w.get("instances", []), [[147, 580, 13, 13], [163, 580, 13, 13], [179, 580, 13, 13]],
+			"HUD 1x/2x/4x speed radials")
 	# Nav box background sits on bottom-left corner
 	var nav_bg := _widget_by_name(hud_layout, "background", "nav_box/nav_box.bin")
 	_check_rect_near(nav_bg["rect"], [0, 487, 137, 113], "HUD nav_box background")
@@ -416,28 +424,38 @@ func test_main_menu_and_hud_match_screenshots() -> void:
 		"_builddialog.bin": FileAccess.get_file_as_bytes(root.path_join("Data/UI/INGAMEUI/BUILDMENU/_builddialog.bin")),
 		"icons/icons.bin": FileAccess.get_file_as_bytes(root.path_join("Data/UI/INGAMEUI/BUILDMENU/ICONS/icons.bin")),
 	})
-	_check_rect_near(_widget_by_name(build_layout, "academic_button", "_buildmenu.bin")["rect"], [5, 49, 42, 41], "Build academic_button")
-	_check_rect_near(_widget_by_name(build_layout, "toilet_button", "_buildmenu.bin")["rect"], [5, 254, 42, 41], "Build toilet_button")
-	_check_rect_near(_widget_by_name(build_layout, "Fun_MiniGolf", "icons/icons.bin")["rect"], [130, 175, 42, 35], "Build Fun_MiniGolf")
-	_check_rect_near(_widget_by_name(build_layout, "close", "_builddialog.bin")["rect"], [395, 97, 22, 20], "Build dialog close")
+	_check_rect_near(_widget_by_name(build_layout, "academic_button", "_buildmenu.bin")["rect"], [5, 49, 42, 41],
+			"Build academic_button")
+	_check_rect_near(_widget_by_name(build_layout, "toilet_button", "_buildmenu.bin")["rect"], [5, 254, 42, 41],
+			"Build toilet_button")
+	_check_rect_near(_widget_by_name(build_layout, "Fun_MiniGolf", "icons/icons.bin")["rect"], [130, 175, 42, 35],
+			"Build Fun_MiniGolf")
+	_check_rect_near(_widget_by_name(build_layout, "close", "_builddialog.bin")["rect"], [395, 97, 22, 20],
+			"Build dialog close")
 
 	# 6. Staff menu & Hire card (verified against r1.png, r2.png, tolerance 0 px).
 	var hire_layout := UiLayout.build_from_bytes("ingameui/hiremenu", {
 		"_hiremenu.bin": FileAccess.get_file_as_bytes(root.path_join("Data/UI/INGAMEUI/HIREMENU/_hiremenu.bin")),
 		"_hiredialog.bin": FileAccess.get_file_as_bytes(root.path_join("Data/UI/INGAMEUI/HIREMENU/_hiredialog.bin")),
 	})
-	_check_rect_near(_widget_by_name(hire_layout, "teacher_button", "_hiremenu.bin")["rect"], [202, 49, 42, 41], "Hire teacher_button")
-	_check_rect_near(_widget_by_name(hire_layout, "Havok_Button", "_hiremenu.bin")["rect"], [202, 336, 42, 41], "Hire Havok_Button")
+	_check_rect_near(_widget_by_name(hire_layout, "teacher_button", "_hiremenu.bin")["rect"], [202, 49, 42, 41],
+			"Hire teacher_button")
+	_check_rect_near(_widget_by_name(hire_layout, "Havok_Button", "_hiremenu.bin")["rect"], [202, 336, 42, 41],
+			"Hire Havok_Button")
 	_check_rect_near(_widget_by_name(hire_layout, "dialog", "_hiredialog.bin")["rect"], [243, 90, 155, 269], "Hire dialog")
-	_check_rect_near(_widget_by_name(hire_layout, "close", "_hiredialog.bin")["rect"], [367, 97, 22, 20], "Hire dialog close")
-	_check_rect_near(_widget_by_name(hire_layout, "faces", "_hiredialog.bin")["rect"], [261, 121, 117, 89], "Hire dialog faces")
+	_check_rect_near(_widget_by_name(hire_layout, "close", "_hiredialog.bin")["rect"], [367, 97, 22, 20],
+			"Hire dialog close")
+	_check_rect_near(_widget_by_name(hire_layout, "faces", "_hiredialog.bin")["rect"], [261, 121, 117, 89],
+			"Hire dialog faces")
 	var hire_btn := _widget_by_name(hire_layout, "hire", "_hiredialog.bin")
 	_check_rect_near(hire_btn["rect"], [274, 327, 94, 30], "Hire dialog hire hit rect")
-	_check_rect_near(((hire_btn["states"] as Dictionary)["hover"] as Dictionary)["rect"], [294, 331, 54, 22], "Hire dialog hire hover rect")
+	_check_rect_near(((hire_btn["states"] as Dictionary)["hover"] as Dictionary)["rect"], [294, 331, 54, 22],
+			"Hire dialog hire hover rect")
 
 	# 7. Bankruptcy dialog (verified against q1.png, tolerance 0 px).
 	var bank_layout := UiLayout.build_from_bytes("ingameui/bankrupcywarning", {
-		"bankrupcywarning.bin": FileAccess.get_file_as_bytes(root.path_join("Data/UI/INGAMEUI/BANKRUPCYWARNING/bankrupcywarning.bin")),
+		"bankrupcywarning.bin":
+				FileAccess.get_file_as_bytes(root.path_join("Data/UI/INGAMEUI/BANKRUPCYWARNING/bankrupcywarning.bin")),
 	})
 	_check_rect_near(_widget_by_name(bank_layout, "Background0")["rect"], [252, 184, 296, 232], "Bankruptcy Background0")
 	_check_rect_near(_widget_by_name(bank_layout, "Quit")["rect"], [256, 381, 51, 31], "Bankruptcy Quit")
@@ -539,71 +557,117 @@ func test_all_screens_match_screenshots_and_coverage() -> void:
 	check_eq((_widget_by_name(opt, "radial")["instances"] as Array).size(), 10, "Shell options 10 radial buttons")
 	_check_rect_near(_widget_by_name(opt, "soundeffectfill")["rect"], [35, 299, 216, 22], "Shell options SFX fill")
 	_check_rect_near(_widget_by_name(opt, "musicnub")["rect"], [130, 362, 21, 36], "Shell options Music nub")
-	_check_rect_near(_widget_by_name(layouts["shell/challenge"], "nub")["rect"], [773, 212, 15, 15], "Challenge scrollbar nub")
-	_check_rect_near(_widget_by_name(layouts["shell/loadprogress"], "hint")["rect"], [150, 486, 500, 85], "LoadProgress hint banner")
-	_check_rect_near(_widget_by_name(layouts["shell/splash"], "Opening", "globalsplash.bin")["rect"], [249, 172, 302, 255], "Splash GlobalStar centered")
-	_check_rect_near(_widget_by_name(layouts["shell/splash"], "Background", "catsplash.bin")["rect"], [0, 129, 800, 341], "Splash CatDaddy centered")
+	_check_rect_near(_widget_by_name(layouts["shell/challenge"], "nub")["rect"], [773, 212, 15, 15],
+			"Challenge scrollbar nub")
+	_check_rect_near(_widget_by_name(layouts["shell/loadprogress"], "hint")["rect"], [150, 486, 500, 85],
+			"LoadProgress hint banner")
+	_check_rect_near(_widget_by_name(layouts["shell/splash"], "Opening", "globalsplash.bin")["rect"], [249, 172, 302, 255],
+			"Splash GlobalStar centered")
+	_check_rect_near(_widget_by_name(layouts["shell/splash"], "Background", "catsplash.bin")["rect"], [0, 129, 800, 341],
+			"Splash CatDaddy centered")
 	_check_rect_near(_widget_by_name(layouts["shell/tutorial"], "dialog")["rect"], [253, 358, 242, 170], "Tutorial dialog")
-	_check_rect_near(_widget_by_name(layouts["shell/tutorial"], "next")["rect"], [413, 504, 52, 19], "Tutorial next button")
+	_check_rect_near(_widget_by_name(layouts["shell/tutorial"], "next")["rect"], [413, 504, 52, 19],
+			"Tutorial next button")
 
 	# 2. HUD pause overlay + Build menu remaining rows & all 6 group cards + Objects/Landscape + Paths.
-	_check_rect_near(_widget_by_name(layouts["ingameui/hud"], "pause_overlay")["rect"], [256, 238, 287, 123], "HUD pause_overlay")
+	_check_rect_near(_widget_by_name(layouts["ingameui/hud"], "pause_overlay")["rect"], [256, 238, 287, 123],
+			"HUD pause_overlay")
 	var build: Dictionary = layouts["ingameui/buildmenu"]
-	_check_rect_near(_widget_by_name(build, "Admin_Janitor", "icons/icons.bin")["rect"], [46, 93, 42, 35], "Build Admin_Janitor")
-	_check_rect_near(_widget_by_name(build, "Food_Candy", "icons/icons.bin")["rect"], [46, 216, 42, 35], "Build Food_Candy")
-	_check_rect_near(_widget_by_name(build, "Rest_Large", "icons/icons.bin")["rect"], [130, 257, 42, 35], "Build Rest_Large")
-	_check_rect_near(_widget_by_name(build, "English_Portable", "_builddialog.bin")["rect"], [89, 90, 296, 153], "Build card English_Portable")
-	_check_rect_near(_widget_by_name(build, "Janitor_Portable", "_builddialog.bin")["rect"], [89, 131, 296, 153], "Build card Janitor_Portable")
+	_check_rect_near(_widget_by_name(build, "Admin_Janitor", "icons/icons.bin")["rect"], [46, 93, 42, 35],
+			"Build Admin_Janitor")
+	_check_rect_near(_widget_by_name(build, "Food_Candy", "icons/icons.bin")["rect"], [46, 216, 42, 35],
+			"Build Food_Candy")
+	_check_rect_near(_widget_by_name(build, "Rest_Large", "icons/icons.bin")["rect"], [130, 257, 42, 35],
+			"Build Rest_Large")
+	_check_rect_near(_widget_by_name(build, "English_Portable", "_builddialog.bin")["rect"], [89, 90, 296, 153],
+			"Build card English_Portable")
+	_check_rect_near(_widget_by_name(build, "Janitor_Portable", "_builddialog.bin")["rect"], [89, 131, 296, 153],
+			"Build card Janitor_Portable")
 	_check_rect_near(_widget_by_name(build, "Gym", "_builddialog.bin")["rect"], [46, 172, 296, 153], "Build card Gym")
-	_check_rect_near(_widget_by_name(build, "Arcade", "_builddialog.bin")["rect"], [46, 213, 296, 153], "Build card Arcade")
-	_check_rect_near(_widget_by_name(build, "CandyA", "_builddialog.bin")["rect"], [89, 254, 296, 153], "Build card CandyA")
-	_check_rect_near(_widget_by_name(build, "Bathroom_Portable", "_builddialog.bin")["rect"], [46, 295, 296, 153], "Build card Bathroom_Portable")
+	_check_rect_near(_widget_by_name(build, "Arcade", "_builddialog.bin")["rect"], [46, 213, 296, 153],
+			"Build card Arcade")
+	_check_rect_near(_widget_by_name(build, "CandyA", "_builddialog.bin")["rect"], [89, 254, 296, 153],
+			"Build card CandyA")
+	_check_rect_near(_widget_by_name(build, "Bathroom_Portable", "_builddialog.bin")["rect"], [46, 295, 296, 153],
+			"Build card Bathroom_Portable")
 	var objs: Dictionary = layouts["ingameui/objectsmenu"]
-	_check_rect_near(_widget_by_name(objs, "Fountain_Four", "_objectsslideout.bin")["rect"], [307, 92, 42, 35], "Objects Fountain_Four")
-	_check_rect_near(_widget_by_name(objs, "StatueA", "_objectsslideout.bin")["rect"], [97, 133, 42, 35], "Objects StatueA")
+	_check_rect_near(_widget_by_name(objs, "Fountain_Four", "_objectsslideout.bin")["rect"], [307, 92, 42, 35],
+			"Objects Fountain_Four")
+	_check_rect_near(_widget_by_name(objs, "StatueA", "_objectsslideout.bin")["rect"], [97, 133, 42, 35],
+			"Objects StatueA")
 	_check_rect_near(_widget_by_name(objs, "BenchB", "_objectsslideout.bin")["rect"], [475, 174, 42, 35], "Objects BenchB")
-	_check_rect_near(_widget_by_name(objs, "SignLarge", "_objectsslideout.bin")["rect"], [181, 215, 42, 35], "Objects SignLarge")
+	_check_rect_near(_widget_by_name(objs, "SignLarge", "_objectsslideout.bin")["rect"], [181, 215, 42, 35],
+			"Objects SignLarge")
 	_check_rect_near(_widget_by_name(objs, "trees", "objectsmenu.bin")["rect"], [103, 49, 42, 41], "Landscape trees")
-	_check_rect_near(_widget_by_name(objs, "OakGreenMed", "_plantsslideout.bin")["rect"], [146, 51, 42, 35], "Landscape OakGreenMed")
-	_check_rect_near(_widget_by_name(objs, "FlowerShrubOrangeLrg", "_plantsslideout.bin")["rect"], [146, 92, 42, 35], "Landscape FlowerShrubOrangeLrg")
-	_check_rect_near(_widget_by_name(layouts["ingameui/pathsmenu"], "LawnBackground")["rect"], [195, 85, 171, 152], "Paths LawnBackground")
+	_check_rect_near(_widget_by_name(objs, "OakGreenMed", "_plantsslideout.bin")["rect"], [146, 51, 42, 35],
+			"Landscape OakGreenMed")
+	_check_rect_near(_widget_by_name(objs, "FlowerShrubOrangeLrg", "_plantsslideout.bin")["rect"], [146, 92, 42, 35],
+			"Landscape FlowerShrubOrangeLrg")
+	_check_rect_near(_widget_by_name(layouts["ingameui/pathsmenu"], "LawnBackground")["rect"], [195, 85, 171, 152],
+			"Paths LawnBackground")
 
 	# 3. List menus, stats panels, student commands, create-student.
-	_check_rect_near(_widget_by_name(layouts["ingameui/allstaffmenu"], "list_box")["rect"], [365, 49, 189, 263], "AllStaffMenu list_box")
-	_check_rect_near(_widget_by_name(layouts["ingameui/allstaffmenu"], "landscapers")["rect"], [554, 336, 42, 41], "AllStaffMenu landscapers")
-	_check_rect_near(_widget_by_name(layouts["ingameui/allstaffmenu"], "highlight")["rect"], [402, 91, 143, 17], "AllStaffMenu highlight row 0")
-	_check_rect_near(_widget_by_name(layouts["ingameui/allstudentsmenu"], "dialog_background")["rect"], [414, 49, 189, 263], "AllStudentsMenu panel")
-	check_eq((_widget_by_name(layouts["ingameui/allstudentsmenu"], "graph")["instances"] as Array).size(), 6, "AllStudentsMenu 6 personality bars")
-	_check_rect_near(_widget_by_name(layouts["ingameui/buildinglistmenu"], "full_list")["rect"], [652, 49, 42, 41], "BuildingListMenu full_list")
-	_check_rect_near(_widget_by_name(layouts["ingameui/allbuildingsmenu"], "label", "allbuildingsmenu.bin")["rect"], [494, 50, 158, 21], "AllBuildingsMenu label")
-	_check_rect_near(_widget_by_name(layouts["ingameui/studentstats"], "tab3")["rect"], [747, 141, 49, 45], "StudentStats tab3")
-	_check_rect_near(_widget_by_name(layouts["ingameui/studentstats"], "command")["rect"], [643, 418, 100, 29], "StudentStats command button")
-	_check_rect_near(_widget_by_name(layouts["ingameui/decorationstats"], "graph")["rect"], [715, 303, 82, 18], "DecorationStats condition bar")
+	_check_rect_near(_widget_by_name(layouts["ingameui/allstaffmenu"], "list_box")["rect"], [365, 49, 189, 263],
+			"AllStaffMenu list_box")
+	_check_rect_near(_widget_by_name(layouts["ingameui/allstaffmenu"], "landscapers")["rect"], [554, 336, 42, 41],
+			"AllStaffMenu landscapers")
+	_check_rect_near(_widget_by_name(layouts["ingameui/allstaffmenu"], "highlight")["rect"], [402, 91, 143, 17],
+			"AllStaffMenu highlight row 0")
+	_check_rect_near(_widget_by_name(layouts["ingameui/allstudentsmenu"], "dialog_background")["rect"],
+			[414, 49, 189, 263], "AllStudentsMenu panel")
+	check_eq((_widget_by_name(layouts["ingameui/allstudentsmenu"], "graph")["instances"] as Array).size(), 6,
+			"AllStudentsMenu 6 personality bars")
+	_check_rect_near(_widget_by_name(layouts["ingameui/buildinglistmenu"], "full_list")["rect"], [652, 49, 42, 41],
+			"BuildingListMenu full_list")
+	_check_rect_near(_widget_by_name(layouts["ingameui/allbuildingsmenu"], "label", "allbuildingsmenu.bin")["rect"],
+			[494, 50, 158, 21], "AllBuildingsMenu label")
+	_check_rect_near(_widget_by_name(layouts["ingameui/studentstats"], "tab3")["rect"], [747, 141, 49, 45],
+			"StudentStats tab3")
+	_check_rect_near(_widget_by_name(layouts["ingameui/studentstats"], "command")["rect"], [643, 418, 100, 29],
+			"StudentStats command button")
+	_check_rect_near(_widget_by_name(layouts["ingameui/decorationstats"], "graph")["rect"], [715, 303, 82, 18],
+			"DecorationStats condition bar")
 	var cmd: Dictionary = layouts["ingameui/commandstudentmenu"]
 	_check_rect_near(_widget_by_name(cmd, "background")["rect"], [440, 203, 171, 123], "CommandStudentMenu background")
-	check_eq(_widget_by_name(cmd, "selectable")["instances"], [[582, 234, 18, 17], [582, 255, 18, 17], [582, 276, 18, 17], [582, 297, 18, 17]], "CommandStudentMenu 4 buttons")
+	check_eq(_widget_by_name(cmd, "selectable")["instances"],
+			[[582, 234, 18, 17], [582, 255, 18, 17], [582, 276, 18, 17], [582, 297, 18, 17]], "CommandStudentMenu 4 buttons")
 	var spawn: Dictionary = layouts["ingameui/spawnstudentmenu"]
 	_check_rect_near(_widget_by_name(spawn, "Background")["rect"], [243, 90, 189, 273], "SpawnStudentMenu Background")
 	_check_rect_near(_widget_by_name(spawn, "faces")["rect"], [281, 153, 141, 133], "SpawnStudentMenu faces")
 	_check_rect_near(_widget_by_name(spawn, "ClumsyFill")["rect"], [353, 330, 67, 12], "SpawnStudentMenu ClumsyFill")
 
 	# 4. Graphs, finances, history, objectives, modal dialogs, save dialog, fullscreen viewport.
-	_check_rect_near(_widget_by_name(layouts["ingameui/graphsmenu"], "Summary")["rect"], [702, 49, 42, 41], "GraphsMenu Summary button")
-	_check_rect_near(_widget_by_name(layouts["ingameui/graphsmenu"], "Summary_Close")["rect"], [671, 55, 22, 20], "GraphsMenu Summary_Close")
-	_check_rect_near(_widget_by_name(layouts["ingameui/graphsdialog"], "Academic")["rect"], [352, 49, 350, 218], "GraphsDialog Academic")
-	_check_rect_near(_widget_by_name(layouts["ingameui/financesmenu"], "summary_background")["rect"], [352, 49, 350, 218], "FinancesMenu summary_background")
-	_check_rect_near(_widget_by_name(layouts["ingameui/bannerhistorymenu"], "background")["rect"], [225, 88, 350, 423], "BannerHistoryMenu background")
-	_check_rect_near(_widget_by_name(layouts["ingameui/bannerhistorymenu"], "nub")["rect"], [549, 136, 15, 15], "BannerHistoryMenu nub")
-	_check_rect_near(_widget_by_name(layouts["ingameui/objectives"], "backgroundInGame")["rect"], [252, 187, 296, 225], "Objectives challenge")
-	_check_rect_near(_widget_by_name(layouts["ingameui/objectives"], "backgroundInstantAction")["rect"], [252, 212, 296, 176], "Objectives Instant Action")
-	_check_rect_near(_widget_by_name(layouts["ingameui/areyousurescreen"], "AreYouSure")["rect"], [252, 236, 295, 40], "AreYouSure title")
-	_check_rect_near(_widget_by_name(layouts["ingameui/areyousurescreen"], "Yes")["rect"], [282, 315, 112, 53], "AreYouSure Yes")
-	_check_rect_near(_widget_by_name(layouts["ingameui/areyousurescreen"], "No")["rect"], [407, 315, 85, 52], "AreYouSure No")
+	_check_rect_near(_widget_by_name(layouts["ingameui/graphsmenu"], "Summary")["rect"], [702, 49, 42, 41],
+			"GraphsMenu Summary button")
+	_check_rect_near(_widget_by_name(layouts["ingameui/graphsmenu"], "Summary_Close")["rect"], [671, 55, 22, 20],
+			"GraphsMenu Summary_Close")
+	_check_rect_near(_widget_by_name(layouts["ingameui/graphsdialog"], "Academic")["rect"], [352, 49, 350, 218],
+			"GraphsDialog Academic")
+	_check_rect_near(_widget_by_name(layouts["ingameui/financesmenu"], "summary_background")["rect"], [352, 49, 350, 218],
+			"FinancesMenu summary_background")
+	_check_rect_near(_widget_by_name(layouts["ingameui/bannerhistorymenu"], "background")["rect"], [225, 88, 350, 423],
+			"BannerHistoryMenu background")
+	_check_rect_near(_widget_by_name(layouts["ingameui/bannerhistorymenu"], "nub")["rect"], [549, 136, 15, 15],
+			"BannerHistoryMenu nub")
+	_check_rect_near(_widget_by_name(layouts["ingameui/objectives"], "backgroundInGame")["rect"], [252, 187, 296, 225],
+			"Objectives challenge")
+	_check_rect_near(_widget_by_name(layouts["ingameui/objectives"], "backgroundInstantAction")["rect"],
+			[252, 212, 296, 176], "Objectives Instant Action")
+	_check_rect_near(_widget_by_name(layouts["ingameui/areyousurescreen"], "AreYouSure")["rect"], [252, 236, 295, 40],
+			"AreYouSure title")
+	_check_rect_near(_widget_by_name(layouts["ingameui/areyousurescreen"], "Yes")["rect"], [282, 315, 112, 53],
+			"AreYouSure Yes")
+	_check_rect_near(_widget_by_name(layouts["ingameui/areyousurescreen"], "No")["rect"], [407, 315, 85, 52],
+			"AreYouSure No")
 	_check_rect_near(_widget_by_name(layouts["ingameui/savedialog"], "nub")["rect"], [773, 232, 15, 15], "SaveDialog nub")
-	_check_rect_near(_widget_by_name(layouts["ingameui/savedialog"], "cursor")["rect"], [401, 118, 3, 26], "SaveDialog cursor")
-	_check_rect_near(_widget_by_name(layouts["ingameui/eventdescription"], "Purchase")["rect"], [254, 374, 103, 31], "EventDescription Purchase")
-	_check_rect_near(_widget_by_name(layouts["ingameui/fullscreenviewport"], "camera")["rect"], [6, 543, 63, 53], "FullscreenViewport camera")
-	_check_rect_near(_widget_by_name(layouts["ingameui/fullscreenviewport"], "expand")["rect"], [780, 580, 18, 18], "FullscreenViewport expand")
+	_check_rect_near(_widget_by_name(layouts["ingameui/savedialog"], "cursor")["rect"], [401, 118, 3, 26],
+			"SaveDialog cursor")
+	_check_rect_near(_widget_by_name(layouts["ingameui/eventdescription"], "Purchase")["rect"], [254, 374, 103, 31],
+			"EventDescription Purchase")
+	_check_rect_near(_widget_by_name(layouts["ingameui/fullscreenviewport"], "camera")["rect"], [6, 543, 63, 53],
+			"FullscreenViewport camera")
+	_check_rect_near(_widget_by_name(layouts["ingameui/fullscreenviewport"], "expand")["rect"], [780, 580, 18, 18],
+			"FullscreenViewport expand")
 
 	# 5. Dynamic text fields spot checks.
 	var hud_money := _text_by_name(layouts["ingameui/hud"], "money")
@@ -614,18 +678,25 @@ func test_all_screens_match_screenshots_and_coverage() -> void:
 	check(_text_by_name(layouts["ingameui/hiremenu"], "candidate_stats").get("bold", false), "HireDialog stats are bold")
 	check(_text_by_name(layouts["ingameui/hud"], "money").get("bold", false), "HUD money is bold, as in the original")
 	# Measured against uiref in the M6 final side-by-side: these text rows land on the original's.
-	_check_rect_near(_text_by_name(layouts["ingameui/hud"], "pause_subtitle").get("rect", []), [256, 326, 287, 18], "HUD pause subtitle rect")
-	_check_rect_near(_text_by_name(layouts["ingameui/buildmenu"], "card_title").get("rect", []), [222, 95, 165, 18], "Build card title rect")
-	check(_text_by_name(layouts["ingameui/eventdescription"], "description").get("bold", false), "Event description is bold")
+	_check_rect_near(_text_by_name(layouts["ingameui/hud"], "pause_subtitle").get("rect", []), [256, 326, 287, 18],
+			"HUD pause subtitle rect")
+	_check_rect_near(_text_by_name(layouts["ingameui/buildmenu"], "card_title").get("rect", []), [222, 95, 165, 18],
+			"Build card title rect")
+	check(_text_by_name(layouts["ingameui/eventdescription"], "description").get("bold", false),
+			"Event description is bold")
 	# Small text: the original's letters sit further apart than ours (docs/ui_text_fidelity.md).
 	for field: Array in [["ingameui/buildmenu", "card_description", 9], ["ingameui/allstudentsmenu", "thoughts_rows", 9],
 			["ingameui/newspapermenu", "article_col1", 9], ["ingameui/newspapermenu", "headline_col1", 11],
 			["ingameui/objectives", "description", 12], ["ingameui/buildingstats", "name", 11]]:
 		var small := _text_by_name(layouts[field[0]], field[1])
-		check_eq([small.get("size", 0), small.get("spacing", 0)], [field[2], 1], "%s/%s: measured size, 1 px spacing" % [field[0], field[1]])
-	check_eq(_text_by_name(layouts["shell/tutorial"], "dialog_text").get("size", 0), 13, "tutorial text fits page 5's last word")
-	for field: Array in [["ingameui/buildingstats", "name"], ["ingameui/buildingstats", "value"], ["ingameui/staffstats", "name"],
+		check_eq([small.get("size", 0), small.get("spacing", 0)], [field[2], 1],
+				"%s/%s: measured size, 1 px spacing" % [field[0], field[1]])
+	check_eq(_text_by_name(layouts["shell/tutorial"], "dialog_text").get("size", 0), 13,
+			"tutorial text fits page 5's last word")
+	for field: Array in [["ingameui/buildingstats", "name"], ["ingameui/buildingstats", "value"],
+			["ingameui/staffstats", "name"],
 			["ingameui/staffstats", "salary"], ["ingameui/studentstats", "name"], ["ingameui/decorationstats", "name"],
 			["ingameui/objectives", "description"]]:
 		check(_text_by_name(layouts[field[0]], field[1]).get("bold", false), "%s/%s is bold" % field)
-	check_eq(_text_by_name(layouts["shell/creditsscreen"], "credits_scroll").get("align", ""), "center", "Credits scroll centered")
+	check_eq(_text_by_name(layouts["shell/creditsscreen"], "credits_scroll").get("align", ""), "center",
+			"Credits scroll centered")

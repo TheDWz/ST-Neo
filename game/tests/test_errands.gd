@@ -175,7 +175,8 @@ func test_synthetic_errands_action_points_queues_and_staff() -> void:
 	ok = _write_text(dir.path_join("buildings/actionpoints/test/piss.json"), JSON.stringify(piss_ap)) and ok
 	ok = _write_text(dir.path_join("buildings/test/snack.nodes.json"), JSON.stringify(snack_nodes)) and ok
 	ok = _write_text(dir.path_join("buildings/test/opentoilet.nodes.json"), JSON.stringify(open_toilet_nodes)) and ok
-	ok = _write_text(dir.path_join("buildings/test/closedrestroom.nodes.json"), JSON.stringify(closed_restroom_nodes)) and ok
+	ok = _write_text(dir.path_join("buildings/test/closedrestroom.nodes.json"), JSON.stringify(closed_restroom_nodes)) \
+			and ok
 	ok = _save_box_glb(dir.path_join("terrain/tiny/terrain.glb"), Vector3(60.0, 2.0, 60.0)) == OK and ok
 	ok = _save_box_glb(dir.path_join("buildings/test/snack.glb"), Vector3(4.0, 2.0, 4.0)) == OK and ok
 	ok = _save_box_glb(dir.path_join("buildings/test/opentoilet.glb"), Vector3(2.0, 2.0, 2.0)) == OK and ok

@@ -50,9 +50,9 @@ static func detect(steam_deck_env: String, pad_names: Array) -> String:
 	return XBOX
 
 
-## The icon of `button` (one of BUTTONS) in `set` (the current family() when empty), or null for an unknown one.
-static func texture(button: String, set := "") -> Texture2D:
-	var path := "%s/%s/%s.png" % [_DIR, family() if set.is_empty() else set, button]
+## The icon of `button` (one of BUTTONS) in `set_name` (the current family() when empty), or null for an unknown one.
+static func texture(button: String, set_name := "") -> Texture2D:
+	var path := "%s/%s/%s.png" % [_DIR, family() if set_name.is_empty() else set_name, button]
 	if not _cache.has(path):
 		_cache[path] = load(path) if button in BUTTONS and ResourceLoader.exists(path) else null
 	return _cache[path]

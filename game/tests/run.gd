@@ -51,7 +51,8 @@ func _initialize() -> void:
 			await suite.call(name)
 			var secs := (Time.get_ticks_msec() - started) / 1000.0
 			if errors.count - before != suite.expected_errors:
-				suite.failures.append("%d engine/script error(s), expected %d; see log above" % [errors.count - before, suite.expected_errors])
+				suite.failures.append("%d engine/script error(s), expected %d; see log above"
+						% [errors.count - before, suite.expected_errors])
 			var label := "%s::%s" % [file, name]
 			if not suite.failures.is_empty():
 				failed += 1

@@ -59,7 +59,8 @@ func test_imported_placement() -> void:
 	check_eq(art.cell_size(0), Vector2i(18, 18), "Art_Large covers 18 x 18 cells")
 	var soda := Footprint.for_def(import_dir, catalog.get_def("SodaMachineA"))
 	check_eq(soda.cell_size(0).x * soda.cell_size(0).y, 6, "soda machine covers 2 x 3 cells")
-	check_eq(Footprint.for_def(import_dir, catalog.get_def("Fence1")).cell_size(0), Vector2i(1, 1), "a fence panel takes one cell")
+	check_eq(Footprint.for_def(import_dir, catalog.get_def("Fence1")).cell_size(0), Vector2i(1, 1),
+			"a fence panel takes one cell")
 
 	var world := World.new()
 	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
@@ -70,7 +71,8 @@ func test_imported_placement() -> void:
 		for x in g.size.x:
 			if g.state(Vector2i(x, y)) == LotGrid.BLOCKED:
 				blocked += 1
-	check(blocked > 100 and blocked < g.size.x * g.size.y / 4, "the map's own school and obstacles block some cells (%d)" % blocked)
+	check(blocked > 100 and blocked < g.size.x * g.size.y / 4,
+			"the map's own school and obstacles block some cells (%d)" % blocked)
 	# The school gate (spawn) is on the pre-built school: a soda machine can't go there...
 	var gate := g.cell_at(Vector2(world.start_point().x, world.start_point().z))
 	var at_gate := g.cells_under(soda.placed_rects(soda.placement(g.corner_of(gate), 0)))

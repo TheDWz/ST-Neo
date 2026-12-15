@@ -12,7 +12,8 @@ func test_back_is_escape() -> void:
 	if sent.size() == 2:
 		var down := sent[0] as InputEventKey
 		var up := sent[1] as InputEventKey
-		check(down != null and down.pressed and down.keycode == KEY_ESCAPE and down.physical_keycode == KEY_ESCAPE, "Back presses Escape")
+		check(down != null and down.pressed and down.keycode == KEY_ESCAPE and down.physical_keycode == KEY_ESCAPE,
+				"Back presses Escape")
 		check(up != null and not up.pressed and up.keycode == KEY_ESCAPE, "Back releases Escape")
 	cursor.free()
 	check_eq(ProjectSettings.get_setting("application/config/quit_on_go_back"), false, "Back never quits the game")
@@ -48,7 +49,10 @@ func test_storage_gate() -> void:
 	check((ui.get_node("MarginContainer/VBoxContainer/StatusLabel") as Label).visible, "the player is told why")
 	ui.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	check(dialog.visible, "back from settings the dialog opens")
-	check_eq(dialog.current_dir, "/storage/emulated/0/Download" if DirAccess.dir_exists_absolute("/storage/emulated/0/Download") else dialog.current_dir, "it starts in Download")
+	check_eq(dialog.current_dir,
+			"/storage/emulated/0/Download" if DirAccess.dir_exists_absolute("/storage/emulated/0/Download")
+			else dialog.current_dir,
+			"it starts in Download")
 	dialog.hide()
 	ui.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	check(not dialog.visible, "a later resume does not reopen it")

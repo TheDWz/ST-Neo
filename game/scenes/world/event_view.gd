@@ -37,7 +37,8 @@ var _tornado_model: Node3D = null
 var _anim_players: Array[AnimationPlayer] = []
 var _disaster_emitters: Array[PsysEmitter] = []
 var _fires: Dictionary = {}  # building id (int) -> {"root": Node3D, "emitters": Array[PsysEmitter]}
-var _wrenches: Dictionary = {}  # building id (int) -> {"root": Node3D, "ap": AnimationPlayer, "base_y": float, "phase": float}
+# building id (int) -> {"root": Node3D, "ap": AnimationPlayer, "base_y": float, "phase": float}
+var _wrenches: Dictionary = {}
 var _wrench_template: Node3D = null
 var _wrench_template_loaded := false
 var _elapsed := 0.0
@@ -140,7 +141,8 @@ func advance(dt: float) -> void:
 	for entry: Dictionary in _wrenches.values():
 		var wroot: Node3D = entry["root"]
 		if is_instance_valid(wroot):
-			wroot.position.y = float(entry["base_y"]) + sin(_elapsed * _WRENCH_BOB_SPEED + float(entry["phase"])) * _WRENCH_BOB_AMP
+			wroot.position.y = \
+					float(entry["base_y"]) + sin(_elapsed * _WRENCH_BOB_SPEED + float(entry["phase"])) * _WRENCH_BOB_AMP
 		var wap: AnimationPlayer = entry["ap"]
 		if wap != null and is_instance_valid(wap):
 			wap.advance(dt)

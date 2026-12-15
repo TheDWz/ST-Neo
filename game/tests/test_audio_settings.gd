@@ -4,7 +4,8 @@ extends TestCase
 ## Synthetic files and a fake slider only: no playback.
 
 ## docs/audio.md 2.5: the slider's measured points (value, dB). The curve is within 3 dB of each.
-const _MEASURED := [[0.10, -38.2], [0.25, -26.9], [0.40, -17.6], [0.50, -12.5], [0.60, -8.5], [0.80, -2.5], [0.95, -0.35]]
+const _MEASURED := \
+		[[0.10, -38.2], [0.25, -26.9], [0.40, -17.6], [0.50, -12.5], [0.60, -8.5], [0.80, -2.5], [0.95, -0.35]]
 
 
 func _scratch(name: String) -> void:

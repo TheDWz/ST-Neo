@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 class_name UiLayout
 ## Builds and writes per-screen UI layout JSON files (<import>/ui/<area>/<screen>/layout.json).
 ## Combines decoded widget records (UiBin.widgets / widgets.json + index.json) with measured
@@ -686,22 +687,29 @@ const FONT_UI := "fonts/comixheavy_1.res"
 const TEXT_FIELDS := {
 	"shell/challenge": [
 		# 8 visible rows at y=160..448, 36 px row step (matches hilite at y=154 + 36*row).
-		{"name": "challenge_list_rows", "rect": [420, 160, 340, 288], "font": FONT_UI, "size": 24, "color": "#000000", "align": "left"},
-		{"name": "description", "rect": [38, 250, 278, 210], "font": FONT_UI, "size": 15, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "challenge_list_rows", "rect": [420, 160, 340, 288], "font": FONT_UI, "size": 24, "color": "#000000",
+				"align": "left"},
+		{"name": "description", "rect": [38, 250, 278, 210], "font": FONT_UI, "size": 15, "color": "#000000", "bold": true,
+				"align": "left"},
 	],
 	"shell/instantaction": [
 		# Map rows at y=160 + 36*row (Farmland, Beach, City).
-		{"name": "map_list_rows", "rect": [420, 160, 340, 288], "font": FONT_UI, "size": 24, "color": "#000000", "align": "left"},
-		{"name": "description", "rect": [35, 250, 278, 210], "font": FONT_UI, "size": 24, "color": "#000000", "align": "left"},
+		{"name": "map_list_rows", "rect": [420, 160, 340, 288], "font": FONT_UI, "size": 24, "color": "#000000",
+				"align": "left"},
+		{"name": "description", "rect": [35, 250, 278, 210], "font": FONT_UI, "size": 24, "color": "#000000",
+				"align": "left"},
 	],
 	"shell/loadgame": [
 		# Save rows at y=160 + 36*row; info box shows "Load Game Info:" + timestamp.
-		{"name": "save_list_rows", "rect": [420, 160, 340, 288], "font": FONT_UI, "size": 24, "color": "#000000", "align": "left"},
-		{"name": "save_info", "rect": [35, 250, 278, 210], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "save_list_rows", "rect": [420, 160, 340, 288], "font": FONT_UI, "size": 24, "color": "#000000",
+				"align": "left"},
+		{"name": "save_info", "rect": [35, 250, 278, 210], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true,
+				"align": "left"},
 	],
 	"shell/creditsscreen": [
 		# Scrolling credits text inside translucent panel, centered on x=400.
-		{"name": "credits_scroll", "rect": [120, 74, 560, 402], "font": FONT_UI, "size": 24, "color": "#ffe373", "align": "center"},
+		{"name": "credits_scroll", "rect": [120, 74, 560, 402], "font": FONT_UI, "size": 24, "color": "#ffe373",
+				"align": "center"},
 	],
 	"shell/loadprogress": [
 		# Hint text inside the green HINT! bar (panel at [150, 486], text right of lightbulb).
@@ -710,52 +718,74 @@ const TEXT_FIELDS := {
 	"shell/tutorial": [
 		# Multi-line blue tutorial text inside dialog (default origin [253, 358]; rel [10, 10, 222, 130], 13 px step).
 		# 208 wide so lines break at the original's words (it is Arial-like, ours a little wider per size).
-		{"name": "dialog_text", "rect": [263, 368, 208, 130], "font": FONT_UI, "size": 13, "color": "#1818de", "align": "left"},
+		{"name": "dialog_text", "rect": [263, 368, 208, 130], "font": FONT_UI, "size": 13, "color": "#1818de",
+				"align": "left"},
 	],
 	"ingameui/hud": [
 		# Top-centre cash box, bottom ticker/day/students, report card (5 rows, 16 px step),
 		# pause subtitle, and cursor-attached tooltip / placement hint (origin [0, 0] = cursor-relative).
-		{"name": "money", "rect": [331, 7, 136, 24], "font": FONT_UI, "size": 16, "color": "#2d1b8a", "bold": true, "align": "center"},
-		{"name": "ticker", "rect": [153, 540, 444, 20], "font": FONT_UI, "size": 18, "color": "#f1f6a9", "bold": true, "align": "left"},
-		{"name": "day", "rect": [308, 572, 64, 20], "font": FONT_UI, "size": 16, "color": "#f1f6a9", "bold": true, "align": "left"},
-		{"name": "students", "rect": [386, 572, 80, 20], "font": FONT_UI, "size": 16, "color": "#f1f6a9", "bold": true, "align": "left"},
-		{"name": "reportcard_percents", "rect": [715, 483, 28, 80], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "reportcard_grades", "rect": [763, 483, 20, 80], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "reportcard_total_grade", "rect": [740, 574, 24, 20], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "pause_subtitle", "rect": [256, 326, 287, 18], "font": FONT_UI, "size": 14, "color": "#f4f87f", "align": "center"},
+		{"name": "money", "rect": [331, 7, 136, 24], "font": FONT_UI, "size": 16, "color": "#2d1b8a", "bold": true,
+				"align": "center"},
+		{"name": "ticker", "rect": [153, 540, 444, 20], "font": FONT_UI, "size": 18, "color": "#f1f6a9", "bold": true,
+				"align": "left"},
+		{"name": "day", "rect": [308, 572, 64, 20], "font": FONT_UI, "size": 16, "color": "#f1f6a9", "bold": true,
+				"align": "left"},
+		{"name": "students", "rect": [386, 572, 80, 20], "font": FONT_UI, "size": 16, "color": "#f1f6a9", "bold": true,
+				"align": "left"},
+		{"name": "reportcard_percents", "rect": [715, 483, 28, 80], "font": FONT_UI, "size": 16, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "reportcard_grades", "rect": [763, 483, 20, 80], "font": FONT_UI, "size": 16, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "reportcard_total_grade", "rect": [740, 574, 24, 20], "font": FONT_UI, "size": 16, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "pause_subtitle", "rect": [256, 326, 287, 18], "font": FONT_UI, "size": 14, "color": "#f4f87f",
+				"align": "center"},
 		{"name": "tooltip", "rect": [0, 0, 220, 18], "font": FONT_UI, "size": 16, "color": "#f7f06f", "align": "left"},
 		{"name": "placement_hint", "rect": [0, 0, 280, 18], "font": FONT_UI, "size": 15, "color": "#f7f06f", "align": "left"},
 	],
 	"ingameui/buildmenu": [
 		# Anchored to default _builddialog.bin origin [131, 90] (rel offsets: title [91, 5],
 		# description [147, 31], cost [70, 128]); shift by (card_x - 131, card_y - 90) per card.
-		{"name": "card_title", "rect": [222, 95, 165, 18], "font": FONT_UI, "size": 13, "color": "#f1f6a9", "bold": true, "align": "left"},
-		{"name": "card_description", "rect": [278, 124, 133, 114], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000", "align": "left"},
-		{"name": "card_cost", "rect": [201, 215, 66, 18], "font": FONT_UI, "size": 16, "color": "#2d1b8a", "bold": true, "align": "left"},
+		{"name": "card_title", "rect": [222, 95, 165, 18], "font": FONT_UI, "size": 13, "color": "#f1f6a9", "bold": true,
+				"align": "left"},
+		{"name": "card_description", "rect": [278, 124, 133, 114], "font": FONT_UI, "size": 9, "spacing": 1,
+				"color": "#000000", "align": "left"},
+		{"name": "card_cost", "rect": [201, 215, 66, 18], "font": FONT_UI, "size": 16, "color": "#2d1b8a", "bold": true,
+				"align": "left"},
 	],
 	"ingameui/hiremenu": [
 		# Candidate stats inside _hiredialog.bin (origin [243, 90]): Fun, Strictness, Skill, Salary (19 px step).
-		{"name": "candidate_stats", "rect": [263, 246, 112, 76], "font": FONT_UI, "size": 12, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "candidate_stats", "rect": [263, 246, 112, 76], "font": FONT_UI, "size": 12, "color": "#000000",
+				"bold": true, "align": "left"},
 	],
 	"ingameui/staffstats": [
-		{"name": "name", "rect": [649, 186, 140, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "salary", "rect": [722, 338, 66, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "name", "rect": [649, 186, 140, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "salary", "rect": [722, 338, 66, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
 		{"name": "comments", "rect": [649, 227, 142, 168], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
 	],
 	"ingameui/studentstats": [
-		{"name": "name", "rect": [648, 185, 140, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "status", "rect": [715, 392, 76, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "name", "rect": [648, 185, 140, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "status", "rect": [715, 392, 76, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
 		{"name": "comments", "rect": [649, 227, 142, 168], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
 	],
 	"ingameui/buildingstats": [
-		{"name": "name", "rect": [648, 185, 140, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "capacity", "rect": [722, 223, 66, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "value", "rect": [722, 260, 66, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "name", "rect": [648, 185, 140, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "capacity", "rect": [722, 223, 66, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "value", "rect": [722, 260, 66, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
 		{"name": "occupants", "rect": [649, 227, 142, 168], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
 	],
 	"ingameui/decorationstats": [
-		{"name": "name", "rect": [649, 186, 140, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "value", "rect": [722, 262, 66, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "name", "rect": [649, 186, 140, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "value", "rect": [722, 262, 66, 23], "font": FONT_UI, "size": 13, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
 	],
 	"ingameui/allstaffmenu": [
 		# 10 rows per page, 17 px vertical spacing.
@@ -764,7 +794,8 @@ const TEXT_FIELDS := {
 	"ingameui/allstudentsmenu": [
 		# 10 student rows (17 px step); 12 thought rows (14 px step).
 		{"name": "list_rows", "rect": [451, 91, 142, 170], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
-		{"name": "thoughts_rows", "rect": [450, 92, 148, 168], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000", "align": "left"},
+		{"name": "thoughts_rows", "rect": [450, 92, 148, 168], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000",
+				"align": "left"},
 	],
 	"ingameui/allbuildingsmenu": [
 		# 10 rows per page, 17 px vertical spacing.
@@ -772,47 +803,77 @@ const TEXT_FIELDS := {
 	],
 	"ingameui/commandstudentmenu": [
 		# 4 command labels at y=237, 258, 279, 300 (21 px step).
-		{"name": "command_rows", "rect": [456, 235, 122, 84], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "command_rows", "rect": [456, 235, 122, 84], "font": FONT_UI, "size": 14, "color": "#000000",
+				"align": "left"},
 	],
 	"ingameui/spawnstudentmenu": [
-		{"name": "student_name", "rect": [285, 124, 140, 18], "font": FONT_UI, "size": 14, "color": "#000000", "align": "left"},
+		{"name": "student_name", "rect": [285, 124, 140, 18], "font": FONT_UI, "size": 14, "color": "#000000",
+				"align": "left"},
 	],
 	"ingameui/pathsmenu": [
-		{"name": "paths_title", "rect": [199, 54, 134, 20], "font": FONT_UI, "size": 13, "color": "#f1f6a9", "bold": true, "align": "center"},
-		{"name": "lawns_title", "rect": [199, 90, 134, 20], "font": FONT_UI, "size": 13, "color": "#f1f6a9", "bold": true, "align": "center"},
+		{"name": "paths_title", "rect": [199, 54, 134, 20], "font": FONT_UI, "size": 13, "color": "#f1f6a9", "bold": true,
+				"align": "center"},
+		{"name": "lawns_title", "rect": [199, 90, 134, 20], "font": FONT_UI, "size": 13, "color": "#f1f6a9", "bold": true,
+				"align": "center"},
 	],
 	"ingameui/financesmenu": [
 		# Summary panel (origin [352, 49]): two expense columns (6 rows, 13 px step), totals, profit box.
-		{"name": "staff_expenses_header", "rect": [370, 76, 132, 18], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "staff_expenses_labels", "rect": [371, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "staff_expenses_values", "rect": [440, 98, 56, 84], "font": FONT_UI, "size": 12, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "building_expenses_header", "rect": [513, 76, 150, 18], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "building_expenses_labels", "rect": [513, 98, 82, 84], "font": FONT_UI, "size": 12, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "building_expenses_values", "rect": [598, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "total_expenses", "rect": [370, 208, 142, 18], "font": FONT_UI, "size": 15, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "total_income", "rect": [513, 208, 154, 18], "font": FONT_UI, "size": 15, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "profit_total", "rect": [534, 238, 128, 22], "font": FONT_UI, "size": 18, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "staff_expenses_header", "rect": [370, 76, 132, 18], "font": FONT_UI, "size": 16, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "staff_expenses_labels", "rect": [371, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "staff_expenses_values", "rect": [440, 98, 56, 84], "font": FONT_UI, "size": 12, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "building_expenses_header", "rect": [513, 76, 150, 18], "font": FONT_UI, "size": 16, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "building_expenses_labels", "rect": [513, 98, 82, 84], "font": FONT_UI, "size": 12, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "building_expenses_values", "rect": [598, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "total_expenses", "rect": [370, 208, 142, 18], "font": FONT_UI, "size": 15, "color": "#000000", "bold": true,
+				"align": "left"},
+		{"name": "total_income", "rect": [513, 208, 154, 18], "font": FONT_UI, "size": 15, "color": "#000000", "bold": true,
+				"align": "left"},
+		{"name": "profit_total", "rect": [534, 238, 128, 22], "font": FONT_UI, "size": 18, "color": "#000000", "bold": true,
+				"align": "left"},
 		# History graph panel (origin [352, 49]).
-		{"name": "history_y_axis", "rect": [369, 78, 44, 156], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
-		{"name": "history_x_axis", "rect": [361, 244, 329, 12], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
-		{"name": "history_legend_income", "rect": [470, 78, 72, 12], "font": FONT_UI, "size": 12, "color": "#00ff00", "align": "left"},
-		{"name": "history_legend_expense", "rect": [470, 89, 72, 12], "font": FONT_UI, "size": 12, "color": "#ff0000", "align": "left"},
+		{"name": "history_y_axis", "rect": [369, 78, 44, 156], "font": FONT_UI, "size": 12, "color": "#000000",
+				"align": "left"},
+		{"name": "history_x_axis", "rect": [361, 244, 329, 12], "font": FONT_UI, "size": 12, "color": "#000000",
+				"align": "left"},
+		{"name": "history_legend_income", "rect": [470, 78, 72, 12], "font": FONT_UI, "size": 12, "color": "#00ff00",
+				"align": "left"},
+		{"name": "history_legend_expense", "rect": [470, 89, 72, 12], "font": FONT_UI, "size": 12, "color": "#ff0000",
+				"align": "left"},
 	],
 	"ingameui/graphsmenu": [
 		# Embeds the same finance summary and finance history panels at [352, 49].
-		{"name": "staff_expenses_header", "rect": [370, 76, 132, 18], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "staff_expenses_labels", "rect": [371, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "staff_expenses_values", "rect": [440, 98, 56, 84], "font": FONT_UI, "size": 12, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "building_expenses_header", "rect": [513, 76, 150, 18], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "building_expenses_labels", "rect": [513, 98, 82, 84], "font": FONT_UI, "size": 12, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "building_expenses_values", "rect": [598, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "total_expenses", "rect": [370, 208, 142, 18], "font": FONT_UI, "size": 15, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "total_income", "rect": [513, 208, 154, 18], "font": FONT_UI, "size": 15, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "profit_total", "rect": [534, 238, 128, 22], "font": FONT_UI, "size": 18, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "history_y_axis", "rect": [369, 78, 44, 156], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
-		{"name": "history_x_axis", "rect": [361, 244, 329, 12], "font": FONT_UI, "size": 12, "color": "#000000", "align": "left"},
-		{"name": "history_legend_income", "rect": [470, 78, 72, 12], "font": FONT_UI, "size": 12, "color": "#00ff00", "align": "left"},
-		{"name": "history_legend_expense", "rect": [470, 89, 72, 12], "font": FONT_UI, "size": 12, "color": "#ff0000", "align": "left"},
+		{"name": "staff_expenses_header", "rect": [370, 76, 132, 18], "font": FONT_UI, "size": 16, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "staff_expenses_labels", "rect": [371, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "staff_expenses_values", "rect": [440, 98, 56, 84], "font": FONT_UI, "size": 12, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "building_expenses_header", "rect": [513, 76, 150, 18], "font": FONT_UI, "size": 16, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "building_expenses_labels", "rect": [513, 98, 82, 84], "font": FONT_UI, "size": 12, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "building_expenses_values", "rect": [598, 98, 66, 84], "font": FONT_UI, "size": 12, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "total_expenses", "rect": [370, 208, 142, 18], "font": FONT_UI, "size": 15, "color": "#000000", "bold": true,
+				"align": "left"},
+		{"name": "total_income", "rect": [513, 208, 154, 18], "font": FONT_UI, "size": 15, "color": "#000000", "bold": true,
+				"align": "left"},
+		{"name": "profit_total", "rect": [534, 238, 128, 22], "font": FONT_UI, "size": 18, "color": "#000000", "bold": true,
+				"align": "left"},
+		{"name": "history_y_axis", "rect": [369, 78, 44, 156], "font": FONT_UI, "size": 12, "color": "#000000",
+				"align": "left"},
+		{"name": "history_x_axis", "rect": [361, 244, 329, 12], "font": FONT_UI, "size": 12, "color": "#000000",
+				"align": "left"},
+		{"name": "history_legend_income", "rect": [470, 78, 72, 12], "font": FONT_UI, "size": 12, "color": "#00ff00",
+				"align": "left"},
+		{"name": "history_legend_expense", "rect": [470, 89, 72, 12], "font": FONT_UI, "size": 12, "color": "#ff0000",
+				"align": "left"},
 	],
 	"ingameui/graphsdialog": [
 		# Panel title bar ("Academic Rating", "Athletic Rating", etc.).
@@ -820,20 +881,32 @@ const TEXT_FIELDS := {
 	],
 	"ingameui/newspapermenu": [
 		{"name": "school_day", "rect": [159, 54, 40, 14], "font": FONT_UI, "size": 13, "color": "#000000", "align": "left"},
-		{"name": "headline_col1", "rect": [83, 75, 195, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "headline_col2", "rect": [302, 75, 195, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "headline_col3", "rect": [511, 75, 206, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "article_col1", "rect": [83, 104, 206, 325], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000", "align": "left"},
-		{"name": "article_col2", "rect": [302, 307, 186, 122], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000", "align": "left"},
-		{"name": "article_col3", "rect": [511, 104, 209, 325], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000", "align": "left"},
-		{"name": "event_button_1", "rect": [156, 454, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "event_button_2", "rect": [475, 454, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "event_button_3", "rect": [156, 497, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "event_button_4", "rect": [475, 497, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "headline_col1", "rect": [83, 75, 195, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "headline_col2", "rect": [302, 75, 195, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "headline_col3", "rect": [511, 75, 206, 23], "font": FONT_UI, "size": 11, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "article_col1", "rect": [83, 104, 206, 325], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000",
+				"align": "left"},
+		{"name": "article_col2", "rect": [302, 307, 186, 122], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000",
+				"align": "left"},
+		{"name": "article_col3", "rect": [511, 104, 209, 325], "font": FONT_UI, "size": 9, "spacing": 1, "color": "#000000",
+				"align": "left"},
+		{"name": "event_button_1", "rect": [156, 454, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "event_button_2", "rect": [475, 454, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "event_button_3", "rect": [156, 497, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "event_button_4", "rect": [475, 497, 178, 23], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
 	],
 	"ingameui/eventdescription": [
-		{"name": "description", "rect": [266, 225, 268, 54], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "cost", "rect": [266, 280, 268, 18], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "description", "rect": [266, 225, 268, 54], "font": FONT_UI, "size": 14, "color": "#000000", "bold": true,
+				"align": "left"},
+		{"name": "cost", "rect": [266, 280, 268, 18], "font": FONT_UI, "size": 16, "color": "#000000", "bold": true,
+				"align": "left"},
 	],
 	"ingameui/bankrupcywarning": [
 		# Body message inside the blue box (same frame geometry as ObjectivesA, origin [252, 184]).
@@ -845,8 +918,10 @@ const TEXT_FIELDS := {
 	],
 	"ingameui/objectives": [
 		# Challenge mode (origin [252, 187]) and Instant Action (origin [252, 212]).
-		{"name": "description", "rect": [269, 223, 268, 134], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
-		{"name": "description_instant_action", "rect": [269, 248, 268, 130], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000", "bold": true, "align": "left"},
+		{"name": "description", "rect": [269, 223, 268, 134], "font": FONT_UI, "size": 12, "spacing": 1, "color": "#000000",
+				"bold": true, "align": "left"},
+		{"name": "description_instant_action", "rect": [269, 248, 268, 130], "font": FONT_UI, "size": 12, "spacing": 1,
+				"color": "#000000", "bold": true, "align": "left"},
 		{"name": "time_limit", "rect": [268, 385, 80, 16], "font": FONT_UI, "size": 15, "color": "#f1f6a9", "align": "left"},
 		{"name": "time_left", "rect": [362, 385, 80, 16], "font": FONT_UI, "size": 15, "color": "#f1f6a9", "align": "left"},
 		{"name": "best_time", "rect": [456, 385, 80, 16], "font": FONT_UI, "size": 15, "color": "#f1f6a9", "align": "left"},
@@ -854,7 +929,8 @@ const TEXT_FIELDS := {
 	"ingameui/savedialog": [
 		# Editable save name at top, lined-paper save list (36 px row step), and green info box.
 		{"name": "save_name", "rect": [401, 118, 358, 30], "font": FONT_UI, "size": 25, "color": "#000000", "align": "left"},
-		{"name": "save_list_rows", "rect": [400, 198, 360, 270], "font": FONT_UI, "size": 24, "color": "#000000", "align": "left"},
+		{"name": "save_list_rows", "rect": [400, 198, 360, 270], "font": FONT_UI, "size": 24, "color": "#000000",
+				"align": "left"},
 		{"name": "save_info", "rect": [34, 250, 278, 210], "font": FONT_UI, "size": 20, "color": "#000000", "align": "left"},
 	],
 }
@@ -1113,7 +1189,8 @@ static func _resolve_origin(
 
 static func _build_frame(fr: Dictionary, rel_bin: String, images: Array, ox: int, oy: int) -> Dictionary:
 	var raw_rect: Array = fr.get("rect", [-1, -1, -1, -1])
-	var has_hit := not (int(raw_rect[0]) == -1 and int(raw_rect[1]) == -1 and int(raw_rect[2]) == -1 and int(raw_rect[3]) == -1)
+	var has_hit := \
+			not (int(raw_rect[0]) == -1 and int(raw_rect[1]) == -1 and int(raw_rect[2]) == -1 and int(raw_rect[3]) == -1)
 	var hit_rect: Array = []
 	if has_hit:
 		var rx0 := int(raw_rect[0])

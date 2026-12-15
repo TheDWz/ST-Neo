@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends TestCase
 
+const _WORLD := preload("res://scenes/world/world_view.tscn")
+
 
 func test_imported_hud_follows_world_state() -> void:
 	var import_dir := OS.get_environment("ST_IMPORT")
 	if import_dir.is_empty():
 		skip("ST_IMPORT is not set")
 		return
-	var scene := preload("res://scenes/world/world_view.tscn")
-	var view: Control = scene.instantiate()
+	var view: Control = _WORLD.instantiate()
 	view.call("set_import_dir", import_dir)
 	var hud := view.find_child("ingameui_hud", true, false) as UiScreen
 	var placeholder := view.get_node("MarginContainer/VBoxContainer/HudBar") as Control
@@ -101,13 +102,14 @@ func test_original_hotkeys_and_escape() -> void:
 	if import_dir.is_empty():
 		skip("ST_IMPORT is not set")
 		return
-	var view: Control = preload("res://scenes/world/world_view.tscn").instantiate()
+	var view: Control = _WORLD.instantiate()
 	view.call("set_import_dir", import_dir)
 	check(bool(view.call("select_level", "Farmland")), "load Farmland")
 	var session: BuildSession = view.call("get_build_session")
 	for pair in [[KEY_1, 1], [KEY_2, 2], [KEY_3, 4]]:
 		check(_key(view, pair[0]) and session.clock.speed == pair[1], "key %d sets speed %d" % [pair[0] - KEY_0, pair[1]])
-	var menus := {KEY_B: "ingameui_buildmenu", KEY_D: "ingameui_objectsmenu", KEY_P: "ingameui_pathsmenu", KEY_S: "ingameui_hiremenu"}
+	var menus := {KEY_B: "ingameui_buildmenu", KEY_D: "ingameui_objectsmenu", KEY_P: "ingameui_pathsmenu",
+			KEY_S: "ingameui_hiremenu"}
 	for code: Key in menus:
 		var screen := view.find_child(menus[code], true, false) as Control
 		if screen == null:

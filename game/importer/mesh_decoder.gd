@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 class_name MeshDecoder
 ## Decodes School Tycoon .mesh files (versions 52, 53 and 55).
 ## Layout: docs/formats.md, "Meshes .mesh"; reference: tools/mesh2obj.py parse_all() / parse().

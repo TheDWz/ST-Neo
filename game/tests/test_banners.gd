@@ -325,7 +325,8 @@ func test_world_view_day_zero_ticker_and_pause() -> void:
 	check_eq(session.clock.day, 0, "the calendar waits for the first building")
 	for i in 9:
 		view.call("step", 1.0)
-	check_eq(view.call("get_ticker_text"), "Build a classroom to attract students.", "the build-a-classroom advice at 20 s")
+	check_eq(view.call("get_ticker_text"), "Build a classroom to attract students.",
+			"the build-a-classroom advice at 20 s")
 	view.call("_select_speed", 0)
 	view.call("step", 60.0)
 	check_eq(view.call("get_ticker_text"), "Build a classroom to attract students.", "pause freezes the banner")
@@ -336,7 +337,8 @@ func test_world_view_day_zero_ticker_and_pause() -> void:
 	var tree_id := _place_near(session, tree, session.grid.size / 2)
 	check(tree_id > 0, "placed a tree")
 	check(not session.clock.started, "a decoration doesn't end Day 0")
-	check(_place_near(session, session.catalog.by_unique_name("Port_o_potty"), session.grid.size / 2 + Vector2i(10, 0)) > 0,
+	check(_place_near(session, session.catalog.by_unique_name("Port_o_potty"),
+			session.grid.size / 2 + Vector2i(10, 0)) > 0,
 			"placed a Port_o_potty")
 	check(session.clock.started, "a building ends Day 0")
 	var unlocked := false

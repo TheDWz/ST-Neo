@@ -165,7 +165,8 @@ func _run() -> Dictionary:
 	if info.is_empty():
 		var report := _build_report("", started, t0, false)
 		var message := unpack_error if not unpack_error.is_empty() else ZipArchive.last_error
-		(report["errors"] as Array).append({"path": _source, "error": message if not message.is_empty() else "Failed to open source"})
+		(report["errors"] as Array).append({"path": _source,
+				"error": message if not message.is_empty() else "Failed to open source"})
 		return report
 
 	var label: String = info["label"]

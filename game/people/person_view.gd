@@ -32,13 +32,13 @@ const _ILLNESS_HEIGHT := 2.25  # same head clearance as the thought bubble
 const _BUBBLE_PIXEL_SIZE := 0.0085
 const _WAYPOINT_EPS := 0.05
 
+const NO_CELL := Vector2i(-1, -1)
 var person: Person = null
 var state: State = State.IDLE
 var target_room_id := 0
 var errand_building_id := 0
 var errand_kind := ""
 var queue_facing := Vector2.ZERO
-const NO_CELL := Vector2i(-1, -1)
 ## The lot cell this walker last stepped onto while walking (Crowd tells the grounds, which wear where people walk).
 var last_cell := NO_CELL
 var wait_time := 0.0

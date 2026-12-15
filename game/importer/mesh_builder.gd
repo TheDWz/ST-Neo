@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 class_name MeshBuilder
 ## Builds a Godot Node3D hierarchy of MeshInstance3D nodes, Skeleton3D/Skin rigs, and
 ## AnimationPlayer clips from decoded MeshDecoder data, and exports/loads scenes via GLTFDocument.
@@ -16,8 +17,8 @@ const _FROM_GODOT_BASIS := Basis(
 
 
 const BLEND_PREFIX := "st_blend_"
-## A material lit by lightmap page N is named st_lm_N_ (the exporter may append digits to repeated names): glTF keeps UV2 but not the lightmap, which load_glb puts back
-## from the <mesh>_ltmap.mob folder beside the .glb.
+## A material lit by lightmap page N is named st_lm_N_ (the exporter may append digits to repeated names): glTF keeps
+## UV2 but not the lightmap, which load_glb puts back from the <mesh>_ltmap.mob folder beside the .glb.
 const LM_PREFIX := "st_lm_"
 const _CLIP_LOOPS_KEY := "st_clip_loops"
 
@@ -222,7 +223,8 @@ static func _make_material(mat_id: int, lm_page: int, textures: Array[Texture2D]
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.blend_mode = BaseMaterial3D.BLEND_MODE_MUL if blend == "mul" else BaseMaterial3D.BLEND_MODE_ADD
 			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-			mat.resource_name = BLEND_PREFIX + blend  # glTF has no mul/add blend: load_glb restores it by name (the exporter may append digits)
+			# glTF has no mul/add blend: load_glb restores it by name (the exporter may append digits)
+			mat.resource_name = BLEND_PREFIX + blend
 			return mat
 		if _texture_has_alpha(tex, alpha_cache):
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -532,6 +534,7 @@ static func _src_to_anim_time(t_src: float, tr_fps: float, start_frame: int, pla
 	return clampf(ta, 0.0, clip_dur)
 
 
+# gdlint: ignore=function-arguments-number
 static func _add_transform_tracks(anim: Animation, target_path: NodePath, rest_mat: PackedFloat32Array,
 		tr: Dictionary, start_frame: int, frames: int, play_fps: float, clip_dur: float,
 		reverse: bool, time_offset: float, allow_vis: bool, vis_path: NodePath,
@@ -604,7 +607,8 @@ static func _add_transform_tracks(anim: Animation, target_path: NodePath, rest_m
 			var m_local := MeshDecoder.compose(m_delta, rest_mat)
 			var xf := local_to_transform(m_local)
 			var sc := xf.basis.get_scale()
-			var q := Quaternion.IDENTITY if absf(xf.basis.determinant()) <= 1e-12 else xf.basis.orthonormalized().get_rotation_quaternion()
+			var q := Quaternion.IDENTITY if absf(xf.basis.determinant()) <= 1e-12 \
+					else xf.basis.orthonormalized().get_rotation_quaternion()
 			anim.rotation_track_insert_key(rtid, ta, q)
 			anim.scale_track_insert_key(stid, ta, sc)
 			if n == 1:
@@ -633,6 +637,7 @@ static func _add_transform_tracks(anim: Animation, target_path: NodePath, rest_m
 				reverse, time_offset, t_src_start, t_src_end)
 
 
+# gdlint: ignore=function-arguments-number
 static func _add_vis_track(anim: Animation, vis_path: NodePath, vis_keys: PackedFloat32Array,
 		tr_fps: float, start_frame: int, frames: int, play_fps: float, clip_dur: float,
 		reverse: bool, time_offset: float, t_src_start: float, t_src_end: float) -> void:
@@ -1103,7 +1108,8 @@ static func load_glb(path: String) -> Node3D:
 				continue
 			if not mat.resource_name.begins_with(BLEND_PREFIX):
 				continue
-			mat.blend_mode = BaseMaterial3D.BLEND_MODE_MUL if mat.resource_name.trim_prefix(BLEND_PREFIX).begins_with("mul") else BaseMaterial3D.BLEND_MODE_ADD
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_MUL if mat.resource_name.trim_prefix(BLEND_PREFIX).begins_with("mul") \
+					else BaseMaterial3D.BLEND_MODE_ADD
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

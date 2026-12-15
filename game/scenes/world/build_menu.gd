@@ -5,7 +5,8 @@ extends Node
 signal build_requested(def_id: String)
 
 const _GROUPS := ["academic", "administration", "athletic", "entertainment", "food", "restrooms"]
-const _GROUP_BUTTONS := ["academic_button", "admin_button", "athletic_button", "fun_button", "food_button", "toilet_button"]
+const _GROUP_BUTTONS := \
+		["academic_button", "admin_button", "athletic_button", "fun_button", "food_button", "toilet_button"]
 const _GROUP_TIPS := ["Academic", "Administrative", "Athletic", "Entertainment", "Food", "Restrooms"]
 const _SIZES := ["portable", "standard", "deluxe"]
 const _SIZE_BUTTONS := ["build_small", "build_med", "build_large"]

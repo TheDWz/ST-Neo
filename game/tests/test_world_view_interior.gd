@@ -58,8 +58,10 @@ func test_world_view_interior_entry_exit_and_sim() -> void:
 	var sel_soda: int = int(view.call("select_building_at", soda_pt))
 	check_eq(sel_soda, soda_id, "select_building_at finds SodaMachineA")
 	var info_panel := view.get_node("MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel") as PanelContainer
-	var inside_btn := view.get_node("MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons/InsideButton") as Button
-	var expand_btn := view.get_node("MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/ExpandButton") as Button
+	var inside_btn := view.get_node(("MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons/"
+			+ "InsideButton")) as Button
+	var expand_btn := view.get_node(("MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/"
+			+ "PreviewFrame/ExpandButton")) as Button
 	check(info_panel.visible, "BuildingInfoPanel visible for selected building")
 	check(not inside_btn.visible, "Inside button hidden for building without interior")
 	check(not expand_btn.visible, "Expand button hidden for building without interior")

@@ -41,7 +41,8 @@ const OFFICE_OF := {"Maintainance": "Maintenance", "Janitor": "Jantitor", "Lands
 const INCOME_STAR_BASE := 0.25
 ## The star rating's student count enters as sqrt(n / STAR_STUDENTS_REF) (measured; no INI key known).
 const STAR_STUDENTS_REF := 100.0
-## Each building's and decoration's term is StarRatingBonus x (condition - STAR_CONDITION_FLOOR) (fitted, 0.145-0.155 fit).
+## Each building's and decoration's term is StarRatingBonus x (condition - STAR_CONDITION_FLOOR)
+## (fitted, 0.145-0.155 fit).
 const STAR_CONDITION_FLOOR := 0.15
 ## A need this high sends a student on an errand at break.
 const NEED_THRESHOLD := 0.5
@@ -59,29 +60,21 @@ const DETENTION_RATE := 0.1
 ## shortcut: every student gains at break regardless of the building's capacity (HAVE_FUN points).
 const HAPPINESS_PER_ENTERTAINMENT := 0.33
 
-var session: BuildSession
-var people: PeopleCatalog
-var rules: SimRules
-var rng := RandomNumberGenerator.new()
 ## Student_Names_Text.eng in file order: 11 male first names, 10 female first names, then 10 surnames.
 ## Nothing in the file marks the groups, so the split is by these counts.
 const MALE_FIRST_NAMES := 11
 const FEMALE_FIRST_NAMES := 10
 const SURNAMES := 10
+var session: BuildSession
+var people: PeopleCatalog
+var rules: SimRules
+var rng := RandomNumberGenerator.new()
 ## The import's student names (ui/student_names_text.json), in that order.
 var student_names: Array = []
 ## People a loaded save had whose type no longer exists (its mod is gone).
 var dropped := 0
 var students: Array[Person] = []
 var staff: Array[Person] = []
-var _next_id := 1
-var _seats := {}  # def id -> student seats in its interior
-var _subjects := {}  # subject name -> its gains (subject_gains)
-var _kind_points := {}  # "def id:kind" -> points of that kind in its interior
-var _ap_cache: Dictionary = {}  # action point path -> ActionPointDef
-var _last_phase := ""
-var _repaired_at: Dictionary = {}  # building id -> its age when last repaired
-var _damage: Dictionary = {}  # building id -> condition lost to disasters since its last repair
 ## Disasters under way (Create Havoc).
 var events := SchoolEvents.new()
 ## Illnesses, rolled at each day end and break end.
@@ -101,6 +94,14 @@ var detention_rate := DETENTION_RATE
 var bankruptcy_days_left := -1
 ## True once the bankruptcy countdown has reached 0 and the school is lost.
 var bankrupt := false
+var _next_id := 1
+var _seats := {}  # def id -> student seats in its interior
+var _subjects := {}  # subject name -> its gains (subject_gains)
+var _kind_points := {}  # "def id:kind" -> points of that kind in its interior
+var _ap_cache: Dictionary = {}  # action point path -> ActionPointDef
+var _last_phase := ""
+var _repaired_at: Dictionary = {}  # building id -> its age when last repaired
+var _damage: Dictionary = {}  # building id -> condition lost to disasters since its last repair
 var _repair_clock := 0.0
 
 
@@ -663,7 +664,8 @@ func has_detention() -> bool:
 	return false
 
 
-# shortcut: takes effect at once; in the original the student walks to the building first. Add the walk with the errands.
+# shortcut: takes effect at once; in the original the student walks to the building first. Add the walk
+# with the errands.
 func detain(student: Person) -> void:
 	if not students.has(student):
 		return
@@ -695,10 +697,10 @@ func _room_of_seats() -> Array[int]:
 		for k in seats(session.def_of(rooms[c])):
 			out.append(rooms[c])
 	if teachers.size() == rooms.size():
-		var gyms_ := gyms()
+		var gym_list := gyms()
 		for c in coaches_of_gyms().size():
-			for k in seats(session.def_of(gyms_[c])):
-				out.append(gyms_[c])
+			for k in seats(session.def_of(gym_list[c])):
+				out.append(gym_list[c])
 	return out
 
 
@@ -712,10 +714,10 @@ func _teacher_of_seats() -> Array[Person]:
 		for k in seats(session.def_of(rooms[c])):
 			out.append(teachers[c])
 	if teachers.size() == rooms.size():
-		var gyms_ := gyms()
+		var gym_list := gyms()
 		var coaches := coaches_of_gyms()
 		for c in coaches.size():
-			for k in seats(session.def_of(gyms_[c])):
+			for k in seats(session.def_of(gym_list[c])):
 				out.append(coaches[c])
 	return out
 

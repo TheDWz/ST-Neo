@@ -170,46 +170,66 @@ static func load_from(import_dir: String) -> SimRules:
 	rules.break_length = rules.get_value("TIME_VARS", "LengthOfBreaks", rules.break_length)
 	rules.day_length = rules.get_value("TIME_VARS", "LengthOfDay", rules.day_length)
 	rules.base_daily_income = rules.get_value("INCOME_VARS", "BaseDailyIncome", rules.base_daily_income)
-	rules.daily_income_per_student = rules.get_value("INCOME_VARS", "DailyIncomePerStudent", rules.daily_income_per_student)
+	rules.daily_income_per_student = \
+			rules.get_value("INCOME_VARS", "DailyIncomePerStudent", rules.daily_income_per_student)
 	rules.building_sales_scalar = rules.get_value("INCOME_VARS", "BuildingSalesScalar", rules.building_sales_scalar)
 	rules.path_cost = int(rules.get_value("COSTS", "PathCost", float(rules.path_cost)))
 	rules.grass_cost = int(rules.get_value("COSTS", "GrassCost", float(rules.grass_cost)))
 	rules.flower_cost = int(rules.get_value("COSTS", "FlowerCost", float(rules.flower_cost)))
 
-	rules.base_obedience_tick_factor = rules.get_value("BASE_TICK_VARS", "BaseObedianceTickFactor", rules.base_obedience_tick_factor)
-	rules.base_knowledge_tick_factor = rules.get_value("BASE_TICK_VARS", "BaseKnowledgeTickFactor", rules.base_knowledge_tick_factor)
-	rules.base_fitness_tick_factor = rules.get_value("BASE_TICK_VARS", "BaseFitnessTickFactor", rules.base_fitness_tick_factor)
-	rules.base_happiness_tick_factor = rules.get_value("BASE_TICK_VARS", "BaseHappinessTickFactor", rules.base_happiness_tick_factor)
-	rules.base_obedience_degradation_factor = rules.get_value("BASE_TICK_VARS", "BaseObedienceDegredationFactor", rules.base_obedience_degradation_factor)
-	rules.base_intelligence_degradation_factor = rules.get_value("BASE_TICK_VARS", "BaseIntelligenceDegredationFactor", rules.base_intelligence_degradation_factor)
-	rules.base_athletics_degradation_factor = rules.get_value("BASE_TICK_VARS", "BaseAthleticsDegredationFactor", rules.base_athletics_degradation_factor)
-	rules.base_happiness_degradation_factor = rules.get_value("BASE_TICK_VARS", "BaseHappinessDegredationFactor", rules.base_happiness_degradation_factor)
+	rules.base_obedience_tick_factor = \
+			rules.get_value("BASE_TICK_VARS", "BaseObedianceTickFactor", rules.base_obedience_tick_factor)
+	rules.base_knowledge_tick_factor = \
+			rules.get_value("BASE_TICK_VARS", "BaseKnowledgeTickFactor", rules.base_knowledge_tick_factor)
+	rules.base_fitness_tick_factor = \
+			rules.get_value("BASE_TICK_VARS", "BaseFitnessTickFactor", rules.base_fitness_tick_factor)
+	rules.base_happiness_tick_factor = \
+			rules.get_value("BASE_TICK_VARS", "BaseHappinessTickFactor", rules.base_happiness_tick_factor)
+	rules.base_obedience_degradation_factor = \
+			rules.get_value("BASE_TICK_VARS", "BaseObedienceDegredationFactor", rules.base_obedience_degradation_factor)
+	rules.base_intelligence_degradation_factor = \
+			rules.get_value("BASE_TICK_VARS", "BaseIntelligenceDegredationFactor", rules.base_intelligence_degradation_factor)
+	rules.base_athletics_degradation_factor = \
+			rules.get_value("BASE_TICK_VARS", "BaseAthleticsDegredationFactor", rules.base_athletics_degradation_factor)
+	rules.base_happiness_degradation_factor = \
+			rules.get_value("BASE_TICK_VARS", "BaseHappinessDegredationFactor", rules.base_happiness_degradation_factor)
 	rules.academic_trait_scalar = rules.get_value("BASE_TICK_VARS", "AcademicTraitScalar", rules.academic_trait_scalar)
 	rules.athletic_trait_scalar = rules.get_value("BASE_TICK_VARS", "AthleticTraitScalar", rules.athletic_trait_scalar)
 	rules.rowdiness_trait_scalar = rules.get_value("BASE_TICK_VARS", "RowdinessTraitScalar", rules.rowdiness_trait_scalar)
 	rules.health_scalar = rules.get_value("BASE_TICK_VARS", "HealthScalar", rules.health_scalar)
 	rules.health_spread_scalar = rules.get_value("BASE_TICK_VARS", "HealthSpreadScalar", rules.health_spread_scalar)
-	rules.base_need_to_eat_tick_factor = rules.get_value("BASE_TICK_VARS", "BaseNeedToEatTickFactor", rules.base_need_to_eat_tick_factor)
-	rules.base_need_to_wee_tick_factor = rules.get_value("BASE_TICK_VARS", "BaseNeedToWeeTickFactor", rules.base_need_to_wee_tick_factor)
-	rules.academic_tick_per_skill_point = rules.get_value("TEACHER_INFLUENCE", "AcademicTickPerSkillPoint", rules.academic_tick_per_skill_point)
-	rules.fitness_tick_per_skill_point = rules.get_value("TEACHER_INFLUENCE", "FitnessTickPerSkillPoint", rules.fitness_tick_per_skill_point)
-	rules.obedience_tick_per_skill_point = rules.get_value("TEACHER_INFLUENCE", "ObedienceTickPerSkillPoint", rules.obedience_tick_per_skill_point)
-	rules.happiness_tick_per_skill_point = rules.get_value("TEACHER_INFLUENCE", "HappinessTickPerSkillPoint", rules.happiness_tick_per_skill_point)
+	rules.base_need_to_eat_tick_factor = \
+			rules.get_value("BASE_TICK_VARS", "BaseNeedToEatTickFactor", rules.base_need_to_eat_tick_factor)
+	rules.base_need_to_wee_tick_factor = \
+			rules.get_value("BASE_TICK_VARS", "BaseNeedToWeeTickFactor", rules.base_need_to_wee_tick_factor)
+	rules.academic_tick_per_skill_point = \
+			rules.get_value("TEACHER_INFLUENCE", "AcademicTickPerSkillPoint", rules.academic_tick_per_skill_point)
+	rules.fitness_tick_per_skill_point = \
+			rules.get_value("TEACHER_INFLUENCE", "FitnessTickPerSkillPoint", rules.fitness_tick_per_skill_point)
+	rules.obedience_tick_per_skill_point = \
+			rules.get_value("TEACHER_INFLUENCE", "ObedienceTickPerSkillPoint", rules.obedience_tick_per_skill_point)
+	rules.happiness_tick_per_skill_point = \
+			rules.get_value("TEACHER_INFLUENCE", "HappinessTickPerSkillPoint", rules.happiness_tick_per_skill_point)
 	rules.min_population = int(rules.get_value("SPAWN_VARS", "MinPopulation", float(rules.min_population)))
 	rules.base_teacher_salary = int(rules.get_value("COST_VARS", "BaseTeacherSalary", float(rules.base_teacher_salary)))
-	rules.teacher_salary_per_skill_point = int(rules.get_value("COST_VARS", "TeacherSalaryPerSkillPoint", float(rules.teacher_salary_per_skill_point)))
+	rules.teacher_salary_per_skill_point = \
+			int(rules.get_value("COST_VARS", "TeacherSalaryPerSkillPoint", float(rules.teacher_salary_per_skill_point)))
 	rules.event_cost_per_staff = int(rules.get_value("COST_VARS", "EventCostPerStaff", float(rules.event_cost_per_staff)))
-	rules.event_cost_per_student = int(rules.get_value("COST_VARS", "EventCostPerStudent", float(rules.event_cost_per_student)))
-	rules.event_cost_per_teacher = int(rules.get_value("COST_VARS", "EventCostPerTeacher", float(rules.event_cost_per_teacher)))
+	rules.event_cost_per_student = \
+			int(rules.get_value("COST_VARS", "EventCostPerStudent", float(rules.event_cost_per_student)))
+	rules.event_cost_per_teacher = \
+			int(rules.get_value("COST_VARS", "EventCostPerTeacher", float(rules.event_cost_per_teacher)))
 	rules.num_student_scaler = rules.get_value("STAR_RATING", "NumStudentScaler", rules.num_student_scaler)
 	rules.student_stats_scaler = rules.get_value("STAR_RATING", "StudentStatsScaler", rules.student_stats_scaler)
 	rules.teacher_stats_scaler = rules.get_value("STAR_RATING", "TeacherStatsScaler", rules.teacher_stats_scaler)
-	rules.staff_structure_ratio_scaler = rules.get_value("STAR_RATING", "StaffStructureRatioScaler", rules.staff_structure_ratio_scaler)
+	rules.staff_structure_ratio_scaler = \
+			rules.get_value("STAR_RATING", "StaffStructureRatioScaler", rules.staff_structure_ratio_scaler)
 	rules.building_stats_scaler = rules.get_value("STAR_RATING", "BuildingStatsScaler", rules.building_stats_scaler)
 	rules.num_student_limit = rules.get_value("STAR_RATING", "NumStudentLimit", rules.num_student_limit)
 	rules.student_stats_limit = rules.get_value("STAR_RATING", "StudentStatsLimit", rules.student_stats_limit)
 	rules.teacher_stats_limit = rules.get_value("STAR_RATING", "TeacherStatsLimit", rules.teacher_stats_limit)
-	rules.staff_structure_ratio_limit = rules.get_value("STAR_RATING", "StaffStructureRatioLimit", rules.staff_structure_ratio_limit)
+	rules.staff_structure_ratio_limit = \
+			rules.get_value("STAR_RATING", "StaffStructureRatioLimit", rules.staff_structure_ratio_limit)
 	rules.building_stats_limit = rules.get_value("STAR_RATING", "BuildingStatsLimit", rules.building_stats_limit)
 	rules.student_academics = rules.get_value("STAR_RATING", "StudentAcademics", rules.student_academics)
 	rules.student_athletics = rules.get_value("STAR_RATING", "StudentAthletics", rules.student_athletics)
@@ -218,16 +238,24 @@ static func load_from(import_dir: String) -> SimRules:
 	rules.teacher_strictness = rules.get_value("STAR_RATING", "TeacherStrictness", rules.teacher_strictness)
 	rules.teacher_fun = rules.get_value("STAR_RATING", "TeacherFun", rules.teacher_fun)
 	rules.teacher_ability = rules.get_value("STAR_RATING", "TeacherAbility", rules.teacher_ability)
-	rules.duplicate_academic_scalar = rules.get_value("STAR_RATING", "DuplicateAcademicScalar", rules.duplicate_academic_scalar)
-	rules.duplicate_administration_scalar = rules.get_value("STAR_RATING", "DuplicateAdministrationScalar", rules.duplicate_administration_scalar)
-	rules.duplicate_athletic_scalar = rules.get_value("STAR_RATING", "DuplicateAthleticScalar", rules.duplicate_athletic_scalar)
-	rules.duplicate_entertainment_scalar = rules.get_value("STAR_RATING", "DuplicateEntertainmentScalar", rules.duplicate_entertainment_scalar)
+	rules.duplicate_academic_scalar = \
+			rules.get_value("STAR_RATING", "DuplicateAcademicScalar", rules.duplicate_academic_scalar)
+	rules.duplicate_administration_scalar = \
+			rules.get_value("STAR_RATING", "DuplicateAdministrationScalar", rules.duplicate_administration_scalar)
+	rules.duplicate_athletic_scalar = \
+			rules.get_value("STAR_RATING", "DuplicateAthleticScalar", rules.duplicate_athletic_scalar)
+	rules.duplicate_entertainment_scalar = \
+			rules.get_value("STAR_RATING", "DuplicateEntertainmentScalar", rules.duplicate_entertainment_scalar)
 	rules.duplicate_food_scalar = rules.get_value("STAR_RATING", "DuplicateFoodScalar", rules.duplicate_food_scalar)
-	rules.duplicate_restrooms_scalar = rules.get_value("STAR_RATING", "DuplicateRestroomsScalar", rules.duplicate_restrooms_scalar)
+	rules.duplicate_restrooms_scalar = \
+			rules.get_value("STAR_RATING", "DuplicateRestroomsScalar", rules.duplicate_restrooms_scalar)
 	rules.duplicate_fences_scalar = rules.get_value("STAR_RATING", "DuplicateFencesScalar", rules.duplicate_fences_scalar)
-	rules.duplicate_fountains_scalar = rules.get_value("STAR_RATING", "DuplicateFountainsScalar", rules.duplicate_fountains_scalar)
-	rules.duplicate_statues_scalar = rules.get_value("STAR_RATING", "DuplicateStatuesScalar", rules.duplicate_statues_scalar)
-	rules.duplicate_other_objects_scalar = rules.get_value("STAR_RATING", "DuplicateOtherObjectsScalar", rules.duplicate_other_objects_scalar)
+	rules.duplicate_fountains_scalar = \
+			rules.get_value("STAR_RATING", "DuplicateFountainsScalar", rules.duplicate_fountains_scalar)
+	rules.duplicate_statues_scalar = \
+			rules.get_value("STAR_RATING", "DuplicateStatuesScalar", rules.duplicate_statues_scalar)
+	rules.duplicate_other_objects_scalar = \
+			rules.get_value("STAR_RATING", "DuplicateOtherObjectsScalar", rules.duplicate_other_objects_scalar)
 	rules.duplicate_trees_scalar = rules.get_value("STAR_RATING", "DuplicateTreesScalar", rules.duplicate_trees_scalar)
 	rules.duplicate_bushes_scalar = rules.get_value("STAR_RATING", "DuplicateBushesScalar", rules.duplicate_bushes_scalar)
 	rules.points_for_one_star = rules.get_value("STAR_RATING", "PointsForOneStar", rules.points_for_one_star)
@@ -239,7 +267,8 @@ static func load_from(import_dir: String) -> SimRules:
 	rules.hurricane_damage = rules.get_value("DISASTERS", "HurricaneDamage", rules.hurricane_damage)
 	rules.earthquake_damage = rules.get_value("DISASTERS", "EarthquakeDamage", rules.earthquake_damage)
 	rules.character_path_damage = rules.get_value("DISASTERS", "CharacterPathDamage", rules.character_path_damage)
-	rules.send_to_detention_chance = int(rules.get_value("OTHER", "SendToDetentionChance", float(rules.send_to_detention_chance)))
+	rules.send_to_detention_chance = \
+			int(rules.get_value("OTHER", "SendToDetentionChance", float(rules.send_to_detention_chance)))
 	return rules
 
 

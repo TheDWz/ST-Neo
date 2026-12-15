@@ -8,7 +8,8 @@ extends RefCounted
 const STAFF := "staff"
 ## "Paths" opens the paving and lawn card (ModernPathsWindow) instead of listing buildings.
 const PATHS := "paths"
-## id, label, icon, catalog groups. "Staff" opens the hire menu and "Paths" the paving card instead of listing buildings.
+## id, label, icon, catalog groups. "Staff" opens the hire menu and "Paths" the paving card instead
+## of listing buildings.
 const CATEGORIES: Array[Dictionary] = [
 	{"id": "academic", "label": "Academic", "icon": "academic", "groups": ["academic"]},
 	{"id": "admin", "label": "Admin", "icon": "admin", "groups": ["administration"]},

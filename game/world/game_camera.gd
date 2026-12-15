@@ -281,7 +281,8 @@ func _pad_process(delta: float) -> void:
 	if pad_left_stick_pans:
 		stick += Vector2(float(_pad_axes.get(JOY_AXIS_LEFT_X, 0.0)), -float(_pad_axes.get(JOY_AXIS_LEFT_Y, 0.0)))
 	var mag := stick.length()
-	var dir := Vector2.ZERO if mag < _PAD_DEAD_ZONE else stick / mag * minf((mag - _PAD_DEAD_ZONE) / (1.0 - _PAD_DEAD_ZONE), 1.0)
+	var dir := \
+			Vector2.ZERO if mag < _PAD_DEAD_ZONE else stick / mag * minf((mag - _PAD_DEAD_ZONE) / (1.0 - _PAD_DEAD_ZONE), 1.0)
 	dir.x += float(_pad_dpad.get(JOY_BUTTON_DPAD_RIGHT, false)) - float(_pad_dpad.get(JOY_BUTTON_DPAD_LEFT, false))
 	dir.y += float(_pad_dpad.get(JOY_BUTTON_DPAD_UP, false)) - float(_pad_dpad.get(JOY_BUTTON_DPAD_DOWN, false))
 	pan_step(dir, delta)

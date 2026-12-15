@@ -37,8 +37,8 @@ func _init() -> void:
 	hide()
 
 
-## Takes the modern HUD's theme, or null for the original's flat look.
-## `ui_scale` is the HUD's, which sizes the modern theme's buttons; the buttons are at least TOUCH_BUTTON_MM high either way.
+## Takes the modern HUD's theme, or null for the original's flat look. `ui_scale` is the HUD's, which sizes the modern
+## theme's buttons; the buttons are at least TOUCH_BUTTON_MM high either way.
 func set_modern_theme(modern: Theme, ui_scale: float = 1.0) -> void:
 	var tall := maxf(44.0 * ui_scale, UiMetrics.mm_to_px(UiMetrics.TOUCH_BUTTON_MM))
 	for b in (get_child(0) as Control).get_children():
@@ -68,7 +68,8 @@ func _flat_theme(ui_scale: float) -> Theme:
 		_flat.set_font_size("font_size", "Button", roundi(16 * ui_scale))
 		for state in ["normal", "hover", "pressed"]:
 			var box := StyleBoxFlat.new()
-			box.bg_color = {"normal": Color(0.3, 0.3, 0.34), "hover": Color(0.4, 0.4, 0.45), "pressed": Color(0.2, 0.5, 0.3)}[state]
+			box.bg_color = \
+					{"normal": Color(0.3, 0.3, 0.34), "hover": Color(0.4, 0.4, 0.45), "pressed": Color(0.2, 0.5, 0.3)}[state]
 			box.set_content_margin_all(roundi(8 * ui_scale))
 			_flat.set_stylebox(state, "Button", box)
 	return _flat

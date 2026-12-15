@@ -96,7 +96,8 @@ func test_manifests_and_load_order() -> void:
 	var order := ModLoader.arrange(found, PackedStringArray(["late", "addon", "base"]),
 			PackedStringArray(["addon", "late"]))
 	var ids := order.map(func(m: Dictionary) -> String: return m.id)
-	check(ids.find("base") < ids.find("addon") and ids.find("addon") < ids.find("late"), "dependencies load first: %s" % [ids])
+	check(ids.find("base") < ids.find("addon") and ids.find("addon") < ids.find("late"),
+			"dependencies load first: %s" % [ids])
 	check_eq(by["addon"].status, "needs the mod base turned on", "a dependency that is off")
 	check_eq(by["late"].status, "", "load_after is only an order")
 	check(not by["base"].enabled and by["addon"].enabled, "enabled from the settings")
@@ -116,7 +117,8 @@ func test_zip_install_stays_inside_the_mod_folder() -> void:
 	zip.close()
 	check_eq(ModLoader.install_zip(zip_path, root), "", "installs")
 	check(FileAccess.file_exists(root.path_join("cool/content/a.txt")), "a mod's file is unpacked")
-	check(not FileAccess.file_exists(tmp_dir().path_join("evil.txt")) and not FileAccess.file_exists(root.path_join("evil.txt")),
+	check(not FileAccess.file_exists(tmp_dir().path_join("evil.txt"))
+			and not FileAccess.file_exists(root.path_join("evil.txt")),
 			"a path that climbs out is skipped")
 	_write(tmp_dir().path_join("bad.zip"), "not a zip")
 	check_eq(ModLoader.install_zip(tmp_dir().path_join("bad.zip"), root), "not a zip file", "a bad file")
@@ -156,7 +158,8 @@ func test_a_code_mod_mounts_and_starts() -> void:
 	var zip := ZIPPacker.new()
 	zip.open(dir.path_join("code.zip"))
 	zip.start_file("mods/codetest/main.gd")
-	zip.write_file("extends StNeoMod\nvar loaded := false\nfunc _mod_loaded() -> void:\n\tloaded = true\n".to_utf8_buffer())
+	zip.write_file(("extends StNeoMod\nvar loaded := false\nfunc _mod_loaded() -> void:"
+			+ "\n\tloaded = true\n").to_utf8_buffer())
 	zip.close_file()
 	zip.close()
 	UserSettings.set_mods_enabled(PackedStringArray(["codetest"]))

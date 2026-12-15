@@ -185,7 +185,8 @@ func test_school_day_on_farmland() -> void:
 	var stars := sim.star_rating()
 	session.clock.advance(1.0)  # the day change; the school is as it stood a moment ago
 	var income := session.ledger.money - before + 30 + 533
-	check_eq(income, roundi(2000.0 + 10 * 250.0 * (0.25 + stars / 5.0)), "a day's income for 10 students at %.2f stars" % stars)
+	check_eq(income, roundi(2000.0 + 10 * 250.0 * (0.25 + stars / 5.0)),
+			"a day's income for 10 students at %.2f stars" % stars)
 	sim.advance(1.0)
 	var gained := 0.0
 	for s in sim.students:
@@ -408,7 +409,8 @@ func test_star_rating_parts() -> void:
 	# 140 x sqrt(1) x (0.025 + 0.025 + 0.01 + 0.025) = 11.9 points over 5.
 	check(absf(sim.star_rating() - 11.9 / 5.0) < 1e-4, "100 students at 100%%: %.4f" % sim.star_rating())
 	sim.staff.append(_staffer("Teacher", 10, 10, 10))  # (30 / 10) x 2 / 2 staff = 3 points
-	check(absf(sim.star_rating() - 14.9 / 5.0) < 1e-4, "a teacher adds the average over all staff: %.4f" % sim.star_rating())
+	check(absf(sim.star_rating() - 14.9 / 5.0) < 1e-4,
+			"a teacher adds the average over all staff: %.4f" % sim.star_rating())
 	sim.staff[0].fun = 0  # the principal's stats never matter
 	sim.staff[0].skill = 0
 	check(absf(sim.star_rating() - 14.9 / 5.0) < 1e-4, "the principal's stats do not matter")
@@ -450,7 +452,8 @@ func test_star_rating_matches_the_original() -> void:
 	for school: String in want:
 		var view: Control = preload("res://scenes/world/world_view.tscn").instantiate()
 		view.call("set_import_dir", import_dir)
-		check(bool(view.call("load_game", SaveGame.load_file(games.path_join(school + SaveGame.EXTENSION)))), "%s loads" % school)
+		check(bool(view.call("load_game", SaveGame.load_file(games.path_join(school + SaveGame.EXTENSION)))),
+				"%s loads" % school)
 		var sim: SchoolSim = view.call("get_school_sim")
 		var parts := sim.star_parts()
 		check(absf(sim.star_rating() - float(want[school])) < 0.03,

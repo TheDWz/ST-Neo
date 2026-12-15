@@ -3,13 +3,15 @@ extends TestCase
 ## WorldView with the modern HUD: it shows the game's own numbers, its buttons drive the same actions as the
 ## original HUD's, and switching theme (also back to the original) keeps the school.
 
+const _WORLD := preload("res://scenes/world/world_view.tscn")
+
 
 func test_modern_hud_follows_the_game() -> void:
 	var imp_dir := OS.get_environment("ST_IMPORT")
 	if imp_dir.is_empty():
 		skip("ST_IMPORT is not set")
 		return
-	var view: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	var view: Control = _WORLD.instantiate()
 	view.call("set_import_dir", imp_dir)
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
 	var session: BuildSession = view.call("get_build_session")
@@ -78,7 +80,7 @@ func _load_world(theme_id := "glass") -> Control:
 	if imp_dir.is_empty():
 		skip("ST_IMPORT is not set")
 		return null
-	var view: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	var view: Control = _WORLD.instantiate()
 	view.call("set_import_dir", imp_dir)
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
 	view.call("set_ui_theme", theme_id)
@@ -115,7 +117,8 @@ func test_modern_student_window_is_the_original_panels_data_and_actions() -> voi
 	var traits: PackedFloat32Array = panels.call("personality", student)
 	for i in traits.size():
 		check(is_equal_approx(win.trait_row(i).value, traits[i]), "trait %d is the original's personality bar" % i)
-	check_eq(win.thought(), sim.banners.texts.lookup(SchoolComments.KEYS[SchoolComments.LUNCH]), "the latest remark is the thought")
+	check_eq(win.thought(), sim.banners.texts.lookup(SchoolComments.KEYS[SchoolComments.LUNCH]),
+			"the latest remark is the thought")
 	check(win.action_button("cmd0").disabled, "no nurse: Send to nurse is off, as in the original's menu")
 	check(win.action_button("cmd3") != null and not win.action_button("cmd3").disabled, "Expel is on")
 	check(not hud.find_child("BuildingCard", true, false).visible, "the window takes the card's place")
@@ -165,7 +168,8 @@ func test_modern_staff_and_building_windows_call_the_original_actions() -> void:
 		check(_original(view, "buildingstats").visible and not hud.visible, "the original's panel shows again")
 		(_original(view, "buildingstats") as UiScreen).widget("tab2").pressed.emit()  # Occupants, then back to modern
 		view.call("set_ui_theme", "notebook")
-		check(not _original(view, "buildingstats").visible and hud.visible and hud.window() != null, "and the modern one after")
+		check(not _original(view, "buildingstats").visible and hud.visible and hud.window() != null,
+				"and the modern one after")
 		building = hud.window() as ModernBuildingWindow
 		building.action_button("sell").pressed.emit()
 		check(session.placed_ids().has(id), "Sell asks first")
@@ -193,7 +197,8 @@ func test_modern_paths_card_paints_like_the_original_menus() -> void:
 	check(_press_key(view, KEY_P), "P is handled")
 	var card := hud.find_child("PathsWindow", true, false) as ModernPathsWindow
 	check(card.visible and card.segment() == 0, "P opens the Paths card on Paths")
-	check_eq(card.path_title(), "Paths, %s each" % Ledger.format_money(session.rules.path_cost), "the title has the rules' cost")
+	check_eq(card.path_title(), "Paths, %s each" % Ledger.format_money(session.rules.path_cost),
+			"the title has the rules' cost")
 	check(_press_key(view, KEY_T) and card.visible and card.segment() == 1, "T switches it to Lawns")
 	check(_press_key(view, KEY_D) and hud.category() == "grounds" and not card.visible, "D still opens Grounds")
 	check(_press_key(view, KEY_P) and card.visible and card.segment() == 0, "P opens it again")
@@ -211,7 +216,8 @@ func test_modern_paths_card_paints_like_the_original_menus() -> void:
 	view.call("_paint_stroke_to", c)
 	view.call("_paint_stroke_to", c + Vector2i(1, 0))
 	view.call("step", 0.0)
-	check_eq(hud.text_of("paint"), "Path: 2 tiles, $%d" % (2 * session.rules.path_cost), "the bar's text follows the stroke")
+	check_eq(hud.text_of("paint"), "Path: 2 tiles, $%d" % (2 * session.rules.path_cost),
+			"the bar's text follows the stroke")
 	bar.done.pressed.emit()
 	check_eq(view.get("_paint_kind"), "", "Done ends painting")
 	view.call("step", 0.0)

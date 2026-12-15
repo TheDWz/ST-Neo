@@ -99,14 +99,17 @@ func test_world_view_paint_mode() -> void:
 	check_eq(money_label.text, "$7,985", "HUD money updates to $7,985")
 	check_eq(session.ground.count(), 3, "3 path tiles painted")
 	check_eq(session.ground.tile_at(c), {"kind": GroundTiles.PATH, "style": 3}, "tile 1 reports path style 3")
-	check_eq(session.ground.tile_at(c + Vector2i(1, 0)), {"kind": GroundTiles.PATH, "style": 3}, "tile 2 reports path style 3")
-	check_eq(session.ground.tile_at(c + Vector2i(2, 0)), {"kind": GroundTiles.PATH, "style": 3}, "tile 3 reports path style 3")
+	check_eq(session.ground.tile_at(c + Vector2i(1, 0)), {"kind": GroundTiles.PATH, "style": 3},
+			"tile 2 reports path style 3")
+	check_eq(session.ground.tile_at(c + Vector2i(2, 0)), {"kind": GroundTiles.PATH, "style": 3},
+			"tile 3 reports path style 3")
 
 	view.call("begin_paint", GroundTiles.FLOWERS)
 	check(bool(view.call("paint_at", p3)), "paint flowers on 4th cell")
 	check_eq(session.ledger.money, 8000 - 25, "flowers cost $10")
 	check_eq(session.ground.count(), 4, "4 tiles painted")
-	check_eq(session.ground.tile_at(c + Vector2i(0, 1)), {"kind": GroundTiles.FLOWERS, "style": 0}, "tile 4 reports flowers")
+	check_eq(session.ground.tile_at(c + Vector2i(0, 1)), {"kind": GroundTiles.FLOWERS, "style": 0},
+			"tile 4 reports flowers")
 
 	view.call("begin_paint", "erase")
 	check(bool(view.call("paint_at", p0)), "erase first path tile")
@@ -169,7 +172,8 @@ func test_line_area_and_smart_strokes() -> void:
 	view.call("_stroke_end")
 	for y in 2:
 		for x in 3:
-			check_eq(session.ground.tile_at(corner + Vector2i(x, y)).get("kind", ""), GroundTiles.PATH, "Area fills %d,%d" % [x, y])
+			check_eq(session.ground.tile_at(corner + Vector2i(x, y)).get("kind", ""), GroundTiles.PATH,
+					"Area fills %d,%d" % [x, y])
 	check_eq(session.ground.count(), 11, "Area painted a 3x2 rectangle")
 
 	# A wall of blocked cells between the ends: the smart route goes round it.

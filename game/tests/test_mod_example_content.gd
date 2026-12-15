@@ -76,7 +76,8 @@ func test_the_example_mod_runs_in_a_school() -> void:
 		sim.students.append(kid)
 	session.clock.day = 2
 	session.clock.day_ended.emit(2)
-	check("robot" in String(view.call("get_ticker_text")).to_lower(), "Day 2's ticker line: %s" % view.call("get_ticker_text"))
+	check("robot" in String(view.call("get_ticker_text")).to_lower(),
+			"Day 2's ticker line: %s" % view.call("get_ticker_text"))
 	session.clock.day = 3
 	session.clock.day_ended.emit(3)
 	var popup := view.find_child("StoryPopup", true, false) as ModernWindow

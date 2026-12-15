@@ -23,7 +23,8 @@ const _RATINGS := {
 	"morale_button": ["Morale", "happiness"], "obedience_button": ["Obedience", "obedience"],
 	"condition_button": ["Condition", "facilities"],
 }
-const _FINANCE_PANELS := {"Summary": ["summary_background", "summary_close"], "History": ["time_background", "time_close"]}
+const _FINANCE_PANELS := \
+		{"Summary": ["summary_background", "summary_close"], "History": ["time_background", "time_close"]}
 const _UNUSED := {
 	"ingameui/graphsmenu": ["Summary_Background", "Summary_Close", "Time_Background", "Time_Close"],
 	"ingameui/financesmenu": ["summary", "history", "nub"],
@@ -163,11 +164,11 @@ func money_top() -> int:
 	return ceili(float(most) / _MONEY_STEP) * _MONEY_STEP
 
 
-## What the finance pages show, as text, for a window that draws them itself: the last ended day's summary
-## ("staff" and "buildings": [label, amount] rows in the original's order and wording; "total_expenses",
-## "total_income" as [label, amount], "profit"), and the history chart ("income" / "expense": the shown days' figures; "top": the
-## chart's top value; "first_day", "mid_day" and "last_day": the day labels under it), plus the rating graphs ("ratings":
-## sample key -> the shown days' values, 0-100). Needs the text tables, so it is empty before `setup`.
+## What the finance pages show, as text, for a window that draws them itself: the last ended day's summary ("staff" and
+## "buildings": [label, amount] rows in the original's order and wording; "total_expenses", "total_income" as [label,
+## amount], "profit"), and the history chart ("income" / "expense": the shown days' figures; "top": the chart's top
+## value; "first_day", "mid_day" and "last_day": the day labels under it), plus the rating graphs ("ratings": sample key
+## -> the shown days' values, 0-100). Needs the text tables, so it is empty before `setup`.
 func window_state() -> Dictionary:
 	if _strings == null:
 		return {}
@@ -243,7 +244,8 @@ func _last_sample() -> Dictionary:
 
 # [label, amount] per line of the summary: `lines` is _STAFF_LINES or _BUILDING_LINES.
 func _rows(lines: Dictionary, by_kind: Dictionary) -> Array:
-	return lines.keys().map(func(key: String) -> Array: return [_row_text(key), Ledger.format_money(by_kind.get(lines[key], 0))])
+	return lines.keys().map(
+			func(key: String) -> Array: return [_row_text(key), Ledger.format_money(by_kind.get(lines[key], 0))])
 
 
 func _total_text(key: String, amount: int) -> String:

@@ -67,7 +67,7 @@ func test_every_filter_lists_what_the_original_lists() -> void:
 	var view := _load_world()
 	if view == null:
 		return
-	var sim := _populate(view)
+	var _sim := _populate(view)
 	var original := {}
 	for key in ["allstaffmenu", "allstudentsmenu", "buildinglistmenu", "allbuildingsmenu"]:
 		original[key] = view.find_child("ingameui_" + key, true, false) as UiScreen
@@ -92,10 +92,12 @@ func test_every_filter_lists_what_the_original_lists() -> void:
 					check(is_equal_approx(window.trait_bar(i).fraction(), list.widget("graph", i).fill_fraction),
 							tag + ": average %d is _draw_averages'" % i)
 			elif tab == 1 and p == 2:
-				var lines: PackedStringArray = list.text_label("thoughts_rows").text.split("\n") if not list.text_label("thoughts_rows").text.is_empty() else PackedStringArray()
+				var lines: PackedStringArray = list.text_label("thoughts_rows").text.split("\n") \
+						if not list.text_label("thoughts_rows").text.is_empty() else PackedStringArray()
 				check_eq(_names(window).size(), lines.size(), tag + ": a line per remark")
 			else:
-				var expected: PackedStringArray = list.text_label("list_rows").text.split("\n") if not list.text_label("list_rows").text.is_empty() else PackedStringArray()
+				var expected: PackedStringArray = list.text_label("list_rows").text.split("\n") \
+						if not list.text_label("list_rows").text.is_empty() else PackedStringArray()
 				check_eq(_names(window), expected, tag + ": the original's rows, in its order")
 				shown += expected.size()
 	check(shown > 20, "the lists were not all empty (%d rows compared)" % shown)
@@ -132,7 +134,7 @@ func test_tapping_a_row_selects_it() -> void:
 	var view := _load_world()
 	if view == null:
 		return
-	var sim := _populate(view)
+	var _sim := _populate(view)
 	var hud := view.find_child("ModernHud", true, false) as ModernHud
 	var panels = view.get("_stats_panels")
 	check(bool(view.call("_open_modern_report", "school")), "opens")

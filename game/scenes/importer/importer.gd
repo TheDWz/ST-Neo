@@ -15,26 +15,10 @@ const _MIN_BUTTON_MM := 9.0
 ## Set by reimport() so the importer stays open instead of forwarding to the shell.
 static var _stay_open := false
 
-@onready var _choose_folder_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ChooseFolderButton
-@onready var _choose_image_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ChooseImageButton
-@onready var _import_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ImportButton
-@onready var _open_viewer_button: Button = $MarginContainer/VBoxContainer/SourceButtons/OpenViewerButton
-@onready var _path_label: Label = $MarginContainer/VBoxContainer/PathLabel
-@onready var _status_label: Label = $MarginContainer/VBoxContainer/StatusLabel
-@onready var _progress_box: VBoxContainer = $MarginContainer/VBoxContainer/ProgressBox
-@onready var _progress_bar: ProgressBar = $MarginContainer/VBoxContainer/ProgressBox/ProgressBar
-@onready var _current_file_label: Label = $MarginContainer/VBoxContainer/ProgressBox/CurrentFileLabel
-@onready var _cancel_button: Button = $MarginContainer/VBoxContainer/ProgressBox/CancelButton
-@onready var _summary_label: Label = $MarginContainer/VBoxContainer/SummaryLabel
-@onready var _errors_text: TextEdit = $MarginContainer/VBoxContainer/ErrorsText
-@onready var _folder_dialog: FileDialog = $FolderDialog
-@onready var _image_dialog: FileDialog = $ImageDialog
-
 ## The OS calls behind the Android storage gate; tests replace them.
 var is_android := OS.get_name() == "Android"
 var storage_granted: Callable = func() -> bool: return OS.get_granted_permissions().has(_ALL_FILES_ACCESS)
 var request_storage: Callable = func() -> void: OS.request_permissions()  # opens Android's All files access screen
-
 var _source_path := ""
 var _waiting_dialog: FileDialog  # the dialog to open when the player is back from the settings screen
 var _already_imported := false
@@ -43,6 +27,22 @@ var _thread: Thread  # the import runs on its own thread, not WorkerThreadPool (
 var _task_mutex := Mutex.new()
 var _task_done := false
 var _task_report: Dictionary = {}
+@onready var _choose_folder_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ChooseFolderButton
+@onready var _choose_image_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ChooseImageButton
+@onready var _import_button: Button = $MarginContainer/VBoxContainer/SourceButtons/ImportButton
+
+@onready var _open_viewer_button: Button = $MarginContainer/VBoxContainer/SourceButtons/OpenViewerButton
+@onready var _path_label: Label = $MarginContainer/VBoxContainer/PathLabel
+@onready var _status_label: Label = $MarginContainer/VBoxContainer/StatusLabel
+
+@onready var _progress_box: VBoxContainer = $MarginContainer/VBoxContainer/ProgressBox
+@onready var _progress_bar: ProgressBar = $MarginContainer/VBoxContainer/ProgressBox/ProgressBar
+@onready var _current_file_label: Label = $MarginContainer/VBoxContainer/ProgressBox/CurrentFileLabel
+@onready var _cancel_button: Button = $MarginContainer/VBoxContainer/ProgressBox/CancelButton
+@onready var _summary_label: Label = $MarginContainer/VBoxContainer/SummaryLabel
+@onready var _errors_text: TextEdit = $MarginContainer/VBoxContainer/ErrorsText
+@onready var _folder_dialog: FileDialog = $FolderDialog
+@onready var _image_dialog: FileDialog = $ImageDialog
 
 
 func _ready() -> void:
@@ -150,7 +150,8 @@ func _on_choose_image_pressed() -> void:
 func _open_dialog(dialog: FileDialog) -> void:
 	if is_android and not storage_granted.call():
 		_waiting_dialog = dialog
-		_status_label.text = "ST-Neo needs All files access to read the disc image you copied to this device: allow it on the next screen."
+		_status_label.text = \
+				"ST-Neo needs All files access to read the disc image you copied to this device: allow it on the next screen."
 		_status_label.visible = true
 		request_storage.call()
 		return

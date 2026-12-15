@@ -92,7 +92,8 @@ func _show_tool(tool: String) -> void:
 	lawn_panel.visible = lawns
 	# The lawn palette is the path palette's top half moved down and its bottom row moved up.
 	var top := Vector2(0, lawn_panel.canvas_origin.y - path_panel.canvas_origin.y) if lawns else Vector2.ZERO
-	var bottom := Vector2(0, lawn_panel.canvas_origin.y + lawn_panel.size.y - path_panel.canvas_origin.y - path_panel.size.y) \
+	var bottom := \
+			Vector2(0, lawn_panel.canvas_origin.y + lawn_panel.size.y - path_panel.canvas_origin.y - path_panel.size.y) \
 			if lawns else Vector2.ZERO
 	for i in _SLOTS:
 		var slot := _screen.widget("Path1", i)

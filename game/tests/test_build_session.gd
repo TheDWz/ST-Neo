@@ -339,7 +339,8 @@ func test_a_buildings_walkway_is_open_ground_shared_with_neighbours_and_decorati
 	var a := s.place(port, c, 0)
 	check(a > 0, "a portable")
 	var apron := s.apron_cells(port, c, 0)
-	var right := apron.filter(func(x: Vector2i) -> bool: return x.x == apron.map(func(y: Vector2i) -> int: return y.x).max())
+	var right := \
+			apron.filter(func(x: Vector2i) -> bool: return x.x == apron.map(func(y: Vector2i) -> int: return y.x).max())
 	var width: int = right[0].x - c.x  # its walkway's right column, counted from its left one
 	# The original lets two buildings share a walkway row, but no building's body goes on a walkway.
 	check_eq(s.check(port, c + Vector2i(width - 1, 0), 0), "blocked", "one row closer and a body would be on its walkway")

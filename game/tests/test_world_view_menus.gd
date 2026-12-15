@@ -41,7 +41,8 @@ func test_build_menu_card_and_placement() -> void:
 	var definition := session.catalog.get_def("English_Small")
 	check(menu.text_label("card_title").visible, "the selected card has a title")
 	check(menu.text_label("card_description").visible, "the card has its description")
-	check_eq(menu.text_label("card_cost").text, Ledger.format_money(definition.cost), "card cost matches construction rules")
+	check_eq(menu.text_label("card_cost").text, Ledger.format_money(definition.cost),
+			"card cost matches construction rules")
 	menu.widget("build_button").pressed.emit()
 	var world: World = view.call("get_world")
 	check(world.get_node_or_null("PlacementGhost") != null, "Build starts placement")

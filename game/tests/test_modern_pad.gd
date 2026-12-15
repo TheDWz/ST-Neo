@@ -74,13 +74,15 @@ func _flow(theme: String) -> void:
 	check_eq(hud.category(), "academic", label + "X opens the first category")
 	check(menus.busy(), label + "an open pad menu keeps the pad from the camera and the pointer")
 	var first := _focused(view)
-	check(first != null and card.is_ancestor_of(first) and first.has_focus(), label + "the highlight starts in the card, on Godot focus")
+	check(first != null and card.is_ancestor_of(first) and first.has_focus(),
+			label + "the highlight starts in the card, on Godot focus")
 	_tap(view, JOY_BUTTON_RIGHT_SHOULDER)
 	check_eq(hud.category(), "admin", label + "RB goes to the next category")
 	_tap(view, JOY_BUTTON_LEFT_SHOULDER)
 	check_eq(hud.category(), "academic", label + "LB goes back")
 	_tap(view, JOY_BUTTON_LEFT_SHOULDER)
-	check(hud.dialog() is ModernHireWindow and hud.category() == "", label + "LB wraps round to Staff, which opens the hire window")
+	check(hud.dialog() is ModernHireWindow and hud.category() == "",
+			label + "LB wraps round to Staff, which opens the hire window")
 	_tap(view, JOY_BUTTON_RIGHT_SHOULDER)
 	check_eq(hud.category(), "academic", label + "RB wraps back to the first category")
 
@@ -130,7 +132,8 @@ func _flow(theme: String) -> void:
 	check_eq(_focused(view), hud.get("_actions")["objectives"], label + "and round again")
 	_tap(view, JOY_BUTTON_A)
 	check(hud.window() is ModernObjectivesWindow, label + "A opens Objectives")
-	check(_focused(view) != null and hud.window().is_ancestor_of(_focused(view)), label + "and the highlight moves into it")
+	check(_focused(view) != null and hud.window().is_ancestor_of(_focused(view)),
+			label + "and the highlight moves into it")
 	_tap(view, JOY_BUTTON_B)
 	check(hud.window() == null and not menus.busy(), label + "B closes it")
 	_chord(view, JOY_BUTTON_X)
@@ -210,14 +213,15 @@ func test_modern_buttons_are_focusable_only_while_a_pad_is_in_use() -> void:
 
 
 func test_modern_themes_draw_a_focus_ring() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		for accent in 3:
 			var theme := ModernTheme.make(id, accent, 1.0)
 			for type_name in ["Button", "SelectedButton", "RoundButton", "RailButton", "AccentButton", "TabButton"]:
 				var ring := theme.get_stylebox("focus", type_name)
 				check(ring is ModernStyle and (ring as ModernStyle).kind == ModernStyle.RING, "%s %s has a ring" % [id, type_name])
 				if ring is ModernStyle:
-					check_eq((ring as ModernStyle).base.border_color, ModernTheme.accent_color(id, accent), "%s's ring is its accent" % id)
+					check_eq((ring as ModernStyle).base.border_color, ModernTheme.accent_color(id, accent),
+							"%s's ring is its accent" % id)
 			check(theme.get_stylebox("focus", "ModernTicker") is ModernStyle, "%s: the ticker pill has one too" % id)
 			check(theme.get_stylebox("focus", "HSlider") is ModernStyle, "%s: so does a slider" % id)
 

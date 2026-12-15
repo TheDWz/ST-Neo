@@ -13,18 +13,18 @@ const SEGMENTS := ["paths", "lawns", "clear"]
 const _PATH_DIR := "textures/pathtextures"
 const _LAWN_DIR := "textures/lawntextures"
 
-var _state: Dictionary = {}
-var _tabs: Tabs
-var _pages: Array[Control] = []
-var _path_title: Label
-var _path_grid: GridContainer
-var _lawn_row: HBoxContainer
 const _WIDTH := 380.0
 const _COMPACT_WIDTH := 480.0
 const _SWATCH := 76.0
 const _COMPACT_SWATCH := 48.0
 const _MODE_IDS: PackedStringArray = ["brush", "line", "box", "smart"]
 const _MODE_LABELS: PackedStringArray = ["Brush", "Line", "Area", "Smart"]
+var _state: Dictionary = {}
+var _tabs: Tabs
+var _pages: Array[Control] = []
+var _path_title: Label
+var _path_grid: GridContainer
+var _lawn_row: HBoxContainer
 var _modes: Tabs
 var _swatches: Dictionary = {}  # action id -> Button
 var _captions: Dictionary = {}  # "grass" / "flowers" -> the Label under its swatch

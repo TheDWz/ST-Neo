@@ -123,7 +123,8 @@ func test_fixture_parsing_and_lookups() -> void:
 		check_eq(bldg.mesh_exterior, "Data\\Buildings\\Academic\\Test\\Test_Exterior.mesh", "building mesh_exterior")
 		check_eq(bldg.mesh_interior, "Data\\Buildings\\Academic\\Test\\Test_Interior.mesh", "building mesh_interior")
 		check_eq(bldg.sprite_name, "Test_Lab_Render", "building sprite_name")
-		check_eq(bldg.raw.get("select", ""), "data\\sounds\\buildings\\test_click.wav", "building raw stores lowercased extra keys")
+		check_eq(bldg.raw.get("select", ""), "data\\sounds\\buildings\\test_click.wav",
+				"building raw stores lowercased extra keys")
 		check_eq(bldg.raw.get("cost", ""), "16000", "building raw lowercases mixed-case keys")
 		check_eq(BuildingCatalog.glb_path(dir, bldg.mesh_exterior),
 				dir.path_join("buildings/academic/test/test_exterior.glb"), "glb_path maps exterior mesh")
@@ -150,7 +151,8 @@ func test_fixture_parsing_and_lookups() -> void:
 		check_eq(deco.locked, false, "deco locked default false")
 		check_eq(deco.lock_values.size(), 0, "deco lock_values empty")
 		check_eq(deco.icon, "OakGreenLrg", "deco icon from IconName")
-		check_eq(deco.mesh_exterior, "data\\buildings\\decorative\\trees\\Oak_Green\\Green_Large.MESH", "deco mesh_exterior from Mesh")
+		check_eq(deco.mesh_exterior, "data\\buildings\\decorative\\trees\\Oak_Green\\Green_Large.MESH",
+				"deco mesh_exterior from Mesh")
 		check_eq(deco.mesh_interior, "", "deco mesh_interior empty")
 		check_eq(deco.raw.get("categoryname", ""), "OakGreenMed", "deco raw preserves CategoryName")
 		check_eq(BuildingCatalog.glb_path(dir, deco.mesh_exterior),

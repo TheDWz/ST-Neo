@@ -103,7 +103,8 @@ func _build(averages: bool, thoughts: bool, rows: Array, lines: PackedStringArra
 			btn.clip_text = true
 			btn.pressed.connect(action_requested.emit.bind("row:%d" % i))
 			var line := hbox(10)
-			line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, roundi(12.0 * scale_of(self)))
+			line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE,
+					roundi(12.0 * scale_of(self)))
 			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var labels := [label(&"BoldLabel", ""), label(&"MutedLabel", ""), label(&"BoldLabel", "")]
 			(labels[0] as Label).size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -129,7 +130,8 @@ func _filters_for(i: int) -> void:
 		header.remove_child(_filters)
 		_filters.queue_free()
 	var keys := PackedStringArray(_StatsLists.pages(COLUMNS[i]))
-	_filters = tabs(PackedStringArray(FILTERS[i]), keys, "ingameui/" + COLUMNS[i], (FILTERS[i] as Array).size() > 5)  # Staff: eight labels wrap
+	# Staff: eight labels wrap
+	_filters = tabs(PackedStringArray(FILTERS[i]), keys, "ingameui/" + COLUMNS[i], (FILTERS[i] as Array).size() > 5)
 	_filters.set_meta("tab", i)
 	_filters.selected.connect(func(p: int) -> void: action_requested.emit("page:%d" % p))
 	header.add_child(_filters)

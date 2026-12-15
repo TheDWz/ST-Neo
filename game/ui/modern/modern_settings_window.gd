@@ -28,7 +28,7 @@ var _pages: Array[Control] = []
 var _tabs: Tabs
 
 
-## `theme_id` is the interface in use (ModernTheme.IDS); the Interface tabs start on it.
+## `theme_id` is the interface in use (ModernTheme.ids); the Interface tabs start on it.
 func _init(theme_id := ModernTheme.ORIGINAL) -> void:
 	super._init("Options", "Settings", 640.0)
 	name = "SettingsWindow"
@@ -133,10 +133,10 @@ func _neo_page(theme_id: String) -> Control:
 	var page_box := vbox(14)
 	page_box.add_child(label(&"MutedLabel", "INTERFACE"))
 	var ids := PackedStringArray([ModernTheme.ORIGINAL])
-	ids.append_array(ModernTheme.IDS)
+	ids.append_array(ModernTheme.ids)
 	var labels := PackedStringArray()
 	for id: String in ids:
-		labels.append(ModernTheme.NAMES.get(id, id.capitalize()))
+		labels.append(ModernTheme.names.get(id, id.capitalize()))
 	var themes := tabs(labels)
 	themes.select(ids.find(theme_id), false)
 	themes.selected.connect(func(i: int) -> void: theme_requested.emit(ids[i]))

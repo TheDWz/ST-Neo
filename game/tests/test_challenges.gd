@@ -7,6 +7,11 @@ const _WORLD := preload("res://scenes/world/world_view.tscn")
 const _SHELL := preload("res://scenes/shell/shell.tscn")
 
 
+# The challenge loops below are split in parts so tools/test_parallel.sh spreads them over its shards (each part
+# starts a share of the 24 challenges; the whole loop took about 8 minutes on one shard).
+const _PARTS := 6
+
+
 func _import() -> String:
 	return OS.get_environment("ST_IMPORT")
 
@@ -121,11 +126,6 @@ func test_time_left_counts_from_day_one() -> void:
 	check_eq("%.2f" % (21.0 - ChallengeRun.elapsed(clock)), "19.01", "Day 1 is a full 100 s")
 
 
-# The challenge loops below are split in parts so tools/test_parallel.sh spreads them over its shards (each part
-# starts a share of the 24 challenges; the whole loop took about 8 minutes on one shard).
-const _PARTS := 6
-
-
 func _part(rows: Array, part: int) -> Array:
 	return rows.filter(func(row: Dictionary) -> bool: return rows.find(row) % _PARTS == part)
 
@@ -218,7 +218,8 @@ func test_spawn_modifiers_apply_to_new_students_only() -> void:
 	sim.create_student(type, "New", PackedInt32Array(), 0)
 	var fresh := sim.students[1]
 	var old_stats := [base.academics, base.athletics, base.obedience, base.happiness]
-	check_eq([base.academics, base.athletics, base.obedience, base.happiness], old_stats, "students made before keep their stats")
+	check_eq([base.academics, base.athletics, base.obedience, base.happiness], old_stats,
+			"students made before keep their stats")
 	check_eq(fresh.athletics, 100.0, "a huge multiplier is capped at 100")
 	check_eq(fresh.obedience, 0.0, "a zero multiplier zeroes the stat")
 	check_eq(fresh.happiness, minf(55.0 * 2.0, 100.0), "happiness is doubled from 55")
@@ -235,7 +236,8 @@ func _synthetic_import() -> String:
 		f.store_string(JSON.stringify(data))
 	write.call("challenges/challenges.json", [
 		["CHALLENGE00", [["ObjectiveFile", "data/challenges/easy/001.ini"], ["GameFile", "data/challenges/games/e001.sts"]]],
-		["CHALLENGE01", [["ObjectiveFile", "data/challenges/medium/001.ini"], ["GameFile", "data/challenges/games/m001.sts"]]]])
+		["CHALLENGE01",
+				[["ObjectiveFile", "data/challenges/medium/001.ini"], ["GameFile", "data/challenges/games/m001.sts"]]]])
 	write.call("challenges/easy/001.json", [
 		["Friendly", [["Name", "Moral Crisses"], ["Description", "d1"], ["StartingCash", "777"]]],
 		["Objectives", [["Difficulty", "0"], ["ObjectiveCount", "1"], ["ObjectiveTimeLimit", "14"]]],
@@ -326,7 +328,8 @@ func _force(view: Control, run: ChallengeRun) -> void:
 			"teacherCount":
 				var type := PersonType.new()
 				type.type = "Teacher"
-				while sim.staff.filter(func(p: Person) -> bool: return p.type != null and p.type.type == "Teacher").size() < int(target):
+				while (sim.staff.filter(
+						func(p: Person) -> bool: return p.type != null and p.type.type == "Teacher").size() < int(target)):
 					var t := Person.new()
 					t.type = type
 					t.is_staff = true
@@ -418,7 +421,8 @@ func test_pass_fail_bankruptcy_panels_and_saves() -> void:
 	check_eq(screen.text_label("time_left").text, "14.00", "Time Left at the start")
 	check(not screen.text_label("best_time").visible, "Best Time is blank")
 	check_eq(screen.text_label("description").text, run.description, "the challenge's own description")
-	check(screen.widget("backgroundInGame").visible and screen.widget("close").visible and not screen.widget("quit").visible,
+	check(screen.widget("backgroundInGame").visible and screen.widget("close").visible
+			and not screen.widget("quit").visible,
 			"the in-game panel has Close, not Quit and Play")
 	dialog.set_open(false)
 
@@ -544,13 +548,15 @@ func test_challenge_screen() -> void:
 	check_eq(names[0], "Relaxing 1st Day On The Job", "in file order")
 	check(screen.widget("hilite", 0).selected and screen.widget("Difficulty1").selected, "row 1 and tab 1 start selected")
 	check(screen.text_label("description").text.begins_with("You Rule the School!"), "its description shows")
-	check(screen.widget("Check", 1).selected and not screen.widget("Check", 0).selected, "a check mark where a best time exists")
+	check(screen.widget("Check", 1).selected and not screen.widget("Check", 0).selected,
+			"a check mark where a best time exists")
 	screen.widget("hilite", 1).pressed.emit()
 	check(screen.text_label("description").text.ends_with("\n\nBest time:  7.25"), "the best time follows a blank line")
 	screen.widget("Difficulty3").pressed.emit()
 	check_eq(screen.text_label("challenge_list_rows").text.split("\n")[1], "Fast Cash Challenge",
 			"tab 17-24 lists the advanced challenges")
-	check(screen.widget("hilite", 1).selected and not screen.widget("Check", 1).selected, "the row index survives a tab change")
+	check(screen.widget("hilite", 1).selected and not screen.widget("Check", 1).selected,
+			"the row index survives a tab change")
 	screen.widget("Difficulty2").pressed.emit()
 	screen.widget("hilite", 3).pressed.emit()
 	check(screen.widget("hilite", 3).selected and not screen.widget("hilite", 1).selected, "one row is selected at a time")

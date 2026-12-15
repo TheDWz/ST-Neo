@@ -84,8 +84,12 @@ func test_fixture_load_and_nodes() -> void:
 		check_eq(goof_def.animations[0]["weight"], 1, "Animation0 is accepted")
 
 	var nodes := [
-		{"kind": "point", "text": "actionpoint\ninifile=data/buildings/actionpoints/ArtLarge/LearnBench.ini\r\nuseposition=seat3_sit", "world": _WORLD},
-		{"kind": "point", "text": "actionpoint,id=1\nuseposition=seat02\r\ninifile = data\\buildings\\actionpoints\\GenericOneShotGoof.ini", "world": _WORLD},
+		{"kind": "point",
+				"text": "actionpoint\ninifile=data/buildings/actionpoints/ArtLarge/LearnBench.ini\r\nuseposition=seat3_sit",
+				"world": _WORLD},
+		{"kind": "point",
+				"text": "actionpoint,id=1\nuseposition=seat02\r\ninifile = data\\buildings\\actionpoints\\GenericOneShotGoof.ini",
+				"world": _WORLD},
 		{"kind": "point", "text": "seat3_sit", "world": _WORLD},
 		{"kind": "point", "text": "gridentrance", "world": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 5.0, 0.0, 0.0]},
 		{"kind": "area", "name": "footprint", "world": _WORLD},
@@ -100,7 +104,8 @@ func test_fixture_load_and_nodes() -> void:
 		check_eq(points[0]["use_position"], "seat3_sit", "use_position")
 		var first: Transform3D = points[0]["transform"]
 		check_eq(first.origin, Vector3(1.0, 3.0, -2.0), "transform maps file axes to Godot axes")
-		check_eq(points[1]["def_path"], "data/buildings/actionpoints/genericoneshotgoof.ini", "backslashes and spaces normalize")
+		check_eq(points[1]["def_path"], "data/buildings/actionpoints/genericoneshotgoof.ini",
+				"backslashes and spaces normalize")
 		check_eq(points[1]["use_position"], "seat02", "use_position is kept as written")
 
 	var entrance: Variant = ActionPointDef.entrance_of(nodes_path)

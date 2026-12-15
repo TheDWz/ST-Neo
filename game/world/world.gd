@@ -2,22 +2,14 @@ class_name World
 extends Node3D
 ## Loads a scenario's terrain meshes, sky dome, fog environment, and sun shadows.
 
-## The original's "Shadow Maps" setting (its default). The world's lighting is baked into vertex
-## colours and lightmaps, so the sun only drives a shadow-only pass (shadow_pass.gdshader).
-@export var shadows := true:
-	set(value):
-		shadows = value
-		if _sun != null:
-			_sun.shadow_enabled = shadows
-
 const _SHADOW_PASS := preload("res://world/shadow_pass.gdshader")
+
 ## Sun elevation in degrees: node 107 gives the compass direction (its matrix's row 1), but no
 ## elevation that matches the original, so this was fitted to an oracle frame of Farmland.
 # shortcut: one elevation fitted on Farmland only; refit per map if Beach/City shadows look off.
 const SUN_ELEVATION_DEG := 45.0
 ## Shadow darkness when the map has no sun node: node 107's 0.528 in gamma space.
 const DEFAULT_SHADOW_LEVEL := 0.2455
-
 const _SKY_SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, fog_disabled, depth_draw_never;
@@ -43,6 +35,16 @@ void fragment() {
 }
 """
 
+## The Mobile renderer (Android's) writes colour at half scale, so multiply layers need twice the colour there.
+static var _mobile := RenderingServer.get_current_rendering_method() == "mobile"
+
+## The original's "Shadow Maps" setting (its default). The world's lighting is baked into vertex
+## colours and lightmaps, so the sun only drives a shadow-only pass (shadow_pass.gdshader).
+@export var shadows := true:
+	set(value):
+		shadows = value
+		if _sun != null:
+			_sun.shadow_enabled = shadows
 var _settings: Dictionary = {}
 var _import_dir := ""
 var _terrain_root: Node3D = null
@@ -55,8 +57,6 @@ var _start_point = null  # Vector3 of the map's "spawn" point (the school gate),
 var _ground_height = null  # float once ground_height() has measured it
 var _sun_dir = null  # Vector3 the map's sunlight travels along in Godot space, or null
 var _shadow_level := DEFAULT_SHADOW_LEVEL
-## The Mobile renderer (Android's) writes colour at half scale, so multiply layers need twice the colour there.
-static var _mobile := RenderingServer.get_current_rendering_method() == "mobile"
 var _camera_bounds := AABB()
 
 
@@ -534,11 +534,13 @@ func add_shadow_pass(root: Node) -> void:
 	var nodes := root.find_children("*", "MeshInstance3D", true, false)
 	nodes.append_array(root.find_children("*", "MultiMeshInstance3D", true, false))  # painted ground tiles
 	for mi in nodes:
-		var mesh: Mesh = (mi as MeshInstance3D).mesh if mi is MeshInstance3D else ((mi as MultiMeshInstance3D).multimesh.mesh if (mi as MultiMeshInstance3D).multimesh != null else null)
+		var mesh: Mesh = (mi as MeshInstance3D).mesh if mi is MeshInstance3D \
+				else ((mi as MultiMeshInstance3D).multimesh.mesh if (mi as MultiMeshInstance3D).multimesh != null else null)
 		if mesh == null:
 			continue
 		for s in mesh.get_surface_count():
-			var mat := ((mi as MeshInstance3D).get_active_material(s) if mi is MeshInstance3D else mesh.surface_get_material(s)) as BaseMaterial3D
+			var mat := ((mi as MeshInstance3D).get_active_material(s) if mi is MeshInstance3D
+					else mesh.surface_get_material(s)) as BaseMaterial3D
 			if mat != null and mat.blend_mode == BaseMaterial3D.BLEND_MODE_MUL and _mobile:
 				mat.albedo_color = Color(2, 2, 2).linear_to_srgb()  # the Mobile renderer halves a multiply layer
 			if mat == null or mat.blend_mode != BaseMaterial3D.BLEND_MODE_MIX \
@@ -640,7 +642,8 @@ static func _configure_sky_materials(node: Node, sky_shader: Shader = null) -> v
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.extra_cull_margin = 16384.0  # the dome sits nearer than GameCamera's near plane; the shader pins it to the far plane
+		# the dome sits nearer than GameCamera's near plane; the shader pins it to the far plane
+		mi.extra_cull_margin = 16384.0
 		if mi.mesh != null:
 			for s in mi.mesh.get_surface_count():
 				var base_mat := mi.get_active_material(s)

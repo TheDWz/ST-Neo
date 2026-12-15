@@ -71,13 +71,15 @@ func _open_cell(session: BuildSession) -> Vector2i:
 func _centre_on(view: Control, session: BuildSession, cell: Vector2i) -> void:
 	var cam: GameCamera = view.call("get_camera")
 	cam.bounds = AABB()
-	var under: Vector3 = view.call("_ground_point_at", (view.get("_viewport") as SubViewport).get_visible_rect().size * 0.5)
+	var under: Vector3 = \
+			view.call("_ground_point_at", (view.get("_viewport") as SubViewport).get_visible_rect().size * 0.5)
 	var want := session.grid.corner_of(cell) + Vector2(0.5, 0.5)
 	cam.focus(cam.target + Vector3(want.x - under.x, 0, want.y - under.z))
 
 
 func _centre_cell(view: Control, session: BuildSession) -> Vector2i:
-	var under: Vector3 = view.call("_ground_point_at", (view.get("_viewport") as SubViewport).get_visible_rect().size * 0.5)
+	var under: Vector3 = \
+			view.call("_ground_point_at", (view.get("_viewport") as SubViewport).get_visible_rect().size * 0.5)
 	return session.grid.cell_at(Vector2(under.x, under.z))
 
 

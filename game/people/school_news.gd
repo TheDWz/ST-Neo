@@ -52,12 +52,26 @@ const GRAPH_KEYS: PackedStringArray = ["academics", "athletics", "happiness", "f
 const NO_TEXT_TYPE := 16
 
 
+## Pending story types, in the order they were added.
+var queue: Array[int] = []
+
+
+## Every issue made this session, oldest first: {day: int, types: Array[int]} with the lead story first.
+var issues: Array[Dictionary] = []
+## Students who left and staff fired since the last newspaper day.
+## Mod storylines' stories ({headline, article}) for the next issue; they take filler slots (ModStories).
+var texts: Array[Dictionary] = []
+var students_left := 0
+var staff_fired := 0
+var _sim: SchoolSim
+
+var _graph: Array[Array] = []  # the last four daily samples of GRAPH_KEYS
 ## The index of `type`'s headline in newspaper_text.json's strings (its article follows); -1 for types with no text.
 static func text_index(type: int) -> int:
 	var pair := type
 	if type == NO_TEXT_TYPE or type < 0 or type > 46:
 		return -1
-	elif type > NO_TEXT_TYPE:
+	if type > NO_TEXT_TYPE:
 		pair = type - 1
 		if type >= 19 and type <= 22:  # 1 year .. 3 months: the file starts at 3 months
 			pair = 40 - type
@@ -66,20 +80,6 @@ static func text_index(type: int) -> int:
 		elif type >= 32 and type <= 35:  # 400 .. 100: the file starts at 100
 			pair = 66 - type
 	return pair * 2
-
-
-## Pending story types, in the order they were added.
-var queue: Array[int] = []
-## Every issue made this session, oldest first: {day: int, types: Array[int]} with the lead story first.
-var issues: Array[Dictionary] = []
-## Students who left and staff fired since the last newspaper day.
-## Mod storylines' stories ({headline, article}) for the next issue; they take filler slots (ModStories).
-var texts: Array[Dictionary] = []
-var students_left := 0
-var staff_fired := 0
-
-var _sim: SchoolSim
-var _graph: Array[Array] = []  # the last four daily samples of GRAPH_KEYS
 
 
 func setup(sim: SchoolSim) -> void:

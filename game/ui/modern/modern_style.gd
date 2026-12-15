@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name ModernStyle
 extends StyleBox
-## A StyleBoxFlat plus the one extra layer a StyleBoxFlat can't draw: Aero's gel gloss (white fading from 75 % to
-## 25 % over the top half, a hard edge at the middle, clear below) or Chunky's darker inner bottom edge.
-## It is also the pad's focus ring (`ring`): the theme's accent band between two thin edges of a contrasting colour, so it
-## reads on the panel and on a selected button of the same colour alike. And the helper that makes the modern kit's
-## buttons focusable while a pad is in use.
+## A StyleBoxFlat plus the one extra layer a StyleBoxFlat can't draw: Aero's gel gloss (white fading from 75 % to 25 %
+## over the top half, a hard edge at the middle, clear below) or Chunky's darker inner bottom edge. It is also the pad's
+## focus ring (`ring`): the theme's accent band between two thin edges of a contrasting colour, so it reads on the panel
+## and on a selected button of the same colour alike. And the helper that makes the modern kit's buttons focusable while
+## a pad is in use.
 
 const GEL := "gel"
 const BOTTOM_EDGE := "bottom_edge"
@@ -58,7 +58,8 @@ func _draw(item: RID, rect: Rect2) -> void:
 		_fill(item, face, half, Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.25))
 	elif kind == BOTTOM_EDGE:
 		var band := _edge * _scale
-		_fill(item, face, Rect2(inner.position.x, inner.end.y - band, inner.size.x, band), Color(0, 0, 0, 0.18), Color(0, 0, 0, 0.18))
+		_fill(item, face, Rect2(inner.position.x, inner.end.y - band, inner.size.x, band), Color(0, 0, 0, 0.18),
+				Color(0, 0, 0, 0.18))
 
 
 func _draw_ring(item: RID, rect: Rect2) -> void:
@@ -115,7 +116,8 @@ static func rounded_rect(rect: Rect2, radius: float) -> PackedVector2Array:
 
 # Fills the part of `face` inside `area` with a vertical gradient from `top` to `bottom` colour over `area`.
 func _fill(item: RID, face: PackedVector2Array, area: Rect2, top: Color, bottom: Color) -> void:
-	var box := PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)])
+	var box := PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end,
+			Vector2(area.position.x, area.end.y)])
 	for poly: PackedVector2Array in Geometry2D.intersect_polygons(face, box):
 		var colors := PackedColorArray()
 		for p in poly:

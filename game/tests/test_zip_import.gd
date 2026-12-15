@@ -89,7 +89,8 @@ func test_deflated_bin_and_cue_unpacked_and_cleaned_up() -> void:
 			["x/disc.bin", bin, true]]))
 	var job := ImportJob.new(path, _tmp("out"))
 	check_eq(job._unpack_zip_image(), "", "unpacks without error")
-	check(job._resolved_source.get_file() == "image.bin" and FileAccess.file_exists(job._resolved_source), "image unpacked to a temp file")
+	check(job._resolved_source.get_file() == "image.bin" and FileAccess.file_exists(job._resolved_source),
+			"image unpacked to a temp file")
 	var src := DiscSource.open(job._resolved_source)
 	check(src != null, "open the unpacked image")
 	if src != null:
@@ -99,7 +100,8 @@ func test_deflated_bin_and_cue_unpacked_and_cleaned_up() -> void:
 	expected_errors = 1
 	var report := ImportJob.new(path, _tmp("out")).run()
 	check((report["errors"] as Array).size() == 1, "an image without a game is an error")
-	check(not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("user://import_tmp")), "temp image deleted after the run")
+	check(not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("user://import_tmp")),
+			"temp image deleted after the run")
 	DirAccess.remove_absolute(path)
 	ImportJob.remove_dir_recursive(job._temp_dir)
 

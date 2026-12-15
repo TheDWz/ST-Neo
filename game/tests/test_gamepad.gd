@@ -1,6 +1,9 @@
 extends TestCase
 ## Gamepad: right stick / shoulders / triggers drive GameCamera, the left stick and buttons drive PadCursor.
 
+const _WORLD := preload("res://scenes/world/world_view.tscn")
+const _PAD_CURSOR := preload("res://util/pad_cursor.gd")
+
 
 static func _motion(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
 	var e := InputEventJoypadMotion.new()
@@ -86,7 +89,7 @@ func test_camera_shoulders_and_triggers() -> void:
 
 
 func test_pad_cursor() -> void:
-	var cursor := load("res://util/pad_cursor.gd").new() as Node
+	var cursor := _PAD_CURSOR.new() as Node
 	var sent: Array[InputEvent] = []
 	cursor.sink = func(e: InputEvent) -> void: sent.append(e)
 	cursor._input(_motion(JOY_AXIS_LEFT_X, 0.1))
@@ -109,7 +112,8 @@ func test_pad_cursor() -> void:
 	if sent.size() == 2:
 		var down := sent[0] as InputEventMouseButton
 		var up := sent[1] as InputEventMouseButton
-		check(down != null and down.pressed and down.button_index == MOUSE_BUTTON_LEFT and down.position == cursor.position, "A presses the left button at the pointer")
+		check(down != null and down.pressed and down.button_index == MOUSE_BUTTON_LEFT and down.position == cursor.position,
+				"A presses the left button at the pointer")
 		check(up != null and not up.pressed and up.button_index == MOUSE_BUTTON_LEFT, "A releases it")
 	sent.clear()
 	cursor._input(_button(JOY_BUTTON_B, true))
@@ -135,10 +139,10 @@ func test_button_icons_for_xbox_and_steam_deck() -> void:
 	check_eq(PadGlyphs.detect("", ["Xbox Series Controller"]), PadGlyphs.XBOX, "an Xbox pad")
 	check_eq(PadGlyphs.detect("", ["PS5 Controller"]), PadGlyphs.XBOX, "other pads show Xbox icons")
 	check_eq(PadGlyphs.detect("", []), PadGlyphs.XBOX, "no pad yet")
-	for set in [PadGlyphs.XBOX, PadGlyphs.DECK]:
+	for set_name in [PadGlyphs.XBOX, PadGlyphs.DECK]:
 		for button in PadGlyphs.BUTTONS:
-			var tex := PadGlyphs.texture(button, set)
-			check(tex != null and tex.get_width() == 100, "%s has its %s icon" % [set, button])
+			var tex := PadGlyphs.texture(button, set_name)
+			check(tex != null and tex.get_width() == 100, "%s has its %s icon" % [set_name, button])
 	check(PadGlyphs.texture("a", PadGlyphs.XBOX) != PadGlyphs.texture("a", PadGlyphs.DECK), "the sets differ")
 	check_eq(PadGlyphs.texture("nope", PadGlyphs.XBOX), null, "an unknown button has none")
 	check_eq(PadGlyphs.of_button(JOY_BUTTON_BACK), "view", "View is the Back button")
@@ -159,8 +163,6 @@ func test_button_icons_for_xbox_and_steam_deck() -> void:
 
 
 # --- Pad menus on the original HUD (PadMenus, through WorldView.handle_pad_input) ---
-
-const _WORLD := preload("res://scenes/world/world_view.tscn")
 
 
 func _load_world() -> Control:
@@ -329,7 +331,7 @@ func test_pad_cursor_hands_off_to_menus() -> void:
 	if view == null:
 		return
 	var menus: Node = view.get("_pad_menus")
-	var cursor := load("res://util/pad_cursor.gd").new() as Node
+	var cursor := _PAD_CURSOR.new() as Node
 	var sent: Array[InputEvent] = []
 	cursor.sink = func(e: InputEvent) -> void: sent.append(e)
 	cursor.claims = menus.claims

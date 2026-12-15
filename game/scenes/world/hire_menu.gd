@@ -22,7 +22,8 @@ const _POPUP_KEYS := {
 }
 const _CARD := ["dialog", "hire", "scroll_left", "scroll_right", "faces", "close", "bar_back", "candidate_nub"]
 const _STATS := ["Fun", "Strictness", "Skill"]
-const _REFUSAL_KEYS := {"Maintainance": "Build_Maint_Bldgs", "Janitor": "Build_Janit_Bldgs", "Landscaper": "Build_Lands_Bldgs"}
+const _REFUSAL_KEYS := \
+		{"Maintainance": "Build_Maint_Bldgs", "Janitor": "Build_Janit_Bldgs", "Landscaper": "Build_Lands_Bldgs"}
 
 var _screen: UiScreen
 var _havoc: UiScreen

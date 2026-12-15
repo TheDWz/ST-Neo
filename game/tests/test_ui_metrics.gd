@@ -4,7 +4,8 @@ extends TestCase
 
 
 func test_desktop_scale_is_the_height_over_720() -> void:
-	check(is_equal_approx(UiMetrics.scale_for(720.0, Vector2(1280, 720), false, 420.0), 1.0), "720 px is scale 1 whatever the DPI")
+	check(is_equal_approx(UiMetrics.scale_for(720.0, Vector2(1280, 720), false, 420.0), 1.0),
+			"720 px is scale 1 whatever the DPI")
 	check(is_equal_approx(UiMetrics.scale_for(1080.0, Vector2(1920, 1080), false, 420.0), 1.5), "1080 px is 1.5")
 	check(is_equal_approx(UiMetrics.scale_for(100.0, Vector2(178, 100), false), 0.25), "never below a quarter")
 
@@ -15,18 +16,24 @@ func test_touch_scale_gives_a_nine_mm_button_within_the_cap() -> void:
 	check(is_equal_approx(wanted, UiMetrics.mm_to_px(9.0, 274.0) / UiMetrics.BUTTON_PX), "the button is 9 mm")
 	check(UiMetrics.BUTTON_PX * wanted >= 97.0, "97 px or more")
 	# A phone (2208 px of safe width, 420 dpi) wants 4.65, but its top bar needs 932 logical px of width.
-	check(is_equal_approx(UiMetrics.scale_for(1080.0, Vector2(2208, 1080), true, 420.0), 2208.0 / UiMetrics.MIN_LOGICAL_WIDTH),
+	check(is_equal_approx(UiMetrics.scale_for(1080.0, Vector2(2208, 1080), true, 420.0),
+			2208.0 / UiMetrics.MIN_LOGICAL_WIDTH),
 			"phone: capped by the top bar's width, not by the rail")
-	check(UiMetrics.scale_for(1080.0, Vector2(2208, 1080), true, 420.0) > 1080.0 / 610.0, "...which is more than the rail allowed")
+	check(UiMetrics.scale_for(1080.0, Vector2(2208, 1080), true, 420.0) > 1080.0 / 610.0,
+			"...which is more than the rail allowed")
 	check(UiMetrics.scale_for(1080.0, Vector2(2208, 1080), true, 420.0) >= 1.5, "...and never below the plain scale")
 	# A square-ish foldable (2176x1812, 373 dpi) wants 4.1 and its width allows 2176 / 932 = 2.3: the plain 1812 / 720
 	# (today's scale, which it never goes below) is higher, so that is what it gets.
-	check(is_equal_approx(UiMetrics.scale_for(1812.0, Vector2(2176, 1812), true, 373.0), 1812.0 / 720.0), "foldable keeps the floor")
-	check(is_equal_approx(UiMetrics.scale_for(1000.0, Vector2(1900, 1000), true, 373.0), 1900.0 / UiMetrics.MIN_LOGICAL_WIDTH), "capped by width")
+	check(is_equal_approx(UiMetrics.scale_for(1812.0, Vector2(2176, 1812), true, 373.0), 1812.0 / 720.0),
+			"foldable keeps the floor")
+	check(is_equal_approx(UiMetrics.scale_for(1000.0, Vector2(1900, 1000), true, 373.0),
+			1900.0 / UiMetrics.MIN_LOGICAL_WIDTH),
+			"capped by width")
 
 
 func test_touch_scale_never_goes_below_the_plain_scale() -> void:
-	check(is_equal_approx(UiMetrics.scale_for(2160.0, Vector2(3840, 2160), true, 96.0), 3.0), "a low-DPI big screen keeps height / 720")
+	check(is_equal_approx(UiMetrics.scale_for(2160.0, Vector2(3840, 2160), true, 96.0), 3.0),
+			"a low-DPI big screen keeps height / 720")
 	check(is_equal_approx(UiMetrics.scale_for(720.0, Vector2(1280, 720), true, 20.0), 1.0), "so does a tiny DPI")
 
 
@@ -39,9 +46,11 @@ func test_safe_rect() -> void:
 	var window := Vector2(2400, 1080)
 	var cutout := Rect2(100, 0, 2200, 1000)  # a camera cutout left, rounded corners right and bottom
 	check_eq(UiMetrics.safe_rect(window, cutout, true), cutout, "inside the window it is the safe area")
-	check_eq(UiMetrics.safe_rect(window, Rect2(-50, -20, 3000, 2000), true), Rect2(Vector2.ZERO, window), "clipped to the window")
+	check_eq(UiMetrics.safe_rect(window, Rect2(-50, -20, 3000, 2000), true), Rect2(Vector2.ZERO, window),
+			"clipped to the window")
 	check_eq(UiMetrics.safe_rect(window, Rect2(), true), Rect2(Vector2.ZERO, window), "no safe area: the whole window")
-	check_eq(UiMetrics.safe_rect(window, Rect2(5000, 5000, 10, 10), true), Rect2(Vector2.ZERO, window), "off the window: all of it")
+	check_eq(UiMetrics.safe_rect(window, Rect2(5000, 5000, 10, 10), true), Rect2(Vector2.ZERO, window),
+			"off the window: all of it")
 	check_eq(UiMetrics.safe_rect(window, cutout, false), Rect2(Vector2.ZERO, window), "a desktop ignores it")
 
 

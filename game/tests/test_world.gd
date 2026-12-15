@@ -387,7 +387,8 @@ func test_world_attachments_synthetic() -> void:
 	check(_write_text(dir.path_join("terrain/props/terrain.nodes.json"), JSON.stringify(nodes_json)), "write nodes.json")
 	check(_write_text(dir.path_join("particles/vent.json"), JSON.stringify(psys_rows)), "write vent.json")
 	check(_write_bytes(dir.path_join("sounds/general/amb.wav"), _tiny_wav()), "write amb.wav")
-	check_eq(_save_box_glb(dir.path_join("terrain/props/terrain.glb"), Vector3(200, 4, 200), Vector3.ZERO), OK, "save terrain")
+	check_eq(_save_box_glb(dir.path_join("terrain/props/terrain.glb"), Vector3(200, 4, 200), Vector3.ZERO), OK,
+			"save terrain")
 	check_eq(_save_box_glb(dir.path_join("terrain/props/tree_a.glb"), Vector3(2, 6, 2), Vector3.ZERO), OK, "save tree_a")
 	check_eq(_save_box_glb(dir.path_join("terrain/sky.glb"), Vector3(400, 200, 400), Vector3.ZERO), OK, "save sky")
 
@@ -425,7 +426,8 @@ func test_world_attachments_synthetic() -> void:
 		check(cb.position.distance_to(Vector3(-20.0, 3.0, -60.0)) < 1e-4, "camera_bounds position: %s" % str(cb.position))
 		check(cb.size.distance_to(Vector3(60.0, 4.0, 80.0)) < 1e-4, "camera_bounds size: %s" % str(cb.size))
 		check_eq(cam.bounds, cb, "WorldView uses camera_bounds()")
-		check(cam.target.distance_to(cb.get_center()) < 1e-3, "without a spawn point the camera starts at the camera_bounds() centre")
+		check(cam.target.distance_to(cb.get_center()) < 1e-3,
+				"without a spawn point the camera starts at the camera_bounds() centre")
 		view.free()
 
 	ImportJob.remove_dir_recursive(dir)
@@ -455,7 +457,8 @@ func test_world_missing_attachments_warn() -> void:
 	]
 	check(_write_text(dir.path_join("scenario/missing.json"), JSON.stringify(scenario_rows)), "write missing.json")
 	check(_write_text(dir.path_join("terrain/missing/terrain.nodes.json"), JSON.stringify(nodes_json)), "write nodes.json")
-	check_eq(_save_box_glb(dir.path_join("terrain/missing/terrain.glb"), Vector3(20, 2, 20), Vector3.ZERO), OK, "save terrain")
+	check_eq(_save_box_glb(dir.path_join("terrain/missing/terrain.glb"), Vector3(20, 2, 20), Vector3.ZERO), OK,
+			"save terrain")
 
 	var world := World.new()
 	check(world.load_scenario(dir, "missing"), "load_scenario succeeds despite missing xref and psys")

@@ -85,7 +85,8 @@ func test_lists_every_mod_with_its_version_and_status() -> void:
 	var list := _list_in_tree(loader)
 	check_eq(list.row_count(), 3, "a row per mod")
 	var alpha := _texts(list.row_of("alpha"))
-	check("Alpha Pack  1.2" in alpha and "by Sam" in alpha and "New desks." in alpha, "name, version, author, description: " + alpha)
+	check("Alpha Pack  1.2" in alpha and "by Sam" in alpha and "New desks." in alpha,
+			"name, version, author, description: " + alpha)
 	check("Runs code" in _texts(list.row_of("coder")), "a code mod is tagged")
 	check(not "Runs code" in alpha, "a plain one is not")
 	check("Not loaded: mod.json is not valid JSON" in _texts(list.row_of("broken")), "a broken mod says why")
@@ -118,7 +119,8 @@ func test_a_code_mod_asks_first_once() -> void:
 	_toggle(list, "coder").button_pressed = true
 	var popup := _warning(list)
 	check(popup != null and ModernModsList.WARNING in _texts(popup), "turning on a code mod warns first")
-	var message := popup.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == ModernModsList.WARNING)
+	var message := popup.find_children("*", "Label", true, false).filter(
+			func(l: Label) -> bool: return l.text == ModernModsList.WARNING)
 	check_eq((message[0] as Label).get_theme_font_size("font_size"), 26, "in the window's theme (at its scale 2)")
 	check(not _toggle(list, "coder").button_pressed and not loader.get_mod("coder").enabled, "and it stays off")
 	check_eq(UserSettings.mods_enabled(), PackedStringArray(), "nothing saved")
@@ -130,7 +132,8 @@ func test_a_code_mod_asks_first_once() -> void:
 	await _frames(1)
 	check(_toggle(list, "coder").button_pressed and loader.get_mod("coder").enabled, "Turn on turns it on")
 	check_eq(UserSettings.mods_enabled(), PackedStringArray(["coder"]), "and saves it")
-	check_eq(UserSettings.mods_trusted(), PackedStringArray(["coder:" + FileAccess.get_sha256(loader.get_mod("coder").dir.path_join("code.zip"))]),
+	check_eq(UserSettings.mods_trusted(),
+			PackedStringArray(["coder:" + FileAccess.get_sha256(loader.get_mod("coder").dir.path_join("code.zip"))]),
 			"and trusts its code as it is now")
 	_toggle(list, "coder").button_pressed = false
 	_toggle(list, "coder").button_pressed = true

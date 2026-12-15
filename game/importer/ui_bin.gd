@@ -131,8 +131,8 @@ static func widgets(bytes: PackedByteArray) -> Array:
 				_fail("frame layer table past end of file")
 				return []
 			var layers: Array = []
-			for L in nlayers:
-				var lo := _u32(bytes, f + 28 + 4 * L)
+			for line in nlayers:
+				var lo := _u32(bytes, f + 28 + 4 * line)
 				if lo + 28 > bytes.size():
 					_fail("layers past end of file")
 					return []

@@ -91,4 +91,5 @@ func _draw() -> void:
 
 func _text(at: Vector2, text: String) -> void:
 	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, _TEXT_SIZE, _INK)
-	draw_string(_font, at + Vector2(1, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, _TEXT_SIZE, _INK)  # the bold the HUD's text fakes
+	# the bold the HUD's text fakes
+	draw_string(_font, at + Vector2(1, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, _TEXT_SIZE, _INK)

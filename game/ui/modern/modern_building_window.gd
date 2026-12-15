@@ -37,7 +37,8 @@ func set_state(state: Dictionary) -> void:
 		(_rows["subject"] as ValueRow).set_value(String(state.get("subject", "")))
 		(_rows["subject"] as ValueRow).visible = not String(state.get("subject", "")).is_empty()  # a mod's class
 		_set_list(_staff_list, "_staff_lines", PackedStringArray(state.get("staff", PackedStringArray())), "No staff")
-		_set_list(_student_list, "_student_lines", PackedStringArray(state.get("students", PackedStringArray())), "No students")
+		_set_list(_student_list, "_student_lines", PackedStringArray(state.get("students", PackedStringArray())),
+				"No students")
 	for entry: Dictionary in state.get("actions", []):
 		var btn: Button = _buttons.get(entry["id"])
 		if btn != null:

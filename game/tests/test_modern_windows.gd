@@ -45,7 +45,7 @@ func _building(decoration := false) -> Dictionary:
 
 
 func test_kit_pieces_build_in_every_theme_and_scale() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		for height: int in [720, 1080]:
 			var hud := _hud(id, height)
 			var win := ModernWindow.new("School report", "Title", 640.0)
@@ -68,9 +68,13 @@ func test_kit_pieces_build_in_every_theme_and_scale() -> void:
 			var s := height / 720.0
 			check_eq(win.kicker(), "SCHOOL REPORT", "%s@%d: the kicker is upper case" % [id, height])
 			check_eq(win.title(), "Title", "title")
-			check(is_equal_approx(win.size.x, 640.0 * s), "%s@%d: the window is 640 px x the scale wide, got %s" % [id, height, win.size.x])
-			check(is_equal_approx(primary.custom_minimum_size.y, 44.0 * s), "%s@%d: buttons are 44 px tall at 720p" % [id, height])
-			check(is_equal_approx(toggle.custom_minimum_size.x, 52.0 * s) and is_equal_approx(toggle.custom_minimum_size.y, 30.0 * s), "toggle is 52x30")
+			check(is_equal_approx(win.size.x, 640.0 * s),
+					"%s@%d: the window is 640 px x the scale wide, got %s" % [id, height, win.size.x])
+			check(is_equal_approx(primary.custom_minimum_size.y, 44.0 * s),
+					"%s@%d: buttons are 44 px tall at 720p" % [id, height])
+			check(is_equal_approx(toggle.custom_minimum_size.x, 52.0 * s)
+					and is_equal_approx(toggle.custom_minimum_size.y, 30.0 * s),
+					"toggle is 52x30")
 			check_eq(row.text(), "+$5", "the row's value")
 			check_eq(slider.value_text(), "30%", "the slider shows its value")
 			slider.slider.value = 5.0
@@ -92,7 +96,7 @@ func test_kit_pieces_build_in_every_theme_and_scale() -> void:
 
 
 func test_student_window_shows_its_state_and_reports_commands() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		var hud := _hud(id)
 		var asked: Array[String] = []
 		hud.window_action.connect(func(a: String) -> void: asked.append(a))
@@ -202,7 +206,8 @@ func test_window_takes_the_build_cards_place_and_gives_it_back() -> void:
 	check(modal.position.y >= bar.position.y + bar.size.y, "and sits below the top bar")
 	check(is_equal_approx(modal.position.x + modal.size.x * 0.5, hud.size.x * 0.5), "centred")
 	hud.close_window()
-	check(hud.find_child("Dim", true, false) == null or hud.find_child("Dim", true, false).is_queued_for_deletion(), "the dim goes with it")
+	check(hud.find_child("Dim", true, false) == null or hud.find_child("Dim", true, false).is_queued_for_deletion(),
+			"the dim goes with it")
 	hud.free()
 
 
@@ -278,7 +283,8 @@ func test_window_buttons_sound_only_with_an_original_counterpart() -> void:
 	check(_heard.is_empty(), "the command buttons have no counterpart: silent")
 	hud.show_selection(_building())
 	var building := hud.window() as ModernBuildingWindow
-	var tabs := building.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return (b as Button).text == "Occupants")
+	var tabs := building.find_children("*", "Button", true, false).filter(
+			func(b: Node) -> bool: return (b as Button).text == "Occupants")
 	(tabs[0] as Button).mouse_entered.emit()
 	(tabs[0] as Button).pressed.emit()
 	check_eq(_heard, ["alt_rollover", "turn"] as Array[String], "a tab sounds like the original's tab")

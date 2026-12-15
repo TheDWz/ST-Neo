@@ -161,7 +161,8 @@ func can_treat(student: Person) -> bool:
 	return student != null and _sim.students.has(student) and student.illness > 0 and _nurse()
 
 
-# shortcut: takes effect at once; in the original the student walks to the building first. Add the walk with the errands.
+# shortcut: takes effect at once; in the original the student walks to the building first. Add the walk
+# with the errands.
 func treat(student: Person) -> void:
 	if can_treat(student):
 		student.illness = 0

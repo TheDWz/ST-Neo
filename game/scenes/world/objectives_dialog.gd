@@ -110,7 +110,8 @@ func _update_times() -> void:
 func panel_state() -> Dictionary:
 	var result := _run.result if _run != null else ""
 	var kind := "instant" if _run == null else ("playing" if result.is_empty() else result)
-	var state := {"kind": kind, "forced": _forced, "description": _instant_text if _run == null else (_run.description if result.is_empty() else "")}
+	var state := {"kind": kind, "forced": _forced,
+			"description": _instant_text if _run == null else (_run.description if result.is_empty() else "")}
 	state["time_limit"] = str(int(_run.time_limit)) if kind == "playing" else ""
 	state.merge(_times())
 	return state

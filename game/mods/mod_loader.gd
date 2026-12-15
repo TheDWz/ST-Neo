@@ -2,10 +2,11 @@ class_name ModLoader
 extends Node
 ## The mod loader (autoload `Mods`, listed first so it runs before the importer scene loads anything).
 ##
-## A mod is a folder in user://mods with a mod.json; a .zip dropped there is unpacked into one at the next start.
-## At start the enabled mods (settings [mods]) are put in load order, their content/ folders handed to ModContent,
-## their themes/<id>.json files registered as modern UI themes (ModernTheme.register), and a mod with code has its code.pck or code.zip mounted and its res://mods/<id>/main.gd started.
-## Changes apply at the next start: Godot cannot unmount a pack. Wiki: Mod-Format, Scripting-API.
+## A mod is a folder in user://mods with a mod.json; a .zip dropped there is unpacked into one at the next start. At
+## start the enabled mods (settings [mods]) are put in load order, their content/ folders handed to ModContent, their
+## themes/<id>.json files registered as modern UI themes (ModernTheme.register), and a mod with code has its code.pck or
+## code.zip mounted and its res://mods/<id>/main.gd started. Changes apply at the next start: Godot cannot unmount a
+## pack. Wiki: Mod-Format, Scripting-API.
 
 const ROOT := "user://mods"
 ## Written before mods load and removed once the main menu shows: still there at the next start means that
@@ -302,7 +303,8 @@ static func read_manifest(dir: String) -> Dictionary:
 ## Puts `found` in load order: the saved `order` first, new mods after it by id, then moved so each mod loads
 ## after its depends and load_after. Sets `enabled`, and a status on an enabled mod whose dependency is missing or
 ## off (it does not load).
-static func arrange(found: Array[Dictionary], order: PackedStringArray, enabled: PackedStringArray) -> Array[Dictionary]:
+static func arrange(found: Array[Dictionary], order: PackedStringArray,
+		enabled: PackedStringArray) -> Array[Dictionary]:
 	var by_id := {}
 	for mod in found:
 		by_id[mod.id] = mod
@@ -414,7 +416,8 @@ func _start_code(mod: Dictionary) -> void:
 			break
 	var main := "res://mods/%s/main.gd" % mod.id
 	var script: Variant = load(main) if ResourceLoader.exists(main) else null
-	var node: Variant = (script as GDScript).new() if script is GDScript and (script as GDScript).can_instantiate() else null
+	var node: Variant = \
+			(script as GDScript).new() if script is GDScript and (script as GDScript).can_instantiate() else null
 	if not node is StNeoMod:
 		if node is Node:
 			(node as Node).free()

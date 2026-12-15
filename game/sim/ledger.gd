@@ -8,7 +8,14 @@ signal changed(money: int)
 # shortcut: a constant; challenges set StartingCash in their INI (M7).
 const INSTANT_ACTION_CASH := 8000
 
+## What selling returns, as measured in the original: half the cost (BuildingSalesScalar), times
+## the condition left after decaying DecayRate per game second, rounded down to $10.
+## Condition at which wear stops: the original's Portable Math settles at $240 of $750 from Day 14,
+## the same day its class stops learning.
+const WORN_OUT := 0.33  # read from the saves: condition stops at 0.330
 var money := INSTANT_ACTION_CASH
+
+
 var entries: Array[Dictionary] = []  # {"amount": int, "kind": String, "note": String}
 
 
@@ -43,13 +50,6 @@ func charge(amount: int, kind: String, note: String = "") -> void:
 
 func earn(amount: int, kind: String, note: String = "") -> void:
 	_add(amount, kind, note)
-
-
-## What selling returns, as measured in the original: half the cost (BuildingSalesScalar), times
-## the condition left after decaying DecayRate per game second, rounded down to $10.
-## Condition at which wear stops: the original's Portable Math settles at $240 of $750 from Day 14,
-## the same day its class stops learning.
-const WORN_OUT := 0.33  # read from the saves: condition stops at 0.330
 
 
 static func sale_value(cost: int, decay_rate: float, age_seconds: float, sales_scalar: float = 0.5) -> int:

@@ -43,7 +43,8 @@ func test_finance_summary_follows_the_ledger() -> void:
 	var building_values := finances.text_label("building_expenses_values").text.split("\n")
 	check_eq(building_values[0], Ledger.format_money(def.cost + def.operating_cost),
 			"Academic line has the classroom's construction and running cost")
-	check_eq(finances.text_label("staff_expenses_labels").text.split("\n")[0], "Teachers:", "row labels from the text table")
+	check_eq(finances.text_label("staff_expenses_labels").text.split("\n")[0], "Teachers:",
+			"row labels from the text table")
 	var staff_labels := finances.text_label("staff_expenses_labels").text.split("\n")
 	check_eq(staff_labels[3], "Maintenance", "Maintenance row has no colon, as in the original")
 	check_eq(staff_labels[4], "Janitors:", "Janitors row keeps its colon")
@@ -52,7 +53,8 @@ func test_finance_summary_follows_the_ledger() -> void:
 	check_eq(building_labels[4], "Food:", "Food row keeps its colon")
 	check_eq(finances.text_label("profit_total").text, Ledger.format_money(session.ledger.money - start_money),
 			"profit is the ledger's change over the day")
-	check(finances.text_label("total_expenses").text.begins_with("Total Expenses: $"), "total expenses in the original's wording")
+	check(finances.text_label("total_expenses").text.begins_with("Total Expenses: $"),
+			"total expenses in the original's wording")
 
 	menu.widget("History").pressed.emit()
 	check(finances.widget("time_background").visible, "History opens the finance graph")

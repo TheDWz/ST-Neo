@@ -101,7 +101,8 @@ static func keep_unused(key: String, wname: String) -> bool:
 
 
 ## The name of the narrowest bottom-bar art that covers the HUD's bottom centre gap in `screen`'s window (the widest
-## when none does; "" off the HUD). The art is wood around the original bar, so the overhang hides under the side pieces.
+## when none does; "" off the HUD). The art is wood around the original bar, so the overhang hides under
+## the side pieces.
 static func bottom_bar_art(screen) -> String:
 	var bands := bands("ingameui/hud", true)
 	if screen.screen_key != "ingameui/hud" or bands.is_empty() or screen.widget(_BOTTOM_BARS[0]) == null:
@@ -225,7 +226,8 @@ static func fix_text(key: String, t: Dictionary) -> Array[Dictionary]:
 		# (measured on the HUD's ink); the text also starts 1 px right of the original's.
 		var bar: Dictionary = t.duplicate()
 		var r: Array = t["rect"]
-		bar["rect"] = [int(r[0]) - 1, int(r[1]) - int(_HUD_BAR_TEXT_RAISE[t["name"]]), int(r[2]) + int(_HUD_BAR_TEXT_EXTRA_WIDTH[t["name"]]), 23]
+		bar["rect"] = [int(r[0]) - 1, int(r[1]) - int(_HUD_BAR_TEXT_RAISE[t["name"]]),
+				int(r[2]) + int(_HUD_BAR_TEXT_EXTRA_WIDTH[t["name"]]), 23]
 		bar["size"] = _HUD_BAR_TEXT_SIZE[t["name"]]
 		bar["spacing"] = 1
 		return [bar]

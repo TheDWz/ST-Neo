@@ -16,12 +16,12 @@ extends RefCounted
 
 const ORIGINAL := "original"
 const BUILT_IN: PackedStringArray = ["glass", "aero", "chunky", "notebook"]
-## Every theme: the built-in ones first (in that order), then those mods registered (register()).
-static var IDS: PackedStringArray = BUILT_IN.duplicate()  # a copy: appending to it would change the constant
-static var NAMES: Dictionary = {"glass": "Glass", "aero": "Aero", "chunky": "Chunky", "notebook": "Notebook"}
-
 const _FONT_DIR := "res://ui/modern/fonts/"
 const _BUTTON_STATES: PackedStringArray = ["normal", "hover", "pressed", "disabled", "focus"]
+
+## Every theme: the built-in ones first (in that order), then those mods registered (register()).
+static var ids: PackedStringArray = BUILT_IN.duplicate()  # a copy: appending to it would change the constant
+static var names: Dictionary = {"glass": "Glass", "aero": "Aero", "chunky": "Chunky", "notebook": "Notebook"}
 
 # Each token follows docs/modern_ui.md. Colours are Color8 (r, g, b, a 0-255). "glass" themes blur what is behind
 # their panels; "gel" puts the gloss layer on buttons; "outline" is Chunky's dark border; "ruled" is Notebook's lines.
@@ -44,7 +44,8 @@ static var _tokens: Dictionary = {
 	},
 	"aero": {
 		"body_font": "NotoSans.ttf", "heading_font": "NotoSans.ttf", "bold": 700, "regular": 400, "title": 24,
-		"negative": Color8(200, 50, 50), "good": Color8(30, 140, 60), "text": Color8(11, 42, 69), "muted": Color8(47, 85, 116), "body": Color8(23, 58, 88),
+		"negative": Color8(200, 50, 50), "good": Color8(30, 140, 60), "text": Color8(11, 42, 69),
+				"muted": Color8(47, 85, 116), "body": Color8(23, 58, 88),
 		"panel_fill": Color8(235, 248, 255, 107), "panel_radius": 22, "ctl_radius": 14,
 		"ctl_fill": Color8(255, 255, 255, 115), "cell_fill": Color8(255, 255, 255, 102),
 		"sel_fill": Color8(21, 147, 216), "sel_text": Color8(255, 255, 255),
@@ -59,7 +60,8 @@ static var _tokens: Dictionary = {
 	},
 	"chunky": {
 		"body_font": "Fredoka.ttf", "heading_font": "Fredoka.ttf", "bold": 700, "regular": 500, "title": 26,
-		"negative": Color8(200, 50, 50), "good": Color8(30, 140, 60), "text": Color8(31, 35, 64), "muted": Color8(90, 95, 128), "body": Color8(58, 63, 96),
+		"negative": Color8(200, 50, 50), "good": Color8(30, 140, 60), "text": Color8(31, 35, 64),
+				"muted": Color8(90, 95, 128), "body": Color8(58, 63, 96),
 		"panel_fill": Color8(255, 248, 236), "panel_radius": 20, "ctl_radius": 12,
 		"ctl_fill": Color8(239, 228, 207), "cell_fill": Color8(244, 234, 214),
 		"sel_fill": Color8(31, 35, 64), "sel_text": Color8(255, 255, 255),
@@ -71,7 +73,8 @@ static var _tokens: Dictionary = {
 	},
 	"notebook": {
 		"body_font": "Nunito.ttf", "heading_font": "Kalam-Bold.ttf", "bold": 800, "regular": 500, "title": 28,
-		"negative": Color8(200, 50, 50), "good": Color8(30, 130, 70), "text": Color8(34, 48, 90), "muted": Color8(86, 97, 138), "body": Color8(52, 64, 106),
+		"negative": Color8(200, 50, 50), "good": Color8(30, 130, 70), "text": Color8(34, 48, 90),
+				"muted": Color8(86, 97, 138), "body": Color8(52, 64, 106),
 		"panel_fill": Color8(253, 252, 247), "panel_radius": 6, "ctl_radius": 6,
 		"ctl_fill": Color8(238, 240, 247), "cell_fill": Color8(243, 244, 249),
 		"sel_fill": Color8(34, 48, 90), "sel_text": Color8(255, 255, 255),
@@ -89,7 +92,8 @@ static var _fonts: Dictionary = {}  # file name -> FontFile
 ## On a phone or tablet the glass themes hide more of the map behind their panels: a busy, bright world under a thin
 ## tint made their text hard to read there.
 static var _touch_tokens: Dictionary = {
-	"glass": {"panel_fill": Color8(16, 30, 46, 184), "ticker_fill": Color8(16, 30, 46, 200), "saturate": 1.0, "brightness": 0.6},
+	"glass":
+			{"panel_fill": Color8(16, 30, 46, 184), "ticker_fill": Color8(16, 30, 46, 200), "saturate": 1.0, "brightness": 0.6},
 	"aero": {"panel_fill": Color8(235, 248, 255, 215), "saturate": 1.0},
 }
 static var _touch_cache: Dictionary = {}
@@ -104,19 +108,19 @@ static func tokens(id: String) -> Dictionary:
 	return _touch_cache[id]
 
 
-## Normalises a setting value ("Glass", " glass ") to an id: one of IDS or ORIGINAL (also for a mod theme whose mod
+## Normalises a setting value ("Glass", " glass ") to an id: one of ids or ORIGINAL (also for a mod theme whose mod
 ## is not loaded).
 static func normalize(value: String) -> String:
 	var id := value.strip_edges().to_lower().replace(" ", "_").replace("-", "_")
-	return id if id in IDS else ORIGINAL
+	return id if id in ids else ORIGINAL
 
 
 ## Adds a mod's theme `id` called `name`: theme `base`'s tokens with `changes` over them, so a mod lists only what it
-## changes, and only tokens the base has. Values are as JSON gives them, converted by the base token's type: a
-## colour is "#rrggbb", "#rrggbbaa" or [r, g, b] / [r, g, b, a] from 0 to 1; a list of colours (accents, sheen) is
-## as many of those as the base has; an offset is [x, y]; false removes a look flag (glass, gel); a font (body_font, heading_font) is a
-## built-in font's file name or a .ttf/.otf path inside the mod's folder `dir`. Registering an id again replaces it.
-## Returns "" or what was wrong (nothing is added then).
+## changes, and only tokens the base has. Values are as JSON gives them, converted by the base token's type: a colour is
+## "#rrggbb", "#rrggbbaa" or [r, g, b] / [r, g, b, a] from 0 to 1; a list of colours (accents, sheen) is as many of
+## those as the base has; an offset is [x, y]; false removes a look flag (glass, gel); a font (body_font, heading_font)
+## is a built-in font's file name or a .ttf/.otf path inside the mod's folder `dir`. Registering an id again replaces
+## it. Returns "" or what was wrong (nothing is added then).
 static func register(id: String, name: String, changes: Dictionary, base := "glass", dir := "") -> String:
 	# normalize() must give the id back unchanged, or the saved setting would never find it
 	if not id.is_valid_ascii_identifier() or id != id.to_lower() or id == ORIGINAL:
@@ -138,25 +142,26 @@ static func register(id: String, name: String, changes: Dictionary, base := "gla
 		else:
 			t[key] = value
 	_tokens[id] = t
-	NAMES[id] = name.strip_edges() if not name.strip_edges().is_empty() else id.capitalize()
-	if not id in IDS:
-		IDS.append(id)
+	names[id] = name.strip_edges() if not name.strip_edges().is_empty() else id.capitalize()
+	if not id in ids:
+		ids.append(id)
 	return ""
 
 
 ## Removes every mod theme (the loader starts over; tests clean up).
 static func reset_mod_themes() -> void:
-	for id in IDS:
+	for id in ids:
 		if not id in BUILT_IN:
 			_tokens.erase(id)
-			NAMES.erase(id)
-	IDS = BUILT_IN.duplicate()
+			names.erase(id)
+	ids = BUILT_IN.duplicate()
 
 
 # A JSON value `v` as the type of the base token `like`, or null when it is not one.
 static func _token_value(like: Variant, v: Variant, dir: String) -> Variant:
 	var nums := func(a: Variant, sizes: Array) -> bool:
-		return a is Array and (a as Array).size() in sizes and (a as Array).all(func(n: Variant) -> bool: return n is float or n is int)
+		return a is Array and (a as Array).size() in sizes \
+				and (a as Array).all(func(n: Variant) -> bool: return n is float or n is int)
 	match typeof(like):
 		TYPE_COLOR:
 			if v is String and Color.html_is_valid(v):
@@ -225,7 +230,7 @@ static func font(file: String, weight: int) -> Font:
 	return _fonts[key]
 
 
-## The Theme for `id` (one of IDS) with accent colour number `accent`, at UI scale `scale` (window height / 720).
+## The Theme for `id` (one of ids) with accent colour number `accent`, at UI scale `scale` (window height / 720).
 static func make(id: String, accent: int = 0, scale: float = 1.0) -> Theme:
 	var t: Dictionary = tokens(id).duplicate()
 	assert(not t.is_empty(), "unknown modern theme: " + id)
@@ -242,7 +247,8 @@ static func make(id: String, accent: int = 0, scale: float = 1.0) -> Theme:
 	theme.set_color("font_color", "Label", text)
 	theme.set_font("font", "Label", body_font)
 	theme.set_font_size("font_size", "Label", roundi(14 * scale))
-	_label_variation(theme, "HeadingLabel", font(t["heading_font"], t["bold"]), roundi(int(t["title"]) * scale * 0.75), text)
+	_label_variation(theme, "HeadingLabel", font(t["heading_font"], t["bold"]), roundi(int(t["title"]) * scale * 0.75),
+			text)
 	_label_variation(theme, "BoldLabel", font(t["body_font"], t["bold"]), roundi(14 * scale), text)
 	_label_variation(theme, "MutedLabel", body_font, roundi(12 * scale), t["muted"])
 	_label_variation(theme, "BodyLabel", body_font, roundi(13 * scale), t["body"])
@@ -256,16 +262,21 @@ static func make(id: String, accent: int = 0, scale: float = 1.0) -> Theme:
 
 	# Buttons
 	_button(theme, "Button", _button_boxes(t, t["ctl_fill"], scale), text, body_font, 13, scale)
-	_button(theme, "SelectedButton", _button_boxes(t, t["sel_fill"], scale), t["sel_text"], font(t["body_font"], t["bold"]), 13, scale, "Button")
-	_button(theme, "AccentButton", _button_boxes(t, ac, scale), on_ac, font(t["body_font"], t["bold"]), 14, scale, "Button")
+	_button(theme, "SelectedButton", _button_boxes(t, t["sel_fill"], scale), t["sel_text"],
+			font(t["body_font"], t["bold"]), 13, scale, "Button")
+	_button(theme, "AccentButton", _button_boxes(t, ac, scale), on_ac, font(t["body_font"], t["bold"]), 14, scale,
+			"Button")
 	_button(theme, "RoundButton", _button_boxes(t, t["ctl_fill"], scale, 999), text, body_font, 12, scale, "Button")
-	_button(theme, "RailButton", _button_boxes(t, Color(t["ctl_fill"], 0.0), scale, int(t["ctl_radius"]) if t["ctl_radius"] < 100 else 22, true),
+	_button(theme, "RailButton",
+			_button_boxes(t, Color(t["ctl_fill"], 0.0), scale, int(t["ctl_radius"]) if t["ctl_radius"] < 100 else 22, true),
 			text, font(t["body_font"], t["bold"]), 10, scale, "Button")
-	_button(theme, "RailSelectedButton", _button_boxes(t, ac, scale, int(t["ctl_radius"]) if t["ctl_radius"] < 100 else 22, true),
+	_button(theme, "RailSelectedButton",
+			_button_boxes(t, ac, scale, int(t["ctl_radius"]) if t["ctl_radius"] < 100 else 22, true),
 			on_ac, font(t["body_font"], t["bold"]), 10, scale, "Button")
 	# a picture swatch: a small corner radius, so the square picture inside it leaves no curved background showing
 	var swatch_radius := mini(int(t["ctl_radius"]), 6)
-	_button(theme, "SwatchButton", _button_boxes(t, t["ctl_fill"], scale, swatch_radius), text, body_font, 13, scale, "Button")
+	_button(theme, "SwatchButton", _button_boxes(t, t["ctl_fill"], scale, swatch_radius), text, body_font, 13, scale,
+			"Button")
 	_button(theme, "SwatchSelectedButton", _button_boxes(t, t["sel_fill"], scale, swatch_radius), t["sel_text"],
 			font(t["body_font"], t["bold"]), 13, scale, "Button")
 	_button(theme, "TabButton", _button_boxes(t, Color(t["ctl_fill"], 0.0), scale), text, font(t["body_font"], t["bold"]),
@@ -315,7 +326,8 @@ static func _kit(theme: Theme, t: Dictionary, ac: Color, scale: float) -> void:
 	line.content_margin_top = maxf(1.0, scale)  # the divider is as thick as its stylebox is tall
 	theme.set_stylebox("separator", "HSeparator", line)
 	theme.set_constant("separation", "HSeparator", roundi(7 * scale))
-	# The track and fill are 0 px tall without a vertical margin (a StyleBoxFlat has no height of its own): only the knob showed.
+	# The track and fill are 0 px tall without a vertical margin (a StyleBoxFlat has no height of its own): only
+	# the knob showed.
 	var track_box := _flat(cell, roundi(4 * scale))
 	_margins(track_box, 0, roundi(3 * scale))
 	theme.set_stylebox("slider", "HSlider", track_box)
@@ -395,7 +407,8 @@ static func _button(theme: Theme, vname: String, boxes: Dictionary, color: Color
 
 
 # The five Button states. `tall` is the build rail's icon-over-label button (more padding).
-static func _button_boxes(t: Dictionary, fill: Color, scale: float, radius_override: int = -1, tall: bool = false) -> Dictionary:
+static func _button_boxes(t: Dictionary, fill: Color, scale: float, radius_override: int = -1,
+		tall: bool = false) -> Dictionary:
 	var radius: int = radius_override if radius_override >= 0 else int(t["ctl_radius"])
 	var boxes := {}
 	for state: String in _BUTTON_STATES:

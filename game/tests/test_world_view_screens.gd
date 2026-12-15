@@ -72,7 +72,8 @@ func test_options_save_objectives_and_exit() -> void:
 	options.widget("save").pressed.emit()
 	check(save.visible and not options.visible, "Save Game opens the save dialog and closes the dropdown")
 	check_eq(save.text_label("save_name").text, "NewSave", "the name field starts with the original's default")
-	check_eq(save.text_label("save_info").vertical_alignment, VERTICAL_ALIGNMENT_TOP, "the info box text starts at its top")
+	check_eq(save.text_label("save_info").vertical_alignment, VERTICAL_ALIGNMENT_TOP,
+			"the info box text starts at its top")
 	check(not save.widget("save").disabled, "SAVE is enabled with a name in the field")
 	check_eq(save.text_label("save_info").text, "Saved Game Info:", "the info box starts with its heading")
 	check(not save.widget("hilite", 0).visible, "no saves, no highlight rows")

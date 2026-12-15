@@ -5,6 +5,8 @@ extends TestCase
 ## keeps working when the theme changes while it is open, and the HUD's dialog slot is separate from the selection
 ## window. No game data: the windows are built by hand; the world-view tests need ST_IMPORT and skip without it.
 
+const _WORLD := preload("res://scenes/world/world_view.tscn")
+
 var _heard: Array[String] = []
 
 
@@ -79,7 +81,8 @@ func test_hud_dialog_slot_is_separate_from_the_selection_window() -> void:
 	var win := ModernPopupWindow.new("", "Are you sure?")
 	hud.open_dialog(win)
 	check(hud.dialog() == win, "the dialog is open")
-	hud.show_selection({"kind": "student", "name": "Ann", "status": "Healthy", "where": "Math", "stats": [0.5, 0.5, 0.5, 0.5],
+	hud.show_selection({"kind": "student", "name": "Ann", "status": "Healthy", "where": "Math",
+			"stats": [0.5, 0.5, 0.5, 0.5],
 			"traits": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5], "thought": "", "actions": []})
 	hud.close_selection()
 	check(hud.dialog() == win, "a selection refresh leaves the modal window alone")
@@ -287,7 +290,7 @@ func test_popup_reports_its_button_and_sounds_as_the_original_dialog_does() -> v
 
 
 func test_world_view_options_and_staff_open_the_modern_windows() -> void:
-	var view: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	var view: Control = _WORLD.instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(view)
 	view.call("set_ui_theme", "glass")
 	var hud := view.find_child("ModernHud", true, false) as ModernHud
@@ -300,7 +303,7 @@ func test_world_view_options_and_staff_open_the_modern_windows() -> void:
 
 
 func test_world_view_theme_change_with_window_open_keeps_it() -> void:
-	var view: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	var view: Control = _WORLD.instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(view)
 	view.call("set_ui_theme", "glass")
 	view.call("_on_modern_action", "options")
@@ -317,7 +320,7 @@ func test_world_view_bankruptcy_is_a_modal_pop_up_with_a_modern_theme() -> void:
 	if imp_dir.is_empty():
 		skip("ST_IMPORT is not set")
 		return
-	var view: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	var view: Control = _WORLD.instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(view)
 	view.call("set_import_dir", imp_dir)
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
@@ -337,7 +340,7 @@ func test_world_view_hire_window_lists_the_staff_pool_and_hires() -> void:
 	if imp_dir.is_empty():
 		skip("ST_IMPORT is not set")
 		return
-	var view: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	var view: Control = _WORLD.instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(view)
 	view.call("set_import_dir", imp_dir)
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")
@@ -356,7 +359,7 @@ func test_world_view_create_student_and_havoc_open_the_original_hire_menu_on_the
 	if imp_dir.is_empty():
 		skip("ST_IMPORT is not set")
 		return
-	var view: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	var view: Control = _WORLD.instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(view)
 	view.call("set_import_dir", imp_dir)
 	check(bool(view.call("select_level", "Farmland")), "select Farmland")

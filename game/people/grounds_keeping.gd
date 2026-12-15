@@ -30,13 +30,14 @@ const _PLANT_GROUPS := ["decorative/trees", "decorative/bushes"]
 ## Never lose condition in the original, whatever Decay their files give (measured, docs/banners.md).
 const _NEVER_WEARS := ["decorative/fences", "decorative/fountains"]
 
+const _TRAIL_SIZE := 4096
 ## Disable in tests that want path/decoration condition frozen.
 var enabled := true
 ## Multiplier on path and decoration wear (0.0 freezes wear while keeping workers active).
 var wear_rate := 1.0
+
 ## Active worker assignments: Person -> {"kind": "sweep"|"clean"|"spray", "cell"|"building_id", "time_left": float}.
 var active_jobs: Dictionary = {}
-
 var _sim: SchoolSim
 var _path_cond: Dictionary = {}  # Vector2i -> float (0.0..1.0)
 var _deco_cond: Dictionary = {}  # placed id (int) -> float (0.0..1.0)
@@ -46,7 +47,6 @@ var _step_accum := 0.0
 ## tiles at 0 and the median near 1). Empty without a crowd (headless sims, tests): then any path tile.
 var _trail: Array[Vector2i] = []
 var _trail_next := 0
-const _TRAIL_SIZE := 4096
 
 
 func setup(sim: SchoolSim) -> void:

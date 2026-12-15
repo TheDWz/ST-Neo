@@ -81,10 +81,12 @@ func test_hire_shows_a_prompt_refuses_in_words_and_cancels() -> void:
 	check_eq(bar.text_label.text, "Click free ground to place %s" % _name(teacher), "the prompt names the person")
 	check_eq(bar.done.text, "Cancel", "the button cancels")
 	var ghost := (view.get("_world") as Node).get_node("HireGhost") as Node3D
-	var under: Vector3 = view.call("_ground_point_at", (view.get("_viewport") as SubViewport).get_visible_rect().size * 0.5)
+	var under: Vector3 = \
+			view.call("_ground_point_at", (view.get("_viewport") as SubViewport).get_visible_rect().size * 0.5)
 	var cell := session.grid.cell_at(Vector2(under.x, under.z))
 	if session.grid.in_bounds(cell):
-		check_eq(session.grid.cell_at(Vector2(ghost.position.x, ghost.position.z)), cell, "the ghost starts under the view's centre")
+		check_eq(session.grid.cell_at(Vector2(ghost.position.x, ghost.position.z)), cell,
+				"the ghost starts under the view's centre")
 	check(not bool(view.call("confirm_hire_at", Vector3(-500.0, 0.0, -500.0))), "a drop off the lot is refused")
 	bar = _bar(view)
 	check(bar.visible, "a refusal keeps the bar")
@@ -138,12 +140,14 @@ func test_moving_a_person_or_building_shows_the_bar() -> void:
 	view.call("select_person", teacher)
 	view.call("_on_stats_action", "pickUp")
 	_click(view, _centre_on(view, session, free))
-	check(view.get("_moving_staff") == null and not _bar(view).visible, "a drop on free ground moves them and the bar goes")
+	check(view.get("_moving_staff") == null and not _bar(view).visible,
+			"a drop on free ground moves them and the bar goes")
 	# A building: the same through Move.
 	view.call("select_building", id)
 	view.call("_on_stats_action", "move")
 	bar = _bar(view)
-	check(bar.visible and bar.text_label.text.begins_with("Click free ground to place "), "Move on a building shows the prompt")
+	check(bar.visible and bar.text_label.text.begins_with("Click free ground to place "),
+			"Move on a building shows the prompt")
 	view.call("set_ghost_ground_point", Vector3(-500.0, 0.0, -500.0))
 	check_eq(_bar(view).text_label.text, "Can't place building there", "a ghost on a bad spot says so")
 	_bar(view).done.pressed.emit()

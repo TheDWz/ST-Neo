@@ -135,9 +135,12 @@ func test_low_athletics_and_happiness_ask_for_gym_and_fun() -> void:
 	var seats: Array[Person] = [_teacher(9, 9, 1), _teacher(9, 9, 1), _teacher(9, 9, 1)]
 	for _i in 100:
 		c.step_students([sad, weak, fine], seats, true, 5.0)
-	check(sad.remarks.has(SchoolComments.ENTERTAINMENT) and not sad.remarks.has(SchoolComments.GYM), "happiness under 30: entertainment")
-	check(weak.remarks.has(SchoolComments.GYM) and not weak.remarks.has(SchoolComments.ENTERTAINMENT), "athletics under 30: gym")
-	check(not fine.remarks.has(SchoolComments.GYM) and not fine.remarks.has(SchoolComments.ENTERTAINMENT), "fine students don't")
+	check(sad.remarks.has(SchoolComments.ENTERTAINMENT) and not sad.remarks.has(SchoolComments.GYM),
+			"happiness under 30: entertainment")
+	check(weak.remarks.has(SchoolComments.GYM) and not weak.remarks.has(SchoolComments.ENTERTAINMENT),
+			"athletics under 30: gym")
+	check(not fine.remarks.has(SchoolComments.GYM) and not fine.remarks.has(SchoolComments.ENTERTAINMENT),
+			"fine students don't")
 	sim.session.free()
 
 

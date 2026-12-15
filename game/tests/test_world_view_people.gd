@@ -126,7 +126,8 @@ func test_world_view_people_on_farmland() -> void:
 	var students_label := view.get_node("MarginContainer/VBoxContainer/HudBar/StudentsLabel") as Label
 	var stars_label := view.get_node("MarginContainer/VBoxContainer/HudBar/StarsLabel") as Label
 	var staff_panel := view.get_node("MarginContainer/VBoxContainer/Content/RightPanel/StaffPanel") as StaffPanel
-	var report_panel := view.get_node("MarginContainer/VBoxContainer/Content/RightPanel/ReportCardPanel") as ReportCardPanel
+	var report_panel := \
+			view.get_node("MarginContainer/VBoxContainer/Content/RightPanel/ReportCardPanel") as ReportCardPanel
 	check_eq(students_label.text, "Students: 0", "HUD starts with 0 students")
 
 	# Verify StaffPanel lists staff types and cycles candidates.

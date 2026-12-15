@@ -161,7 +161,8 @@ func _show_graph(index: int) -> void:
 		_legend_labels[1].add_theme_color_override("font_color",
 				ModernTheme.tokens(String(ModernTheme.info_of(self).get("id", "glass")))["negative"])
 		var top := int(_state["top"])
-		_chart.set_data([_state["income"], _state["expense"]], float(top), Ledger.format_money(top), Ledger.format_money(0), days)
+		_chart.set_data([_state["income"], _state["expense"]], float(top), Ledger.format_money(top), Ledger.format_money(0),
+				days)
 	else:
 		var values: Array = _state["ratings"][_RATING_KEYS[index - 2]]
 		_latest.set_caption(PAGES[index])

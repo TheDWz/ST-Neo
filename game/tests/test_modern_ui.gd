@@ -4,8 +4,8 @@ extends TestCase
 
 
 func test_each_theme_loads() -> void:
-	check_eq(ModernTheme.IDS.size(), 4, "four themes")
-	for id in ModernTheme.IDS:
+	check_eq(ModernTheme.ids.size(), 4, "four themes")
+	for id in ModernTheme.ids:
 		for scale in [1.0, 1.5, 3.0]:
 			for accent in 3:
 				var theme := ModernTheme.make(id, accent, scale)
@@ -14,7 +14,8 @@ func test_each_theme_loads() -> void:
 		check(theme.get_font("font", "Label").get_height(28) > 0.0, id + ": its font loads")
 		check(theme.has_stylebox("panel", "ModernPanel"), id + ": has a panel style")
 		check(theme.has_stylebox("normal", "AccentButton"), id + ": has an accent button")
-		check_eq(theme.get_font_size("font_size", "HeadingLabel"), roundi(int(ModernTheme.tokens(id)["title"]) * 2.0 * 0.75), id + ": heading size scales")
+		check_eq(theme.get_font_size("font_size", "HeadingLabel"), roundi(int(ModernTheme.tokens(id)["title"]) * 2.0 * 0.75),
+				id + ": heading size scales")
 		check_eq(ModernTheme.accent_color(id, 0), ModernTheme.tokens(id)["accents"][0], id + ": default accent is the first")
 		check_eq((ModernTheme.tokens(id)["accents"] as Array).size(), 3, id + ": three accents")
 	check_eq(ModernTheme.normalize("Glass"), "glass", "a setting value normalises")
@@ -38,7 +39,7 @@ func test_theme_setting_defaults_to_original() -> void:
 func test_fonts_and_licences_are_bundled() -> void:
 	for file in ["Inter", "NotoSans", "Fredoka", "Kalam", "Nunito"]:
 		check(FileAccess.file_exists("res://ui/modern/fonts/OFL-%s.txt" % file), file + ": licence is next to the font")
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		var t := ModernTheme.tokens(id)
 		check(ModernTheme.font(t["body_font"], t["regular"]) != null, id + ": body font")
 		check(ModernTheme.font(t["heading_font"], t["bold"]) != null, id + ": heading font")
@@ -58,7 +59,7 @@ func test_icons_render() -> void:
 
 
 func test_hud_shows_the_state_it_is_given() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		var hud := _hud(id)
 		hud.show_state({"school": "Test School", "stars": 2.5, "money": 12345, "money_change": -250, "day": 7,
 				"students": 18, "capacity": 24, "speed": 2, "ticker": "Hello"})
@@ -75,7 +76,7 @@ func test_hud_shows_the_state_it_is_given() -> void:
 func test_switching_theme_keeps_what_the_hud_shows() -> void:
 	var hud := _hud("chunky")
 	hud.show_state({"school": "Keep Me", "money": 99, "day": 3, "students": 1, "capacity": 2})
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		hud.apply_theme(id, 1)
 		check_eq(hud.theme_id, id, "theme is " + id)
 		check_eq(hud.text_of("school"), "Keep Me", id + ": school kept")
@@ -124,7 +125,8 @@ func test_card_lists_buildings_of_a_category() -> void:
 	var session := BuildSession.new()
 	session.catalog = catalog
 	var defs: Array[BuildingDef] = []
-	for spec in [["Math_Small", "standard", 4000, "Math"], ["Math_Large", "deluxe", 9000, "Math"], ["Art_Small", "standard", 3000, "Art"]]:
+	for spec in [["Math_Small", "standard", 4000, "Math"], ["Math_Large", "deluxe", 9000, "Math"],
+			["Art_Small", "standard", 3000, "Art"]]:
 		var def := BuildingDef.from_pairs(spec[0], "academic", false, [["Cost", str(spec[2])], ["OperatingCost", "50"],
 				["ClassificationIconName", spec[1]], ["CategoryIconName", spec[3]], ["MaxStaff", "1"]])
 		defs.append(def)
@@ -149,7 +151,8 @@ func test_card_lists_buildings_of_a_category() -> void:
 	hud.set_model(model)
 	hud.open_category("academic")
 	check(hud.find_child("BuildingCard", true, false).visible, "the card opens")
-	check_eq(hud.current_def().id, math["defs"][0].id if hud.current_def().icon == "Math" else hud.current_def().id, "a building is shown")
+	check_eq(hud.current_def().id, math["defs"][0].id if hud.current_def().icon == "Math" else hud.current_def().id,
+			"a building is shown")
 	check(hud.text_of("cost") != "", "the card shows a cost")
 	var pinned := true  # Place building must not sit in a scrolling part of the card
 	var node: Node = hud.find_child("PlaceButton", true, false)
@@ -168,7 +171,7 @@ func test_card_lists_buildings_of_a_category() -> void:
 
 
 func test_slider_track_and_fill_have_height() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		var theme := ModernTheme.make(id, 0, 1.0)
 		for box_name in ["slider", "grabber_area"]:
 			var box := theme.get_stylebox(box_name, "HSlider")
@@ -197,7 +200,7 @@ func _hud(id: String) -> ModernHud:
 
 
 func test_paths_card_swatches_report_and_highlight() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		var hud := _hud(id)
 		var ids: Array[String] = []
 		var actions: Array[String] = []
@@ -206,7 +209,8 @@ func test_paths_card_swatches_report_and_highlight() -> void:
 		var rail: Array[String] = []
 		for cat in ModernBuildModel.CATEGORIES:
 			rail.append(cat["id"])
-		check_eq(rail.slice(rail.size() - 3), ["grounds", "paths", "staff"] as Array[String], id + ": Paths sits between Grounds and Staff")
+		check_eq(rail.slice(rail.size() - 3), ["grounds", "paths", "staff"] as Array[String],
+				id + ": Paths sits between Grounds and Staff")
 		check(hud.find_child("Paths", true, false) is Button, id + ": the rail has a Paths button")
 		var state := {"path_cost": 5, "grass_cost": 6, "flower_cost": 12, "paint": ""}
 		hud.show_state(state)
@@ -230,7 +234,8 @@ func test_paths_card_swatches_report_and_highlight() -> void:
 		check_eq(ids, ["erase"] as Array[String], id + ": Clear Area starts erasing")
 		state["paint"] = "grass"
 		hud.show_state(state)
-		check_eq(card.swatch("grass").theme_type_variation, &"SwatchSelectedButton", id + ": the swatch in use is highlighted")
+		check_eq(card.swatch("grass").theme_type_variation, &"SwatchSelectedButton",
+				id + ": the swatch in use is highlighted")
 		check_eq(card.swatch("flowers").theme_type_variation, &"SwatchButton", id + ": the others are not")
 		state["paint"] = ""
 		hud.show_state(state)
@@ -303,7 +308,7 @@ func _frames(n: int) -> void:
 
 
 func test_rail_fits_without_scrolling_at_1080_and_1200() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		for height in [1080.0, 1200.0]:
 			var hud := _hud_in_tree(id, Vector2(1920, height))
 			await _frames(3)
@@ -376,7 +381,8 @@ func test_paths_card_shows_every_swatch_on_a_phone() -> void:
 	UiMetrics.touch_override = 1
 	UiMetrics.dpi_override = 420.0
 	var hud := _hud_in_tree("glass", Vector2(2400, 1080))
-	hud.show_state({"path_cost": 5, "grass_cost": 6, "flower_cost": 12, "paint": "", "ticker": "Food poisoning in the cafeteria!"})
+	hud.show_state({"path_cost": 5, "grass_cost": 6, "flower_cost": 12, "paint": "",
+			"ticker": "Food poisoning in the cafeteria!"})
 	hud.open_category("paths")
 	await _frames(5)
 	var card := hud.find_child("PathsWindow", true, false) as ModernPathsWindow
@@ -418,7 +424,8 @@ func test_side_cards_stop_above_the_ticker_on_a_phone() -> void:
 	UiMetrics.dpi_override = 420.0
 	for id in ["chunky", "glass"]:
 		var hud := _hud_in_tree(id, Vector2(2400, 1080))
-		var state := {"path_cost": 5, "grass_cost": 6, "flower_cost": 12, "paint": "", "ticker": "Food poisoning in the cafeteria!"}
+		var state := \
+				{"path_cost": 5, "grass_cost": 6, "flower_cost": 12, "paint": "", "ticker": "Food poisoning in the cafeteria!"}
 		hud.show_state(state)
 		hud.open_category("paths")
 		await _frames(4)

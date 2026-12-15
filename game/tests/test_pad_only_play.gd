@@ -203,7 +203,8 @@ func _free_spot(view: Control, session: BuildSession, def: BuildingDef) -> Vecto
 			var c := Vector2i(x, y)
 			var mid := session.grid.corner_of(c + half) + Vector2(0.5, 0.5)
 			var d := Vector2(c - from).length()
-			if d < best_d and Rect2(cam.bounds.position.x, cam.bounds.position.z, cam.bounds.size.x, cam.bounds.size.z).has_point(mid) \
+			if d < best_d \
+					and Rect2(cam.bounds.position.x, cam.bounds.position.z, cam.bounds.size.x, cam.bounds.size.z).has_point(mid) \
 					and session.check(def, c, 0).is_empty():
 				best = c
 				best_d = d
@@ -226,7 +227,8 @@ func _place_where_free(view: Control, label: String) -> void:
 	var money := session.ledger.money
 	var ids := session.placed_ids().size()
 	_tap(view, JOY_BUTTON_A)
-	check(session.ledger.money < money, label + ": A placed it and money went down ($%d -> $%d)" % [money, session.ledger.money])
+	check(session.ledger.money < money,
+			label + ": A placed it and money went down ($%d -> $%d)" % [money, session.ledger.money])
 	check_eq(session.placed_ids().size(), ids + 1, label + ": the building exists")
 	check_eq(session.def_of(session.placed_ids()[-1]).id, def.id, label + ": and it is the classroom picked")
 	check(def.group == "academic" and def.classification_icon.to_lower() == "portable", label + ": a portable classroom")
@@ -335,7 +337,8 @@ func _chunky_hire_teacher(size: Vector2i) -> void:
 	await _settle(view)
 	var rows := (hud.dialog() as ModernHireWindow).get("_rows") as Node
 	_tap(view, JOY_BUTTON_DPAD_DOWN)
-	check(_focused(view) != null and rows.is_ancestor_of(_focused(view)), "chunky: Down from the tabs reaches the first candidate")
+	check(_focused(view) != null and rows.is_ancestor_of(_focused(view)),
+			"chunky: Down from the tabs reaches the first candidate")
 	_tap(view, JOY_BUTTON_A)  # picks them
 	await _settle(view)
 	check(_walk_to_text(view, "Hire"), "chunky: the d-pad reaches the Hire button")
@@ -362,7 +365,8 @@ func _paint_a_stroke(view: Control, label: String) -> void:
 	var spent := money - session.ledger.money
 	var cost := session.ground_cost(String(view.get("_paint_kind")))
 	check(cost > 0 and spent >= 3 * cost, label + ": 3 or more cells were painted (spent $%d, $%d each)" % [spent, cost])
-	check(_path_cells(session) - painted >= 3, label + ": 3 or more path cells now exist (%d -> %d)" % [painted, _path_cells(session)])
+	check(_path_cells(session) - painted >= 3,
+			label + ": 3 or more path cells now exist (%d -> %d)" % [painted, _path_cells(session)])
 	check(not bool(view.get("_pad_painting")), label + ": letting go ends the stroke")
 	_frame(view, 0.0)
 	_steer(view, session, cell + Vector2i(6, 0))
@@ -389,7 +393,8 @@ func _original_paint_path(size: Vector2i) -> void:
 	check(_name_of(_focused(view)).begins_with("Path1"), "original: the menu opens with the highlight on a path swatch")
 	_tap(view, JOY_BUTTON_A)
 	check_eq(view.get("_paint_kind"), GroundTiles.PATH, "original: A on the swatch takes the path brush")
-	check(not paths.visible and not view.get("_pad_menus").busy(), "original: and closes the Paths menu, giving the view back")
+	check(not paths.visible and not view.get("_pad_menus").busy(),
+			"original: and closes the Paths menu, giving the view back")
 	_paint_a_stroke(view, "original")
 	_done(view)
 
@@ -413,7 +418,8 @@ func _chunky_paint_path(size: Vector2i) -> void:
 	check(_focused(view) == swatch, "chunky: the d-pad reaches a path swatch")
 	_tap(view, JOY_BUTTON_A)
 	check_eq(view.get("_paint_kind"), GroundTiles.PATH, "chunky: A on a swatch takes the path brush")
-	check(hud.category() == "" and not view.get("_pad_menus").busy(), "chunky: and closes the Paths card, giving the view back")
+	check(hud.category() == "" and not view.get("_pad_menus").busy(),
+			"chunky: and closes the Paths card, giving the view back")
 	_paint_a_stroke(view, "chunky")
 	_done(view)
 
@@ -483,7 +489,8 @@ func _original_save(size: Vector2i) -> void:
 	_tap(view, JOY_BUTTON_A)
 	check(not dialog.is_open(), "original: A on SAVE saves and closes the dialog")
 	check(FileAccess.file_exists(SaveGame.path_of("NewSave 2")), "original: it saved as NewSave 2")
-	check_eq(FileAccess.get_file_as_bytes(SaveGame.path_of("NewSave")), before, "original: and NewSave was not overwritten")
+	check_eq(FileAccess.get_file_as_bytes(SaveGame.path_of("NewSave")), before,
+			"original: and NewSave was not overwritten")
 	SaveGame.dir = saved_dir
 	_done(view)
 
@@ -498,7 +505,8 @@ func _original_save_default(size: Vector2i) -> void:
 	var dialog = view.get("_save_dialog")
 	_open_save_dialog(view, dialog)
 	_tap(view, JOY_BUTTON_A)
-	check(not dialog.is_open() and FileAccess.file_exists(SaveGame.path_of("NewSave")), "original: A on the dialog's first highlight saves the default name")
+	check(not dialog.is_open() and FileAccess.file_exists(SaveGame.path_of("NewSave")),
+			"original: A on the dialog's first highlight saves the default name")
 	SaveGame.dir = saved_dir
 	_done(view)
 

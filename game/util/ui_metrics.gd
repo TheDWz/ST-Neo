@@ -44,7 +44,8 @@ static func mm_to_px(mm: float, screen_dpi: float = dpi()) -> float:
 
 ## The UI scale for a window `height` px high: height / 720, and on a touch device at least what makes a standard
 ## button TOUCH_BUTTON_MM high, capped so the top bar still fits in `usable` px (never below the plain scale).
-static func scale_for(height: float, usable := Vector2(INF, INF), touch: bool = is_touch(), screen_dpi: float = dpi()) -> float:
+static func scale_for(height: float, usable := Vector2(INF, INF), touch: bool = is_touch(),
+		screen_dpi: float = dpi()) -> float:
 	var plain := maxf(height / BASE_HEIGHT, 0.25)
 	if not touch:
 		return plain

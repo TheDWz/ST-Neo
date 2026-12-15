@@ -122,7 +122,8 @@ func _classify() -> bool:
 	elif by_ext.has("bin"):
 		image = by_ext["bin"]
 	else:
-		_fail("There is no School Tycoon game in this zip: it needs a disc image (.iso, or .bin with .cue) or the installed Data folder.")
+		_fail(("There is no School Tycoon game in this zip: it needs a disc image (.iso, or .bin with .cue) or the "
+				+ "installed Data folder."))
 		return false
 	kind = "image"
 	return true

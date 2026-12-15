@@ -32,7 +32,8 @@ static func load_from(json_path: String) -> ChallengeModifiers:
 	modifiers._load_file(_resolve_path(json_path))
 	modifiers.disaster_scalar = modifiers.get_value("DisasterModifiers", "DisasterScalar", modifiers.disaster_scalar)
 	modifiers.health_scalar = modifiers.get_value("HealthModifiers", "HealthScalar", modifiers.health_scalar)
-	modifiers.health_spread_scalar = modifiers.get_value("HealthModifiers", "HealthSpreadScalar", modifiers.health_spread_scalar)
+	modifiers.health_spread_scalar = \
+			modifiers.get_value("HealthModifiers", "HealthSpreadScalar", modifiers.health_spread_scalar)
 	modifiers.spawn_knowledge = modifiers.get_value("ChallengeSpawnModifiers", "Knowledge", modifiers.spawn_knowledge)
 	modifiers.spawn_fitness = modifiers.get_value("ChallengeSpawnModifiers", "Fitness", modifiers.spawn_fitness)
 	modifiers.spawn_obedience = modifiers.get_value("ChallengeSpawnModifiers", "Obedience", modifiers.spawn_obedience)

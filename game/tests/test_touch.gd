@@ -124,7 +124,8 @@ func test_long_press_sends_a_right_click() -> void:
 	if r.sent.size() == 3:
 		var down := r.sent[1] as InputEventMouseButton
 		var up := r.sent[2] as InputEventMouseButton
-		check(down.button_index == MOUSE_BUTTON_RIGHT and down.pressed and down.position == Vector2(40, 60), "right press at the finger")
+		check(down.button_index == MOUSE_BUTTON_RIGHT and down.pressed and down.position == Vector2(40, 60),
+				"right press at the finger")
 		check(up.button_index == MOUSE_BUTTON_RIGHT and not up.pressed, "right release")
 	r.touch._process(1.0)
 	check_eq(r.sent.size(), 3, "only once per press")

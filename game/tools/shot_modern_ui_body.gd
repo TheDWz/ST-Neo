@@ -32,7 +32,7 @@ func _ready() -> void:
 		inset = inset if inset.size() == 4 else PackedStringArray(["0", "0", "0", "0"])
 		UiMetrics.safe_override = Rect2(float(inset[0]), float(inset[1]),
 				width - float(inset[0]) - float(inset[2]), height - float(inset[1]) - float(inset[3]))
-	var themes: PackedStringArray = PackedStringArray(rest) if not rest.is_empty() else ModernTheme.IDS
+	var themes: PackedStringArray = PackedStringArray(rest) if not rest.is_empty() else ModernTheme.ids
 	for id in themes:
 		var vp := SubViewport.new()
 		vp.size = Vector2i(width, height)
@@ -47,7 +47,8 @@ func _ready() -> void:
 		for _i in 40:
 			await get_tree().process_frame
 		if window.is_empty() or window == "grounds":
-			(view.find_child("ModernHud", true, false) as ModernHud).open_category("grounds" if window == "grounds" else "academic")
+			(view.find_child("ModernHud", true, false) as ModernHud).open_category("grounds" if window == "grounds"
+					else "academic")
 		elif window == "paths" or window == "lawns":
 			_paint(view, window)
 		else:

@@ -2,6 +2,7 @@
 extends TestCase
 
 const _SHELL := preload("res://scenes/shell/shell.tscn")
+const _WORLD := preload("res://scenes/world/world_view.tscn")
 const _SETTINGS := "user://settings.cfg"
 
 
@@ -127,7 +128,7 @@ func test_load_game_lists_saves_and_starts_the_saved_school() -> void:
 	ImportJob.remove_dir_recursive(saves)
 	SaveGame.dir = saves
 	# Two saves of the same Farmland school, the second with more money.
-	var maker: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	var maker: Control = _WORLD.instantiate()
 	maker.call("set_import_dir", OS.get_environment("ST_IMPORT"))
 	check(bool(maker.call("select_level", "Farmland")), "Farmland loads to be saved")
 	var session: BuildSession = maker.call("get_build_session")
@@ -340,7 +341,7 @@ func test_load_game_info_falls_back_to_the_level_unique_name() -> void:
 	var saves := tmp_dir().path_join("saves_shell_names")
 	ImportJob.remove_dir_recursive(saves)
 	SaveGame.dir = saves
-	var maker: Control = load("res://scenes/world/world_view.tscn").instantiate()
+	var maker: Control = _WORLD.instantiate()
 	maker.call("set_import_dir", OS.get_environment("ST_IMPORT"))
 	check(bool(maker.call("select_level", "Farmland")), "Farmland loads to be saved")
 	check_eq(maker.call("save_game", "Older"), OK, "saved")

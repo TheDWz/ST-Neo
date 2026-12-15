@@ -1,23 +1,23 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node
-## The body of shot_scene.gd (see there), run as a node so the autoloads exist when its scripts compile.
-## Dev tool: renders the shell main menu and the Farmland world view (map plus HUD, then with the
-## finance summary, finance history and academic graphs open after a few days) at 1920x1080 and
-## saves one PNG each. Needs a window (not --headless):
+## The body of shot_scene.gd (see there), run as a node so the autoloads exist when its scripts compile. Dev tool:
+## renders the shell main menu and the Farmland world view (map plus HUD, then with the finance summary, finance history
+## and academic graphs open after a few days) at 1920x1080 and saves one PNG each. Needs a window (not --headless):
 ##   godot --path game -s res://tools/shot_scene.gd -- <import_dir> <out_dir> [<screen>:<widget>[:<instance>] ...]
 ## Each optional step clicks (or, with a leading ~, hovers) a widget of a UiScreen node such as
-## ingameui_hud:ObjectsButton before the world shot, which is then saved as world_farmland_menu_*.png.
-## With SHOT_SAVE=<a .stsave file> (e.g. <import>/challenges/games/e0010.stsave) the world shots show that save.
-## With SHOT_SHELL=<screen>[:<button>...] (e.g. neosettings:_open_mods:Settings) the shell shot shows that screen,
-## after pressing each of our buttons named (or calling the shell method of that name), and is the only shot. SHOT_SIZE=<w>x<h> renders at that size and SHOT_DPI=<n> as a
-## touch screen of that DPI (a Pixel 9a: SHOT_SIZE=2424x1080 SHOT_DPI=422).
+## ingameui_hud:ObjectsButton before the world shot, which is then saved as world_farmland_menu_*.png. With SHOT_SAVE=<a
+## .stsave file> (e.g. <import>/challenges/games/e0010.stsave) the world shots show that save. With
+## SHOT_SHELL=<screen>[:<button>...] (e.g. neosettings:_open_mods:Settings) the shell shot shows that screen, after
+## pressing each of our buttons named (or calling the shell method of that name), and is the only shot.
+## SHOT_SIZE=<w>x<h> renders at that size and SHOT_DPI=<n> as a touch screen of that DPI (a Pixel
+## 9a: SHOT_SIZE=2424x1080 SHOT_DPI=422).
 
-var _SIZE := Vector2i(1920, 1080)
 const _SHELL_SCENE := "res://scenes/shell/shell.tscn"
 const _WORLD_SCENE := "res://scenes/world/world_view.tscn"
 const _LEVEL := "Farmland"
 ## The world builds its terrain, crowd, and HUD over its first frames; give it a second of them.
 const _WORLD_FRAMES := 60
+var _size := Vector2i(1920, 1080)
 
 
 func _ready() -> void:
@@ -29,25 +29,26 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(args[1])
 	var size := OS.get_environment("SHOT_SIZE").split("x")
 	if size.size() == 2:
-		_SIZE = Vector2i(int(size[0]), int(size[1]))
+		_size = Vector2i(int(size[0]), int(size[1]))
 	if OS.get_environment("SHOT_DPI").to_int() > 0:
 		UiMetrics.touch_override = 1
 		UiMetrics.dpi_override = OS.get_environment("SHOT_DPI").to_float()
 	var shell_step := OS.get_environment("SHOT_SHELL")
 	if not shell_step.is_empty():
 		_save(await _render_shell(args[0], shell_step), args[1].path_join("shell_%s_%dx%d.png" % [
-				shell_step.replace(":", "_"), _SIZE.x, _SIZE.y]))
+				shell_step.replace(":", "_"), _size.x, _size.y]))
 		get_tree().quit(0)
 		return
-	_save(await _render_shell(args[0]), args[1].path_join("shell_main_%dx%d.png" % [_SIZE.x, _SIZE.y]))
+	_save(await _render_shell(args[0]), args[1].path_join("shell_main_%dx%d.png" % [_size.x, _size.y]))
 	var steps := args.slice(2)
 	if not steps.is_empty():
-		_save(await _render_world(args[0], steps), args[1].path_join("world_farmland_menu_%dx%d.png" % [_SIZE.x, _SIZE.y]))
+		_save(await _render_world(args[0], steps), args[1].path_join("world_farmland_menu_%dx%d.png" % [_size.x, _size.y]))
 		get_tree().quit(0)
 		return
-	_save(await _render_world(args[0]), args[1].path_join("world_farmland_%dx%d.png" % [_SIZE.x, _SIZE.y]))
+	_save(await _render_world(args[0]), args[1].path_join("world_farmland_%dx%d.png" % [_size.x, _size.y]))
 	for page in ["Summary", "History", "academic_button"]:
-		_save(await _render_world(args[0], PackedStringArray(), page), args[1].path_join("world_graphs_%s_%dx%d.png" % [page.to_lower(), _SIZE.x, _SIZE.y]))
+		_save(await _render_world(args[0], PackedStringArray(), page),
+				args[1].path_join("world_graphs_%s_%dx%d.png" % [page.to_lower(), _size.x, _size.y]))
 	get_tree().quit(0)
 
 
@@ -62,7 +63,7 @@ func _save(img: Image, path: String) -> void:
 func _viewport() -> SubViewport:
 	# An off-screen viewport renders the exact size; a real window is clamped to the monitor.
 	var vp := SubViewport.new()
-	vp.size = _SIZE
+	vp.size = _size
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	get_tree().root.add_child(vp)
 	return vp

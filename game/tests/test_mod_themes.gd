@@ -25,8 +25,8 @@ func test_register_merges_over_the_base() -> void:
 	var err := ModernTheme.register("dusk", "Dusk", {"text": "#ff000080", "muted": [0, 1, 0], "title": 30.0,
 			"shadow_off": [1, 2], "accents": ["#112233", [1, 1, 1, 0.5], "#ffffff"], "glass": false}, "aero")
 	check_eq(err, "", "registered")
-	check(ModernTheme.IDS.has("dusk") and ModernTheme.IDS.find("dusk") > 3, "after the built-ins in IDS")
-	check_eq(ModernTheme.NAMES.get("dusk"), "Dusk", "its name")
+	check(ModernTheme.ids.has("dusk") and ModernTheme.ids.find("dusk") > 3, "after the built-ins in IDS")
+	check_eq(ModernTheme.names.get("dusk"), "Dusk", "its name")
 	var t := ModernTheme.tokens("dusk")
 	check_eq(t["text"], Color(1, 0, 0, 128.0 / 255.0), "a #rrggbbaa colour")
 	check_eq(t["muted"], Color(0, 1, 0), "an [r, g, b] colour")
@@ -40,8 +40,8 @@ func test_register_merges_over_the_base() -> void:
 	check(ModernTheme.make("dusk", 1, 1.5) != null, "make() builds it")
 	check(NeoSettingsPage.themes_list().has("dusk"), "the settings page cycles through it")
 	ModernTheme.reset_mod_themes()
-	check_eq(ModernTheme.IDS, ModernTheme.BUILT_IN, "reset leaves the built-ins")
-	check(not ModernTheme.NAMES.has("dusk") and ModernTheme.tokens("dusk").is_empty(), "and nothing of it")
+	check_eq(ModernTheme.ids, ModernTheme.BUILT_IN, "reset leaves the built-ins")
+	check(not ModernTheme.names.has("dusk") and ModernTheme.tokens("dusk").is_empty(), "and nothing of it")
 	check_eq(ModernTheme.normalize("dusk"), ModernTheme.ORIGINAL, "a theme not loaded falls back")
 
 
@@ -59,16 +59,18 @@ func test_bad_themes_are_refused() -> void:
 	check(ModernTheme.register("x", "X", {"sheen": ["#ffffff"]}) != "", "fewer sheen colours than the base reads")
 	check(ModernTheme.register("x", "X", {"body_font": "../icon.svg"}) != "", "a font outside the font folder")
 	check(ModernTheme.register("x", "X", {"body_font": "Missing.ttf"}, "glass", tmp_dir()) != "", "a missing font")
-	check(not ModernTheme.IDS.has("x"), "nothing was added")
+	check(not ModernTheme.ids.has("x"), "nothing was added")
 
 
 func test_a_mod_font() -> void:
 	var dir := _fresh("theme_font")
 	DirAccess.make_dir_recursive_absolute(dir.path_join("fonts"))
-	DirAccess.copy_absolute(ProjectSettings.globalize_path("res://ui/modern/fonts/Fredoka.ttf"), dir.path_join("fonts/my.ttf"))
-	check_eq(ModernTheme.register("fonty", "", {"heading_font": "fonts/my.ttf", "body_font": "Nunito.ttf"}, "glass", dir), "",
+	DirAccess.copy_absolute(ProjectSettings.globalize_path("res://ui/modern/fonts/Fredoka.ttf"),
+			dir.path_join("fonts/my.ttf"))
+	check_eq(ModernTheme.register("fonty", "", {"heading_font": "fonts/my.ttf", "body_font": "Nunito.ttf"}, "glass", dir),
+			"",
 			"a font in the mod's folder and a built-in one")
-	check_eq(ModernTheme.NAMES["fonty"], "Fonty", "no name: from the id")
+	check_eq(ModernTheme.names["fonty"], "Fonty", "no name: from the id")
 	check_eq(ModernTheme.tokens("fonty")["heading_font"], dir.path_join("fonts/my.ttf"), "as its path")
 	var theme := ModernTheme.make("fonty")
 	var heading := theme.get_font("font", "HeadingLabel") as FontVariation
@@ -95,9 +97,9 @@ func test_the_loader_registers_the_example_theme() -> void:
 	loader.start(root)
 	var mod := loader.get_mod("example-theme")
 	check_eq(mod.status, "", "the mod loads")
-	check(ModernTheme.IDS.has("sunset"), "its theme is registered")
-	check_eq(ModernTheme.NAMES.get("sunset"), "Sunset", "with its name")
-	check(not ModernTheme.IDS.has("broken") and not ModernTheme.IDS.has("odd"), "the bad files are not")
+	check(ModernTheme.ids.has("sunset"), "its theme is registered")
+	check_eq(ModernTheme.names.get("sunset"), "Sunset", "with its name")
+	check(not ModernTheme.ids.has("broken") and not ModernTheme.ids.has("odd"), "the bad files are not")
 	check_eq(mod.warnings.size(), 2, "and are noted on the mod")
 	check(String(mod.warnings[0]).begins_with("themes/broken.json: token text"), "saying why: %s" % [mod.warnings])
 	check(NeoSettingsPage.themes_list().has("sunset"), "the settings page offers it")
@@ -110,7 +112,7 @@ func test_the_loader_registers_the_example_theme() -> void:
 	UserSettings.set_mods_enabled(PackedStringArray())
 	var again := ModLoader.new()
 	again.start(root)
-	check(not ModernTheme.IDS.has("sunset"), "a start without the mod drops its theme")
+	check(not ModernTheme.ids.has("sunset"), "a start without the mod drops its theme")
 	check_eq(UserSettings.ui_theme(), ModernTheme.ORIGINAL, "and the saved choice falls back")
 	again.free()
 	ModContent.dirs = PackedStringArray()

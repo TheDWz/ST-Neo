@@ -137,6 +137,7 @@ func test_painting_on_farmland() -> void:
 	check_eq(String(session.ground.tile_at(free).get("kind", "")), GroundTiles.PATH, "and the path stays under it")
 
 	session.free()
-	check(world.get_children().filter(func(c: Node) -> bool: return c is GroundTiles).is_empty() and world.get_node_or_null("Placed") == null,
+	check(world.get_children().filter(func(c: Node) -> bool: return c is GroundTiles).is_empty()
+			and world.get_node_or_null("Placed") == null,
 			"freeing the session takes its tiles and buildings with it")
 	world.free()

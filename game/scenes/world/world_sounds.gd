@@ -29,11 +29,6 @@ const _EARTHQUAKE_GAIN := 0.3  # measured about 0.3, not positional (it is the w
 const _TORNADO_SOUND := {"volume": 0.23, "ortho": Vector2(100, 20), "persp": Vector2(100, 20)}
 const _FIRE_SOUND := {"volume": 0.2, "ortho": Vector2(100, 20), "persp": Vector2(100, 20)}
 
-## Where a burning building is, by id; set by the view (the building's node position).
-var fire_position: Callable = func(_id: int) -> Vector3: return Vector3.ZERO
-## The map camera the positional loops are heard from; null hears them at distance 0 and the start zoom.
-var camera: GameCamera = null
-
 ## Person model (the mesh's file name, lower case) -> folder under sounds/people, from the people data
 ## and audio.md 4.1. Jock has no folder, so jocks stay silent.
 const _FOLDER_OF_MODEL := {
@@ -51,6 +46,11 @@ const _FOLDER_OF_MODEL := {
 	"maintenance": "employees/maintenance", "lunchlady01": "employees/lunchlady_1",
 	"lunchlady02": "employees/lunchlady_2",
 }
+## Where a burning building is, by id; set by the view (the building's node position).
+var fire_position: Callable = func(_id: int) -> Vector3: return Vector3.ZERO
+
+## The map camera the positional loops are heard from; null hears them at distance 0 and the start zoom.
+var camera: GameCamera = null
 
 ## Source of the random picks. Seed it with rng.seed in tests.
 var rng := RandomNumberGenerator.new()
@@ -170,7 +170,8 @@ func disaster_started(kind: String) -> void:
 	match kind:
 		"hurricane":
 			if _disaster != null:
-				_later("hurricane", _HURRICANE_DELAY, _start_loop.bind(_disaster, 1.0, _sound_file("general/hurricane"), "hurricane"))
+				_later("hurricane", _HURRICANE_DELAY,
+						_start_loop.bind(_disaster, 1.0, _sound_file("general/hurricane"), "hurricane"))
 		"earthquake":
 			if _disaster != null:
 				_play_flat(_disaster, "earthquake", _sound_file("general/earthquake"), _EARTHQUAKE_GAIN)

@@ -73,15 +73,18 @@ func test_finances_window_is_the_original_graphs_data() -> void:
 	var building_values: PackedStringArray = original.text_label("building_expenses_values").text.split("\n")
 	check_eq(win.summary_lines("buildings")[0][1], building_values[0], "the Academic line is the original's")
 	check_eq(win.total("profit")[1], original.text_label("profit_total").text, "profit is the original's")
-	check_eq(win.total("expenses")[0] + " " + win.total("expenses")[1], original.text_label("total_expenses").text, "total expenses read the same")
+	check_eq(win.total("expenses")[0] + " " + win.total("expenses")[1], original.text_label("total_expenses").text,
+			"total expenses read the same")
 	win.select_page(1)
 	var day: Array = graphs.get("history")
-	check_eq(win.chart().series[0], day.map(func(d: Dictionary) -> float: return float(d["income"])), "the chart's income is the history's")
+	check_eq(win.chart().series[0], day.map(func(d: Dictionary) -> float: return float(d["income"])),
+			"the chart's income is the history's")
 	check_eq(win.chart().series[1], day.map(func(d: Dictionary) -> float: return float(d["expense"])), "and its expense")
 	check_eq(win.chart().top_label, original.text_label("history_y_axis").text, "the chart's top is the original's axis")
 	check_eq(win.cell_text("balance"), Ledger.format_money(session.ledger.money), "the balance is the ledger's")
 	win.select_page(2)
-	check_eq(win.chart().series[0], day.map(func(d: Dictionary) -> float: return float(d["academics"])), "Academics is the report card's samples")
+	check_eq(win.chart().series[0], day.map(func(d: Dictionary) -> float: return float(d["academics"])),
+			"Academics is the report card's samples")
 	# The window follows the game: another day ends, the balance changes.
 	session.ledger.earn(500, "test")
 	view.call("step", session.rules.day_length)
@@ -129,10 +132,13 @@ func test_newspaper_window_pauses_and_buys_like_the_original() -> void:
 		sim.create_student(sim.people.students()[0], "Pupil %d" % i, PackedInt32Array([2, 3, 4, 5, 6, 7]), 0)
 	_press(hud, "Newspaper")
 	win = hud.window() as ModernNewspaperWindow
-	check_eq(win.masthead(), "Day 7  ·  %s  ·  %.2f stars" % [view.get("_school_title"), sim.star_rating()], "masthead: day, school and stars")
+	check_eq(win.masthead(), "Day 7  ·  %s  ·  %.2f stars" % [view.get("_school_title"), sim.star_rating()],
+			"masthead: day, school and stars")
 	var paper := view.call("get_newspaper") as NewspaperView
-	var stories := NewspaperView.stories_of(StringTable.load_from(_import(), NewspaperView.STORY_FILES), sim.news.issues.back())
-	check_eq(win.story(0), PackedStringArray([stories[0]["headline"], stories[0]["article"]]), "the lead story is the original's text")
+	var stories := \
+			NewspaperView.stories_of(StringTable.load_from(_import(), NewspaperView.STORY_FILES), sim.news.issues.back())
+	check_eq(win.story(0), PackedStringArray([stories[0]["headline"], stories[0]["article"]]),
+			"the lead story is the original's text")
 	check(not stories[0]["headline"].is_empty(), "(which isn't empty)")
 	paper.open(sim.news, sim.offers)  # the original's paper on the same data, to compare with
 	var button_text: String = paper.paper_screen().text_label("event_button_2").text
@@ -243,7 +249,8 @@ func test_challenge_result_panel_in_the_modern_theme() -> void:
 	check(hud.window() == win and win.title() == "Challenge failed", "a theme switch keeps it")
 	check(not screen.visible, "still without the original's panel")
 	view.call("set_ui_theme", ModernTheme.ORIGINAL)
-	check(screen.visible and view.get("_objectives_dialog").is_forced(), "the original theme shows the original's result panel")
+	check(screen.visible and view.get("_objectives_dialog").is_forced(),
+			"the original theme shows the original's result panel")
 	view.call("set_ui_theme", "glass")
 	win = hud.window() as ModernObjectivesWindow
 	check(win != null and win.title() == "Challenge failed" and not screen.visible, "and back to the modern one")
@@ -293,7 +300,8 @@ func test_school_report_from_the_top_bar_and_r() -> void:
 	var total := 0
 	for stat: String in ReportCardPanel.STATS:
 		total += int(card[stat])
-	check_eq(win.total_grade(), ReportCardPanel.grade_for(roundi(float(total) / ReportCardPanel.STATS.size())), "the total grade, as the HUD's")
+	check_eq(win.total_grade(), ReportCardPanel.grade_for(roundi(float(total) / ReportCardPanel.STATS.size())),
+			"the total grade, as the HUD's")
 	check(_send(view, KEY_R) and hud.window() == null, "R closes it")
 	check(_send(view, KEY_R) and hud.window() is ModernReportWindow, "and opens it")
 	hud.window().find_child("Close", true, false).pressed.emit()

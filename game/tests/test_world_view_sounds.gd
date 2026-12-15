@@ -1,8 +1,8 @@
 extends TestCase
-## Integration test for the world sounds in WorldView (ST_IMPORT): placing a building, a Building List
-## pick and a world click each play Select=, opening the full-screen interior starts LoopWindow= after 2 s and closing stops it, Create Havoc's
-## hurricane plays, a student selected from the list or the world gets one voice per new selection, and a staff member picked up
-## with the hand starts the dangle, which a cancel stops. The viewport's mouse handler is not driven: a
+## Integration test for the world sounds in WorldView (ST_IMPORT): placing a building, a Building List pick and a world
+## click each play Select=, opening the full-screen interior starts LoopWindow= after 2 s and closing stops it, Create
+## Havoc's hurricane plays, a student selected from the list or the world gets one voice per new selection, and a staff
+## member picked up with the hand starts the dangle, which a cancel stops. The viewport's mouse handler is not driven: a
 ## world click reaches select_building_at() and select_person(), which are called directly.
 
 const _WORLD_VIEW_SCENE_PATH := "res://scenes/world/world_view.tscn"

@@ -70,7 +70,8 @@ func _init() -> void:
 
 func set_state(state: Dictionary) -> void:
 	var day := int(state.get("day", -1))
-	_masthead.text = "" if day < 0 else "Day %d  ·  %s  ·  %.2f stars" % [day, state.get("school", ""), float(state.get("stars", 0.0))]
+	_masthead.text = \
+			"" if day < 0 else "Day %d  ·  %s  ·  %.2f stars" % [day, state.get("school", ""), float(state.get("stars", 0.0))]
 	var stories: Array = state.get("stories", [])
 	for i in _stories.size():
 		var story: Dictionary = stories[i] if i < stories.size() else {"headline": "", "article": ""}

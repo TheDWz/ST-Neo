@@ -15,15 +15,15 @@ const ZOOM_GAIN_AT_START := 0.19
 const ZOOM_GAIN_PER_STEP := 1.7
 const ZOOM_GAIN_MIN := 0.08
 
+# Shared between all instances: pattern -> Array[String] of files, path -> AudioStream (or null).
+static var _file_cache := {}
+static var _stream_cache := {}
+
+static var _trigger_cache := {}
 ## Random picks for `*` wildcards. Seed it in tests.
 var rng := RandomNumberGenerator.new()
 ## Camera to listen with; null uses the viewport's current camera, and none means distance 0.
 var camera: Camera3D = null
-
-# Shared between all instances: pattern -> Array[String] of files, path -> AudioStream (or null).
-static var _file_cache := {}
-static var _stream_cache := {}
-static var _trigger_cache := {}
 
 var _triggers: Array[Dictionary] = []
 var _import_dir := ""
@@ -219,7 +219,8 @@ func _listen_gain(t: Dictionary) -> float:
 		var d := Vector2(here.x - gc.target.x, here.z - gc.target.z).length()
 		return gain(t, true, d, zoom_gain(gc.start_zoom_fov, gc.zoom_fov, gc.zoom_step))
 	if cam != null:
-		return gain(t, cam.projection == Camera3D.PROJECTION_ORTHOGONAL, cam.global_position.distance_to(here), ZOOM_GAIN_AT_START)
+		return gain(t, cam.projection == Camera3D.PROJECTION_ORTHOGONAL, cam.global_position.distance_to(here),
+				ZOOM_GAIN_AT_START)
 	return gain(t, true, 0.0, 1.0)
 
 

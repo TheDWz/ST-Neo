@@ -310,7 +310,8 @@ func _start_selected_challenge() -> void:
 	var rows := _challenges_in_tab(_challenge_tab)
 	if _challenge_row >= rows.size():
 		return
-	var run := ChallengeRun.load_from(import_dir, String(rows[_challenge_row]["key"]), String(rows[_challenge_row]["game"]))
+	var run := \
+			ChallengeRun.load_from(import_dir, String(rows[_challenge_row]["key"]), String(rows[_challenge_row]["game"]))
 	if run == null:
 		_set_wrapped_text("description", "Could not open that challenge.")
 		return
@@ -339,7 +340,8 @@ func _setup_volume_slider(channel: String) -> void:
 func _show_volume(channel: String, value: float) -> void:
 	var names: Array = _VOLUME_WIDGETS[channel]
 	var tab: UiWidget = _screen.widget(names[0])
-	_screen.offset_widget(names[0], Vector2(_SLIDER_START + _SLIDER_LENGTH * value - _SLIDER_TAB_LEAD - tab.canvas_origin.x, 0))
+	_screen.offset_widget(names[0],
+			Vector2(_SLIDER_START + _SLIDER_LENGTH * value - _SLIDER_TAB_LEAD - tab.canvas_origin.x, 0))
 	_screen.widget(names[2]).fill_fraction = value
 
 
@@ -379,7 +381,8 @@ func _add_shell_button(button_name: String, text: String, preset: Control.Layout
 # The modern look of our controls over the original's screens: the player's theme, Chunky with the original interface.
 func _shell_theme(scale: float) -> Theme:
 	var look := ModernTheme.setting()
-	return ModernTheme.make(ModernTheme.IDS[2] if look == ModernTheme.ORIGINAL else look, ModernTheme.accent_setting(), scale)
+	return ModernTheme.make(ModernTheme.ids[2] if look == ModernTheme.ORIGINAL else look, ModernTheme.accent_setting(),
+			scale)
 
 
 # Calls `restyle` now and whenever the window resizes, while `node` is in the tree.

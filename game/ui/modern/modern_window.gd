@@ -19,7 +19,8 @@ var width_px := 440.0
 ## Root of the player's import, where the interface sounds are; set by the host.
 var import_dir := ""
 var body: VBoxContainer
-## Between the title and the scrolling body and always visible: a window whose body is a list puts its tabs here (`pin_top`).
+## Between the title and the scrolling body and always visible: a window whose body is a list puts its
+## tabs here (`pin_top`).
 var header: VBoxContainer
 ## Under the scrolling body and always visible: a window's main action buttons (and totals) go here via `pin`.
 var footer: VBoxContainer
@@ -220,7 +221,8 @@ class Chart extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	## Sets what the chart draws and redraws it.
-	func set_data(new_series: Array, new_top: float, new_top_label: String, new_bottom_label: String, new_days: PackedStringArray) -> void:
+	func set_data(new_series: Array, new_top: float, new_top_label: String, new_bottom_label: String,
+			new_days: PackedStringArray) -> void:
 		series = new_series
 		top = maxf(new_top, 0.000001)
 		top_label = new_top_label
@@ -256,7 +258,8 @@ class Chart extends Control:
 		var fs := get_theme_font_size("font_size", "MutedLabel")
 		var muted := get_theme_color("font_color", "MutedLabel")
 		var accent := get_theme_color("font_color", "AccentLabel")
-		var negative: Color = ModernTheme.tokens(String(ModernTheme.info_of(self).get("id", "glass"))).get("negative", Color.RED)
+		var negative: Color = \
+				ModernTheme.tokens(String(ModernTheme.info_of(self).get("id", "glass"))).get("negative", Color.RED)
 		for i in 4:
 			var y := plot.end.y - plot.size.y * i / 3.0
 			draw_line(Vector2(plot.position.x, y), Vector2(plot.end.x, y), Color(muted, 0.25), maxf(1.0, s))
@@ -267,8 +270,10 @@ class Chart extends Control:
 		for i in days.size():
 			var w := plot.size.x
 			var x := plot.position.x + (0.0 if i == 0 else (w * 0.5 if i == 1 and days.size() == 3 else w))
-			var align := HORIZONTAL_ALIGNMENT_LEFT if i == 0 else (HORIZONTAL_ALIGNMENT_CENTER if i == 1 and days.size() == 3 else HORIZONTAL_ALIGNMENT_RIGHT)
-			var from := x if align == HORIZONTAL_ALIGNMENT_LEFT else (x - w if align == HORIZONTAL_ALIGNMENT_RIGHT else x - w * 0.5)
+			var align := HORIZONTAL_ALIGNMENT_LEFT if i == 0 \
+					else (HORIZONTAL_ALIGNMENT_CENTER if i == 1 and days.size() == 3 else HORIZONTAL_ALIGNMENT_RIGHT)
+			var from := \
+					x if align == HORIZONTAL_ALIGNMENT_LEFT else (x - w if align == HORIZONTAL_ALIGNMENT_RIGHT else x - w * 0.5)
 			draw_string(font, Vector2(from, base), days[i], align, w, fs, muted)
 		for k in series.size():
 			var pts := points(k)

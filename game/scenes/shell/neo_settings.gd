@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name NeoSettingsPage
 extends RefCounted
-## ST-Neo's own settings, opened by the main menu's ST-Neo title (ShellTitle). It is built from the original options screen's
-## art (the background and the Done button, the radio buttons, the font) and ST-Neo's own text; the original
+## ST-Neo's own settings, opened by the main menu's ST-Neo title (ShellTitle). It is built from the original options
+## screen's art (the background and the Done button, the radio buttons, the font) and ST-Neo's own text; the original
 ## has no such settings, so nothing here is measured.
 
 const KEY := "shell/neosettings"
@@ -41,17 +41,17 @@ const _HEADINGS := [
 	["OPTIONS", Vector2(36, 290)], ["GAME FILES", Vector2(420, 290)],
 ]
 
+const _WINDOW_KEYS := ["windowed", "fullscreen", "borderless"]
+const _GAME_FILES_UP := {
+	"reimport": Vector2(420, 150), "export_logs": Vector2(420, 190), "updates": Vector2(420, 230),
+	"mods": Vector2(420, 270),
+}
 ## The rows and headings this page shows (the Android build's rows and headings, set by build()): a phone has no
 ## window to size, so the Window block goes and Game files moves up into its place.
 static var _rows: Array[Dictionary] = _ROWS
 static var _headings: Array = _HEADINGS
 ## Whether this is the Android build (tests and renders set it).
 static var android := OS.has_feature("android")
-const _WINDOW_KEYS := ["windowed", "fullscreen", "borderless"]
-const _GAME_FILES_UP := {
-	"reimport": Vector2(420, 150), "export_logs": Vector2(420, 190), "updates": Vector2(420, 230),
-	"mods": Vector2(420, 270),
-}
 
 ## What "Re-import" calls: the shell sets it to ImporterScreen.reimport; unset, pressing it only says so.
 static var reimport := Callable()
@@ -193,7 +193,7 @@ static func refresh(screen: UiScreen) -> void:
 	for i in _rows.size():
 		screen.widget("radial", i).selected = on.get(_rows[i]["key"], false)
 	var theme := UserSettings.ui_theme()
-	screen.set_text("row%d" % _row("theme"), "Interface: " + ModernTheme.NAMES.get(theme, "Original"))
+	screen.set_text("row%d" % _row("theme"), "Interface: " + ModernTheme.names.get(theme, "Original"))
 	if _row("prompts") >= 0:
 		screen.set_text("row%d" % _row("prompts"), "Controller icons: " + PadGlyphs.NAMES[UserSettings.pad_prompts()])
 	screen.widget("radial", _row("sharp")).disabled = original  # whole numbers only matter when scaling up
@@ -201,7 +201,7 @@ static func refresh(screen: UiScreen) -> void:
 
 ## What the interface row cycles through: Original, then every modern theme, a mod's ones included.
 static func themes_list() -> PackedStringArray:
-	return PackedStringArray([ModernTheme.ORIGINAL]) + ModernTheme.IDS
+	return PackedStringArray([ModernTheme.ORIGINAL]) + ModernTheme.ids
 
 
 static func _row(key: String) -> int:

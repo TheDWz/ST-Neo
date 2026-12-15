@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 class_name Crowd
 extends Node3D
 ## Manages all on-screen PersonView nodes under a World, driven by SchoolSim and NavGrid.

@@ -7,16 +7,16 @@ extends PanelContainer
 
 const _SHADER := preload("res://ui/modern/glass_panel.gdshader")
 
-var _fx := _Fx.new()
-var _material := ShaderMaterial.new()
-var _padding := Vector2(-1.0, -1.0)  # px at scale 1; negative keeps the theme's own margins
-var _bottom := -1.0  # the bottom margin when it differs from the vertical one (px at scale 1)
-var _applying := false
 ## The tallest the panel may be (px); with `scroll_content`, a taller content scrolls instead.
 var max_height := INF:
 	set(value):
 		max_height = value
 		refit()
+var _fx := _Fx.new()
+var _material := ShaderMaterial.new()
+var _padding := Vector2(-1.0, -1.0)  # px at scale 1; negative keeps the theme's own margins
+var _bottom := -1.0  # the bottom margin when it differs from the vertical one (px at scale 1)
+var _applying := false
 var _fit_scroll: ScrollContainer
 var _fit_content: Control
 
@@ -142,7 +142,8 @@ func _draw_fx(fx: Control) -> void:
 func _draw_glass(fx: Control, t: Dictionary, scale: float, ticker: bool, rect: Rect2) -> void:
 	var m := _material
 	var sheen: Array = t["sheen"]
-	var radius := minf(float(t["ticker_radius"] if ticker and t.has("ticker_radius") else (999 if ticker else t["panel_radius"])) * scale,
+	var radius := minf(float(t["ticker_radius"] if ticker and t.has("ticker_radius")
+			else (999 if ticker else t["panel_radius"])) * scale,
 			minf(rect.size.x, rect.size.y) * 0.5)
 	var off: Vector2 = t["shadow_off"]
 	m.set_shader_parameter("rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))

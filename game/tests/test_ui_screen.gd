@@ -199,7 +199,8 @@ func test_full_screen_frame_follows_the_window_edges() -> void:
 		check(is_equal_approx(camera.position.x, 6.0 * k) and is_equal_approx(camera.position.y + 57.0 * k, window.y),
 				"camera button sits in the bottom-left corner at %s" % window)
 		var expand := s.widget("expand")
-		check(is_equal_approx(expand.position.x + 20.0 * k, window.x) and is_equal_approx(expand.position.y + 20.0 * k, window.y),
+		check(is_equal_approx(expand.position.x + 20.0 * k, window.x)
+				and is_equal_approx(expand.position.y + 20.0 * k, window.y),
 				"shrink button sits in the bottom-right corner at %s" % window)
 	s.free()
 
@@ -264,7 +265,8 @@ func test_bold_text_is_a_one_pixel_x_copy() -> void:
 	s.build({"screen": "x/y", "widgets": [], "texts": [
 		{"name": "b", "rect": [0, 0, 50, 10], "bold": true}, {"name": "r", "rect": [0, 0, 50, 10]}]}, _textures)
 	var b := s.text_label("b")
-	check_eq(Vector2(b.get_theme_constant("shadow_offset_x"), b.get_theme_constant("shadow_offset_y")), Vector2(1, 0), "bold copy is 1 px in x only")
+	check_eq(Vector2(b.get_theme_constant("shadow_offset_x"), b.get_theme_constant("shadow_offset_y")), Vector2(1, 0),
+			"bold copy is 1 px in x only")
 	check_eq(b.get_theme_constant("shadow_outline_size"), 0, "bold copy has no outline")
 	check(not s.text_label("r").has_theme_constant_override("shadow_offset_x"), "regular text has no copy")
 	s.free()
@@ -276,10 +278,12 @@ func test_spaced_text_uses_a_font_variation() -> void:
 	s.build({"screen": "x/y", "widgets": [], "texts": [
 		{"name": "sp", "rect": [0, 0, 50, 10], "spacing": 1}, {"name": "r", "rect": [0, 0, 50, 10]}]}, _textures, fonts)
 	var spaced := s.text_label("sp").get_theme_font("font")
-	check(spaced is FontVariation and (spaced as FontVariation).spacing_glyph == 1, "a spacing field gets 1 px between glyphs")
+	check(spaced is FontVariation and (spaced as FontVariation).spacing_glyph == 1,
+			"a spacing field gets 1 px between glyphs")
 	var plain := s.text_label("r").get_theme_font("font")
 	check(not plain is FontVariation, "a field without spacing keeps the font as it is")
-	check(spaced.get_string_size("abcd").x == plain.get_string_size("abcd").x + 3, "four glyphs, three gaps, three pixels wider")
+	check(spaced.get_string_size("abcd").x == plain.get_string_size("abcd").x + 3,
+			"four glyphs, three gaps, three pixels wider")
 	s.free()
 
 

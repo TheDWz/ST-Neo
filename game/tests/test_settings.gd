@@ -23,9 +23,11 @@ func test_defaults_without_a_file() -> void:
 	check_eq(UserSettings.window_size(), Vector2i.ZERO, "no stored size by default")
 	check_eq(UserSettings.detail(), 2, "high detail by default")
 	check(UserSettings.shadows(), "shadows on by default")
-	check_eq([UserSettings.volume("sound_effects"), UserSettings.volume("music"), UserSettings.volume("ambient")], [1.0, 0.5, 0.7], "the original's default volumes")
+	check_eq([UserSettings.volume("sound_effects"), UserSettings.volume("music"), UserSettings.volume("ambient")],
+			[1.0, 0.5, 0.7], "the original's default volumes")
 	check(not UserSettings.ui_original_size() and not UserSettings.ui_sharp_scaling(), "scale up by default")
-	check(UserSettings.ui_theme() == "original" and not UserSettings.original_intro(), "original UI and intro off by default")
+	check(UserSettings.ui_theme() == "original" and not UserSettings.original_intro(),
+			"original UI and intro off by default")
 	_restore()
 
 

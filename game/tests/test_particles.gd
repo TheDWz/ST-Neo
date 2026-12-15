@@ -191,7 +191,8 @@ func test_parse_all_modules_and_defaults() -> void:
 	var cb: Dictionary = s["color_blend"]
 	check_eq(cb["enabled"], true, "color_blend enabled")
 	check_eq(cb["blend_over_particle_life"], true, "blend_over_particle_life")
-	check(_approx_color(cb["dest_color1"], Color(50.0 / 255.0, 100.0 / 255.0, 150.0 / 255.0, 200.0 / 255.0)), "dest_color1")
+	check(_approx_color(cb["dest_color1"], Color(50.0 / 255.0, 100.0 / 255.0, 150.0 / 255.0, 200.0 / 255.0)),
+			"dest_color1")
 	check(_approx_color(cb["dest_color2"], Color(200.0 / 255.0, 200.0 / 255.0, 200.0 / 255.0, 1.0)), "dest_color2")
 	check_eq(cb["timing"], PackedFloat32Array([0.0, 1.0]), "color_blend timing")
 

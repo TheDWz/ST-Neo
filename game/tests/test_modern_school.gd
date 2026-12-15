@@ -30,7 +30,7 @@ func test_filters_match_the_original_lists() -> void:
 
 
 func test_window_shows_its_state_in_every_theme() -> void:
-	for id in ModernTheme.IDS:
+	for id in ModernTheme.ids:
 		for height: int in [720, 1080]:
 			var hud := _hud(id, height)
 			var win := ModernSchoolWindow.new()
@@ -48,7 +48,8 @@ func test_window_shows_its_state_in_every_theme() -> void:
 			check(is_equal_approx(win.trait_bar(5).fraction(), 0.6), tag + ": six bars")
 			win.set_state(_state(1, 2))
 			check_eq(win.row_texts(), [["Nice lunch (3)"], ["Hot (1)"]], tag + ": remark (count) lines")
-			win.set_state({"tab": 2, "pages": [0, 0, 4], "rows": [{"name": "Portable Math", "detail": "Condition", "value": 0.97}]})
+			win.set_state({"tab": 2, "pages": [0, 0, 4],
+					"rows": [{"name": "Portable Math", "detail": "Condition", "value": 0.97}]})
 			check_eq(win.page(), 4, tag + ": the Other filter")
 			check_eq(win.row_texts()[0], ["Portable Math", "Condition", "97%"], tag + ": building and condition")
 			hud.free()
@@ -62,7 +63,8 @@ func test_window_reports_tabs_filters_and_rows() -> void:
 	var asked: Array[String] = []
 	win.action_requested.connect(func(a: String) -> void: asked.append(a))
 	(win.find_child("Row2", true, false) as Button).pressed.emit()
-	var tabs := win.find_children("*", "PanelContainer", true, false).filter(func(n: Node) -> bool: return n is ModernWindow.Tabs)
+	var tabs := \
+			win.find_children("*", "PanelContainer", true, false).filter(func(n: Node) -> bool: return n is ModernWindow.Tabs)
 	(tabs[0].find_children("*", "Button", true, false)[1] as Button).pressed.emit()
 	(tabs[1].find_children("*", "Button", true, false)[3] as Button).pressed.emit()
 	check_eq(asked, ["row:2", "tab:1", "page:3"] as Array[String], "a row, a tab and a filter report themselves")
@@ -90,10 +92,12 @@ func test_school_button_asks_for_the_window() -> void:
 	var hud := _hud("aero")
 	var asked: Array[String] = []
 	hud.action_requested.connect(func(a: String) -> void: asked.append(a))
-	var buttons := hud.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.tooltip_text == "School (L)")
+	var buttons := hud.find_children("*", "Button", true, false).filter(
+			func(b: Button) -> bool: return b.tooltip_text == "School (L)")
 	check_eq(buttons.size(), 1, "one School button")
 	var school := buttons[0] as Button
-	var newspaper := hud.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.tooltip_text == "Newspaper")[0] as Button
+	var newspaper := hud.find_children("*", "Button", true, false).filter(
+			func(b: Button) -> bool: return b.tooltip_text == "Newspaper")[0] as Button
 	check(school.get_index() < newspaper.get_index(), "before Newspaper")
 	check(school.icon != null, "with its icon")
 	school.pressed.emit()
@@ -101,7 +105,8 @@ func test_school_button_asks_for_the_window() -> void:
 	var heard: Array[String] = []
 	UiSounds.sink = func(sound: String) -> void: heard.append(sound)
 	school.mouse_entered.emit()
-	check_eq(heard, [UiSounds.hover("ingameui/hud", "StaffStatsButton")] as Array[String], "it sounds like the staff list button")
+	check_eq(heard, [UiSounds.hover("ingameui/hud", "StaffStatsButton")] as Array[String],
+			"it sounds like the staff list button")
 	hud.free()
 
 

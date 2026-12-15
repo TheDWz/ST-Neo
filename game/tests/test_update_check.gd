@@ -48,7 +48,8 @@ func test_each_platform_gets_its_own_file() -> void:
 	check_eq(UpdateCheck.pick_asset(assets, "Android", "arm64").get("name"), "ST-Neo-arm64.apk", "a phone: the small APK")
 	check_eq(UpdateCheck.pick_asset([_asset("ST-Neo.apk")], "Android", "arm64").get("name"), "ST-Neo.apk",
 			"or the full one when the release has no arm64 APK")
-	check_eq(UpdateCheck.pick_asset(assets, "Android", "x86_64").get("name"), "ST-Neo.apk", "an x86_64 device: the full APK")
+	check_eq(UpdateCheck.pick_asset(assets, "Android", "x86_64").get("name"), "ST-Neo.apk",
+			"an x86_64 device: the full APK")
 	check_eq(UpdateCheck.pick_asset(assets, "Windows", "x86_64").get("name"), "ST-Neo.exe", "Windows")
 	check_eq(UpdateCheck.pick_asset(assets, "Linux", "x86_64").get("name"), "ST-Neo.x86_64", "Linux")
 	check_eq(UpdateCheck.pick_asset(assets, "macOS", "arm64"), {}, "macOS opens the page instead")

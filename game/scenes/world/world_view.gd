@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 extends Control
 ## World browser tab: lets the user pick a scenario level, renders its terrain, sky, and fog
 ## inside a SubViewport with a GameCamera, and provides build mode, bulldozer, and a HUD.
@@ -74,9 +75,22 @@ const EVENT_NAMES := {
 	SchoolOffers.SCHOOL_DANCE: "School Dance",
 }
 
+## How a drag paints (the Paths menu's mode row): "brush" paints under the pointer as it goes; "line" (a straight
+## line along the grid), "box" (a filled rectangle) and "smart" (a route round buildings that reuses paths) show the
+## cells while dragging and paint them on release.
+const PAINT_MODES: PackedStringArray = ["brush", "line", "box", "smart"]
+
+## Our own line for the pause banner under touch (the original's text names the space bar). Not an imported string.
+const _TAP_TO_CONTINUE := "tap to continue"
+const _DAY1_MUSIC_DELAY := 20.0  # measured "about 20 s" after the Day 0 -> 1 change (docs/audio.md 2.4)
+const _PAD_ICON_PX := 26.0
 ## Import directory holding terrain/ and scenario/; overridden by --import-dir=PATH when standalone.
 var import_dir: String = "user://import"
-
+var paint_mode := "brush"
+## Writes the "autosave" save at every day change from Day 2 on (the shell turns it on; tests leave it off).
+var autosave := false
+## The connected pads' ids; tests replace it to fake a pad.
+var connected_pads: Callable = Input.get_connected_joypads
 var _level_select: OptionButton = null
 var _top_bar: HBoxContainer = null
 var _zoom_in_button: Button = null
@@ -121,7 +135,8 @@ var _stories: ModStories = null  # the enabled mods' storylines for this school 
 var _modern_day := -1  # the clock day _modern_day_money was taken on
 var _modern_day_money := 0
 var _modern_window_at := 0  # Time.get_ticks_msec() of the last refresh of the modern selection window
-var _modern_report := ""  # the report window open in the modern HUD: "finances", "newspaper", "objectives", "history", "report" or "school"
+# the report window open in the modern HUD: "finances", "newspaper", "objectives", "history", "report" or "school"
+var _modern_report := ""
 var _modern_school_tab := 0  # the School window's open tab (0 Staff, 1 Students, 2 Buildings) ...
 var _modern_school_pages: Array[int] = [0, 0, 0]  # ... and the filter chosen on each
 var _modern_school_items: Array = []  # what its rows show, for "row:<i>"
@@ -172,20 +187,20 @@ var _hud_hover_seconds := 0.0
 var _touch_bar: TouchBuildBar = null
 var _touch_on_world := false  # the finger down began on the view, not on a HUD control
 var _touch_press: InputEventMouseButton = null  # a touch's press, acted on when the finger lifts as a tap
+
 var _touch_tip := false  # a long press asked for the HUD tooltip under the finger
 var _focus_held := false  # the mouse is down on the lit Focus arrow
 var _hud_report_card: Dictionary = {}
 var _newspaper: NewspaperView = null
 var _newspaper_resume_speed := 1
+
 var _resume_speed := 1
 var _hud_zoom_level := -1
-
 var _bound := false
 var _dir_set := false
 var _resolved_import_dir := ""
 var _levels: Array[Dictionary] = []
 var _hovered := false
-
 var _session: BuildSession = null
 var _sim: SchoolSim = null
 var _nav: NavGrid = null
@@ -214,11 +229,6 @@ var _last_paint_cell := Vector2i.ZERO
 var _stroke_tiles := 0
 var _stroke_cost := 0
 var _stroke_refusal := ""
-## How a drag paints (the Paths menu's mode row): "brush" paints under the pointer as it goes; "line" (a straight
-## line along the grid), "box" (a filled rectangle) and "smart" (a route round buildings that reuses paths) show the
-## cells while dragging and paint them on release.
-const PAINT_MODES: PackedStringArray = ["brush", "line", "box", "smart"]
-var paint_mode := "brush"
 var _stroke_anchor := Vector2i.ZERO
 var _stroke_to := Vector2i.ZERO
 var _stroke_preview: Array[Vector2i] = []
@@ -228,21 +238,16 @@ var _last_stars_text := ""
 var _selected_building_id := 0
 var _interior_building_id := 0
 var _level_name := ""  # unique name of the loaded level, which a save records
-## Writes the "autosave" save at every day change from Day 2 on (the shell turns it on; tests leave it off).
-var autosave := false
 var _challenge: ChallengeRun = null
-## Our own line for the pause banner under touch (the original's text names the space bar). Not an imported string.
-const _TAP_TO_CONTINUE := "tap to continue"
 var _result_pause := false  # the game is paused for the challenge's result panel
-const _DAY1_MUSIC_DELAY := 20.0  # measured "about 20 s" after the Day 0 -> 1 change (docs/audio.md 2.4)
 var _music_emergency := false  # the emergency theme was asked for and nothing has called it off yet
-## The connected pads' ids; tests replace it to fake a pad.
-var connected_pads: Callable = Input.get_connected_joypads
 var _pad_painting := false  # A is held while painting
 var _pad_reticle: PadReticle = null
 var _pad_panel: PadControlsPanel = null  # the original UI's controls panel, a child of the HUD
 var _pad_popup_hidden := false  # B hid the controls popup; it comes back at the next pause
 var _pad_popup: ModernWindow = null  # the modern UI's controls window, while it is up
+
+
 var _pad_subtitle_icon: TextureRect = null  # the View icon in the pause banner's subtitle
 
 
@@ -283,8 +288,10 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	if _camera != null:
-		_camera.pan_input_active = not is_interior_open() and is_visible_in_tree() and _is_view_hovered() and not _is_text_focused()
-		_camera.edge_pan_active = not TouchInput.active and not PadGlyphs.active()  # a mouse parked at an edge would scroll a pad game
+		_camera.pan_input_active = \
+				not is_interior_open() and is_visible_in_tree() and _is_view_hovered() and not _is_text_focused()
+		# a mouse parked at an edge would scroll a pad game
+		_camera.edge_pan_active = not TouchInput.active and not PadGlyphs.active()
 		_camera.pad_input_active = _pad_camera_active()
 	_pad_follow_centre()
 	step(delta)
@@ -414,7 +421,8 @@ func handle_key_input(event: InputEvent) -> bool:
 		if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
 			close_newspaper()
 		return true
-	if _modern_report != "" and ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE):
+	if (_modern_report != "" and ke.pressed and not ke.echo
+			and (ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE)):
 		_close_modern_report()
 		return true
 	if _is_space(ke) and _session != null:
@@ -459,7 +467,8 @@ func handle_key_input(event: InputEvent) -> bool:
 		if _modern_active() and _modern_hud.category() != "":
 			_modern_hud.close_card()
 			return true
-		if [_build_screen, _hire_screen, _objects_screen, _paths_screen].any(func(m: UiScreen) -> bool: return m != null and m.visible):
+		if ([_build_screen, _hire_screen, _objects_screen, _paths_screen].any(
+				func(m: UiScreen) -> bool: return m != null and m.visible)):
 			_close_imported_menus()
 			return true
 		if _stats_panels != null and _stats_panels.close_commands():
@@ -531,7 +540,8 @@ func handle_key_input(event: InputEvent) -> bool:
 # The original's HUD letters: B Buildings, D Objects, T Landscape, P Paths, S Hire Staff, 1/2/3 the speeds. A modern
 # HUD has Grounds for D (the decorations) and one Paths card: P opens it on Paths, T on Lawns.
 func _hotkey(ke: InputEventKey) -> bool:
-	if (_are_you_sure_dialog != null and _are_you_sure_dialog.is_open()) or (_save_dialog != null and _save_dialog.is_open()):
+	if ((_are_you_sure_dialog != null and _are_you_sure_dialog.is_open())
+			or (_save_dialog != null and _save_dialog.is_open())):
 		return false
 	var code := ke.keycode if ke.keycode != KEY_NONE else ke.physical_keycode
 	if code >= KEY_1 and code <= KEY_3:
@@ -686,7 +696,7 @@ func open_mod_window(win: ModernWindow) -> void:
 	var height := get_viewport_rect().size.y
 	var scale := UiMetrics.scale_for(height, get_viewport_rect().size)
 	var look := ModernTheme.setting()
-	win.theme = ModernTheme.make(ModernTheme.IDS[2] if look == ModernTheme.ORIGINAL else look,
+	win.theme = ModernTheme.make(ModernTheme.ids[2] if look == ModernTheme.ORIGINAL else look,
 			ModernTheme.accent_setting(), scale)
 	win.set_compact(height / scale < ModernHud.SHORT_SCREEN_PX)
 	win.max_height = height - 32.0 * scale
@@ -1199,7 +1209,8 @@ func confirm_hire_at(p: Vector3) -> bool:
 	_clear_hire_ghost()
 	if not _sim.hire(candidate):
 		return false  # the sim has put its refusal on the ticker
-	var label_name := candidate.name if not candidate.name.is_empty() else (candidate.type.type if candidate.type != null else "Staff")
+	var label_name := \
+			candidate.name if not candidate.name.is_empty() else (candidate.type.type if candidate.type != null else "Staff")
 	_set_status("Hired %s" % label_name)
 	return true
 
@@ -1498,9 +1509,12 @@ func _bind() -> void:
 	_right_panel = $MarginContainer/VBoxContainer/Content/RightPanel
 	_building_info_panel = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel
 	_building_name_label = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/NameLabel
-	_building_preview_interior = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/PreviewInterior
-	_building_expand_button = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/ExpandButton
-	_building_no_peeking_card = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/NoPeekingCard
+	_building_preview_interior = \
+			$MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/PreviewInterior
+	_building_expand_button = \
+			$MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/ExpandButton
+	_building_no_peeking_card = \
+			$MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/PreviewFrame/NoPeekingCard
 	_building_inside_button = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons/InsideButton
 	_building_close_button = $MarginContainer/VBoxContainer/Content/RightPanel/BuildingInfoPanel/VBox/Buttons/CloseButton
 	_report_card_panel = $MarginContainer/VBoxContainer/Content/RightPanel/ReportCardPanel
@@ -2209,7 +2223,8 @@ func _pad_tip_position(label: Label, tip: String, pad: UiWidget) -> Vector2:
 	var others: Array = _pad_menus.peers().filter(func(w: UiWidget) -> bool: return w != pad)
 	for at in spots:
 		var tip_rect := Rect2(at, size)
-		if window.encloses(tip_rect) and not others.any(func(w: UiWidget) -> bool: return tip_rect.intersects(Rect2(w.position, w.size * w.scale))):
+		if (window.encloses(tip_rect)
+				and not others.any(func(w: UiWidget) -> bool: return tip_rect.intersects(Rect2(w.position, w.size * w.scale)))):
 			return at
 	return Vector2(clampf(above.x, 0.0, maxf(0.0, window.size.x - size.x)), maxf(0.0, above.y))
 
@@ -2703,7 +2718,6 @@ func _refresh_hud_speed(speed: int) -> void:
 func _touch_in_use() -> bool:
 	return TouchInput.active or OS.has_feature("android")
 
-
 ## A tap on the world while the pause banner is up resumes the game, unless a tool is using the tap.
 func _tap_resumes() -> bool:
 	if _hud == null or not _hud.widget("pause_overlay").visible or _ghost != null or _bulldozing \
@@ -2716,8 +2730,6 @@ func _tap_resumes() -> bool:
 # --- Pad: placing, hiring and painting under the view's centre, and the controls popup while paused (M12).
 # While the pad is in use and a tool is on, the ghost (or hire ghost, or brush) follows the ground point at the
 # centre of the view; the sticks and the d-pad move the view under it, A / B / X / Y act on it.
-
-const _PAD_ICON_PX := 26.0
 
 
 func _pad_centre() -> Vector2:
@@ -2856,7 +2868,8 @@ func _sync_pad_popup(speed: int) -> void:
 			_modern_hud.close_dialog()
 
 
-# "press [View icon] to continue": the banner's own words with the icon where SPACEBAR was (blank spaces hold its place).
+# "press [View icon] to continue": the banner's own words with the icon where SPACEBAR was (blank spaces
+# hold its place).
 func _pad_subtitle_parts() -> PackedStringArray:
 	var parts := _hud_text.lookup("press SPACEBAR to continue").split("SPACEBAR")
 	return parts if parts.size() == 2 else PackedStringArray([parts[0], ""])
@@ -2889,7 +2902,8 @@ func _sync_pad_subtitle_icon(on: bool) -> void:
 		var width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var before := font.get_string_size(_pad_subtitle_parts()[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		_pad_subtitle_icon.texture = PadGlyphs.texture("view")
-		_pad_subtitle_icon.position = Vector2((label.size.x - width) * 0.5 + before + 2.0, (label.size.y - _PAD_ICON_PX) * 0.5)
+		_pad_subtitle_icon.position = \
+				Vector2((label.size.x - width) * 0.5 + before + 2.0, (label.size.y - _PAD_ICON_PX) * 0.5)
 
 
 func _ground_point_at(vp_pos: Vector2) -> Variant:
@@ -2908,7 +2922,8 @@ func _ground_point_at(vp_pos: Vector2) -> Variant:
 func _on_viewport_gui_input(event: InputEvent) -> void:
 	if _session == null:
 		return
-	if TouchInput.active and event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+	if (TouchInput.active and event is InputEventMouseButton
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT):
 		var tap := event as InputEventMouseButton
 		if tap.pressed:
 			_touch_on_world = true
@@ -3194,7 +3209,8 @@ func _sync_stats_preview() -> void:
 	var card := _hud.widget("reportcard")
 	card.visible = not inside
 	card.content_texture = _follow_viewport.get_texture() if outside else null
-	_follow_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if outside else SubViewport.UPDATE_DISABLED
+	_follow_viewport.render_target_update_mode = \
+			SubViewport.UPDATE_WHEN_VISIBLE if outside else SubViewport.UPDATE_DISABLED
 	if outside:
 		var scene_world := _viewport.find_world_3d()
 		if _follow_viewport.world_3d != scene_world:
@@ -3573,7 +3589,7 @@ func _refresh_hud(force_card: bool = false) -> void:
 			_sync_stats_preview()
 
 
-## The modern UI theme in use: one of ModernTheme.IDS, or ModernTheme.ORIGINAL for the original's own HUD.
+## The modern UI theme in use: one of ModernTheme.ids, or ModernTheme.ORIGINAL for the original's own HUD.
 func get_ui_theme() -> String:
 	return _ui_theme
 
@@ -3739,8 +3755,9 @@ func _toggle_modern_report(kind: String) -> void:
 		_open_modern_report(kind)
 
 
-## Opens the modern window for report `kind` ("finances", "newspaper", "objectives", "history" or "report"), replacing the
-## report open. False when the modern HUD isn't up or the report's data isn't loaded (the original has the same gaps).
+## Opens the modern window for report `kind` ("finances", "newspaper", "objectives", "history" or "report"), replacing
+## the report open. False when the modern HUD isn't up or the report's data isn't loaded (the original has
+## the same gaps).
 func _open_modern_report(kind: String) -> bool:
 	if not _modern_active() or (kind == "finances" and _graphs_menu == null) \
 			or (kind == "objectives" and _objectives_dialog == null) or (kind == "school" and _sim == null):
@@ -4070,8 +4087,10 @@ func _place_text() -> String:
 	var reason := _status_label.text
 	var ids := ["blocked", "money", "locked", "path", "no footprint"]
 	if reason in ids or reason in ids.map(BuildSession.refusal_text):  # the label holds the id or its player text
-		return "Not enough money" if reason in ["money", BuildSession.refusal_text("money")] else "Can't place %s there" % noun
-	var what := _building_display_name(_placing_def) if who == null else (who.name if not who.name.is_empty() else who.type.type)
+		return "Not enough money" if reason in ["money", BuildSession.refusal_text("money")] \
+				else "Can't place %s there" % noun
+	var what := \
+			_building_display_name(_placing_def) if who == null else (who.name if not who.name.is_empty() else who.type.type)
 	return "%s free ground to place %s" % ["Tap" if _touch_in_use() else "Click", what]
 
 

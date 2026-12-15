@@ -264,7 +264,8 @@ func read(name: String, offset: int, length: int) -> PackedByteArray:
 	var entry: Dictionary = _entries[key]
 	var file_size: int = entry["size"]
 	if offset < 0 or length < 0 or offset + length > file_size:
-		push_error("DiscSource: read out of bounds for %s (offset=%d, length=%d, size=%d)" % [name, offset, length, file_size])
+		push_error("DiscSource: read out of bounds for %s (offset=%d, length=%d, size=%d)"
+				% [name, offset, length, file_size])
 		return PackedByteArray()
 	if length == 0:
 		return PackedByteArray()

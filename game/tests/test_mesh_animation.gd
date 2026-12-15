@@ -372,7 +372,8 @@ func test_rest_track_survives_glb_round_trip() -> void:
 	])
 	var ident := PackedFloat32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])
 	var nodes: Array[Dictionary] = [{"id": 63, "matrix": ident, "data": clip_blob}]
-	var meshes := MeshDecoder.parse_all(_make_base_mesh_bytes(0x8000 | 0x10000, nodes, tracks_sec, _make_skeleton_section()))
+	var meshes := \
+			MeshDecoder.parse_all(_make_base_mesh_bytes(0x8000 | 0x10000, nodes, tracks_sec, _make_skeleton_section()))
 	var empty_tex: Array[Texture2D] = []
 	var scene := MeshBuilder.build(meshes, empty_tex, empty_tex)
 	var tmp_path := TestCase.tmp_dir().path_join("synth_rest_track.glb")
@@ -548,7 +549,8 @@ func test_viewer_clip_picker_and_world_tree_pose_synthetic() -> void:
 	lib.add_animation("Idle", idle)
 
 	ap.add_animation_library("", lib)
-	tree_root.set_meta("extras", {"st_clip_loops": {"Clean": int(Animation.LOOP_NONE), "Idle": int(Animation.LOOP_LINEAR)}})
+	tree_root.set_meta("extras",
+			{"st_clip_loops": {"Clean": int(Animation.LOOP_NONE), "Idle": int(Animation.LOOP_LINEAR)}})
 
 	var tree_glb := dir.path_join("terrain/sample/oak.glb")
 	DirAccess.make_dir_recursive_absolute(tree_glb.get_base_dir())
@@ -702,7 +704,8 @@ func test_all_skeletons_and_clips_match_python() -> void:
 						check_eq(String(gt["name"]), String(pt["name"]), "%s track[%d] name" % [label, ti])
 						check_eq((gt["pos"] as PackedFloat32Array).size() / 5, int(pt["pos_keys"]), "%s track[%d] pos_keys" % [label, ti])
 						check_eq((gt["rot"] as PackedFloat32Array).size() / 6, int(pt["rot_keys"]), "%s track[%d] rot_keys" % [label, ti])
-						check_eq((gt["scale"] as PackedFloat32Array).size() / 11, int(pt["scale_keys"]), "%s track[%d] scale_keys" % [label, ti])
+						check_eq((gt["scale"] as PackedFloat32Array).size() / 11, int(pt["scale_keys"]),
+								"%s track[%d] scale_keys" % [label, ti])
 						check_eq((gt["vis"] as PackedFloat32Array).size() / 4, int(pt["vis_keys"]), "%s track[%d] vis_keys" % [label, ti])
 
 			if py_row.has("clips"):
