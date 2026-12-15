@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name NeoSettingsPage
 extends RefCounted
-## ST-Neo's own settings, the second page of the options screen. It is built from the original options screen's
+## ST-Neo's own settings, opened by the main menu's ST-Neo title (ShellTitle). It is built from the original options screen's
 ## art (the background and the Done button, the radio buttons, the font) and ST-Neo's own text; the original
 ## has no such settings, so nothing here is measured.
 
@@ -33,6 +33,7 @@ const _ROWS: Array[Dictionary] = [
 	{"key": "reimport", "at": Vector2(420, 330), "text": "Re-import the game files"},
 	{"key": "prompts", "at": Vector2(36, 410), "text": "Controller icons: Auto"},
 	{"key": "export_logs", "at": Vector2(420, 370), "text": "Export logs"},
+	{"key": "updates", "at": Vector2(420, 410), "text": "Check for updates"},
 ]
 const _HEADINGS := [
 	["UI SIZE", Vector2(36, 108)], ["WINDOW", Vector2(420, 108)],
@@ -46,7 +47,7 @@ static var _headings: Array = _HEADINGS
 ## Whether this is the Android build (tests and renders set it).
 static var android := OS.has_feature("android")
 const _WINDOW_KEYS := ["windowed", "fullscreen", "borderless"]
-const _GAME_FILES_UP := {"reimport": Vector2(420, 150), "export_logs": Vector2(420, 190)}
+const _GAME_FILES_UP := {"reimport": Vector2(420, 150), "export_logs": Vector2(420, 190), "updates": Vector2(420, 230)}
 
 ## What "Re-import" calls: the shell sets it to ImporterScreen.reimport; unset, pressing it only says so.
 static var reimport := Callable()
@@ -160,7 +161,7 @@ static func _texts() -> Array:
 	for i in ANDROID_NOTE.size():
 		out.append({"name": "note%d" % i, "rect": [36, 410 + i * 24, 360, 24], "font": _FONT, "size": 16,
 				"color": "#14286e", "align": "left"})
-	var below: Vector2 = _rows[_row("export_logs")]["at"] + Vector2(0, 40)  # the status line, under Export logs
+	var below: Vector2 = _rows[_row("updates")]["at"] + Vector2(0, 40)  # the status line, under the Game files rows
 	out.append({"name": "status", "rect": [below.x, below.y, 340, 60], "font": _FONT, "size": 16, "color": "#14286e",
 			"align": "left"})
 	return out
@@ -220,6 +221,13 @@ static func press(screen: UiScreen, instance: int, window: Window) -> void:
 		"export_logs":
 			var result := GameLog.export_for_player()
 			screen.set_text("status", "Logs saved in Downloads." if result[0] else String(result[1]))
+		"updates":
+			screen.set_text("status", "Checking for updates...")
+			UpdateCheck.start(screen, func(found: Array) -> void:
+				if is_instance_valid(screen):
+					screen.set_text("status", found[0])
+				if not String(found[1]).is_empty():
+					OS.shell_open(found[1]))
 		"reimport":
 			if reimport.is_valid():
 				reimport.call()

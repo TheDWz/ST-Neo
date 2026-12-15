@@ -30,6 +30,11 @@ about 13 minutes in. That speed is the emulator's, not a phone's. To get on, the
 app's storage (`adb shell run-as org.stneo.game`, `files/import`), and the menu and a school opened from it. A full
 import on the device is still to be seen with the release build.
 
+## Internet
+
+The app has the `INTERNET` permission (granted at install, no prompt) for one thing: the ST-Neo settings page's
+**Check for updates**, which asks GitHub's API for the latest release (`UpdateCheck`).
+
 ## Reading the disc image
 - Android hides other apps' files from an app without the **All files access** permission
   (`MANAGE_EXTERNAL_STORAGE`, allowed for a sideloaded app). Without it, Godot's file dialog lists the shared

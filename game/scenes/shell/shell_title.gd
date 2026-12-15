@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name ShellTitle
 extends TextureRect
-## "ST-Neo" on the original main menu, where the Run Updater button was (ST-Neo has no updater). Drawn at run time
+## "ST-Neo" on the original main menu, where the Run Updater button was (ST-Neo has no updater): the button that opens
+## the ST-Neo settings page (shell.gd _ROUTES). Drawn at run time
 ## from the player's imported ComixHeavy font and styled like the menu's own buttons by shell_title.gdshader: nothing
 ## made from the game's files is shipped.
 
@@ -12,7 +13,7 @@ const _PAD := 12  # atlas texels around the word, room for the outline, shadow a
 const _SHADER := preload("res://scenes/shell/shell_title.gdshader")
 
 
-## Puts the title over `button` (the main menu's Update widget), or hides the button when the import has no font.
+## Puts the title on `button` (the main menu's Update widget), or hides the button when the import has no font.
 static func dress(button: UiWidget, import_dir: String) -> void:
 	var font_path := import_dir.path_join(FONT)
 	var font := load(font_path) as FontFile if ResourceLoader.exists(font_path) else null
@@ -21,7 +22,6 @@ static func dress(button: UiWidget, import_dir: String) -> void:
 		button.hide()
 		return
 	button.self_modulate = Color(1, 1, 1, 0)  # the button's own art goes; the title (a child) stays
-	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := ShellTitle.new()
 	title.name = "Title"
 	title.texture = ImageTexture.create_from_image(word)
@@ -35,6 +35,9 @@ static func dress(button: UiWidget, import_dir: String) -> void:
 	var normal: Array = button.current_layers()
 	title.size = (normal[0]["rect"] as Rect2).size if not normal.is_empty() else button.size
 	button.add_child(title)
+	# Brightens under the mouse, as the menu's other buttons swap to brighter art.
+	button.mouse_entered.connect(func() -> void: title.modulate = Color(1.25, 1.25, 1.25))
+	button.mouse_exited.connect(func() -> void: title.modulate = Color.WHITE)
 
 
 ## `text` set in `font`'s atlas glyphs, enlarged _SCALE times, transparent around it; null when nothing draws.

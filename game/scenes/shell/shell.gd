@@ -4,7 +4,7 @@ extends Control
 
 const _WORLD_SCENE := preload("res://scenes/world/world_view.tscn")
 const _ROUTES := {
-	"shell/main": {"Play": "playselect", "Settings": "optionsmenu", "Credits": "creditsscreen"},
+	"shell/main": {"Play": "playselect", "Settings": "optionsmenu", "Credits": "creditsscreen", "Update": "neosettings"},
 	"shell/playselect": {
 		"Back": "main", "InstantAction": "instantaction", "Challenge": "challenge",
 		"LoadGame": "loadgame", "Tutorial": "tutorial",
@@ -114,7 +114,7 @@ func _show_screen(key: String) -> bool:
 
 	match key:
 		"main":
-			ShellTitle.dress(_screen.widget("Update"), import_dir)  # the title where Run Updater was
+			ShellTitle.dress(_screen.widget("Update"), import_dir)  # where Run Updater was; opens ST-Neo settings
 		"loadprogress":
 			# hint16 says to use the "run updater" button, which ST-Neo hides (there is no updater).
 			var keys := _hints.keys().filter(func(k: Variant) -> bool: return String(k) != "hint16")
@@ -135,13 +135,10 @@ func _show_screen(key: String) -> bool:
 				_setup_volume_slider(channel)
 			_refresh_options()
 			Music.reset_duck_fade()
-			_add_page_button("ST-Neo settings...", "neosettings")
 		"neosettings":
 			NeoSettingsPage.reimport = ImporterScreen.reimport.bind(get_tree())
 			NeoSettingsPage.refresh(_screen)
-			_add_page_button("< Original settings", "optionsmenu")
-			# Above the page button, in the same free corner (bottom-centre covers Done).
-			_add_shell_button("ModsButton", "Mods...", Control.PRESET_BOTTOM_RIGHT, 52.0).pressed.connect(_open_mods)
+			_add_shell_button("ModsButton", "Mods...", Control.PRESET_BOTTOM_RIGHT).pressed.connect(_open_mods)
 		"creditsscreen":
 			_start_credits()
 		"challenge":
@@ -343,18 +340,9 @@ func _on_volume_input(event: InputEvent, channel: String) -> void:
 		UserSettings.set_volume(channel, value)
 
 
-# The options screen's two pages are switched by a button under the art; the original has no second page. Each sits
-# in the corner its page leaves free: bottom-left on the original's (bottom-right covers Shadow Maps), bottom-right on
-# ST-Neo's (bottom-left covers its notes).
-func _add_page_button(text: String, target: String) -> void:
-	var corner := Control.PRESET_BOTTOM_RIGHT if target == "optionsmenu" else Control.PRESET_BOTTOM_LEFT
-	var button := _add_shell_button("PageButton", text, corner)
-	button.pressed.connect(_show_screen.bind(target))
-
-
 # A button of ours on the shell's screens (the original has none there): the modern look, sized for the window
-# and for fingers, kept in its corner as the window changes; `lift` (px at scale 1) moves it up from there.
-func _add_shell_button(button_name: String, text: String, preset: Control.LayoutPreset, lift := 0.0) -> Button:
+# and for fingers, kept in its corner as the window changes.
+func _add_shell_button(button_name: String, text: String, preset: Control.LayoutPreset) -> Button:
 	var button := Button.new()
 	button.name = button_name
 	button.text = text
@@ -366,8 +354,6 @@ func _add_shell_button(button_name: String, text: String, preset: Control.Layout
 		button.theme = _shell_theme(scale)
 		button.custom_minimum_size = Vector2(0.0, 44.0 * scale)
 		button.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, roundi(16.0 * scale))
-		button.offset_top -= roundf(lift * scale)
-		button.offset_bottom -= roundf(lift * scale)
 	_follow_size(button, restyle)
 	return button
 

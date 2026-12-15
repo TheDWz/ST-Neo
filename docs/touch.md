@@ -34,8 +34,8 @@ already works. `game/util/touch_input.gd` (autoload `TouchInput`, like `PadCurso
   scrolls from controls that let touch pass, and a Button does not), and the press of the button under the finger is
   cancelled so lifting does not click it. A tap and the mouse work as before. Use it for any new scroll area.
 - Refusals (placing, painting) show player text from `BuildSession.refusal_text`, not the check's ids.
-- ST-Neo's settings page: a row's label presses its radio too, the "< Original settings" / "ST-Neo settings..." button
-  sits bottom-right (clear of the page's text), and on Android the Window block is left out.
+- ST-Neo's settings page: a row's label presses its radio too, the Mods... button sits bottom-right (clear of the
+  page's text), and on Android the Window block is left out.
 - Interior view and the asset viewer's orbit camera: pinch zooms; the orbit camera's one finger orbits (its emulated
   left drag) and two fingers pan. Gestures only count when the first finger landed on that view, not on a HUD control.
 

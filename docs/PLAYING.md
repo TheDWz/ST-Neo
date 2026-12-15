@@ -76,11 +76,12 @@ Inside it:
 
 ### Import again
 
-Use this to import a new disc or copy. Open **Settings** on the main menu, click **ST-Neo settings...**, then **Re-import the game files**. Choose your files and click **Import again**. Your current import stays in place until the new one starts.
+Use this to import a new disc or copy. Click **ST-Neo** on the main menu, then **Re-import the game files**. Choose your files and click **Import again**. Your current import stays in place until the new one starts.
 
 ## Settings
 
-Open **Settings** on the main menu. It has two pages. The first is the original's options page. The second is **ST-Neo settings...**.
+The main menu has two settings pages. **Settings** opens the original's options page. **ST-Neo** (the title where the
+original had Run Updater) opens ST-Neo's own settings.
 
 Original options page:
 
@@ -98,6 +99,9 @@ ST-Neo settings page:
 - **Interface**: click to change it. The choices are Original, Glass, Aero, Chunky and Notebook. The modern ones redraw every in-game screen and window in their own style. In a school, change it under Options (the Settings window's ST-Neo tab), and it switches at once.
 - **Play the original intro**: off by default. When on, ST-Neo plays the original's logos and intro film from your game before the main menu.
 - **Re-import the game files**: see "Import again" above.
+- **Export logs**: saves the game's logs in Downloads, for a bug report.
+- **Check for updates**: asks GitHub for the latest release. If it is newer than yours, its download page opens in
+  your browser. Nothing is sent about you or your game.
 
 Settings are saved as soon as you change them.
 

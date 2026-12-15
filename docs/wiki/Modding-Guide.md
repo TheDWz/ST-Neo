@@ -7,7 +7,8 @@ can change almost anything. Mods are made by players, not by the ST-Neo project:
 
 A mod is a folder, or a `.zip` of one, holding a `mod.json`.
 
-- **In the game:** Settings → **Mods** → **Install from file…** and pick the `.zip`.
+- **In the game:** open the Mods list (**ST-Neo** → **Mods...** on the main menu, or the Settings window's **Mods**
+  tab in a school), press **Install from file…** and pick the `.zip`.
 - **By hand:** put the `.zip` (or the unpacked folder) in the mods folder. A `.zip` is unpacked the next time
   the game starts.
 

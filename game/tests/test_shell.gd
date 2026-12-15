@@ -15,9 +15,11 @@ func test_shell_navigation_and_credits() -> void:
 		var update := main.widget("Update")
 		var title := update.get_node_or_null("Title") as ShellTitle
 		if title != null:
-			check(update.mouse_filter == Control.MOUSE_FILTER_IGNORE, "the updater button can't be pressed")
 			check(update.self_modulate.a == 0.0, "the updater art is hidden under the title")
 			check(title.texture != null and title.texture.get_width() > title.texture.get_height() * 2, "the title is drawn")
+			_press(shell, "main", "Update")
+			check(_screen(shell, "neosettings") != null, "the title opens the ST-Neo settings")
+			_press(shell, "neosettings", "done")
 		else:
 			check(not update.visible, "updater is hidden when the import has no title font")
 	check(shell.find_children("*", "OriginalIntro", false, false).is_empty(), "the original intro is off by default")
