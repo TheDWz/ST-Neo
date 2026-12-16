@@ -253,17 +253,17 @@ func _exit_tree() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_clear_hire_ghost()
-		if _building_preview_interior != null and is_instance_valid(_building_preview_interior):
+		if is_instance_valid(_building_preview_interior):
 			_building_preview_interior.clear()
 		if is_instance_valid(_stats_preview):
 			_stats_preview.clear()
-		if _interior_view != null and is_instance_valid(_interior_view):
+		if is_instance_valid(_interior_view):
 			_interior_view.clear()
-		if _crowd != null and is_instance_valid(_crowd):
+		if is_instance_valid(_crowd):
 			_crowd.clear()
-		if _events_view != null and is_instance_valid(_events_view):
+		if is_instance_valid(_events_view):
 			_events_view.clear()
-		if _grounds_view != null and is_instance_valid(_grounds_view):
+		if is_instance_valid(_grounds_view):
 			_grounds_view.clear()
 
 

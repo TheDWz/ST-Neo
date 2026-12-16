@@ -458,7 +458,7 @@ func _disconnect_sim() -> void:
 	if _sim.fired.is_connected(_on_staff_changed):
 		_sim.fired.disconnect(_on_staff_changed)
 	var session := _sim.session
-	if session != null and is_instance_valid(session):
+	if is_instance_valid(session):
 		if session.placed.is_connected(_on_buildings_changed):
 			session.placed.disconnect(_on_buildings_changed)
 		if session.removed.is_connected(_on_buildings_removed):

@@ -123,7 +123,7 @@ func advance(dt: float) -> void:
 		return
 
 	_elapsed += dt
-	if _disaster_kind == "tornado" and _tornado_model != null and is_instance_valid(_tornado_model):
+	if _disaster_kind == "tornado" and is_instance_valid(_tornado_model):
 		_tornado_model.rotate_y(_TORNADO_SPIN_RAD_PER_SEC * dt)
 	elif _disaster_kind == "earthquake":
 		_update_earthquake_shake()
@@ -144,7 +144,7 @@ func advance(dt: float) -> void:
 			wroot.position.y = \
 					float(entry["base_y"]) + sin(_elapsed * _WRENCH_BOB_SPEED + float(entry["phase"])) * _WRENCH_BOB_AMP
 		var wap: AnimationPlayer = entry["ap"]
-		if wap != null and is_instance_valid(wap):
+		if is_instance_valid(wap):
 			wap.advance(dt)
 
 
@@ -363,7 +363,7 @@ func _remove_fire(id: int) -> void:
 		return
 	var root: Node3D = (_fires[id] as Dictionary)["root"]
 	_fires.erase(id)
-	if root != null and is_instance_valid(root):
+	if is_instance_valid(root):
 		root.free()
 
 
@@ -415,7 +415,7 @@ func _remove_wrench(id: int) -> void:
 		return
 	var root: Node3D = (_wrenches[id] as Dictionary)["root"]
 	_wrenches.erase(id)
-	if root != null and is_instance_valid(root):
+	if is_instance_valid(root):
 		root.free()
 
 
@@ -637,7 +637,7 @@ func _update_earthquake_shake() -> void:
 
 func _reset_camera_shake() -> void:
 	_shake_offset = Vector2.ZERO
-	if _camera != null and is_instance_valid(_camera):
+	if is_instance_valid(_camera):
 		_camera.h_offset = 0.0
 		_camera.v_offset = 0.0
 

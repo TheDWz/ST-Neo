@@ -241,7 +241,7 @@ func sync_illness(import_dir: String, rng: RandomNumberGenerator, game_dt: float
 ## Removes the illness emitter, if any, and forgets its stem so the next illness makes a new one.
 func clear_illness_emitter() -> void:
 	_illness_stem = ""
-	if _illness_emitter != null and is_instance_valid(_illness_emitter):
+	if is_instance_valid(_illness_emitter):
 		_illness_emitter.free()
 	_illness_emitter = null
 

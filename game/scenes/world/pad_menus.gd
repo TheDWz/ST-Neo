@@ -390,7 +390,7 @@ static func _shown(w: Control) -> bool:
 func _set_focus(w: Control, quiet := false) -> void:
 	if w == focused:
 		return
-	if focused != null and is_instance_valid(focused):
+	if is_instance_valid(focused):
 		if focused is UiWidget:
 			(focused as UiWidget).pad_focused = false
 		elif focused.has_focus():

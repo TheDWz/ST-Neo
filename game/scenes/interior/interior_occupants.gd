@@ -70,7 +70,7 @@ func clear_occupants() -> void:
 	for person: Person in _occupants:
 		var state := _occupants[person] as Dictionary
 		var node := state.get("node") as Node3D
-		if node != null and is_instance_valid(node):
+		if is_instance_valid(node):
 			node.free()
 	_illness_emitters.clear()  # freed with their occupant nodes
 	_occupants.clear()
@@ -105,7 +105,7 @@ func clear() -> void:
 
 ## Returns true while bound to a live SchoolSim and building id.
 func is_bound() -> bool:
-	return _sim != null and _building_id > 0 and _root != null and is_instance_valid(_root)
+	return _sim != null and _building_id > 0 and is_instance_valid(_root)
 
 
 ## Synchronises occupants with SchoolSim and advances animations and break wandering by `game_dt`.
@@ -202,7 +202,7 @@ func _sync_illness_emitters(game_dt: float) -> void:
 			_remove_illness_emitter(p)
 			_add_illness_emitter(p, stem)
 			em = _illness_emitters.get(p) as PsysEmitter
-		if em != null and is_instance_valid(em) and game_dt > 0.0:
+		if is_instance_valid(em) and game_dt > 0.0:
 			em.step(game_dt)
 
 
@@ -265,7 +265,7 @@ static func read_named_points(nodes_json_path: String) -> Dictionary:
 
 func _load_ap_defs() -> void:
 	_ap_defs = {}
-	if _crowd != null and is_instance_valid(_crowd):
+	if is_instance_valid(_crowd):
 		var shared := _crowd.get_action_point_defs()
 		if not shared.is_empty():
 			_ap_defs = shared
@@ -603,14 +603,14 @@ func _remove_person(person: Person) -> void:
 	_occupants.erase(person)
 	_illness_emitters.erase(person)  # freed with the occupant node
 	var node := state.get("node") as Node3D
-	if node != null and is_instance_valid(node):
+	if is_instance_valid(node):
 		node.free()
 
 
 func _create_character_node(person: Person) -> Node3D:
 	var model: Node3D = null
 	if person != null and person.type != null:
-		var models := _crowd.models if _crowd != null and is_instance_valid(_crowd) else _own_models
+		var models := _crowd.models if is_instance_valid(_crowd) else _own_models
 		model = models.copy_for(person.type)
 	if model == null:
 		return Node3D.new()

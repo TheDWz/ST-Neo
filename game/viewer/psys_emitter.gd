@@ -274,7 +274,7 @@ func get_particle_lifespans() -> PackedFloat32Array:
 func _build_renderer(additive: bool, texture: Texture2D) -> void:
 	for mmi_var: Variant in _mmis:
 		var old := mmi_var as MultiMeshInstance3D
-		if old != null and is_instance_valid(old):
+		if is_instance_valid(old):
 			remove_child(old)
 			old.free()
 	_mmis.clear()

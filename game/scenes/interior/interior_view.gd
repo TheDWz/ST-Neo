@@ -246,7 +246,7 @@ func clear() -> void:
 	if _bound:
 		_title_label.text = ""
 		_update_camera_controls()
-		if _viewport != null and is_instance_valid(_viewport):
+		if is_instance_valid(_viewport):
 			_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
@@ -286,7 +286,7 @@ func sync_occupants(game_dt: float = 0.0) -> void:
 		return
 	for em_var: Variant in _stat_emitters.values():
 		var em := em_var as PsysEmitter
-		if em != null and is_instance_valid(em):
+		if is_instance_valid(em):
 			em.step(game_dt)
 
 
@@ -464,7 +464,7 @@ func _sync_stat_emitters() -> void:
 			continue
 		var stem := _stat_stem_for(int(entry["kind"]))
 		var node := entry["node"] as Node3D
-		if not stem.is_empty() and node != null and is_instance_valid(node):
+		if not stem.is_empty() and is_instance_valid(node):
 			desired[node] = stem
 	for node_var: Variant in _stat_emitters.keys():
 		if not is_instance_valid(node_var) or not desired.has(node_var):
