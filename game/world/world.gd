@@ -252,7 +252,7 @@ func add_attachments() -> void:
 			if not entry_var is Dictionary:
 				continue
 			var entry: Dictionary = entry_var
-			var world_mat := _parse_matrix(entry.get("world", []))
+			var world_mat := parse_matrix(entry.get("world", []))
 			if world_mat.size() != 12:
 				continue
 			match String(entry.get("kind", "")):
@@ -450,7 +450,8 @@ func _set_camera_bounds(entry: Dictionary, world_mat: PackedFloat32Array) -> voi
 	_has_camera_bounds = true
 
 
-static func _parse_matrix(raw: Variant) -> PackedFloat32Array:
+## A node sidecar's 12-float "world" matrix, or an empty array when `raw` isn't one.
+static func parse_matrix(raw: Variant) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	if not raw is Array or (raw as Array).size() != 12:
 		return out

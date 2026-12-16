@@ -567,7 +567,7 @@ func _build_earthquake() -> void:
 				var entry := entry_var as Dictionary
 				if String(entry.get("kind", "")) != "particles":
 					continue
-				var world_mat := _parse_matrix(entry.get("world", []))
+				var world_mat := World.parse_matrix(entry.get("world", []))
 				if world_mat.size() != 12:
 					continue
 				var pos := MeshBuilder.local_to_transform(world_mat).origin
@@ -918,14 +918,3 @@ static func _disable_shadows(node: Node) -> void:
 		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for child in node.get_children():
 		_disable_shadows(child)
-
-
-static func _parse_matrix(raw: Variant) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	if not raw is Array or (raw as Array).size() != 12:
-		return out
-	var arr := raw as Array
-	out.resize(12)
-	for i in 12:
-		out[i] = float(arr[i])
-	return out
