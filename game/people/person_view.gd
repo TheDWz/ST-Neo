@@ -215,11 +215,6 @@ func get_thought_bubble() -> Node3D:
 	return _bubble
 
 
-## Returns the illness particle emitter above the head, or null while healthy.
-func get_illness_emitter() -> PsysEmitter:
-	return _illness_emitter
-
-
 ## Particle stem of an illness code (0 healthy -> ""), or "" for a code without a system.
 static func illness_stem(illness: int) -> String:
 	return String(ILLNESS_STEMS.get(illness, ""))

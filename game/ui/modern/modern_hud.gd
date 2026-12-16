@@ -23,7 +23,6 @@ signal window_action(id: String)
 ## The player closed the open window (its close button, or by opening a rail category over a side window).
 signal window_closed
 
-const _SPEEDS: Array[int] = [1, 2, 4]  # the 1x / 2x / 3x buttons, as the clock's speeds
 const _SPEED_ICONS: Array[String] = ["play", "fast", "faster"]
 const _SPEED_LABELS: Array[String] = ["Speed 1x (1)", "Speed 2x (2)", "Speed 3x (3)"]
 const _ACTIONS: Array[Array] = [
@@ -775,13 +774,13 @@ func _build_top_bar() -> void:
 	pause.pressed.connect(pause_requested.emit)
 	_speed_buttons[0] = pause
 	speed_row.add_child(pause)
-	for i in _SPEEDS.size():
+	for i in SchoolClock.SPEEDS.size():
 		var btn := _button("Button", "")
 		_set_icon(btn, _SPEED_ICONS[i], 18)
 		btn.tooltip_text = _SPEED_LABELS[i]
-		_sound(btn, "ingameui/hud", "radial", "", i, func() -> bool: return _speed_now == _SPEEDS[i])
-		btn.pressed.connect(speed_requested.emit.bind(_SPEEDS[i]))
-		_speed_buttons[_SPEEDS[i]] = btn
+		_sound(btn, "ingameui/hud", "radial", "", i, func() -> bool: return _speed_now == SchoolClock.SPEEDS[i])
+		btn.pressed.connect(speed_requested.emit.bind(SchoolClock.SPEEDS[i]))
+		_speed_buttons[SchoolClock.SPEEDS[i]] = btn
 		speed_row.add_child(btn)
 	for btn: Button in _speed_buttons.values():
 		_sized[btn] = Vector2(34, 34)

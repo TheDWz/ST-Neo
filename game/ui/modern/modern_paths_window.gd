@@ -9,7 +9,6 @@ extends ModernWindow
 ## card is wider and its swatches smaller, eight to a row, so all sixteen show without scrolling.
 
 const PATH_COUNT := 16  # the walkway_NN.png textures
-const SEGMENTS := ["paths", "lawns", "clear"]
 const _PATH_DIR := "textures/pathtextures"
 const _LAWN_DIR := "textures/lawntextures"
 

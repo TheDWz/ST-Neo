@@ -37,7 +37,7 @@ Before the clock starts, `game_dt` is `real_delta * speed`, so banners and decor
 
 ## Clock, phases and speeds
 
-- `SchoolClock.SPEEDS` is `[0, 1, 2, 4]`, where 0 is pause. Keys 1-3 pick 1x/2x/4x (`WorldView._hotkey`).
+- `SchoolClock.SPEEDS` is `[1, 2, 4]`, the HUD's speed buttons; speed 0 pauses. Keys 1-3 pick 1x/2x/4x (`WorldView._hotkey`).
 - Lengths come from `SimRules` (`TIME_VARS`): `class_length` 70 s, `break_length` 30 s, `day_length` 100 s.
 - The calendar waits on Day 0 until `BuildSession.place()` places a non-decoration and calls `clock.start()`. Day 0 then lasts `BUS_SECONDS` for the level (`set_level()`), standing in for the bus trip.
 - There is no bell schedule beyond `phase()`. It returns `"class"` for the first `class_length` seconds of the day and `"break"` after that. A `shortcut:` comment says the class-first order is unverified.

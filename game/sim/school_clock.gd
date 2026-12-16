@@ -7,7 +7,7 @@ extends RefCounted
 
 signal day_ended(day: int)
 
-const SPEEDS: Array[int] = [0, 1, 2, 4]  # pause and the HUD's 1x / 2x / 4x
+const SPEEDS: Array[int] = [1, 2, 4]  # the HUD's 1x / 2x / 4x buttons (speed 0 pauses)
 ## Day 0's length per map in game seconds: the bus trip (docs/challenges.md "Day 0"), measured whenever the
 ## first building is placed. ST-Neo has no bus yet, so this is a timer. Keyed by the lower-case level name.
 const BUS_SECONDS := {"farmland": 11.0, "beach": 21.0, "city": 21.0}

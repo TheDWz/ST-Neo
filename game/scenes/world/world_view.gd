@@ -41,7 +41,6 @@ const _PAD_CHORDS := {
 	JOY_BUTTON_X: [["ObjectivesButton", 0], ["HistoryButton", 0], ["expand", 0]],
 	JOY_BUTTON_Y: [["pause", 0], ["radial", 0], ["radial", 1], ["radial", 2], ["newspaper", 0]],
 }
-const _HUD_SPEEDS: Array[int] = [1, 2, 4]
 const _HUD_POPUP_KEYS := {
 	"StucturesButton": "Buildings", "ObjectsButton": "Objects", "LandscapeButton": "Landscape",
 	"PathsButton": "Paths", "HireStaffButton": "Hire Staff", "StaffStatsButton": "Staff List",
@@ -527,7 +526,7 @@ func _hotkey(ke: InputEventKey) -> bool:
 		return false
 	var code := ke.keycode if ke.keycode != KEY_NONE else ke.physical_keycode
 	if code >= KEY_1 and code <= KEY_3:
-		_select_speed(_HUD_SPEEDS[code - KEY_1])
+		_select_speed(SchoolClock.SPEEDS[code - KEY_1])
 		return true
 	var original: Dictionary = {KEY_B: "StucturesButton", KEY_D: "ObjectsButton", KEY_T: "LandscapeButton",
 			KEY_P: "PathsButton", KEY_S: "HireStaffButton"}
@@ -850,11 +849,6 @@ func is_interior_open() -> bool:
 ## Returns the placed building id currently open in the interior view, or 0.
 func get_interior_building_id() -> int:
 	return _interior_building_id if is_interior_open() else 0
-
-
-## Returns the currently selected placed building id, or 0.
-func get_selected_building_id() -> int:
-	return _selected_building_id
 
 
 ## Selects placed building `building_id`, showing its info panel and "Inside" button when it has
@@ -1589,7 +1583,7 @@ func _load_imported_hud() -> void:
 		for widget_name: String in _HUD_POPUP_KEYS:
 			_hud.widget(widget_name).popup_text = _hud_text.lookup(_HUD_POPUP_KEYS[widget_name])
 		_hud.widget("FocusNormal").popup_text = _hud_text.lookup("Focus")  # "Focus (F)", only while lit
-		for i in _HUD_SPEEDS.size():
+		for i in SchoolClock.SPEEDS.size():
 			var key := "Game Speed %d (%d)" % [i + 1, i + 1]
 			_hud.widget("radial", i).popup_text = _hud_text.lookup(key)
 		_hud.text_label("tooltip").z_index = 10
@@ -1959,7 +1953,7 @@ func _on_hud_widget_pressed(widget_name: String, instance: int) -> void:
 		return
 	match widget_name:
 		"radial":
-			_select_speed(_HUD_SPEEDS[instance])
+			_select_speed(SchoolClock.SPEEDS[instance])
 		"pause":
 			_toggle_pause()
 		"StucturesButton":
@@ -2462,9 +2456,9 @@ func _toggle_pause() -> void:
 func _refresh_hud_speed(speed: int) -> void:
 	if _hud == null:
 		return
-	for i in _HUD_SPEEDS.size():
+	for i in SchoolClock.SPEEDS.size():
 		var radial := _hud.widget("radial", i)
-		var selected := speed == _HUD_SPEEDS[i]
+		var selected := speed == SchoolClock.SPEEDS[i]
 		if radial.selected != selected:
 			radial.selected = selected
 	var paused := speed == 0 and not is_newspaper_open()

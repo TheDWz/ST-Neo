@@ -36,7 +36,7 @@ var need_wait := 10.0
 ## Staff remarks (SchoolComments, docs/staff_comments.md): {kind, wording 1-3, time}, newest last, never capped, cleared
 ## when the person leaves. The cooldown (game seconds) is shared by all kinds: 30 at creation, 60 after a remark.
 var history: Array[Dictionary] = []
-var remark_wait := 30.0
+var remark_wait := SchoolComments.STAFF_FIRST_WAIT
 ## A janitor's running sum and count of the path-tile conditions he has worked on, for his lifetime average.
 var path_sum := 0.0
 var path_count := 0

@@ -271,11 +271,6 @@ func get_particle_lifespans() -> PackedFloat32Array:
 	return _life.slice(0, _count)
 
 
-## Returns the first MultiMesh used to render particles (one per texture sprite cell).
-func get_multimesh() -> MultiMesh:
-	return _multimeshes[0] if not _multimeshes.is_empty() else null
-
-
 func _build_renderer(additive: bool, texture: Texture2D) -> void:
 	for mmi_var: Variant in _mmis:
 		var old := mmi_var as MultiMeshInstance3D

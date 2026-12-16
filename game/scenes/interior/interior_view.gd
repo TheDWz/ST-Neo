@@ -296,13 +296,6 @@ func bind_sim(import_dir: String, sim: SchoolSim, building_id: int,
 	_occupants.sync(0.0)
 
 
-## Disconnects from SchoolSim and removes live occupants.
-func unbind_sim() -> void:
-	_import_dir = ""
-	_occupants.clear()
-	clear_occupants()
-
-
 ## Syncs live occupants with SchoolSim, advances animations/wandering by `game_dt` game seconds,
 ## and keeps the students' stat icons in step with the room.
 func sync_occupants(game_dt: float = 0.0) -> void:
@@ -449,12 +442,6 @@ func get_camera() -> Camera3D:
 func get_viewport_node() -> SubViewport:
 	_bind()
 	return _viewport
-
-
-## Returns the root Node3D holding the loaded room geometry.
-func get_room_root() -> Node3D:
-	_bind()
-	return _room_root
 
 
 ## Returns the Node3D container for interior occupants (mesh-space origin matches RoomRoot).

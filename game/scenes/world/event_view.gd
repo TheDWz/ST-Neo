@@ -182,14 +182,6 @@ func get_wrench_node(id: int) -> Node3D:
 	return root if is_instance_valid(root) else null
 
 
-## Returns all placed building ids that currently show a repair wrench marker.
-func get_wrench_ids() -> Array[int]:
-	var out: Array[int] = []
-	for id_var: Variant in _wrenches.keys():
-		out.append(int(id_var))
-	return out
-
-
 ## Reconciles repair wrench markers against every placed building's current SchoolSim.condition().
 func sync_wrenches() -> void:
 	if _sim == null or _session == null:
