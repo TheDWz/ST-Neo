@@ -58,23 +58,6 @@ func _bind_ui() -> void:
 	_clip_picker.item_selected.connect(_on_clip_selected)
 
 
-## Default visibility rule for model nodes: hides LOD1-LOD9 and dead/dirty/filthy variants.
-static func default_visible(node_name: String) -> bool:
-	var lower := node_name.to_lower()
-	# "filth": the data also spells it "Filthty"
-	if lower.contains("dead") or lower.contains("dirty") or lower.contains("filth"):
-		return false
-	var idx := lower.find("lod")
-	while idx != -1:
-		var next_idx := idx + 3
-		if next_idx < lower.length():
-			var c := lower.unicode_at(next_idx)
-			if c >= 49 and c <= 57:  # '1'..'9'
-				return false
-		idx = lower.find("lod", idx + 1)
-	return true
-
-
 ## Switches the active import directory, rescans the catalog, and rebuilds the tree.
 func set_import_dir(dir: String) -> void:
 	_bind_ui()
@@ -286,7 +269,7 @@ func _add_part_item(node: Node, parent_item: TreeItem) -> void:
 	var is_3d := node is Node3D
 	var vis := true
 	if is_3d:
-		vis = default_visible(node.name)
+		vis = ModelNodes.default_visible(node.name)
 		(node as Node3D).visible = vis
 
 	var item := _parts_tree.create_item(parent_item)

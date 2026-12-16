@@ -2,7 +2,6 @@ extends TestCase
 ## Unit tests and ST_IMPORT integration tests for Catalog, OrbitCamera, and the viewer scene.
 
 const _VIEWER_SCENE_PATH := "res://scenes/viewer/viewer.tscn"
-const _VIEWER_SCRIPT := preload("res://scenes/viewer/viewer.gd")
 
 
 static func _tmp_dir(name: String) -> String:
@@ -64,15 +63,15 @@ static func _count_tree_items(item: TreeItem) -> int:
 
 
 func test_default_visible_rules() -> void:
-	check(not _VIEWER_SCRIPT.default_visible("Stuff_LOD1,pixels=800"), "LOD1 hidden")
-	check(not _VIEWER_SCRIPT.default_visible("JOINT_OakExtraLargeTrunkDead"), "Dead hidden")
-	check(_VIEWER_SCRIPT.default_visible("Scene Root"), "Scene Root visible")
-	check(_VIEWER_SCRIPT.default_visible("JOINT_WHEEL"), "JOINT_WHEEL visible")
-	check(not _VIEWER_SCRIPT.default_visible("JOINT_OakExtraLargeTrunkFilthty"), "misspelt Filthty hidden")
-	check(not _VIEWER_SCRIPT.default_visible("Wall_Dirty"), "Dirty hidden")
-	check(not _VIEWER_SCRIPT.default_visible("Floor_Filthy"), "Filthy hidden")
-	check(_VIEWER_SCRIPT.default_visible("Building_LOD0"), "LOD0 visible")
-	check(not _VIEWER_SCRIPT.default_visible("Part_lod3"), "lowercase lod3 hidden")
+	check(not ModelNodes.default_visible("Stuff_LOD1,pixels=800"), "LOD1 hidden")
+	check(not ModelNodes.default_visible("JOINT_OakExtraLargeTrunkDead"), "Dead hidden")
+	check(ModelNodes.default_visible("Scene Root"), "Scene Root visible")
+	check(ModelNodes.default_visible("JOINT_WHEEL"), "JOINT_WHEEL visible")
+	check(not ModelNodes.default_visible("JOINT_OakExtraLargeTrunkFilthty"), "misspelt Filthty hidden")
+	check(not ModelNodes.default_visible("Wall_Dirty"), "Dirty hidden")
+	check(not ModelNodes.default_visible("Floor_Filthy"), "Filthy hidden")
+	check(ModelNodes.default_visible("Building_LOD0"), "LOD0 visible")
+	check(not ModelNodes.default_visible("Part_lod3"), "lowercase lod3 hidden")
 
 
 func test_synthetic_catalog_and_viewer() -> void:

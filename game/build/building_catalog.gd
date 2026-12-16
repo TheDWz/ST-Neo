@@ -2,7 +2,8 @@ class_name BuildingCatalog
 extends RefCounted
 ## Catalog of all buildable buildings and decorations loaded from an imported game directory.
 
-const _BUILDING_GROUPS: PackedStringArray = [
+## The building groups, in the build menu's order (folders under buildings/).
+const BUILDING_GROUPS: PackedStringArray = [
 	"academic",
 	"administration",
 	"athletic",
@@ -11,7 +12,8 @@ const _BUILDING_GROUPS: PackedStringArray = [
 	"restrooms",
 ]
 
-const _DECORATION_GROUPS: PackedStringArray = [
+## The decoration groups, in the build menu's order.
+const DECORATION_GROUPS: PackedStringArray = [
 	"decorative/trees",
 	"decorative/statues",
 	"decorative/fountains",
@@ -32,9 +34,9 @@ var _by_group: Dictionary = {}
 static func load_from(import_dir: String) -> BuildingCatalog:
 	var catalog := BuildingCatalog.new()
 	var root := Paths.absolute(import_dir)
-	for group: String in _BUILDING_GROUPS:
+	for group: String in BUILDING_GROUPS:
 		catalog._load_group(root, group, false)
-	for group: String in _DECORATION_GROUPS:
+	for group: String in DECORATION_GROUPS:
 		catalog._load_group(root, group, true)
 	return catalog
 

@@ -858,51 +858,15 @@ func _building_footprint_rect(_id: int, def: BuildingDef, bnode: Node3D) -> Rect
 
 
 static func _collect_world_aabb(node: Node) -> AABB:
-	var res := _collect_aabb_rec(node, Transform3D.IDENTITY)
+	var res := ModelNodes.mesh_bounds(node, Transform3D.IDENTITY, true)
 	return res["aabb"] as AABB if bool(res["has_aabb"]) else AABB()
 
 
-static func _collect_aabb_rec(node: Node, parent_xform: Transform3D) -> Dictionary:
-	var has_aabb := false
-	var total := AABB()
-	var xform := parent_xform
-	if node is Node3D:
-		var n3 := node as Node3D
-		if not n3.visible:
-			return {"has_aabb": false, "aabb": AABB()}
-		xform = parent_xform * n3.transform
-		if node is MeshInstance3D:
-			var mi := node as MeshInstance3D
-			if mi.mesh != null:
-				total = xform * mi.mesh.get_aabb()
-				has_aabb = true
-	for child in node.get_children():
-		var child_res := _collect_aabb_rec(child, xform)
-		if bool(child_res["has_aabb"]):
-			var box: AABB = child_res["aabb"]
-			total = total.merge(box) if has_aabb else box
-			has_aabb = true
-	return {"has_aabb": has_aabb, "aabb": total}
-
-
 static func _hide_lower_lods(node: Node) -> void:
-	if node is Node3D and _is_lower_lod(node.name):
+	if node is Node3D and ModelNodes.is_lower_lod(node.name):
 		(node as Node3D).visible = false
 	for child in node.get_children():
 		_hide_lower_lods(child)
-
-
-static func _is_lower_lod(node_name: String) -> bool:
-	var lower := node_name.to_lower()
-	var idx := lower.find("lod")
-	while idx != -1:
-		var next_idx := idx + 3
-		if next_idx < lower.length():
-			var c := lower.unicode_at(next_idx)
-			if c >= 49 and c <= 57:  # '1'..'9'
-				return true
-		idx = lower.find("lod", idx + 1)
-	return false
 
 
 static func _disable_shadows(node: Node) -> void:

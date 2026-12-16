@@ -10,22 +10,6 @@ signal bulldoze_toggled(active: bool)
 const GROUNDS_GROUP := "grounds"
 const ERASE_TOOL := "erase"
 
-const GROUPS: PackedStringArray = [
-	"academic",
-	"administration",
-	"athletic",
-	"entertainment",
-	"food",
-	"restrooms",
-	"decorative/trees",
-	"decorative/statues",
-	"decorative/fountains",
-	"decorative/signs",
-	"decorative/other",
-	"decorative/fences",
-	"decorative/bushes",
-	GROUNDS_GROUP,
-]
 
 const _FRIENDLY_NAME_FILES: PackedStringArray = [
 	"ui/building_friendly_name_text.json",
@@ -55,6 +39,10 @@ var _active_groups := PackedStringArray()
 var _current_group := ""
 var _path_style := 0
 
+
+## The build menu's groups in order: the catalog's building and decoration groups, then grounds painting.
+static func groups() -> PackedStringArray:
+	return BuildingCatalog.BUILDING_GROUPS + BuildingCatalog.DECORATION_GROUPS + PackedStringArray([GROUNDS_GROUP])
 
 func _ready() -> void:
 	_ensure_ui()
@@ -181,7 +169,7 @@ func _rebuild_groups() -> void:
 	_active_groups = PackedStringArray()
 	if _catalog == null:
 		return
-	for group: String in GROUPS:
+	for group: String in groups():
 		if group != GROUNDS_GROUP and _catalog.in_group(group).is_empty():
 			continue
 		var idx := _active_groups.size()

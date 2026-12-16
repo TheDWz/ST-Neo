@@ -38,7 +38,7 @@ func test_world_view_build_mode() -> void:
 	var build_panel := view.get_node("MarginContainer/VBoxContainer/Content/BuildPanel") as BuildPanel
 	var group_select := build_panel.get_node("GroupSelect") as OptionButton
 	var item_list := build_panel.get_node("ItemList") as ItemList
-	check_eq(group_select.item_count, BuildPanel.GROUPS.size(), "all 13 catalog groups listed")
+	check_eq(group_select.item_count, BuildPanel.groups().size(), "all 13 catalog groups listed")
 	check_eq(group_select.get_item_text(0), "Academic", "academic group comes first")
 	check(item_list.item_count > 0, "academic group populates item list")
 

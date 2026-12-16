@@ -172,24 +172,7 @@ static func read_cameras(nodes_json_path: String) -> Array[Dictionary]:
 	return out
 
 
-## Default visibility rule for interior mesh children: hides lower-detail LOD1..LOD9 and
-## dead/dirty/filthy variants so they do not Z-fight with the primary room mesh.
-static func default_visible(node_name: String) -> bool:
-	var lower := node_name.to_lower()
-	if lower.contains("dead") or lower.contains("dirty") or lower.contains("filth"):
-		return false
-	var idx := lower.find("lod")
-	while idx != -1:
-		var next_idx := idx + 3
-		if next_idx < lower.length():
-			var c := lower.unicode_at(next_idx)
-			if c >= 49 and c <= 57:  # '1'..'9'
-				return false
-		idx = lower.find("lod", idx + 1)
-	return true
-
-
-## Applies default_visible() recursively to all Node3D descendants of `root`.
+## Applies ModelNodes.default_visible() recursively to all Node3D descendants of `root`.
 static func apply_default_visibility(root: Node) -> void:
 	_apply_default_visibility(root, true)
 
@@ -540,7 +523,7 @@ static func _stat_stem_for(kind: int) -> String:
 
 ## Height of `node`'s visible geometry above its own origin, in room space.
 static func _occupant_height(node: Node3D) -> float:
-	var res := _collect_mesh_aabb(node, Transform3D.IDENTITY, true)
+	var res := ModelNodes.mesh_bounds(node, Transform3D.IDENTITY, true)
 	if not bool(res["has_aabb"]):
 		return _DEFAULT_OCCUPANT_HEIGHT
 	return maxf(0.2, (res["aabb"] as AABB).end.y - node.position.y)
@@ -688,7 +671,7 @@ func _build_fallback_camera(aabb: AABB) -> Dictionary:
 
 static func _apply_default_visibility(node: Node, is_root: bool) -> void:
 	if not is_root and node is Node3D:
-		(node as Node3D).visible = default_visible(node.name)
+		(node as Node3D).visible = ModelNodes.default_visible(node.name)
 	for child in node.get_children():
 		_apply_default_visibility(child, false)
 
@@ -730,36 +713,13 @@ static func _play_clip_on(root: Node, clip_name: String) -> void:
 
 
 static func _compute_room_aabb(root: Node3D) -> AABB:
-	var visible_res := _collect_mesh_aabb(root, Transform3D.IDENTITY, true)
+	var visible_res := ModelNodes.mesh_bounds(root, Transform3D.IDENTITY, true)
 	if bool(visible_res["has_aabb"]):
 		return visible_res["aabb"] as AABB
-	var all_res := _collect_mesh_aabb(root, Transform3D.IDENTITY, false)
+	var all_res := ModelNodes.mesh_bounds(root, Transform3D.IDENTITY, false)
 	if bool(all_res["has_aabb"]):
 		return all_res["aabb"] as AABB
 	return AABB()
-
-
-static func _collect_mesh_aabb(node: Node, parent_xform: Transform3D, visible_only: bool) -> Dictionary:
-	var has_aabb := false
-	var total := AABB()
-	var xform := parent_xform
-	if node is Node3D:
-		var n3 := node as Node3D
-		if visible_only and not n3.visible:
-			return {"has_aabb": false, "aabb": AABB()}
-		xform = parent_xform * n3.transform
-		if node is MeshInstance3D:
-			var mi := node as MeshInstance3D
-			if mi.mesh != null:
-				total = xform * mi.mesh.get_aabb()
-				has_aabb = true
-	for child in node.get_children():
-		var child_res := _collect_mesh_aabb(child, xform, visible_only)
-		if bool(child_res["has_aabb"]):
-			var box: AABB = child_res["aabb"]
-			total = total.merge(box) if has_aabb else box
-			has_aabb = true
-	return {"has_aabb": has_aabb, "aabb": total}
 
 
 static func _aabb_intersects_camera_frustum(aabb: AABB, cam: Camera3D, aspect: float) -> bool:

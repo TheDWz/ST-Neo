@@ -140,7 +140,7 @@ func get_settings() -> Dictionary:
 func terrain_aabb() -> AABB:
 	if _terrain_root == null:
 		return AABB()
-	var res := _collect_mesh_aabb(_terrain_root, Transform3D.IDENTITY)
+	var res := ModelNodes.mesh_bounds(_terrain_root, Transform3D.IDENTITY, false)
 	if bool(res["has_aabb"]):
 		return res["aabb"] as AABB
 	return AABB()
@@ -651,23 +651,3 @@ static func _configure_sky_materials(node: Node, sky_shader: Shader = null) -> v
 				mi.set_surface_override_material(s, mat)
 	for child in node.get_children():
 		_configure_sky_materials(child, sky_shader)
-
-
-static func _collect_mesh_aabb(node: Node, parent_xform: Transform3D) -> Dictionary:
-	var has_aabb := false
-	var total := AABB()
-	var xform := parent_xform
-	if node is Node3D:
-		xform = parent_xform * (node as Node3D).transform
-		if node is MeshInstance3D:
-			var mi := node as MeshInstance3D
-			if mi.mesh != null:
-				total = xform * mi.mesh.get_aabb()
-				has_aabb = true
-	for child in node.get_children():
-		var child_res := _collect_mesh_aabb(child, xform)
-		if bool(child_res["has_aabb"]):
-			var box: AABB = child_res["aabb"]
-			total = total.merge(box) if has_aabb else box
-			has_aabb = true
-	return {"has_aabb": has_aabb, "aabb": total}

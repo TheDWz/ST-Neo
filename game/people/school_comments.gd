@@ -354,8 +354,8 @@ func _trend_check(p: Person, trend: float) -> void:
 
 
 # Samples the tile condition under the janitor into his lifetime average; false when there is none.
-# shortcut: staff don't walk, so a sweeping janitor samples the tile he is sweeping and an idle one the mean of all
-# path tiles; the original samples the tile under his feet.
+# shortcut: the sim doesn't know where staff stand (only Crowd does), so a sweeping janitor samples the tile he is
+# sweeping and an idle one the mean of all path tiles; the original samples the tile under his feet.
 func _sample_path(p: Person) -> bool:
 	var job := _sim.grounds.job_of(p)
 	var condition := _sim.grounds.mean_path_condition()
