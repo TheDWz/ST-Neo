@@ -25,7 +25,7 @@ class Target:
 
 var session: BuildSession = null
 var nav: NavGrid = null
-var ap_defs: Dictionary = {}  # lower-case ini path -> ActionPointDef
+var ap_defs: Dictionary = {}  # lower-case ini path -> ActionPointDef (SchoolSim's; never cleared here)
 var _by_key: Dictionary = {}  # target key -> Target
 var _points_by_mesh: Dictionary = {}  # mesh_exterior -> Array[Dictionary]
 
@@ -38,7 +38,7 @@ func clear() -> void:
 ## Drops the targets and everything loaded for the last session.
 func reset() -> void:
 	_by_key.clear()
-	ap_defs.clear()
+	ap_defs = {}
 	_points_by_mesh.clear()
 	session = null
 	nav = null

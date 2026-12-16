@@ -415,3 +415,29 @@ func test_interior_occupants_class_break_gym_and_live_updates() -> void:
 		check(after_ids != before_ids, "room rotation updates open interior occupants without reopening")
 
 	view.free()
+
+
+func test_reopening_an_interior_keeps_the_crowds_action_points() -> void:
+	# The interior borrowed Crowd's action point table and cleared it on the next open, so errands at buildings
+	# first used after that lost their action points.
+	var imp_dir := OS.get_environment("ST_IMPORT")
+	if imp_dir.is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var view: Control = (load(_WORLD_VIEW_SCENE_PATH) as PackedScene).instantiate()
+	view.set_script(FallbackWorld)
+	view.call("set_import_dir", imp_dir)
+	check(bool(view.call("select_level", "Farmland")), "select Farmland")
+	var world: World = view.call("get_world")
+	var session: BuildSession = view.call("get_build_session")
+	var mid_2d := session.grid.corner_of(session.grid.size / 2)
+	var math_id := _place_building(view, "Math_Small", Vector3(mid_2d.x, world.start_point().y, mid_2d.y))
+	check(math_id > 0, "placed Math_Small")
+	var crowd := view.get("_crowd") as Crowd
+	var before := crowd.get_action_point_defs().size()
+	check(before > 0, "the crowd has the import's action points")
+	for i in 2:
+		check(bool(view.call("open_interior", math_id)), "opened Math_Small (%d)" % (i + 1))
+		view.call("close_interior")
+	check_eq(crowd.get_action_point_defs().size(), before, "the crowd still has every action point")
+	view.free()

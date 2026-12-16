@@ -20,7 +20,7 @@ var _root: Node3D = null
 var _rng := RandomNumberGenerator.new()
 var _illness_rng := RandomNumberGenerator.new()
 
-var _ap_defs: Dictionary = {}  # lower-case ini path -> ActionPointDef
+var _ap_defs: Dictionary = {}  # lower-case ini path -> ActionPointDef (often Crowd's)
 var _own_models := PersonModels.new()  # used only when there is no Crowd
 var _points: Array[Dictionary] = []  # enriched room action points
 var _learn_points: Array[Dictionary] = []
@@ -83,7 +83,7 @@ func clear_occupants() -> void:
 func clear() -> void:
 	clear_occupants()
 	_own_models.clear()
-	_ap_defs.clear()
+	_ap_defs = {}  # it may be Crowd's table: drop it, don't empty it
 	_points.clear()
 	_learn_points.clear()
 	_fitness_standing_points.clear()
@@ -268,7 +268,7 @@ static func read_named_points(nodes_json_path: String) -> Dictionary:
 
 
 func _load_ap_defs() -> void:
-	_ap_defs.clear()
+	_ap_defs = {}
 	if _crowd != null and is_instance_valid(_crowd):
 		var shared := _crowd.get_action_point_defs()
 		if not shared.is_empty():

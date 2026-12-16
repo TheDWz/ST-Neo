@@ -394,7 +394,7 @@ func seats(def: BuildingDef) -> int:
 				continue
 			var glb := BuildingCatalog.glb_path(session.import_dir, mesh)
 			for p: Dictionary in ActionPointDef.points_in(glb.get_basename() + ".nodes.json"):
-				var ap: ActionPointDef = _action_points().get(String(p["def_path"]))
+				var ap: ActionPointDef = action_points().get(String(p["def_path"]))
 				if ap == null:
 					continue
 				if athletic and ap.kind == FITNESS_POINT and not ap.animations.is_empty() \
@@ -448,7 +448,7 @@ func points_of_kind(def: BuildingDef, kind: int) -> int:
 		if not String(def.mesh_interior).is_empty():
 			var glb := BuildingCatalog.glb_path(session.import_dir, def.mesh_interior)
 			for p: Dictionary in ActionPointDef.points_in(glb.get_basename() + ".nodes.json"):
-				var ap: ActionPointDef = _action_points().get(String(p["def_path"]))
+				var ap: ActionPointDef = action_points().get(String(p["def_path"]))
 				if ap != null and ap.kind == kind:
 					n += 1
 		_kind_points[key] = n
@@ -759,7 +759,8 @@ func _average(stat: String) -> float:
 	return total / students.size()
 
 
-func _action_points() -> Dictionary:
+## Every action point the import defines, by lower-case ini path; loaded once and shared with Crowd.
+func action_points() -> Dictionary:
 	if _ap_cache.is_empty():
 		_ap_cache = ActionPointDef.load_all(session.import_dir)
 	return _ap_cache

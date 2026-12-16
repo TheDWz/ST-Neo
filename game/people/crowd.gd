@@ -65,7 +65,7 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 	_icons = _load_icons(_import_dir)
 	var ap_root := Paths.absolute(_import_dir).path_join("buildings").path_join("actionpoints")
 	if not _import_dir.is_empty() and DirAccess.dir_exists_absolute(ap_root):
-		_targets.ap_defs = ActionPointDef.load_all(_import_dir)
+		_targets.ap_defs = _sim.action_points()
 	_routes.setup(session, nav, world, _rng)
 	_last_phase = _session.clock.phase()
 
