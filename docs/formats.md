@@ -272,7 +272,7 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
     `SHELL/OPTIONSMENU/optionsmenu.bin`, `progress.bin`, `tutorial.bin`, `SPLASH/*.bin`, `SaveDialog.bin`,
     `FULLSCREENVIEWPORT/viewport.bin`): `frame.rect` and `layer.dst` are **exact 800×600 screen coordinates**
     for static chrome and buttons (confirmed pixel-for-pixel across all 208 800×600 reference screenshots).
-    Sub-widgets stored at `(0, 0)` in those containers are placed in code and measured in `UiLayout.MEASURED_POSITIONS`:
+    Sub-widgets stored at `(0, 0)` in those containers are placed in code and measured in `UiMeasurements.POSITIONS`:
     - `InstantAction.bin`: reuses the `hilite` frame at (399, 154) for the three map rows, 36 px apart.
     - `Challenge.bin` / `LoadGame.bin`: scrollbar `nub` at `(773, 212)`; `hilite` steps `+36 px`/row from `(399, 154)`; `Challenge.bin:Check` is placed beside completed rows at run time.
     - `SHELL/OPTIONSMENU/optionsmenu.bin`: 10 `radial` radio circles at `(36, 108), (123, 108), (208, 108)` (Detail), `(589, 108), (702, 108)` (Colour depth), `(387, 201), (387, 295), (387, 388)` (Resolution), `(645, 326), (645, 424)` (Shadows); alpha-blended volume fills (`SoundColorSlide`, `alpha = 164`) at `x = 35, y = 299 / 370 / 441` and handles at `y = 291 / 362 / 432`.
@@ -289,7 +289,7 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
     `EventDescription.bin`, `BannerHistoryMenu.bin`, `_pathsmenu.bin`, `nav_box.bin`,
     `AreYouSureScreen.bin`, and `hud.bin` bottom-bar/report-card children): child widgets store
     **panel-relative** coordinates in `frame.rect` and `layer.dst`, while the top-level panel/bar screen
-    origins and dynamically positioned grids live in the executable and are measured in `UiLayout.MEASURED_POSITIONS`
+    origins and dynamically positioned grids live in the executable and are measured in `UiMeasurements.POSITIONS`
     (90%–100% opaque pixels within RGB555 rounding `≤ 8`):
     - **HUD (`hud.bin`, `nav_box.bin`):**
       top bars `bg_left (0, 0)`, `bg_center (323, 0)` (centered), `bg_right (545, 0)`; top-left 5 buttons
@@ -404,7 +404,7 @@ or action IDs exist anywhere in the `.bin` files** (nor in any other file under 
       with a camera button (cycles the room's cameras) and a shrink button. The art is 800x600, but ST-Neo
       draws it as a nine-patch (margins 74/19/8/63 px, measured) over the whole window, so the frame follows a wide
       window's edges and the buttons sit in its corners.
-    - **Dynamic text fields (`UiLayout.TEXT_FIELDS` → `layout.json` `"texts"`):** all runtime dynamic UI text
+    - **Dynamic text fields (`UiMeasurements.TEXT_FIELDS` → `layout.json` `"texts"`):** all runtime dynamic UI text
       across all 208 reference screenshots (HUD cash/ticker/day/students/report card/pause subtitle/tooltips,
       build cards, hire stats, stats panels, list rows, finances/graphs, newspaper, events, objectives, history,
       save/load/challenge/instant-action/credits/loading-hint/tutorial) uses `ComixHeavy_1.cdf`
