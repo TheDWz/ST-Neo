@@ -154,7 +154,7 @@ func test_world_view_people_on_farmland() -> void:
 	if session.check(math_def, room_cell, 0).is_empty():
 		var fp := session.footprint(math_def)
 		var centre_cell := room_cell + fp.cell_size(0) / 2
-		var p2 := session.grid.corner_of(centre_cell) + Vector2(0.5, 0.5)
+		var p2 := session.grid.centre_of(centre_cell)
 		check(bool(view.call("begin_placement", math_def.id)), "begin_placement MathSmall")
 		view.call("set_ghost_ground_point", Vector3(p2.x, y, p2.y))
 		placed_id = int(view.call("confirm_placement", false))
@@ -167,7 +167,7 @@ func test_world_view_people_on_farmland() -> void:
 	var door := nav.entrance_cell(placed_id)
 	var path_cell := nav.nearest_walkable(door + Vector2i(0, 2))
 	if path_cell.x >= 0 and session.grid.state(path_cell) == LotGrid.FREE:
-		var path_p2 := session.grid.corner_of(path_cell) + Vector2(0.5, 0.5)
+		var path_p2 := session.grid.centre_of(path_cell)
 		view.call("begin_paint", GroundTiles.PATH, 0)
 		check(bool(view.call("paint_at", Vector3(path_p2.x, y, path_p2.y))), "paint path tile near entrance")
 		view.call("end_paint")
@@ -183,7 +183,7 @@ func test_world_view_people_on_farmland() -> void:
 	var off_grid := Vector3(-500.0, y, -500.0)
 	check(not bool(view.call("confirm_hire_at", off_grid)), "confirm_hire_at refuses off-lot cell")
 	var drop_cell := nav.nearest_walkable(door + Vector2i(3, 3))
-	var drop_p2 := session.grid.corner_of(drop_cell) + Vector2(0.5, 0.5)
+	var drop_p2 := session.grid.centre_of(drop_cell)
 	check(bool(view.call("confirm_hire_at", Vector3(drop_p2.x, y, drop_p2.y))), "confirm_hire_at places teacher")
 	check_eq(sim.staff.size(), 1, "1 staff member hired in sim")
 	check(crowd.view_of(teacher) != null, "teacher character node exists under Crowd")

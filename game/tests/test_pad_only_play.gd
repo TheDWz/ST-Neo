@@ -151,7 +151,7 @@ func _toward(view: Control, session: BuildSession, cell: Vector2i) -> Array:
 	var under: Vector3 = view.call("_ground_point_at", centre)
 	var right: Vector3 = view.call("_ground_point_at", centre + Vector2(40, 0))
 	var up: Vector3 = view.call("_ground_point_at", centre + Vector2(0, -40))
-	var at := session.grid.corner_of(cell) + Vector2(0.5, 0.5)
+	var at := session.grid.centre_of(cell)
 	var delta := at - Vector2(under.x, under.z)
 	var rx := Vector2(right.x - under.x, right.z - under.z)
 	var ry := Vector2(up.x - under.x, up.z - under.z)
@@ -201,7 +201,7 @@ func _free_spot(view: Control, session: BuildSession, def: BuildingDef) -> Vecto
 	for x in range(2, session.grid.size.x - 2):
 		for y in range(2, session.grid.size.y - 2):
 			var c := Vector2i(x, y)
-			var mid := session.grid.corner_of(c + half) + Vector2(0.5, 0.5)
+			var mid := session.grid.centre_of(c + half)
 			var d := Vector2(c - from).length()
 			if d < best_d \
 					and Rect2(cam.bounds.position.x, cam.bounds.position.z, cam.bounds.size.x, cam.bounds.size.z).has_point(mid) \

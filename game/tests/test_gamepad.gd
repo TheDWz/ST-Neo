@@ -289,7 +289,7 @@ func test_pad_menus_lists_and_chords() -> void:
 	check(world.get_node_or_null("HireGhost") != null and not menus.busy(), "A on Hire starts drop-to-hire")
 	var session: BuildSession = view.call("get_build_session")
 	var nav: NavGrid = view.call("get_nav_grid")
-	var point := session.grid.corner_of(nav.nearest_walkable(session.grid.size / 2)) + Vector2(0.5, 0.5)
+	var point := session.grid.centre_of(nav.nearest_walkable(session.grid.size / 2))
 	check(view.call("confirm_hire_at", Vector3(point.x, world.start_point().y, point.y)), "the teacher is hired")
 
 	_tap(view, JOY_BUTTON_Y)

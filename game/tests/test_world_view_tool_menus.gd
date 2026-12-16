@@ -82,7 +82,7 @@ func test_paths_menu_paints_and_clears() -> void:
 	var session: BuildSession = view.call("get_build_session")
 	var cell := _free_cell(session)
 	var world: World = view.call("get_world")
-	var at := session.grid.corner_of(cell) + Vector2(0.5, 0.5)
+	var at := session.grid.centre_of(cell)
 	var money := session.ledger.money
 	check(bool(view.call("paint_at", Vector3(at.x, world.start_point().y, at.y))), "a swatch starts path painting")
 	check_eq(session.ground.tile_at(cell), {"kind": GroundTiles.PATH, "style": 5}, "the chosen path style is painted")

@@ -299,7 +299,7 @@ func preview_count() -> int:
 
 # shortcut: one flat height for every tile; the map's terrain height is not sampled.
 func _instance_transform(cell: Vector2i, rot: int, extra_lift: float = 0.0) -> Transform3D:
-	var centre := _grid.corner_of(cell) + Vector2(0.5, 0.5)
+	var centre := _grid.centre_of(cell)
 	# A QuadMesh faces +z with its image top at +y: tip it onto the ground so the image top is at
 	# -z and its right at +x, then turn it about the cell centre.
 	var basis := Basis(Vector3.UP, rot * PI / 2.0) * Basis(Vector3.RIGHT, -PI / 2.0)

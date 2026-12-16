@@ -73,7 +73,7 @@ func _centre_on(view: Control, session: BuildSession, cell: Vector2i) -> void:
 	cam.bounds = AABB()
 	var under: Vector3 = \
 			view.call("_ground_point_at", (view.get("_viewport") as SubViewport).get_visible_rect().size * 0.5)
-	var want := session.grid.corner_of(cell) + Vector2(0.5, 0.5)
+	var want := session.grid.centre_of(cell)
 	cam.focus(cam.target + Vector3(want.x - under.x, 0, want.y - under.z))
 
 

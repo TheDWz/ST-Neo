@@ -39,7 +39,7 @@ func _ready() -> void:
 	for _i in 3:
 		cam.zoom_in()  # a little closer than the start, so the ghost reads
 	var under: Vector3 = view.call("_ground_point_at", vp.get_visible_rect().size * 0.5)
-	var want := session.grid.corner_of(open) + Vector2(0.5, 0.5)
+	var want := session.grid.centre_of(open)
 	cam.focus(cam.target + Vector3(want.x - under.x, 0, want.y - under.z))
 	view.call("begin_placement", "Math_Small")
 	for _i in 30:

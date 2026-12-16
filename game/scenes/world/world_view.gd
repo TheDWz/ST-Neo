@@ -1118,7 +1118,7 @@ func begin_hire(candidate: Person) -> bool:
 	_start_tool()
 	_build_panel.clear_selection()
 
-	var ghost := _crowd.duplicate_model_for(candidate.type)
+	var ghost := _crowd.models.copy_for(candidate.type)
 	if ghost == null:
 		ghost = Node3D.new()
 		var mi := MeshInstance3D.new()
@@ -1158,7 +1158,7 @@ func set_hire_ground_point(p: Vector3) -> void:
 	if _modern_theme_on() and _status_label.text in ["blocked", BuildSession.refusal_text("blocked")]:
 		_status_label.text = ""  # the bar's refusal goes once the ghost moves on
 	var cell := _session.grid.cell_at(Vector2(p.x, p.z))
-	var centre := _session.grid.corner_of(cell) + Vector2(0.5, 0.5)
+	var centre := _session.grid.centre_of(cell)
 	_hire_ghost.position = Vector3(centre.x, _world.ground_height(), centre.y)
 	var walkable := _session.grid.in_bounds(cell) and _session.walkable(cell)
 	if _hire_ghost_mat != null:
@@ -1175,7 +1175,7 @@ func confirm_hire_at(p: Vector3) -> bool:
 		_status_label.text = BuildSession.refusal_text("blocked")
 		return false
 	var candidate := _hiring_candidate
-	var centre := _session.grid.corner_of(cell) + Vector2(0.5, 0.5)
+	var centre := _session.grid.centre_of(cell)
 	_crowd.set_next_hire_position(centre)
 	_clear_hire_ghost()
 	if not _sim.hire(candidate):

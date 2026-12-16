@@ -18,13 +18,15 @@ const _EXTERIOR_ERRAND_MIN := 3.5
 const _EXTERIOR_ERRAND_MAX := 6.5
 const _ENTRANCE_ERRAND_MIN := 3.5
 const _ENTRANCE_ERRAND_MAX := 5.0
-const _QUEUE_SPACING := 0.9
 const _FOOD_ENTRANCE_CAPACITY := 4
 ## SodaMachine/GetFood.ini uses ActionPointType 19 (VENDING_EAT_POINT).
 const _KIND_VENDING_EAT := 19
 ## GenericLandscaperPoint.ini uses ActionPointType 18 (LANDSCAPER_POINT).
 const _KIND_LANDSCAPER := 18
 const _GROUNDS_ACTION_MIN := 3.5
+
+## The character models shown on the lot, shared with an open interior.
+var models := PersonModels.new()
 
 var _import_dir := ""
 var _world: World = null
@@ -34,13 +36,10 @@ var _nav: NavGrid = null
 var _rng := RandomNumberGenerator.new()
 var _illness_rng := RandomNumberGenerator.new()
 
-var _templates: Dictionary = {}  # glb path -> Node3D (cached, not in tree)
 var _icons: Dictionary = {}  # emoticon name -> Texture2D
-var _ap_defs: Dictionary = {}  # lower-case ini path -> ActionPointDef
-var _building_ap_cache: Dictionary = {}  # mesh_exterior -> Array[Dictionary]
 var _views: Dictionary = {}  # Person -> PersonView
 var _leaving: Array[PersonView] = []
-var _targets: Dictionary = {}  # target key -> Dictionary (active/waiting/en_route queue)
+var _targets := ErrandTargets.new()
 var _errands: Dictionary = {}  # PersonView -> Dictionary (current errand plan)
 var _worker_fx: Dictionary = {}  # PersonView -> PsysEmitter (sweep dust / spray mist)
 var _gate_cell := Vector2i(-1, -1)
@@ -51,7 +50,7 @@ var _next_hire_xz := Vector2.ZERO
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		_free_templates()
+		models.clear()
 
 
 ## Connects to `sim`, `session`, and `nav`, computes the gate cell, and spawns any existing people.
@@ -63,12 +62,15 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 	_session = session
 	_sim = sim
 	_nav = nav
+	_targets.session = session
+	_targets.nav = nav
 	_rng.seed = seed_value
 	_illness_rng.seed = seed_value + 1
+	models = PersonModels.new(import_dir, world)
 	_icons = _load_icons(_import_dir)
 	var ap_root := _resolve_path(_import_dir).path_join("buildings").path_join("actionpoints")
 	if not _import_dir.is_empty() and DirAccess.dir_exists_absolute(ap_root):
-		_ap_defs = ActionPointDef.load_all(_import_dir)
+		_targets.ap_defs = ActionPointDef.load_all(_import_dir)
 	_gate_cell = _compute_gate_cell()
 	_last_phase = _session.clock.phase()
 
@@ -141,11 +143,9 @@ func clear() -> void:
 				em.get_parent().remove_child(em)
 			em.free()
 	_worker_fx.clear()
-	_targets.clear()
+	_targets.reset()
 	_errands.clear()
-	_ap_defs.clear()
-	_building_ap_cache.clear()
-	_free_templates()
+	models.clear()
 	_icons = {}
 	_world = null
 	_session = null
@@ -272,7 +272,7 @@ func relocate_staff(member: Person, cell: Vector2i) -> bool:
 		return false
 	_release_errand(view, false)
 	view.set_inside(false)
-	view.place_at(_cell_centre(cell))
+	view.place_at(_session.grid.centre_of(cell))
 	_resume_after_errand(view, _session.clock.phase())
 	var job := _sim.grounds.job_of(member)
 	if not job.is_empty():
@@ -298,48 +298,9 @@ func staff_views() -> Array[PersonView]:
 	return out
 
 
-## Returns the loaded template Node3D for `type`, or null if missing. Shared across people of a type.
-func duplicate_model_for(type: PersonType) -> Node3D:
-	if type == null:
-		return null
-	var glb := PeopleCatalog.glb_path(_import_dir, type)
-	if glb.is_empty():
-		return null
-	var tmpl := _template_for(glb)
-	return tmpl.duplicate() as Node3D if tmpl != null else null
-
-
-## Loads and caches a character model template in `cache` (glb path -> Node3D) and returns a
-## duplicate for `type`, or null if missing. Shared by Crowd and InteriorOccupants.
-static func duplicate_model_from_cache(import_dir: String, type: PersonType, cache: Dictionary) -> Node3D:
-	if type == null or import_dir.is_empty():
-		return null
-	var glb := PeopleCatalog.glb_path(import_dir, type)
-	if glb.is_empty():
-		return null
-	var tmpl: Node3D = null
-	if cache.has(glb):
-		tmpl = cache[glb] as Node3D
-	elif FileAccess.file_exists(glb):
-		tmpl = MeshBuilder.load_glb(glb)
-		cache[glb] = tmpl
-	else:
-		cache[glb] = null
-	return tmpl.duplicate() as Node3D if tmpl != null else null
-
-
-## Frees all cached template Node3D instances stored in `cache` and clears the dictionary.
-static func free_template_cache(cache: Dictionary) -> void:
-	for key in cache:
-		var tmpl: Variant = cache[key]
-		if tmpl is Node and is_instance_valid(tmpl):
-			(tmpl as Node).free()
-	cache.clear()
-
-
 ## Returns the loaded ActionPointDef map (lower-case ini path -> ActionPointDef).
 func get_action_point_defs() -> Dictionary:
-	return _ap_defs
+	return _targets.ap_defs
 
 
 func _on_enrolled(student: Person) -> void:
@@ -368,7 +329,7 @@ func _on_left(student: Person) -> void:
 		view.set_inside(false)
 		var door := _nav.entrance_cell(view.target_room_id)
 		if door.x >= 0:
-			view.place_at(_cell_centre(door))
+			view.place_at(_session.grid.centre_of(door))
 	view.state = PersonView.State.LEAVING
 	view.target_room_id = 0
 	view.wait_time = 0.0
@@ -381,7 +342,7 @@ func _on_left(student: Person) -> void:
 func _on_hired(member: Person) -> void:
 	if _views.has(member) or _world == null or _session == null:
 		return
-	var drop_xz := _next_hire_xz if _has_next_hire_xz else _cell_centre(_gate_cell)
+	var drop_xz := _next_hire_xz if _has_next_hire_xz else _session.grid.centre_of(_gate_cell)
 	_has_next_hire_xz = false
 	var view := _spawn_view(member, drop_xz)
 	var phase := _session.clock.phase()
@@ -432,26 +393,19 @@ func _on_building_removed(id: int, _refund: int) -> void:
 				view.set_inside(false)
 				var safe := _nav.nearest_walkable(_session.grid.cell_at(view.current_xz()))
 				if safe.x >= 0:
-					view.place_at(_cell_centre(safe))
+					view.place_at(_session.grid.centre_of(safe))
 			_start_wander(view, 0.0)
 		elif view.errand_building_id == id:
 			var was_inside := view.state == PersonView.State.IN_ERRAND
 			_clear_worker_fx(view)
-			_errands.erase(view)
-			view.errand_building_id = 0
-			view.errand_kind = ""
-			view.queue_facing = Vector2.ZERO
-			view.clear_action()
+			_drop_errand(view)
 			if was_inside:
 				view.set_inside(false)
 				var safe := _nav.nearest_walkable(_session.grid.cell_at(view.current_xz()))
 				if safe.x >= 0:
-					view.place_at(_cell_centre(safe))
+					view.place_at(_session.grid.centre_of(safe))
 			_start_wander(view, 0.0)
-	for key: Variant in _targets.keys():
-		var target := _targets[key] as Dictionary
-		if int(target.get("building_id", 0)) == id:
-			_targets.erase(key)
+	_targets.forget_building(id)
 
 
 func _on_building_relocated(id: int) -> void:
@@ -502,7 +456,7 @@ func _on_phase_changed(phase: String) -> void:
 					view.set_inside(false)
 					var door := _nav.entrance_cell(exit_room)
 					if door.x >= 0:
-						view.place_at(_cell_centre(door))
+						view.place_at(_session.grid.centre_of(door))
 				view.target_room_id = 0
 				exited_class = true
 			if not p.is_staff and p.goal_building > 0 and not p.goal_kind.is_empty() \
@@ -549,7 +503,7 @@ func _on_view_finished(view: PersonView, phase: String) -> void:
 
 func _spawn_view(p: Person, xz: Vector2) -> PersonView:
 	var view := PersonView.new()
-	var model := duplicate_model_for(p.type)
+	var model := models.copy_for(p.type)
 	view.setup(p, model, _world.ground_height(), _icons)
 	if model != null and not _import_dir.is_empty():
 		view.attach_sounds(SoundTriggers.for_mesh(_import_dir, p.type.mesh), _import_dir)
@@ -618,57 +572,57 @@ func _start_errand(view: PersonView, building_id: int, kind: String, delay: floa
 	if def == null:
 		_start_wander(view, delay)
 		return
-	var target: Dictionary = {}
+	var target: ErrandTargets.Target = null
 	var has_eat_followup := false
 	if kind == "wee":
-		var outdoor_piss := _matching_points(def, [ActionPointDef.Kind.PISS], true)
-		var all_piss := _matching_points(def, [ActionPointDef.Kind.PISS], false)
+		var outdoor_piss := _targets.matching_points(def, [ActionPointDef.Kind.PISS], true)
+		var all_piss := _targets.matching_points(def, [ActionPointDef.Kind.PISS], false)
 		if not outdoor_piss.is_empty():
-			target = _pick_point_target(building_id, outdoor_piss)
+			target = _targets.pick_point(building_id, outdoor_piss)
 		else:
-			target = _get_or_create_entrance_target(building_id, maxi(1, all_piss.size()))
+			target = _targets.entrance(building_id, maxi(1, all_piss.size()))
 	elif kind == "eat":
-		var buy_pts := _matching_points(def, [ActionPointDef.Kind.BUY_FOOD, _KIND_VENDING_EAT], false)
-		var eat_pts := _matching_points(def, [ActionPointDef.Kind.EAT], false)
+		var buy_pts := _targets.matching_points(def, [ActionPointDef.Kind.BUY_FOOD, _KIND_VENDING_EAT], false)
+		var eat_pts := _targets.matching_points(def, [ActionPointDef.Kind.EAT], false)
 		if not buy_pts.is_empty():
-			target = _pick_point_target(building_id, buy_pts)
+			target = _targets.pick_point(building_id, buy_pts)
 			has_eat_followup = not eat_pts.is_empty()
 		elif not eat_pts.is_empty():
-			target = _pick_point_target(building_id, eat_pts)
+			target = _targets.pick_point(building_id, eat_pts)
 		else:
-			target = _get_or_create_entrance_target(building_id, _FOOD_ENTRANCE_CAPACITY)
-	if target.is_empty():
+			target = _targets.entrance(building_id, _FOOD_ENTRANCE_CAPACITY)
+	if target == null:
 		_start_wander(view, delay)
 		return
 	_dispatch_to_target(view, building_id, kind, 0, has_eat_followup, target, delay)
 
 
 func _dispatch_to_target(view: PersonView, building_id: int, kind: String, stage: int,
-		has_eat_followup: bool, target: Dictionary, delay: float) -> void:
-	var en_route: Array = target["en_route"]
+		has_eat_followup: bool, target: ErrandTargets.Target, delay: float) -> void:
+	var en_route := target.en_route
 	if not en_route.has(view):
 		en_route.append(view)
 	_errands[view] = {
 		"building_id": building_id,
 		"kind": kind,
 		"stage": stage,
-		"target_key": String(target["key"]),
+		"target_key": target.key,
 		"has_eat_followup": has_eat_followup,
 	}
 	view.state = PersonView.State.WALKING_TO_ERRAND
 	view.target_room_id = 0
 	view.errand_building_id = building_id
 	view.errand_kind = kind
-	view.queue_facing = target["facing"] as Vector2
+	view.queue_facing = target.facing
 	view.wait_time = delay
-	var active: Array = target["active"]
-	var waiting: Array = target["waiting"]
-	var cap := int(target["capacity"])
+	var active := target.active
+	var waiting := target.waiting
+	var cap := target.capacity
 	var ahead := active.size() + waiting.size() + (en_route.size() - 1)
 	if ahead < cap:
-		view.set_path(_route_to_point(view, target["approach_cell"] as Vector2i, target["pos"] as Vector2))
+		view.set_path(_route_to_point(view, target.approach_cell, target.pos))
 	else:
-		var slot_xz := _queue_slot_xz(target, ahead - cap + 1)
+		var slot_xz := _targets.queue_slot_xz(target, ahead - cap + 1)
 		view.set_path(_route_to_queue_slot(view, slot_xz))
 
 
@@ -682,65 +636,61 @@ func _on_errand_arrived(view: PersonView, phase: String) -> void:
 		return
 	var errand := _errands[view] as Dictionary
 	var target_key := String(errand["target_key"])
-	if not _targets.has(target_key):
+	var target := _targets.get_target(target_key)
+	if target == null:
 		_release_errand(view, false)
 		_resume_after_errand(view, phase)
 		return
-	var target := _targets[target_key] as Dictionary
-	var en_route: Array = target["en_route"]
+	var en_route := target.en_route
 	en_route.erase(view)
-	var active: Array = target["active"]
-	var waiting: Array = target["waiting"]
-	var cap := int(target["capacity"])
+	var active := target.active
+	var waiting := target.waiting
+	var cap := target.capacity
 	if active.has(view):
 		_begin_using_target(view, target)
 		return
 	if active.size() < cap:
 		active.append(view)
-		var dest := target["pos"] as Vector2
+		var dest := target.pos
 		if view.current_xz().distance_to(dest) > 0.35:
 			view.state = PersonView.State.WALKING_TO_ERRAND
-			view.set_path(_route_to_point(view, target["approach_cell"] as Vector2i, dest))
+			view.set_path(_route_to_point(view, target.approach_cell, dest))
 		else:
 			_begin_using_target(view, target)
 		return
 	if not waiting.has(view):
 		waiting.append(view)
 	var slot := waiting.find(view) + 1
-	var slot_xz := _queue_slot_xz(target, slot)
+	var slot_xz := _targets.queue_slot_xz(target, slot)
 	view.state = PersonView.State.QUEUING_ERRAND
-	view.queue_facing = target["facing"] as Vector2
+	view.queue_facing = target.facing
 	if view.current_xz().distance_to(slot_xz) > 0.15:
 		view.set_path(_route_to_queue_slot(view, slot_xz))
 	else:
 		view.clear_path()
-		view.face_direction(target["facing"] as Vector2)
+		view.face_direction(target.facing)
 
 
-func _begin_using_target(view: PersonView, target: Dictionary) -> void:
-	if bool(target["is_entrance"]):
+func _begin_using_target(view: PersonView, target: ErrandTargets.Target) -> void:
+	if target.is_entrance:
 		view.state = PersonView.State.IN_ERRAND
 		view.set_inside(true)
 		view.wait_time = _rng.randf_range(_ENTRANCE_ERRAND_MIN, _ENTRANCE_ERRAND_MAX)
 	else:
-		view.place_at(target["pos"] as Vector2)
+		view.place_at(target.pos)
 		view.state = PersonView.State.USING_ERRAND
-		var ap := target["def"] as ActionPointDef
+		var ap := target.def
 		var clip := _pick_weighted_animation(ap)
 		var clip_len := view.clip_duration(clip)
 		var dur := clampf(clip_len, _EXTERIOR_ERRAND_MIN, _EXTERIOR_ERRAND_MAX) if clip_len > 0.0 \
 				else _rng.randf_range(_EXTERIOR_ERRAND_MIN, _EXTERIOR_ERRAND_MAX)
-		view.start_action(clip, dur, target["facing"] as Vector2)
+		view.start_action(clip, dur, target.facing)
 
 
 func _on_errand_used(view: PersonView, phase: String) -> void:
 	if _is_grounds_errand(view):
 		_clear_worker_fx(view)
-		_errands.erase(view)
-		view.errand_building_id = 0
-		view.errand_kind = ""
-		view.queue_facing = Vector2.ZERO
-		view.clear_action()
+		_drop_errand(view)
 		var next_job := _sim.grounds.job_of(view.person)
 		if not next_job.is_empty():
 			_start_grounds_job(view, next_job)
@@ -749,30 +699,26 @@ func _on_errand_used(view: PersonView, phase: String) -> void:
 		return
 	var errand: Dictionary = _errands.get(view, {})
 	var target_key := String(errand.get("target_key", ""))
-	var target: Dictionary = _targets.get(target_key, {})
+	var target := _targets.get_target(target_key)
 	if view.state == PersonView.State.IN_ERRAND:
 		view.set_inside(false)
-		if not target.is_empty():
-			view.place_at(target["pos"] as Vector2)
-	if not target.is_empty():
-		(target["active"] as Array).erase(view)
+		if target != null:
+			view.place_at(target.pos)
+	if target != null:
+		target.active.erase(view)
 		_advance_queue(target)
 	if not errand.is_empty() and int(errand.get("stage", 0)) == 0 \
 			and bool(errand.get("has_eat_followup", false)) and phase == "break":
 		var building_id := int(errand["building_id"])
 		var def := _session.def_of(building_id)
 		if def != null:
-			var eat_pts := _matching_points(def, [ActionPointDef.Kind.EAT], false)
+			var eat_pts := _targets.matching_points(def, [ActionPointDef.Kind.EAT], false)
 			if not eat_pts.is_empty():
-				var eat_target := _pick_point_target(building_id, eat_pts)
-				if not eat_target.is_empty():
+				var eat_target := _targets.pick_point(building_id, eat_pts)
+				if eat_target != null:
 					_dispatch_to_target(view, building_id, String(errand["kind"]), 1, false, eat_target, 0.0)
 					return
-	_errands.erase(view)
-	view.errand_building_id = 0
-	view.errand_kind = ""
-	view.queue_facing = Vector2.ZERO
-	view.clear_action()
+	_drop_errand(view)
 	_resume_after_errand(view, phase)
 
 
@@ -785,187 +731,61 @@ func _resume_after_errand(view: PersonView, phase: String) -> void:
 	_start_wander(view, 0.0)
 
 
-func _release_errand(view: PersonView, reveal_if_inside: bool, advance_waiting: bool = true) -> void:
-	_clear_worker_fx(view)
-	var was_inside := view.state == PersonView.State.IN_ERRAND
-	var errand: Dictionary = _errands.get(view, {})
-	var target_key := String(errand.get("target_key", ""))
-	var target: Dictionary = _targets.get(target_key, {})
+## Forgets `view`'s errand and stops its action, without touching its target's queue.
+func _drop_errand(view: PersonView) -> void:
 	_errands.erase(view)
 	view.errand_building_id = 0
 	view.errand_kind = ""
 	view.queue_facing = Vector2.ZERO
 	view.clear_action()
+
+
+func _release_errand(view: PersonView, reveal_if_inside: bool, advance_waiting: bool = true) -> void:
+	_clear_worker_fx(view)
+	var was_inside := view.state == PersonView.State.IN_ERRAND
+	var errand: Dictionary = _errands.get(view, {})
+	var target_key := String(errand.get("target_key", ""))
+	var target := _targets.get_target(target_key)
+	_drop_errand(view)
 	if was_inside and reveal_if_inside:
 		view.set_inside(false)
-		if not target.is_empty():
-			view.place_at(target["pos"] as Vector2)
+		if target != null:
+			view.place_at(target.pos)
 		else:
 			var safe := _nav.nearest_walkable(_session.grid.cell_at(view.current_xz()))
 			if safe.x >= 0:
-				view.place_at(_cell_centre(safe))
-	if not target.is_empty():
-		(target["en_route"] as Array).erase(view)
-		var was_active := (target["active"] as Array).has(view)
-		var was_waiting := (target["waiting"] as Array).has(view)
-		(target["active"] as Array).erase(view)
-		(target["waiting"] as Array).erase(view)
+				view.place_at(_session.grid.centre_of(safe))
+	if target != null:
+		target.en_route.erase(view)
+		var was_active := target.active.has(view)
+		var was_waiting := target.waiting.has(view)
+		target.active.erase(view)
+		target.waiting.erase(view)
 		if advance_waiting and (was_active or was_waiting):
 			_advance_queue(target)
 
 
-func _advance_queue(target: Dictionary) -> void:
-	var active: Array = target["active"]
-	var waiting: Array = target["waiting"]
-	var cap := int(target["capacity"])
+func _advance_queue(target: ErrandTargets.Target) -> void:
+	var active := target.active
+	var waiting := target.waiting
+	var cap := target.capacity
 	while active.size() < cap and not waiting.is_empty():
 		var next_view := waiting.pop_front() as PersonView
 		if not is_instance_valid(next_view):
 			continue
 		active.append(next_view)
 		next_view.state = PersonView.State.WALKING_TO_ERRAND
-		next_view.set_path(_route_to_point(next_view, target["approach_cell"] as Vector2i, target["pos"] as Vector2))
+		next_view.set_path(_route_to_point(next_view, target.approach_cell, target.pos))
 	for i in waiting.size():
 		var wv := waiting[i] as PersonView
 		if not is_instance_valid(wv):
 			continue
-		var slot_xz := _queue_slot_xz(target, i + 1)
-		wv.queue_facing = target["facing"] as Vector2
+		var slot_xz := _targets.queue_slot_xz(target, i + 1)
+		wv.queue_facing = target.facing
 		if wv.current_xz().distance_to(slot_xz) > 0.15:
 			wv.set_path(_route_to_queue_slot(wv, slot_xz))
 		else:
-			wv.face_direction(target["facing"] as Vector2)
-
-
-func _exterior_points_for(def: BuildingDef) -> Array[Dictionary]:
-	if def == null or def.mesh_exterior.is_empty():
-		return []
-	if _building_ap_cache.has(def.mesh_exterior):
-		return _building_ap_cache[def.mesh_exterior] as Array[Dictionary]
-	var out: Array[Dictionary] = []
-	var glb := BuildingCatalog.glb_path(_session.import_dir, def.mesh_exterior)
-	if not glb.is_empty():
-		var nodes_path := glb.get_basename() + ".nodes.json"
-		if FileAccess.file_exists(nodes_path):
-			var unwalkable := Footprint.load_nodes(nodes_path, "unwalkable").rects
-			var idx := 0
-			for entry: Dictionary in ActionPointDef.points_in(nodes_path):
-				var ap: ActionPointDef = _ap_defs.get(String(entry["def_path"])) as ActionPointDef
-				if ap == null:
-					continue
-				var local_xf := entry["transform"] as Transform3D
-				var local_xz := Vector2(local_xf.origin.x, local_xf.origin.z)
-				var inside := false
-				for r: Rect2 in unwalkable:
-					if r.has_point(local_xz):
-						inside = true
-						break
-				out.append({
-					"index": idx,
-					"kind": int(ap.kind),
-					"def": ap,
-					"local_xf": local_xf,
-					"inside_unwalkable": inside,
-				})
-				idx += 1
-	_building_ap_cache[def.mesh_exterior] = out
-	return out
-
-
-func _matching_points(def: BuildingDef, kinds: Array[int], outdoor_only: bool) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for pt: Dictionary in _exterior_points_for(def):
-		if not kinds.has(int(pt["kind"])):
-			continue
-		if outdoor_only and bool(pt["inside_unwalkable"]):
-			continue
-		out.append(pt)
-	return out
-
-
-func _pick_point_target(building_id: int, points: Array[Dictionary]) -> Dictionary:
-	var best: Dictionary = {}
-	var best_load := 1 << 30
-	for pt: Dictionary in points:
-		var target := _get_or_create_point_target(building_id, pt)
-		if target.is_empty():
-			continue
-		var load_count := (target["active"] as Array).size() \
-				+ (target["waiting"] as Array).size() \
-				+ (target["en_route"] as Array).size()
-		if load_count < best_load:
-			best_load = load_count
-			best = target
-	return best
-
-
-func _get_or_create_point_target(building_id: int, pt: Dictionary) -> Dictionary:
-	var key := "%d:pt:%d" % [building_id, int(pt["index"])]
-	if _targets.has(key):
-		return _targets[key] as Dictionary
-	var node := _session.node_of(building_id)
-	if node == null:
-		return {}
-	var bxf := _global_transform_of(node)
-	var world_xf := bxf * (pt["local_xf"] as Transform3D)
-	var pos := Vector2(world_xf.origin.x, world_xf.origin.z)
-	var facing := Vector2(world_xf.basis.x.x, world_xf.basis.x.z)
-	if facing.length_squared() < 1e-6:
-		facing = _inward_direction(building_id, pos)
-	else:
-		facing = facing.normalized()
-	var pt_cell := _session.grid.cell_at(pos)
-	var door := _nav.entrance_cell(building_id)
-	var approach := Vector2i(-1, -1)
-	if _session.grid.in_bounds(pt_cell) and (_session.walkable(pt_cell) or pt_cell == door):
-		approach = pt_cell
-	elif door.x >= 0 and _cell_centre(door).distance_to(pos) <= 2.5:
-		approach = door
-	else:
-		approach = _nav.nearest_walkable(pt_cell)
-	if approach.x < 0:
-		return {}
-	var target := {
-		"key": key,
-		"building_id": building_id,
-		"is_entrance": false,
-		"pos": pos,
-		"facing": facing,
-		"approach_cell": approach,
-		"def": pt["def"] as ActionPointDef,
-		"capacity": 1,
-		"active": [] as Array[PersonView],
-		"waiting": [] as Array[PersonView],
-		"en_route": [] as Array[PersonView],
-	}
-	_targets[key] = target
-	return target
-
-
-func _get_or_create_entrance_target(building_id: int, capacity: int) -> Dictionary:
-	var key := "%d:door" % building_id
-	if _targets.has(key):
-		return _targets[key] as Dictionary
-	var door := _nav.entrance_cell(building_id)
-	if door.x < 0:
-		return {}
-	var door_xz := _cell_centre(door)
-	var facing := _inward_direction(building_id, door_xz)
-	var target := {
-		"key": key,
-		"building_id": building_id,
-		"is_entrance": true,
-		"pos": door_xz,
-		"facing": facing,
-		"approach_cell": door,
-		"def": null,
-		"capacity": maxi(1, capacity),
-		"active": [] as Array[PersonView],
-		"waiting": [] as Array[PersonView],
-		"en_route": [] as Array[PersonView],
-	}
-	_targets[key] = target
-	return target
+			wv.face_direction(target.facing)
 
 
 func _is_grounds_errand(view: PersonView) -> bool:
@@ -1012,7 +832,7 @@ func _start_grounds_job(view: PersonView, job: Dictionary) -> void:
 
 	if kind == "sweep":
 		var cell: Vector2i = job["cell"]
-		pos = _cell_centre(cell)
+		pos = _session.grid.centre_of(cell)
 		approach = cell if _session.walkable(cell) else _nav.nearest_walkable(cell)
 		var delta := pos - view.current_xz()
 		if delta.length_squared() > 1e-4:
@@ -1026,13 +846,13 @@ func _start_grounds_job(view: PersonView, job: Dictionary) -> void:
 			_start_wander(view, 0.0)
 			return
 		var ap_kind := ActionPointDef.Kind.CLEAN if kind == "clean" else _KIND_LANDSCAPER
-		var pts := _matching_points(def, [ap_kind], false)
+		var pts := _targets.matching_points(def, [ap_kind], false)
 		if not pts.is_empty():
 			var pt := pts[0]
-			var world_xf := _global_transform_of(node) * (pt["local_xf"] as Transform3D)
+			var world_xf := NavGrid.global_transform_of(node) * (pt["local_xf"] as Transform3D)
 			pos = Vector2(world_xf.origin.x, world_xf.origin.z)
 			var f := Vector2(world_xf.basis.x.x, world_xf.basis.x.z)
-			facing = f.normalized() if f.length_squared() > 1e-6 else _inward_direction(building_id, pos)
+			facing = f.normalized() if f.length_squared() > 1e-6 else _targets.inward_direction(building_id, pos)
 			var pt_cell := _session.grid.cell_at(pos)
 			approach = pt_cell if _session.walkable(pt_cell) else _nav.nearest_walkable(pt_cell)
 			var ap_clip := _pick_weighted_animation(pt["def"] as ActionPointDef)
@@ -1046,8 +866,8 @@ func _start_grounds_job(view: PersonView, job: Dictionary) -> void:
 			if approach.x < 0:
 				_start_wander(view, 0.0)
 				return
-			pos = _cell_centre(approach)
-			facing = _inward_direction(building_id, pos)
+			pos = _session.grid.centre_of(approach)
+			facing = _targets.inward_direction(building_id, pos)
 			if kind == "clean":
 				clip = "Clean" if not view.find_clip("Clean").is_empty() else "Sweep"
 			else:
@@ -1128,42 +948,6 @@ func _clear_worker_fx(view: PersonView) -> void:
 		em.free()
 
 
-func _inward_direction(building_id: int, from_xz: Vector2) -> Vector2:
-	var def := _session.def_of(building_id)
-	var node := _session.node_of(building_id)
-	if def != null and node != null:
-		var fp := _session.footprint(def)
-		if not fp.is_empty():
-			var c := fp.bounds().get_center()
-			var cw := _global_transform_of(node) * Vector3(c.x, 0.0, c.y)
-			var d := Vector2(cw.x, cw.z) - from_xz
-			if d.length_squared() > 1e-6:
-				return d.normalized()
-	return Vector2(0.0, -1.0)
-
-
-func _queue_slot_xz(target: Dictionary, slot: int) -> Vector2:
-	var base := target["pos"] as Vector2
-	var facing := target["facing"] as Vector2
-	var back := -facing if facing.length_squared() >= 1e-6 else Vector2(0.0, 1.0)
-	var side := Vector2(-back.y, back.x)
-	var door := _nav.entrance_cell(int(target["building_id"]))
-	var ideal := base + back * (float(slot) * _QUEUE_SPACING)
-	var candidates: Array[Vector2] = [
-		ideal,
-		ideal + side * _QUEUE_SPACING,
-		ideal - side * _QUEUE_SPACING,
-		ideal + side * (_QUEUE_SPACING * 2.0),
-		ideal - side * (_QUEUE_SPACING * 2.0),
-	]
-	for cand in candidates:
-		var cell := _session.grid.cell_at(cand)
-		if _session.grid.in_bounds(cell) and (_session.walkable(cell) or cell == door):
-			return cand
-	var fallback := _nav.nearest_walkable(_session.grid.cell_at(ideal))
-	return _cell_centre(fallback) if fallback.x >= 0 else base
-
-
 func _route_to_point(view: PersonView, approach_cell: Vector2i, dest_xz: Vector2) -> PackedVector2Array:
 	var cur := view.current_xz()
 	if cur.distance_to(dest_xz) <= 1.8:
@@ -1215,15 +999,6 @@ func _pick_weighted_animation(ap: ActionPointDef) -> String:
 	return String(ap.animations[0].get("name", ""))
 
 
-static func _global_transform_of(node: Node3D) -> Transform3D:
-	var xf := node.transform
-	var parent := node.get_parent()
-	while parent is Node3D:
-		xf = (parent as Node3D).transform * xf
-		parent = parent.get_parent()
-	return xf
-
-
 static func _resolve_path(path: String) -> String:
 	var p := path
 	if p.begins_with("user://") or p.begins_with("res://"):
@@ -1241,7 +1016,7 @@ func _route_from_gate(dest_cell: Vector2i) -> PackedVector2Array:
 			pts.append_array(leg)
 			return pts
 	if dest_cell.x >= 0:
-		pts.append(_cell_centre(dest_cell))
+		pts.append(_session.grid.centre_of(dest_cell))
 	return pts
 
 
@@ -1266,7 +1041,7 @@ func _route_from_current(view: PersonView, dest_cell: Vector2i) -> PackedVector2
 			var out := PackedVector2Array([cur_xz])
 			out.append_array(pts)
 			return out
-	return PackedVector2Array([cur_xz, _cell_centre(dest_cell)])
+	return PackedVector2Array([cur_xz, _session.grid.centre_of(dest_cell)])
 
 
 func _pick_wander_cell(from_cell: Vector2i, max_radius: int = _WANDER_MAX_RADIUS) -> Vector2i:
@@ -1298,10 +1073,6 @@ func _pick_wander_cell(from_cell: Vector2i, max_radius: int = _WANDER_MAX_RADIUS
 func _spawn_xz() -> Vector2:
 	var sp := _world.start_point()
 	return Vector2(sp.x, sp.z)
-
-
-func _cell_centre(cell: Vector2i) -> Vector2:
-	return _session.grid.corner_of(cell) + Vector2(0.5, 0.5)
 
 
 func _compute_gate_cell() -> Vector2i:
@@ -1359,23 +1130,6 @@ func _compute_gate_cell() -> Vector2i:
 			queue[tail] = nidx
 			tail += 1
 	return best
-
-
-func _template_for(glb_path: String) -> Node3D:
-	if _templates.has(glb_path):
-		return _templates[glb_path] as Node3D
-	if not FileAccess.file_exists(glb_path):
-		_templates[glb_path] = null
-		return null
-	var tmpl := MeshBuilder.load_glb(glb_path)
-	if tmpl != null and _world != null:
-		_world.add_shadow_pass(tmpl)
-	_templates[glb_path] = tmpl
-	return tmpl
-
-
-func _free_templates() -> void:
-	free_template_cache(_templates)
 
 
 ## Loads the original's thought-bubble icons (those the import has). Decoded .tex PNGs are stored

@@ -296,7 +296,7 @@ func test_world_view_worn_visuals_and_worker_animations() -> void:
 	check(eview.get_wrench_node(oak_id) == null, "worn decoration does not get repair wrench")
 
 	# Hire a Janitor and Landscaper right beside the targets so they reach and animate promptly.
-	var j_xz := session.grid.corner_of(path_cells[0]) + Vector2(0.5, 0.5)
+	var j_xz := session.grid.centre_of(path_cells[0])
 	crowd.set_next_hire_position(j_xz)
 	var janitor := sim.candidates("Janitor", 1)[0]
 	check(sim.hire(janitor), "hire janitor")

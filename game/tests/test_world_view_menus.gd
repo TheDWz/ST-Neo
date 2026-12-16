@@ -88,7 +88,7 @@ func test_hire_menu_salary_and_hire() -> void:
 	var session: BuildSession = view.call("get_build_session")
 	var nav: NavGrid = view.call("get_nav_grid")
 	var cell := nav.nearest_walkable(session.grid.size / 2)
-	var point := session.grid.corner_of(cell) + Vector2(0.5, 0.5)
+	var point := session.grid.centre_of(cell)
 	check(view.call("confirm_hire_at", Vector3(point.x, world.start_point().y, point.y)), "drop hires the candidate")
 	var sim: SchoolSim = view.call("get_school_sim")
 	check(sim.staff.has(next), "the displayed candidate joins the staff")

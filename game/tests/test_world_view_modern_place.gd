@@ -35,7 +35,7 @@ func _centre_on(view: Control, session: BuildSession, cell: Vector2i) -> Vector2
 	cam.bounds = AABB()
 	var at := (view.get("_viewport") as SubViewport).get_visible_rect().size * 0.5
 	var under: Vector3 = view.call("_ground_point_at", at)
-	var want := session.grid.corner_of(cell) + Vector2(0.5, 0.5)
+	var want := session.grid.centre_of(cell)
 	cam.focus(cam.target + Vector3(want.x - under.x, 0, want.y - under.z))
 	return at
 
@@ -103,7 +103,7 @@ func test_hire_shows_a_prompt_refuses_in_words_and_cancels() -> void:
 	check(not _bar(view).visible, "and the bar goes")
 	check(bool(view.call("begin_hire", teacher)), "hire a third time")
 	var free := _free_cell(session, session.grid.size / 2)
-	var p := session.grid.corner_of(free) + Vector2(0.5, 0.5)
+	var p := session.grid.centre_of(free)
 	check(bool(view.call("confirm_hire_at", Vector3(p.x, 0.0, p.y))), "a drop on free ground hires")
 	check(sim.staff.has(teacher), "the teacher is hired")
 	check(not _bar(view).visible, "and the bar goes")
@@ -119,7 +119,7 @@ func test_moving_a_person_or_building_shows_the_bar() -> void:
 	var teacher := sim.candidates("Teacher", 1)[0]
 	view.call("begin_hire", teacher)
 	var free := _free_cell(session, session.grid.size / 2)
-	var p := session.grid.corner_of(free) + Vector2(0.5, 0.5)
+	var p := session.grid.centre_of(free)
 	check(bool(view.call("confirm_hire_at", Vector3(p.x, 0.0, p.y))), "teacher hired")
 	var id := session.place(session.catalog.get_def("Math_Small"), _free_cell(session, session.grid.size / 4), 0)
 	check(id > 0, "a classroom to drop on")

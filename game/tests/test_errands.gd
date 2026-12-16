@@ -78,7 +78,7 @@ static func _place_via_view(view: Control, session: BuildSession, def: BuildingD
 		cell: Vector2i, y: float) -> int:
 	var fp := session.footprint(def)
 	var centre_cell := cell + fp.cell_size(0) / 2
-	var p2 := session.grid.corner_of(centre_cell) + Vector2(0.5, 0.5)
+	var p2 := session.grid.centre_of(centre_cell)
 	if not bool(view.call("begin_placement", def.id)):
 		return 0
 	view.call("set_ghost_ground_point", Vector3(p2.x, y, p2.y))
@@ -246,12 +246,12 @@ func test_synthetic_errands_action_points_queues_and_staff() -> void:
 		sim.enrolled.emit(s)
 		students.append(s)
 		# Start close to buildings so errands complete quickly.
-		crowd.view_of(s).place_at(session.grid.corner_of(Vector2i(28 + i, 33)) + Vector2(0.5, 0.5))
+		crowd.view_of(s).place_at(session.grid.centre_of(Vector2i(28 + i, 33)))
 
 	var coach := Person.new()
 	coach.is_staff = true
 	coach.type = coach_type
-	crowd.set_next_hire_position(session.grid.corner_of(Vector2i(30, 34)) + Vector2(0.5, 0.5))
+	crowd.set_next_hire_position(session.grid.centre_of(Vector2i(30, 34)))
 	sim.hire(coach)
 	var coach_view := crowd.view_of(coach)
 	check(coach_view != null, "coach spawned")
@@ -390,14 +390,14 @@ func test_farmland_break_errands_and_mid_break_sale() -> void:
 	var teacher := staff_panel.current_candidate()
 	check(bool(view.call("begin_hire", teacher)), "begin_hire Teacher")
 	var drop_cell := nav.nearest_walkable(door + Vector2i(2, 3))
-	var drop_p2 := session.grid.corner_of(drop_cell) + Vector2(0.5, 0.5)
+	var drop_p2 := session.grid.centre_of(drop_cell)
 	check(bool(view.call("confirm_hire_at", Vector3(drop_p2.x, y, drop_p2.y))), "hire Teacher")
 
 	check(staff_panel.select_staff_type("Coach"), "select Coach")
 	var coach := staff_panel.current_candidate()
 	check(bool(view.call("begin_hire", coach)), "begin_hire Coach")
 	var j_cell := nav.nearest_walkable(door + Vector2i(-2, 3))
-	var j_p2 := session.grid.corner_of(j_cell) + Vector2(0.5, 0.5)
+	var j_p2 := session.grid.centre_of(j_cell)
 	check(bool(view.call("confirm_hire_at", Vector3(j_p2.x, y, j_p2.y))), "hire Coach")
 	var coach_view := crowd.view_of(coach)
 	check(coach_view != null, "Coach view spawned")
@@ -493,7 +493,7 @@ func test_farmland_break_errands_and_mid_break_sale() -> void:
 	check(no_errand_stayed_clear, "students without errands wandered without taking errands")
 
 	# Sell SodaMachineA mid-break via bulldoze_at and verify errands are dropped cleanly.
-	var soda_p2 := session.grid.corner_of(soda_cell) + Vector2(0.5, 0.5)
+	var soda_p2 := session.grid.centre_of(soda_cell)
 	var refund := int(view.call("bulldoze_at", Vector3(soda_p2.x, y, soda_p2.y)))
 	check(refund >= 0, "sold SodaMachineA mid-break (refund=$%d)" % refund)
 	for i in range(4, 8):

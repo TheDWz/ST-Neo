@@ -68,7 +68,7 @@ The sim decides the goal:
 `Crowd` turns these into walking. It listens to `enrolled`, `left`, `hired`, `fired`, the `job_*` signals and the `BuildSession` placement signals. On each phase change (`_on_phase_changed`), class sends people to their room's door. During a break, people with a goal run their errand and everyone else wanders. `PersonView.State` tracks `IDLE`, `WALKING_TO_CLASS`, `IN_CLASS`, `WANDERING`, `LEAVING`, `WALKING_TO_ERRAND`, `QUEUING_ERRAND`, `USING_ERRAND` and `IN_ERRAND`.
 
 - **Arrival and leaving:** people enter and leave through a gate cell (`_compute_gate_cell`) next to `World.start_point()`.
-- **Errand targets:** the targets are action points on the building's exterior mesh: PISS for restrooms; BUY_FOOD or type 19 (vending) for food, then EAT. Each point takes one person and the rest queue behind it, `_QUEUE_SPACING` apart. Buildings without such points use their door as an entrance target, and the person hides inside for a few seconds.
+- **Errand targets:** the targets are action points on the building's exterior mesh: PISS for restrooms; BUY_FOOD or type 19 (vending) for food, then EAT. Each point takes one person and the rest queue behind it, `ErrandTargets.QUEUE_SPACING` apart. Buildings without such points use their door as an entrance target, and the person hides inside for a few seconds. `ErrandTargets` (`people/errand_targets.gd`) holds the targets and their queues; `Crowd` moves the people.
 - **Wandering:** picks a reachable cell within a radius of a random building door (`_pick_wander_cell`). Teachers keep walking instead of idling.
 
 ## Navigation

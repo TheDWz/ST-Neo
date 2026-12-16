@@ -198,5 +198,5 @@ func test_line_area_and_smart_strokes() -> void:
 
 
 static func _ground_point(grid: LotGrid, cell: Vector2i, y: float) -> Vector3:
-	var p2 := grid.corner_of(cell) + Vector2(0.5, 0.5)
+	var p2 := grid.centre_of(cell)
 	return Vector3(p2.x, y, p2.y)

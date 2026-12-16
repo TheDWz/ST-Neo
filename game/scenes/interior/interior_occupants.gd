@@ -21,7 +21,7 @@ var _rng := RandomNumberGenerator.new()
 var _illness_rng := RandomNumberGenerator.new()
 
 var _ap_defs: Dictionary = {}  # lower-case ini path -> ActionPointDef
-var _local_templates: Dictionary = {}  # glb path -> Node3D (used only when Crowd is null)
+var _own_models := PersonModels.new()  # used only when there is no Crowd
 var _points: Array[Dictionary] = []  # enriched room action points
 var _learn_points: Array[Dictionary] = []
 var _fitness_standing_points: Array[Dictionary] = []
@@ -43,7 +43,7 @@ var _illness_emitters: Dictionary = {}  # Person -> PsysEmitter above the head
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		Crowd.free_template_cache(_local_templates)
+		_own_models.clear()
 
 
 ## Binds this controller to a loaded room's OccupantsRoot, action points, and SchoolSim.
@@ -52,6 +52,8 @@ func setup(import_dir: String, sim: SchoolSim, building_id: int, def: BuildingDe
 		crowd: Crowd = null, seed_value: int = 1) -> void:
 	clear_occupants()
 	_import_dir = import_dir
+	_own_models.clear()
+	_own_models = PersonModels.new(import_dir)
 	_sim = sim
 	_crowd = crowd
 	_building_id = building_id
@@ -80,7 +82,7 @@ func clear_occupants() -> void:
 ## Unbinds SchoolSim, removes all occupants, and frees any locally cached character templates.
 func clear() -> void:
 	clear_occupants()
-	Crowd.free_template_cache(_local_templates)
+	_own_models.clear()
 	_ap_defs.clear()
 	_points.clear()
 	_learn_points.clear()
@@ -614,10 +616,8 @@ func _remove_person(person: Person) -> void:
 func _create_character_node(person: Person) -> Node3D:
 	var model: Node3D = null
 	if person != null and person.type != null:
-		if _crowd != null and is_instance_valid(_crowd):
-			model = _crowd.duplicate_model_for(person.type)
-		else:
-			model = Crowd.duplicate_model_from_cache(_import_dir, person.type, _local_templates)
+		var models := _crowd.models if _crowd != null and is_instance_valid(_crowd) else _own_models
+		model = models.copy_for(person.type)
 	if model == null:
 		return Node3D.new()
 	InteriorView.apply_default_visibility(model)

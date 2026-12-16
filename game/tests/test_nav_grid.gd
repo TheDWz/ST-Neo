@@ -5,10 +5,6 @@ const _LEVEL := "Tiny"
 const _TERRAIN_SIZE := Vector3(100.0, 4.0, 100.0)
 
 
-static func _centre(grid: LotGrid, cell: Vector2i) -> Vector2:
-	return grid.corner_of(cell) + Vector2(0.5, 0.5)
-
-
 static func _write_text(path: String, text: String) -> bool:
 	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
 		return false
@@ -173,8 +169,8 @@ func test_route_goes_around_a_blocked_block() -> void:
 	var points := nav.route(from_cell, to_cell)
 	check(not points.is_empty(), "a route around the block exists")
 	if not points.is_empty():
-		check_eq(points[0], _centre(session.grid, from_cell), "route starts at the start cell's centre")
-		check_eq(points[points.size() - 1], _centre(session.grid, to_cell), "route ends at the goal's centre")
+		check_eq(points[0], session.grid.centre_of(from_cell), "route starts at the start cell's centre")
+		check_eq(points[points.size() - 1], session.grid.centre_of(to_cell), "route ends at the goal's centre")
 		var blocked_hits := 0
 		var detoured := false
 		for p: Vector2 in points:
@@ -268,7 +264,7 @@ func test_removing_a_building_opens_the_direct_route() -> void:
 	var door_route := nav.route(Vector2i(20, 57), entrance)
 	check(not door_route.is_empty(), "the door is reachable while the building stands")
 	if not door_route.is_empty():
-		check_eq(door_route[door_route.size() - 1], _centre(session.grid, entrance),
+		check_eq(door_route[door_route.size() - 1], session.grid.centre_of(entrance),
 				"the route ends at the door")
 
 	var before := nav.route(Vector2i(20, 57), Vector2i(20, 66))

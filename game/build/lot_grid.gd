@@ -74,6 +74,11 @@ func corner_of(cell: Vector2i) -> Vector2:
 	return origin + Vector2(cell)
 
 
+## Godot XZ position of a cell's centre.
+func centre_of(cell: Vector2i) -> Vector2:
+	return corner_of(cell) + Vector2(0.5, 0.5)
+
+
 func in_bounds(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < size.x and cell.y < size.y
 
@@ -93,7 +98,7 @@ func cells_under(rects: Array[Rect2]) -> Array[Vector2i]:
 		for y in range(a.y, b.y + 1):
 			for x in range(a.x, b.x + 1):
 				var c := Vector2i(x, y)
-				var centre := corner_of(c) + Vector2(0.5, 0.5)
+				var centre := centre_of(c)
 				if r.has_point(centre) and not seen.has(c):
 					seen[c] = true
 					out.append(c)

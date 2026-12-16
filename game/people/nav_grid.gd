@@ -94,7 +94,7 @@ func entrance_cell(id: int) -> Vector2i:
 		# shortcut: without a gridentrance point the door is taken to be 0.5 m outside the middle
 		# of the footprint's -Z edge (its front after the node's rotation); real models may differ.
 		xf = Transform3D(Basis(), Vector3(b.get_center().x, 0.0, b.position.y - 0.5))
-	var origin: Vector3 = _global_transform_of(node) * (xf as Transform3D).origin
+	var origin: Vector3 = global_transform_of(node) * (xf as Transform3D).origin
 	return _grid.cell_at(Vector2(origin.x, origin.z))
 
 
@@ -105,7 +105,7 @@ func route(from_cell: Vector2i, to_cell: Vector2i) -> PackedVector2Array:
 	if _session == null or not _walkable(from_cell) or not _walkable(to_cell):
 		return out
 	for cell: Vector2i in _astar.get_id_path(from_cell, to_cell):
-		out.append(_centre_of(cell))
+		out.append(_grid.centre_of(cell))
 	return out
 
 
@@ -143,10 +143,6 @@ func _walkable(cell: Vector2i) -> bool:
 			and (_session.walkable(cell) or _entrance_cells.has(cell))
 
 
-func _centre_of(cell: Vector2i) -> Vector2:
-	return _grid.corner_of(cell) + Vector2(0.5, 0.5)
-
-
 func _weight_of(cell: Vector2i) -> float:
 	if _session.is_walkway(cell):
 		return PATH_WEIGHT_SCALE
@@ -167,9 +163,9 @@ func _entrance_transform(def: BuildingDef) -> Variant:
 	return xf
 
 
-# The placed node's transform through its parents without needing to be in the scene tree
-# (Node3D.global_transform() refuses to answer outside it, and tests build sessions that way).
-func _global_transform_of(node: Node3D) -> Transform3D:
+## The placed node's transform through its parents without needing to be in the scene tree
+## (Node3D.global_transform() refuses to answer outside it, and tests build sessions that way).
+static func global_transform_of(node: Node3D) -> Transform3D:
 	var xf := node.transform
 	var parent := node.get_parent()
 	while parent is Node3D:
