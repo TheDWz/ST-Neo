@@ -61,6 +61,6 @@ func advance(real_delta: float) -> void:
 
 
 ## "class" or "break".
-# shortcut: assumes the day opens with class; check the order against the original in M5.
+# shortcut: assumes the day opens with class; not yet checked against the original.
 func phase() -> String:
 	return "class" if time_of_day < class_length else "break"

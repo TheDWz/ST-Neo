@@ -447,7 +447,7 @@ func _instance(def: BuildingDef) -> Node3D:
 
 # Each building's OperatingCost is charged at the end of every day (measured: one $800 soda
 # machine, 0 students, costs $10 a day and nothing is earned).
-# shortcut: income at 0 students is 0 as measured; student income and salaries come with M5.
+# Student income and salaries are SchoolSim's (its _on_day_ended).
 func _on_day_ended(day: int) -> void:
 	if day == 1 and quiet_day0_end:
 		return
