@@ -1,4 +1,3 @@
-# gdlint: disable=max-file-lines
 class_name Crowd
 extends Node3D
 ## Manages all on-screen PersonView nodes under a World, driven by SchoolSim and NavGrid.
@@ -6,10 +5,6 @@ extends Node3D
 
 ## Thought-bubble icons by name, from <import_dir>/textures/emoticon/emoticon_<file>.png.
 const _EMOTICONS := ["sad", "food", "restroom"]
-const _WANDER_MIN_RADIUS := 3
-const _WANDER_MAX_RADIUS := 14
-const _STAFF_WANDER_MAX_RADIUS := 8
-const _WANDER_ATTEMPTS := 24
 const _IDLE_MIN := 1.5
 const _IDLE_MAX := 4.0
 const _ARRIVAL_STAGGER_MAX := 2.0
@@ -40,9 +35,9 @@ var _icons: Dictionary = {}  # emoticon name -> Texture2D
 var _views: Dictionary = {}  # Person -> PersonView
 var _leaving: Array[PersonView] = []
 var _targets := ErrandTargets.new()
+var _routes := LotRoutes.new()
 var _errands: Dictionary = {}  # PersonView -> Dictionary (current errand plan)
 var _worker_fx: Dictionary = {}  # PersonView -> PsysEmitter (sweep dust / spray mist)
-var _gate_cell := Vector2i(-1, -1)
 var _last_phase := ""
 var _has_next_hire_xz := false
 var _next_hire_xz := Vector2.ZERO
@@ -71,7 +66,7 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 	var ap_root := _resolve_path(_import_dir).path_join("buildings").path_join("actionpoints")
 	if not _import_dir.is_empty() and DirAccess.dir_exists_absolute(ap_root):
 		_targets.ap_defs = ActionPointDef.load_all(_import_dir)
-	_gate_cell = _compute_gate_cell()
+	_routes.setup(session, nav, world, _rng)
 	_last_phase = _session.clock.phase()
 
 	_sim.enrolled.connect(_on_enrolled)
@@ -151,7 +146,7 @@ func clear() -> void:
 	_session = null
 	_sim = null
 	_nav = null
-	_gate_cell = Vector2i(-1, -1)
+	_routes.clear()
 	_last_phase = ""
 	_has_next_hire_xz = false
 
@@ -233,7 +228,7 @@ func from_dict(d: Dictionary) -> void:
 		if _views.has(p):
 			continue
 		var e: Dictionary = saved.get(p.id, {})
-		var view := _spawn_view(p, Vector2(float(e["x"]), float(e["z"])) if not e.is_empty() else _spawn_xz())
+		var view := _spawn_view(p, Vector2(float(e["x"]), float(e["z"])) if not e.is_empty() else _routes.spawn_xz())
 		_restore_view(view, e, phase)
 
 
@@ -306,7 +301,7 @@ func get_action_point_defs() -> Dictionary:
 func _on_enrolled(student: Person) -> void:
 	if _views.has(student) or _world == null or _session == null:
 		return
-	var view := _spawn_view(student, _spawn_xz())
+	var view := _spawn_view(student, _routes.spawn_xz())
 	var stagger := _rng.randf_range(0.0, _ARRIVAL_STAGGER_MAX)
 	var phase := _session.clock.phase()
 	var room_id := _sim.classroom_of(student)
@@ -333,8 +328,8 @@ func _on_left(student: Person) -> void:
 	view.state = PersonView.State.LEAVING
 	view.target_room_id = 0
 	view.wait_time = 0.0
-	var pts := _route_from_current(view, _gate_cell)
-	pts.append(_spawn_xz())
+	var pts := _routes.from_xz(view.current_xz(), _routes.gate_cell)
+	pts.append(_routes.spawn_xz())
 	view.set_path(pts)
 	_leaving.append(view)
 
@@ -342,7 +337,7 @@ func _on_left(student: Person) -> void:
 func _on_hired(member: Person) -> void:
 	if _views.has(member) or _world == null or _session == null:
 		return
-	var drop_xz := _next_hire_xz if _has_next_hire_xz else _session.grid.centre_of(_gate_cell)
+	var drop_xz := _next_hire_xz if _has_next_hire_xz else _session.grid.centre_of(_routes.gate_cell)
 	_has_next_hire_xz = false
 	var view := _spawn_view(member, drop_xz)
 	var phase := _session.clock.phase()
@@ -521,15 +516,15 @@ func _send_from_gate_to_class(view: PersonView, room_id: int, delay: float) -> v
 	view.state = PersonView.State.WALKING_TO_CLASS
 	view.target_room_id = room_id
 	view.wait_time = delay
-	view.set_path(_route_from_gate(door))
+	view.set_path(_routes.from_gate(door))
 
 
 func _send_from_gate_to_wander(view: PersonView, delay: float) -> void:
-	var dest := _pick_wander_cell(_gate_cell)
+	var dest := _routes.wander_cell(_routes.gate_cell)
 	view.state = PersonView.State.WANDERING
 	view.target_room_id = 0
 	view.wait_time = delay
-	view.set_path(_route_from_gate(dest))
+	view.set_path(_routes.from_gate(dest))
 
 
 func _send_to_class(view: PersonView, room_id: int, delay: float) -> void:
@@ -540,20 +535,20 @@ func _send_to_class(view: PersonView, room_id: int, delay: float) -> void:
 	view.state = PersonView.State.WALKING_TO_CLASS
 	view.target_room_id = room_id
 	view.wait_time = delay
-	view.set_path(_route_from_current(view, door))
+	view.set_path(_routes.from_xz(view.current_xz(), door))
 
 
 func _start_wander(view: PersonView, delay: float) -> void:
 	var cur_cell := _session.grid.cell_at(view.current_xz())
-	var max_r := _STAFF_WANDER_MAX_RADIUS if _is_non_teacher_staff(view.person) else _WANDER_MAX_RADIUS
-	var dest := _pick_wander_cell(cur_cell, max_r)
+	var max_r := LotRoutes.STAFF_WANDER_MAX_RADIUS if _is_non_teacher_staff(view.person) else LotRoutes.WANDER_MAX_RADIUS
+	var dest := _routes.wander_cell(cur_cell, max_r)
 	view.state = PersonView.State.WANDERING
 	view.target_room_id = 0
 	view.errand_building_id = 0
 	view.errand_kind = ""
 	view.queue_facing = Vector2.ZERO
 	view.wait_time = delay
-	view.set_path(_route_from_current(view, dest))
+	view.set_path(_routes.from_xz(view.current_xz(), dest))
 
 
 func _is_non_teacher_staff(p: Person) -> bool:
@@ -620,10 +615,10 @@ func _dispatch_to_target(view: PersonView, building_id: int, kind: String, stage
 	var cap := target.capacity
 	var ahead := active.size() + waiting.size() + (en_route.size() - 1)
 	if ahead < cap:
-		view.set_path(_route_to_point(view, target.approach_cell, target.pos))
+		view.set_path(_routes.to_point(view.current_xz(), target.approach_cell, target.pos))
 	else:
 		var slot_xz := _targets.queue_slot_xz(target, ahead - cap + 1)
-		view.set_path(_route_to_queue_slot(view, slot_xz))
+		view.set_path(_routes.to_queue_slot(view.current_xz(), slot_xz))
 
 
 func _on_errand_arrived(view: PersonView, phase: String) -> void:
@@ -654,7 +649,7 @@ func _on_errand_arrived(view: PersonView, phase: String) -> void:
 		var dest := target.pos
 		if view.current_xz().distance_to(dest) > 0.35:
 			view.state = PersonView.State.WALKING_TO_ERRAND
-			view.set_path(_route_to_point(view, target.approach_cell, dest))
+			view.set_path(_routes.to_point(view.current_xz(), target.approach_cell, dest))
 		else:
 			_begin_using_target(view, target)
 		return
@@ -665,7 +660,7 @@ func _on_errand_arrived(view: PersonView, phase: String) -> void:
 	view.state = PersonView.State.QUEUING_ERRAND
 	view.queue_facing = target.facing
 	if view.current_xz().distance_to(slot_xz) > 0.15:
-		view.set_path(_route_to_queue_slot(view, slot_xz))
+		view.set_path(_routes.to_queue_slot(view.current_xz(), slot_xz))
 	else:
 		view.clear_path()
 		view.face_direction(target.facing)
@@ -775,7 +770,7 @@ func _advance_queue(target: ErrandTargets.Target) -> void:
 			continue
 		active.append(next_view)
 		next_view.state = PersonView.State.WALKING_TO_ERRAND
-		next_view.set_path(_route_to_point(next_view, target.approach_cell, target.pos))
+		next_view.set_path(_routes.to_point(next_view.current_xz(), target.approach_cell, target.pos))
 	for i in waiting.size():
 		var wv := waiting[i] as PersonView
 		if not is_instance_valid(wv):
@@ -783,7 +778,7 @@ func _advance_queue(target: ErrandTargets.Target) -> void:
 		var slot_xz := _targets.queue_slot_xz(target, i + 1)
 		wv.queue_facing = target.facing
 		if wv.current_xz().distance_to(slot_xz) > 0.15:
-			wv.set_path(_route_to_queue_slot(wv, slot_xz))
+			wv.set_path(_routes.to_queue_slot(wv.current_xz(), slot_xz))
 		else:
 			wv.face_direction(target.facing)
 
@@ -896,7 +891,7 @@ func _start_grounds_job(view: PersonView, job: Dictionary) -> void:
 	if view.current_xz().distance_to(pos) <= 0.45:
 		_begin_grounds_action(view)
 	else:
-		view.set_path(_route_to_point(view, approach, pos))
+		view.set_path(_routes.to_point(view.current_xz(), approach, pos))
 
 
 func _begin_grounds_action(view: PersonView) -> void:
@@ -948,29 +943,6 @@ func _clear_worker_fx(view: PersonView) -> void:
 		em.free()
 
 
-func _route_to_point(view: PersonView, approach_cell: Vector2i, dest_xz: Vector2) -> PackedVector2Array:
-	var cur := view.current_xz()
-	if cur.distance_to(dest_xz) <= 1.8:
-		return PackedVector2Array([dest_xz])
-	var pts := _route_from_current(view, approach_cell)
-	if pts.is_empty() or pts[pts.size() - 1].distance_to(dest_xz) > 0.05:
-		pts.append(dest_xz)
-	return pts
-
-
-func _route_to_queue_slot(view: PersonView, slot_xz: Vector2) -> PackedVector2Array:
-	var cur := view.current_xz()
-	if cur.distance_to(slot_xz) <= 1.8:
-		return PackedVector2Array([slot_xz])
-	var slot_cell := _session.grid.cell_at(slot_xz)
-	var dest_cell := slot_cell if _session.walkable(slot_cell) \
-			else _nav.nearest_walkable(slot_cell)
-	var pts := _route_from_current(view, dest_cell)
-	if pts.is_empty() or pts[pts.size() - 1].distance_to(slot_xz) > 0.05:
-		pts.append(slot_xz)
-	return pts
-
-
 func _pick_weighted_animation(ap: ActionPointDef) -> String:
 	if ap == null or ap.animations.is_empty():
 		return ""
@@ -1006,130 +978,6 @@ static func _resolve_path(path: String) -> String:
 	if p.length() > 1 and p.ends_with("/"):
 		p = p.trim_suffix("/")
 	return p
-
-
-func _route_from_gate(dest_cell: Vector2i) -> PackedVector2Array:
-	var pts := PackedVector2Array([_spawn_xz()])
-	if _gate_cell.x >= 0 and dest_cell.x >= 0:
-		var leg := _nav.route(_gate_cell, dest_cell)
-		if not leg.is_empty():
-			pts.append_array(leg)
-			return pts
-	if dest_cell.x >= 0:
-		pts.append(_session.grid.centre_of(dest_cell))
-	return pts
-
-
-func _route_from_current(view: PersonView, dest_cell: Vector2i) -> PackedVector2Array:
-	var cur_xz := view.current_xz()
-	if dest_cell.x < 0:
-		return PackedVector2Array([cur_xz])
-	var cur_cell := _session.grid.cell_at(cur_xz)
-	var pts := _nav.route(cur_cell, dest_cell)
-	if not pts.is_empty():
-		return pts
-	var near := _nav.nearest_walkable(cur_cell)
-	if near.x >= 0:
-		pts = _nav.route(near, dest_cell)
-		if not pts.is_empty():
-			var out := PackedVector2Array([cur_xz])
-			out.append_array(pts)
-			return out
-	if _gate_cell.x >= 0:
-		pts = _nav.route(_gate_cell, dest_cell)
-		if not pts.is_empty():
-			var out := PackedVector2Array([cur_xz])
-			out.append_array(pts)
-			return out
-	return PackedVector2Array([cur_xz, _session.grid.centre_of(dest_cell)])
-
-
-func _pick_wander_cell(from_cell: Vector2i, max_radius: int = _WANDER_MAX_RADIUS) -> Vector2i:
-	var anchors: Array[Vector2i] = []
-	for id: int in _session.placed_ids():
-		var door := _nav.entrance_cell(id)
-		if door.x >= 0:
-			anchors.append(door)
-	if anchors.is_empty():
-		anchors.append(_gate_cell if _gate_cell.x >= 0 else _session.grid.size / 2)
-
-	var anchor := anchors[_rng.randi_range(0, anchors.size() - 1)]
-	var grid := _session.grid
-	var start_cell := from_cell if _session.walkable(from_cell) else _gate_cell
-	for _i in _WANDER_ATTEMPTS:
-		var dx := _rng.randi_range(-max_radius, max_radius)
-		var dy := _rng.randi_range(-max_radius, max_radius)
-		if dx * dx + dy * dy < _WANDER_MIN_RADIUS * _WANDER_MIN_RADIUS:
-			continue
-		var cand := anchor + Vector2i(dx, dy)
-		if cand == from_cell or not _session.walkable(cand):
-			continue
-		if start_cell.x < 0 or not _nav.route(start_cell, cand).is_empty():
-			return cand
-	var fallback := _nav.nearest_walkable(anchor + Vector2i(2, 2))
-	return fallback if fallback.x >= 0 else _gate_cell
-
-
-func _spawn_xz() -> Vector2:
-	var sp := _world.start_point()
-	return Vector2(sp.x, sp.z)
-
-
-func _compute_gate_cell() -> Vector2i:
-	if _session == null or _nav == null or _world == null:
-		return Vector2i(-1, -1)
-	var grid := _session.grid
-	if grid.size.x <= 0 or grid.size.y <= 0:
-		return Vector2i(-1, -1)
-	var spawn_cell := grid.cell_at(_spawn_xz())
-	var lot_anchor := _nav.nearest_walkable(grid.size / 2)
-	if lot_anchor.x < 0:
-		return _nav.nearest_walkable(spawn_cell)
-	var direct := _nav.nearest_walkable(spawn_cell)
-	if direct.x >= 0 and (direct == lot_anchor or not _nav.route(direct, lot_anchor).is_empty()):
-		return direct
-	# Fallback when nearest_walkable(spawn_cell) lands in a disconnected edge pocket (e.g.
-	# Farmland's strip outside the pre-built entrance): BFS from lot_anchor over free cells
-	# to pick the closest lot-connected walkable cell to the spawn gate.
-	var w := grid.size.x
-	var h := grid.size.y
-	var visited := PackedByteArray()
-	visited.resize(w * h)
-	var queue := PackedInt32Array()
-	queue.resize(w * h)
-	var start_idx := lot_anchor.y * w + lot_anchor.x
-	visited[start_idx] = 1
-	queue[0] = start_idx
-	var head := 0
-	var tail := 1
-	var best := lot_anchor
-	var best_d2 := Vector2(lot_anchor).distance_squared_to(Vector2(spawn_cell))
-	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-	while head < tail:
-		var idx := queue[head]
-		head += 1
-		var cx := idx % w
-		var cy := idx / w
-		var dx := float(cx - spawn_cell.x)
-		var dy := float(cy - spawn_cell.y)
-		var d2 := dx * dx + dy * dy
-		if d2 < best_d2:
-			best_d2 = d2
-			best = Vector2i(cx, cy)
-		for offset: Vector2i in dirs:
-			var nx := cx + offset.x
-			var ny := cy + offset.y
-			if nx < 0 or ny < 0 or nx >= w or ny >= h:
-				continue
-			var nidx := ny * w + nx
-			if visited[nidx] != 0:
-				continue
-			if not _session.walkable(Vector2i(nx, ny)):
-				continue
-			visited[nidx] = 1
-			queue[tail] = nidx
-			tail += 1
-	return best
 
 
 ## Loads the original's thought-bubble icons (those the import has). Decoded .tex PNGs are stored
