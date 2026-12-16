@@ -58,7 +58,7 @@ func _notification(what: int) -> void:
 func setup(import_dir: String, world: World, camera: GameCamera, session: BuildSession,
 		sim: SchoolSim, seed_value: int = 1) -> void:
 	clear()
-	_import_dir = _resolve_path(import_dir)
+	_import_dir = Paths.absolute(import_dir)
 	_world = world
 	_camera = camera
 	_session = session
@@ -929,12 +929,3 @@ static func _parse_matrix(raw: Variant) -> PackedFloat32Array:
 	for i in 12:
 		out[i] = float(arr[i])
 	return out
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

@@ -558,7 +558,7 @@ func set_import_dir(path: String) -> void:
 	_bind()
 	_dir_set = true
 	import_dir = path
-	_resolved_import_dir = _resolve_path(path)
+	_resolved_import_dir = Paths.absolute(path)
 	_world_sounds.setup(_resolved_import_dir)
 	_clear_session()
 	_world.clear_scenario()
@@ -4000,12 +4000,3 @@ func _show_brackets(target: Node3D, ok := true) -> void:
 ## The corner brackets now drawn (null before the first selection or without the import's art).
 func get_selection_brackets() -> SelectionBrackets:
 	return _brackets if is_instance_valid(_brackets) and _brackets.visible else null
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

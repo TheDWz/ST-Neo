@@ -75,7 +75,7 @@ func load_scenario(import_dir: String, unique_name: String) -> bool:
 	if settings.is_empty():
 		return false
 	_settings = settings
-	_import_dir = _resolve_path(import_dir)
+	_import_dir = Paths.absolute(import_dir)
 
 	_terrain_root = Node3D.new()
 	_terrain_root.name = "Terrain"
@@ -459,15 +459,6 @@ static func _parse_matrix(raw: Variant) -> PackedFloat32Array:
 	for i in 12:
 		out[i] = float(arr[i])
 	return out
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p
 
 
 func _setup_environment(settings: Dictionary) -> void:

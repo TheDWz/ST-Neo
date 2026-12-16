@@ -1,9 +1,85 @@
 class_name SimRules
-extends RefCounted
+extends IniValues
 ## Game-rule numbers loaded from the imported simulation.json and groundskeeping.json.
 
 const _SIMULATION_FILE := "simulation.json"
 const _GROUNDSKEEPING_FILE := "groundskeeping.json"
+## Each rule's field and where the import keeps it, as "SECTION/Key".
+const _KEYS := {
+	"class_length": "TIME_VARS/LengthOfClasses",
+	"break_length": "TIME_VARS/LengthOfBreaks",
+	"day_length": "TIME_VARS/LengthOfDay",
+	"base_daily_income": "INCOME_VARS/BaseDailyIncome",
+	"daily_income_per_student": "INCOME_VARS/DailyIncomePerStudent",
+	"building_sales_scalar": "INCOME_VARS/BuildingSalesScalar",
+	"path_cost": "COSTS/PathCost",
+	"grass_cost": "COSTS/GrassCost",
+	"flower_cost": "COSTS/FlowerCost",
+	"base_obedience_tick_factor": "BASE_TICK_VARS/BaseObedianceTickFactor",
+	"base_knowledge_tick_factor": "BASE_TICK_VARS/BaseKnowledgeTickFactor",
+	"base_fitness_tick_factor": "BASE_TICK_VARS/BaseFitnessTickFactor",
+	"base_happiness_tick_factor": "BASE_TICK_VARS/BaseHappinessTickFactor",
+	"base_obedience_degradation_factor": "BASE_TICK_VARS/BaseObedienceDegredationFactor",
+	"base_intelligence_degradation_factor": "BASE_TICK_VARS/BaseIntelligenceDegredationFactor",
+	"base_athletics_degradation_factor": "BASE_TICK_VARS/BaseAthleticsDegredationFactor",
+	"base_happiness_degradation_factor": "BASE_TICK_VARS/BaseHappinessDegredationFactor",
+	"academic_trait_scalar": "BASE_TICK_VARS/AcademicTraitScalar",
+	"athletic_trait_scalar": "BASE_TICK_VARS/AthleticTraitScalar",
+	"rowdiness_trait_scalar": "BASE_TICK_VARS/RowdinessTraitScalar",
+	"health_scalar": "BASE_TICK_VARS/HealthScalar",
+	"health_spread_scalar": "BASE_TICK_VARS/HealthSpreadScalar",
+	"base_need_to_eat_tick_factor": "BASE_TICK_VARS/BaseNeedToEatTickFactor",
+	"base_need_to_wee_tick_factor": "BASE_TICK_VARS/BaseNeedToWeeTickFactor",
+	"academic_tick_per_skill_point": "TEACHER_INFLUENCE/AcademicTickPerSkillPoint",
+	"fitness_tick_per_skill_point": "TEACHER_INFLUENCE/FitnessTickPerSkillPoint",
+	"obedience_tick_per_skill_point": "TEACHER_INFLUENCE/ObedienceTickPerSkillPoint",
+	"happiness_tick_per_skill_point": "TEACHER_INFLUENCE/HappinessTickPerSkillPoint",
+	"min_population": "SPAWN_VARS/MinPopulation",
+	"base_teacher_salary": "COST_VARS/BaseTeacherSalary",
+	"teacher_salary_per_skill_point": "COST_VARS/TeacherSalaryPerSkillPoint",
+	"event_cost_per_staff": "COST_VARS/EventCostPerStaff",
+	"event_cost_per_student": "COST_VARS/EventCostPerStudent",
+	"event_cost_per_teacher": "COST_VARS/EventCostPerTeacher",
+	"num_student_scaler": "STAR_RATING/NumStudentScaler",
+	"student_stats_scaler": "STAR_RATING/StudentStatsScaler",
+	"teacher_stats_scaler": "STAR_RATING/TeacherStatsScaler",
+	"staff_structure_ratio_scaler": "STAR_RATING/StaffStructureRatioScaler",
+	"building_stats_scaler": "STAR_RATING/BuildingStatsScaler",
+	"num_student_limit": "STAR_RATING/NumStudentLimit",
+	"student_stats_limit": "STAR_RATING/StudentStatsLimit",
+	"teacher_stats_limit": "STAR_RATING/TeacherStatsLimit",
+	"staff_structure_ratio_limit": "STAR_RATING/StaffStructureRatioLimit",
+	"building_stats_limit": "STAR_RATING/BuildingStatsLimit",
+	"student_academics": "STAR_RATING/StudentAcademics",
+	"student_athletics": "STAR_RATING/StudentAthletics",
+	"student_obedience": "STAR_RATING/StudentObedience",
+	"student_happiness": "STAR_RATING/StudentHappiness",
+	"teacher_strictness": "STAR_RATING/TeacherStrictness",
+	"teacher_fun": "STAR_RATING/TeacherFun",
+	"teacher_ability": "STAR_RATING/TeacherAbility",
+	"duplicate_academic_scalar": "STAR_RATING/DuplicateAcademicScalar",
+	"duplicate_administration_scalar": "STAR_RATING/DuplicateAdministrationScalar",
+	"duplicate_athletic_scalar": "STAR_RATING/DuplicateAthleticScalar",
+	"duplicate_entertainment_scalar": "STAR_RATING/DuplicateEntertainmentScalar",
+	"duplicate_food_scalar": "STAR_RATING/DuplicateFoodScalar",
+	"duplicate_restrooms_scalar": "STAR_RATING/DuplicateRestroomsScalar",
+	"duplicate_fences_scalar": "STAR_RATING/DuplicateFencesScalar",
+	"duplicate_fountains_scalar": "STAR_RATING/DuplicateFountainsScalar",
+	"duplicate_statues_scalar": "STAR_RATING/DuplicateStatuesScalar",
+	"duplicate_other_objects_scalar": "STAR_RATING/DuplicateOtherObjectsScalar",
+	"duplicate_trees_scalar": "STAR_RATING/DuplicateTreesScalar",
+	"duplicate_bushes_scalar": "STAR_RATING/DuplicateBushesScalar",
+	"points_for_one_star": "STAR_RATING/PointsForOneStar",
+	"points_for_two_stars": "STAR_RATING/PointsForTwoStars",
+	"points_for_three_stars": "STAR_RATING/PointsForThreeStars",
+	"points_for_four_stars": "STAR_RATING/PointsForFourStars",
+	"points_for_five_stars": "STAR_RATING/PointsForFiveStars",
+	"tornado_damage": "DISASTERS/TornadoDamage",
+	"hurricane_damage": "DISASTERS/HurricaneDamage",
+	"earthquake_damage": "DISASTERS/EarthquakeDamage",
+	"character_path_damage": "DISASTERS/CharacterPathDamage",
+	"send_to_detention_chance": "OTHER/SendToDetentionChance",
+}
 
 ## Length of a class period in seconds (TIME_VARS/LengthOfClasses).
 var class_length := 70.0
@@ -11,8 +87,7 @@ var class_length := 70.0
 var break_length := 30.0
 ## Length of a school day in seconds (TIME_VARS/LengthOfDay).
 var day_length := 100.0
-## Base daily income (INCOME_VARS/BaseDailyIncome). The original pays none at 0 students (oracle), so it
-## needs students: M5.
+## Base daily income (INCOME_VARS/BaseDailyIncome). The original pays none at 0 students (oracle).
 var base_daily_income := 2000.0
 ## Additional daily income per student (INCOME_VARS/DailyIncomePerStudent).
 var daily_income_per_student := 250.0
@@ -155,166 +230,16 @@ var character_path_damage := 0.002
 ## Percent chance a misbehaving student is sent to detention (OTHER/SendToDetentionChance).
 var send_to_detention_chance := 30
 
-## Every value keyed by lowercased section, then lowercased key.
-var _values: Dictionary = {}
-
 
 ## Loads both rule files from import_dir. Missing or invalid files keep the defaults and warn.
 static func load_from(import_dir: String) -> SimRules:
 	var rules := SimRules.new()
-	var root := _resolve_path(import_dir)
-	rules._load_file(root, _SIMULATION_FILE)
-	rules._load_file(root, _GROUNDSKEEPING_FILE)
-
-	rules.class_length = rules.get_value("TIME_VARS", "LengthOfClasses", rules.class_length)
-	rules.break_length = rules.get_value("TIME_VARS", "LengthOfBreaks", rules.break_length)
-	rules.day_length = rules.get_value("TIME_VARS", "LengthOfDay", rules.day_length)
-	rules.base_daily_income = rules.get_value("INCOME_VARS", "BaseDailyIncome", rules.base_daily_income)
-	rules.daily_income_per_student = \
-			rules.get_value("INCOME_VARS", "DailyIncomePerStudent", rules.daily_income_per_student)
-	rules.building_sales_scalar = rules.get_value("INCOME_VARS", "BuildingSalesScalar", rules.building_sales_scalar)
-	rules.path_cost = int(rules.get_value("COSTS", "PathCost", float(rules.path_cost)))
-	rules.grass_cost = int(rules.get_value("COSTS", "GrassCost", float(rules.grass_cost)))
-	rules.flower_cost = int(rules.get_value("COSTS", "FlowerCost", float(rules.flower_cost)))
-
-	rules.base_obedience_tick_factor = \
-			rules.get_value("BASE_TICK_VARS", "BaseObedianceTickFactor", rules.base_obedience_tick_factor)
-	rules.base_knowledge_tick_factor = \
-			rules.get_value("BASE_TICK_VARS", "BaseKnowledgeTickFactor", rules.base_knowledge_tick_factor)
-	rules.base_fitness_tick_factor = \
-			rules.get_value("BASE_TICK_VARS", "BaseFitnessTickFactor", rules.base_fitness_tick_factor)
-	rules.base_happiness_tick_factor = \
-			rules.get_value("BASE_TICK_VARS", "BaseHappinessTickFactor", rules.base_happiness_tick_factor)
-	rules.base_obedience_degradation_factor = \
-			rules.get_value("BASE_TICK_VARS", "BaseObedienceDegredationFactor", rules.base_obedience_degradation_factor)
-	rules.base_intelligence_degradation_factor = \
-			rules.get_value("BASE_TICK_VARS", "BaseIntelligenceDegredationFactor", rules.base_intelligence_degradation_factor)
-	rules.base_athletics_degradation_factor = \
-			rules.get_value("BASE_TICK_VARS", "BaseAthleticsDegredationFactor", rules.base_athletics_degradation_factor)
-	rules.base_happiness_degradation_factor = \
-			rules.get_value("BASE_TICK_VARS", "BaseHappinessDegredationFactor", rules.base_happiness_degradation_factor)
-	rules.academic_trait_scalar = rules.get_value("BASE_TICK_VARS", "AcademicTraitScalar", rules.academic_trait_scalar)
-	rules.athletic_trait_scalar = rules.get_value("BASE_TICK_VARS", "AthleticTraitScalar", rules.athletic_trait_scalar)
-	rules.rowdiness_trait_scalar = rules.get_value("BASE_TICK_VARS", "RowdinessTraitScalar", rules.rowdiness_trait_scalar)
-	rules.health_scalar = rules.get_value("BASE_TICK_VARS", "HealthScalar", rules.health_scalar)
-	rules.health_spread_scalar = rules.get_value("BASE_TICK_VARS", "HealthSpreadScalar", rules.health_spread_scalar)
-	rules.base_need_to_eat_tick_factor = \
-			rules.get_value("BASE_TICK_VARS", "BaseNeedToEatTickFactor", rules.base_need_to_eat_tick_factor)
-	rules.base_need_to_wee_tick_factor = \
-			rules.get_value("BASE_TICK_VARS", "BaseNeedToWeeTickFactor", rules.base_need_to_wee_tick_factor)
-	rules.academic_tick_per_skill_point = \
-			rules.get_value("TEACHER_INFLUENCE", "AcademicTickPerSkillPoint", rules.academic_tick_per_skill_point)
-	rules.fitness_tick_per_skill_point = \
-			rules.get_value("TEACHER_INFLUENCE", "FitnessTickPerSkillPoint", rules.fitness_tick_per_skill_point)
-	rules.obedience_tick_per_skill_point = \
-			rules.get_value("TEACHER_INFLUENCE", "ObedienceTickPerSkillPoint", rules.obedience_tick_per_skill_point)
-	rules.happiness_tick_per_skill_point = \
-			rules.get_value("TEACHER_INFLUENCE", "HappinessTickPerSkillPoint", rules.happiness_tick_per_skill_point)
-	rules.min_population = int(rules.get_value("SPAWN_VARS", "MinPopulation", float(rules.min_population)))
-	rules.base_teacher_salary = int(rules.get_value("COST_VARS", "BaseTeacherSalary", float(rules.base_teacher_salary)))
-	rules.teacher_salary_per_skill_point = \
-			int(rules.get_value("COST_VARS", "TeacherSalaryPerSkillPoint", float(rules.teacher_salary_per_skill_point)))
-	rules.event_cost_per_staff = int(rules.get_value("COST_VARS", "EventCostPerStaff", float(rules.event_cost_per_staff)))
-	rules.event_cost_per_student = \
-			int(rules.get_value("COST_VARS", "EventCostPerStudent", float(rules.event_cost_per_student)))
-	rules.event_cost_per_teacher = \
-			int(rules.get_value("COST_VARS", "EventCostPerTeacher", float(rules.event_cost_per_teacher)))
-	rules.num_student_scaler = rules.get_value("STAR_RATING", "NumStudentScaler", rules.num_student_scaler)
-	rules.student_stats_scaler = rules.get_value("STAR_RATING", "StudentStatsScaler", rules.student_stats_scaler)
-	rules.teacher_stats_scaler = rules.get_value("STAR_RATING", "TeacherStatsScaler", rules.teacher_stats_scaler)
-	rules.staff_structure_ratio_scaler = \
-			rules.get_value("STAR_RATING", "StaffStructureRatioScaler", rules.staff_structure_ratio_scaler)
-	rules.building_stats_scaler = rules.get_value("STAR_RATING", "BuildingStatsScaler", rules.building_stats_scaler)
-	rules.num_student_limit = rules.get_value("STAR_RATING", "NumStudentLimit", rules.num_student_limit)
-	rules.student_stats_limit = rules.get_value("STAR_RATING", "StudentStatsLimit", rules.student_stats_limit)
-	rules.teacher_stats_limit = rules.get_value("STAR_RATING", "TeacherStatsLimit", rules.teacher_stats_limit)
-	rules.staff_structure_ratio_limit = \
-			rules.get_value("STAR_RATING", "StaffStructureRatioLimit", rules.staff_structure_ratio_limit)
-	rules.building_stats_limit = rules.get_value("STAR_RATING", "BuildingStatsLimit", rules.building_stats_limit)
-	rules.student_academics = rules.get_value("STAR_RATING", "StudentAcademics", rules.student_academics)
-	rules.student_athletics = rules.get_value("STAR_RATING", "StudentAthletics", rules.student_athletics)
-	rules.student_obedience = rules.get_value("STAR_RATING", "StudentObedience", rules.student_obedience)
-	rules.student_happiness = rules.get_value("STAR_RATING", "StudentHappiness", rules.student_happiness)
-	rules.teacher_strictness = rules.get_value("STAR_RATING", "TeacherStrictness", rules.teacher_strictness)
-	rules.teacher_fun = rules.get_value("STAR_RATING", "TeacherFun", rules.teacher_fun)
-	rules.teacher_ability = rules.get_value("STAR_RATING", "TeacherAbility", rules.teacher_ability)
-	rules.duplicate_academic_scalar = \
-			rules.get_value("STAR_RATING", "DuplicateAcademicScalar", rules.duplicate_academic_scalar)
-	rules.duplicate_administration_scalar = \
-			rules.get_value("STAR_RATING", "DuplicateAdministrationScalar", rules.duplicate_administration_scalar)
-	rules.duplicate_athletic_scalar = \
-			rules.get_value("STAR_RATING", "DuplicateAthleticScalar", rules.duplicate_athletic_scalar)
-	rules.duplicate_entertainment_scalar = \
-			rules.get_value("STAR_RATING", "DuplicateEntertainmentScalar", rules.duplicate_entertainment_scalar)
-	rules.duplicate_food_scalar = rules.get_value("STAR_RATING", "DuplicateFoodScalar", rules.duplicate_food_scalar)
-	rules.duplicate_restrooms_scalar = \
-			rules.get_value("STAR_RATING", "DuplicateRestroomsScalar", rules.duplicate_restrooms_scalar)
-	rules.duplicate_fences_scalar = rules.get_value("STAR_RATING", "DuplicateFencesScalar", rules.duplicate_fences_scalar)
-	rules.duplicate_fountains_scalar = \
-			rules.get_value("STAR_RATING", "DuplicateFountainsScalar", rules.duplicate_fountains_scalar)
-	rules.duplicate_statues_scalar = \
-			rules.get_value("STAR_RATING", "DuplicateStatuesScalar", rules.duplicate_statues_scalar)
-	rules.duplicate_other_objects_scalar = \
-			rules.get_value("STAR_RATING", "DuplicateOtherObjectsScalar", rules.duplicate_other_objects_scalar)
-	rules.duplicate_trees_scalar = rules.get_value("STAR_RATING", "DuplicateTreesScalar", rules.duplicate_trees_scalar)
-	rules.duplicate_bushes_scalar = rules.get_value("STAR_RATING", "DuplicateBushesScalar", rules.duplicate_bushes_scalar)
-	rules.points_for_one_star = rules.get_value("STAR_RATING", "PointsForOneStar", rules.points_for_one_star)
-	rules.points_for_two_stars = rules.get_value("STAR_RATING", "PointsForTwoStars", rules.points_for_two_stars)
-	rules.points_for_three_stars = rules.get_value("STAR_RATING", "PointsForThreeStars", rules.points_for_three_stars)
-	rules.points_for_four_stars = rules.get_value("STAR_RATING", "PointsForFourStars", rules.points_for_four_stars)
-	rules.points_for_five_stars = rules.get_value("STAR_RATING", "PointsForFiveStars", rules.points_for_five_stars)
-	rules.tornado_damage = rules.get_value("DISASTERS", "TornadoDamage", rules.tornado_damage)
-	rules.hurricane_damage = rules.get_value("DISASTERS", "HurricaneDamage", rules.hurricane_damage)
-	rules.earthquake_damage = rules.get_value("DISASTERS", "EarthquakeDamage", rules.earthquake_damage)
-	rules.character_path_damage = rules.get_value("DISASTERS", "CharacterPathDamage", rules.character_path_damage)
-	rules.send_to_detention_chance = \
-			int(rules.get_value("OTHER", "SendToDetentionChance", float(rules.send_to_detention_chance)))
+	var root := Paths.absolute(import_dir)
+	rules.add_rows(ModContent.rows(root, _SIMULATION_FILE))  # null without the file: the defaults are the original's
+	rules.add_rows(ModContent.rows(root, _GROUNDSKEEPING_FILE))
+	for field: String in _KEYS:
+		var at := String(_KEYS[field]).split("/")
+		var default: Variant = rules.get(field)
+		var value := rules.get_value(at[0], at[1], float(default))
+		rules.set(field, int(value) if default is int else value)
 	return rules
-
-
-## Returns the text at section/key (case-insensitive), or default when it is absent.
-func get_text(section: String, key: String, default := "") -> String:
-	var bucket: Dictionary = _values.get(section.strip_edges().to_lower(), {})
-	return String(bucket.get(key.strip_edges().to_lower(), default))
-
-
-## Returns the number at section/key (case-insensitive), or default when it is absent.
-func get_value(section: String, key: String, default: float = 0.0) -> float:
-	var section_key := section.strip_edges().to_lower()
-	var key_key := key.strip_edges().to_lower()
-	if not _values.has(section_key):
-		return default
-	var bucket: Dictionary = _values[section_key]
-	if not bucket.has(key_key):
-		return default
-	return BuildingDef.parse_float(String(bucket[key_key]))
-
-
-func _load_file(root: String, rel: String) -> void:
-	var parsed: Variant = ModContent.rows(root, rel)
-	if parsed == null:
-		return  # the defaults are the original's own values (or the file is not a list of sections)
-	for row_var: Variant in parsed as Array:
-		if not row_var is Array or (row_var as Array).size() < 2:
-			continue
-		var row := row_var as Array
-		if not (row[0] is String and row[1] is Array):
-			continue
-		var section_key := String(row[0]).strip_edges().to_lower()
-		var bucket: Dictionary = _values.get(section_key, {})
-		for pair_var: Variant in row[1] as Array:
-			if not pair_var is Array or (pair_var as Array).size() < 2:
-				continue
-			var pair := pair_var as Array
-			if pair[0] is String and pair[1] is String:
-				bucket[String(pair[0]).strip_edges().to_lower()] = String(pair[1])
-		_values[section_key] = bucket
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

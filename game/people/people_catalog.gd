@@ -16,7 +16,7 @@ var _staff_by_type: Dictionary = {}
 ## Missing or unreadable JSON files are skipped with push_warning.
 static func load_from(import_dir: String) -> PeopleCatalog:
 	var catalog := PeopleCatalog.new()
-	var root := _resolve_path(import_dir)
+	var root := Paths.absolute(import_dir)
 	catalog._load_people(root, _STUDENTS_FILE, false)
 	catalog._load_people(root, _STAFF_FILE, true)
 
@@ -125,12 +125,3 @@ func _load_traits(root: String, rel: String) -> Dictionary:
 		if not out.has(type_name.to_lower()):
 			push_warning("PeopleCatalog: StudentTypes lists '%s' but studenttraits.json has no ranges for it" % type_name)
 	return out
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

@@ -46,7 +46,7 @@ static func list(import_dir: String) -> Array[Dictionary]:
 	var i := 0
 	while index.has_section("CHALLENGE%02d" % i):
 		var section := "CHALLENGE%02d" % i
-		var run := _load(import_dir, index.get_string(section, "ObjectiveFile"), index.get_string(section, "GameFile"),
+		var run := _load(import_dir, index.get_text(section, "ObjectiveFile"), index.get_text(section, "GameFile"),
 				titles, descriptions)
 		out.append({"index": i, "key": run.key, "game": run.game, "name": run.name, "description": run.description,
 				"difficulty": run.difficulty, "starting_cash": run.starting_cash, "best_time": run.best_time})
@@ -171,14 +171,14 @@ static func _load(import_dir: String, objective_file: String, game_file: String,
 		rel = rel.substr(_OBJECTIVES_DIR.length())
 	var m := ChallengeModifiers.load_from(import_dir.path_join("challenges").path_join(rel.get_basename() + ".json"))
 	run.modifiers = m
-	run.name = titles.lookup(m.get_string("Friendly", "Name", "nameless objectives"))
-	run.description = descriptions.lookup(m.get_string("Friendly", "Description", "failed to load objectives"))
+	run.name = titles.lookup(m.get_text("Friendly", "Name", "nameless objectives"))
+	run.description = descriptions.lookup(m.get_text("Friendly", "Description", "failed to load objectives"))
 	run.starting_cash = int(m.get_value("Friendly", "StartingCash", 0.0))
 	run.difficulty = int(m.get_value("Objectives", "Difficulty", 0.0))
 	run.time_limit = m.get_value("Objectives", "ObjectiveTimeLimit", 100000.0)
 	for n in int(m.get_value("Objectives", "ObjectiveCount", 0.0)):  # sections past the count are ignored
 		var section := "Objective%d" % (n + 1)
-		run.objectives.append({"type": m.get_string(section, "type"), "value": m.get_string(section, "value", "0"),
+		run.objectives.append({"type": m.get_text(section, "type"), "value": m.get_text(section, "value", "0"),
 				"how_many": int(m.get_value(section, "howMany", 1.0)), "sustain": m.get_value(section, "sustain", 0.0) != 0.0})
 		run.states.append(UNMET)
 	run.best_time = ChallengeProgress.best_time(objective_file)

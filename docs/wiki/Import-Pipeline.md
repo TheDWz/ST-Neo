@@ -107,7 +107,7 @@ Some files are imported but not read by game code yet, for example `html/` and `
 
 ## Reaching imported files from game code
 
-- **Import directory as a parameter.** Loaders take it as a parameter, e.g. `BuildingCatalog.load_from(import_dir)`. Each loader file has its own copy of the static `_resolve_path()`, about 18 identical copies: it globalizes `user://` and `res://` and trims a trailing `/`. Copy it as-is if your new loader needs one.
+- **Import directory as a parameter.** Loaders take it as a parameter, e.g. `BuildingCatalog.load_from(import_dir)`. `Paths.absolute()` (`util/paths.gd`) globalizes `user://` and `res://` and trims a trailing `/`; use it rather than a copy of your own.
 - **Game paths.** `Scenario.map_game_path(import_dir, game_path, ext)` turns a path as the data files write it (e.g. `Data\Buildings\X\Y.mesh`) into the import's lowercase path with a new extension. `BuildingCatalog.glb_path()` and `PeopleCatalog.glb_path()` call it with `.glb`. `World` and `SoundTriggers` call it with `.json` for `.psys` and `.sndt` files.
 - **Models.** Always use `MeshBuilder.load_glb(path)`, never `load()`. It puts back the blend and lightmap materials, adds mipmaps, hides LOD copies and restores the animation loop modes.
 - **Images.** Use `Image.load_from_file()` + `ImageTexture.create_from_image()`. Imported PNGs are not Godot resources.

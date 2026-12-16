@@ -41,7 +41,7 @@ func set_import_dir(path: String) -> void:
 	_bind()
 	_dir_set = true
 	import_dir = path
-	_resolved_import_dir = _resolve_path(path)
+	_resolved_import_dir = Paths.absolute(path)
 	_entries = _scan_particles(_resolved_import_dir)
 	_rebuild_tree()
 
@@ -235,12 +235,3 @@ static func _scan_particles(root: String) -> Array[Dictionary]:
 			"path": dir_path.path_join(file_name),
 		})
 	return entries
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

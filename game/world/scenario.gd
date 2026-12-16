@@ -15,7 +15,7 @@ const _DEFAULT_FOG_COLOR := Color(50.0 / 255.0, 50.0 / 255.0, 50.0 / 255.0, 1.0)
 ## Returns all levels listed in <import_dir>/terrain/levels.json.
 ## Each entry has keys: name, unique_name, description, scenario_path.
 static func levels(import_dir: String) -> Array[Dictionary]:
-	var root := _resolve_path(import_dir)
+	var root := Paths.absolute(import_dir)
 	var out: Array[Dictionary] = []
 	if root.is_empty():
 		return out
@@ -27,7 +27,7 @@ static func levels(import_dir: String) -> Array[Dictionary]:
 
 ## Parses a levels.json KvText array into level metadata dictionaries.
 static func parse_levels(rows: Array, import_dir: String) -> Array[Dictionary]:
-	var root := _resolve_path(import_dir)
+	var root := Paths.absolute(import_dir)
 	var out: Array[Dictionary] = []
 	for row_var: Variant in rows:
 		if not row_var is Array or (row_var as Array).size() < 2:
@@ -57,7 +57,7 @@ static func parse_levels(rows: Array, import_dir: String) -> Array[Dictionary]:
 ## Loads and parses a scenario's settings by unique_name.
 ## Pushes an error and returns {} if the scenario file cannot be found or parsed.
 static func load_settings(import_dir: String, unique_name: String) -> Dictionary:
-	var root := _resolve_path(import_dir)
+	var root := Paths.absolute(import_dir)
 	var target := _clean_string(unique_name).to_lower()
 	if root.is_empty() or target.is_empty():
 		push_error("Scenario: import_dir and unique_name must be non-empty")
@@ -99,7 +99,7 @@ static func load_settings(import_dir: String, unique_name: String) -> Dictionary
 
 ## Parses a scenario KvText JSON array into typed settings with resolved asset paths.
 static func parse_scenario(rows: Array, import_dir: String) -> Dictionary:
-	var root := _resolve_path(import_dir)
+	var root := Paths.absolute(import_dir)
 	var settings := {
 		"name": "",
 		"unique_name": "",
@@ -200,7 +200,7 @@ static func map_game_path(import_dir: String, game_path: String, new_ext: String
 			norm = norm.substr(0, dot) + new_ext
 		else:
 			norm = norm + new_ext
-	var root := _resolve_path(import_dir)
+	var root := Paths.absolute(import_dir)
 	if root.is_empty():
 		return norm
 	return ModContent.find(root, norm)
@@ -286,12 +286,3 @@ static func _parse_color_unit(raw: String) -> Color:
 	var b := _parse_float(parts[2]) if parts.size() > 2 else 1.0
 	var a := _parse_float(parts[3]) if parts.size() > 3 else 1.0
 	return Color(r, g, b, a)
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

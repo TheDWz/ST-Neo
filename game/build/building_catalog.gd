@@ -31,7 +31,7 @@ var _by_group: Dictionary = {}
 ## Missing or unreadable JSON files are skipped with push_warning.
 static func load_from(import_dir: String) -> BuildingCatalog:
 	var catalog := BuildingCatalog.new()
-	var root := _resolve_path(import_dir)
+	var root := Paths.absolute(import_dir)
 	for group: String in _BUILDING_GROUPS:
 		catalog._load_group(root, group, false)
 	for group: String in _DECORATION_GROUPS:
@@ -97,12 +97,3 @@ func _load_group(root: String, group: String, is_decoration: bool) -> void:
 			_by_id[def.id.to_lower()] = def
 		if not def.unique_name.is_empty():
 			_by_unique_name[def.unique_name.to_lower()] = def
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

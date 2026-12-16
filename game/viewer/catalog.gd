@@ -14,7 +14,7 @@ const _MESH_KEYS: PackedStringArray = ["meshexterior", "meshinterior", "mesh"]
 ## Scans import_dir recursively for every .glb file, sorted by path.
 ## Each entry has keys: glb, group, title, cost, sprite, section.
 static func scan(import_dir: String) -> Array[Dictionary]:
-	var root := _resolve_path(import_dir)
+	var root := Paths.absolute(import_dir)
 	var rel_glbs := PackedStringArray()
 	if not root.is_empty() and DirAccess.dir_exists_absolute(root):
 		_collect_glbs(root, "", rel_glbs)
@@ -56,7 +56,7 @@ static func scan(import_dir: String) -> Array[Dictionary]:
 
 ## Returns INI-referenced mesh paths (relative .glb paths) that do not exist under import_dir.
 static func missing_meshes(import_dir: String) -> PackedStringArray:
-	var root := _resolve_path(import_dir)
+	var root := Paths.absolute(import_dir)
 	var ini_links := _load_ini_links(root)
 	var missing := PackedStringArray()
 	for rel: String in ini_links:
@@ -179,12 +179,3 @@ static func _group_for(rel_path: String) -> String:
 		return ""
 	var dir_count := mini(parts.size() - 1, 2)
 	return "/".join(parts.slice(0, dir_count))
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

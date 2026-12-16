@@ -12,10 +12,10 @@ const TERRAIN_TEXTURE_MAX := 256
 const _COPY_EXTS := {"wav": true, "tga": true, "jpg": true, "ogg": true}
 const _KV_EXTS := {"ini": true, "psys": true, "sndt": true}
 const _SKIP_REASONS := {
-	"spt": "DirectMusic script (M8)",
-	"aud": "DirectMusic audiopath (M8)",
+	"spt": "DirectMusic script",
+	"aud": "DirectMusic audiopath",
 	"nvo": "NVIDIA shader fragments",
-	"dat": "terrain paths (M5)",
+	"dat": "terrain paths",
 	"dll": "Windows DLL",
 }
 
@@ -50,8 +50,8 @@ var _errors: Array[Dictionary] = []
 func _init(source: String, out_dir: String = "user://import") -> void:
 	_source = source
 	_out_dir = out_dir
-	_resolved_source = _resolve_path(source)
-	_resolved_out_dir = _resolve_path(out_dir)
+	_resolved_source = Paths.absolute(source)
+	_resolved_out_dir = Paths.absolute(out_dir)
 
 
 ## Requests cancellation. Worker threads stop before starting their next file.
@@ -75,7 +75,7 @@ static func is_current(source: String, out_dir: String = "user://import") -> boo
 	var manifest := _current_manifest(out_dir)
 	if manifest.is_empty():
 		return false
-	var resolved_src := _resolve_path(source)
+	var resolved_src := Paths.absolute(source)
 	var info := _inspect_source(resolved_src)
 	if info.is_empty():
 		return false
@@ -100,7 +100,7 @@ static func has_current_import(out_dir: String = "user://import") -> bool:
 
 
 static func _current_manifest(out_dir: String) -> Dictionary:
-	var path := _resolve_path(out_dir).path_join("manifest.json")
+	var path := Paths.absolute(out_dir).path_join("manifest.json")
 	if not FileAccess.file_exists(path):
 		return {}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -114,7 +114,7 @@ static func _current_manifest(out_dir: String) -> Dictionary:
 
 ## Recursively removes a directory and all its contents if it exists.
 static func remove_dir_recursive(path: String) -> void:
-	var resolved := _resolve_path(path)
+	var resolved := Paths.absolute(path)
 	if not DirAccess.dir_exists_absolute(resolved):
 		return
 	var dir := DirAccess.open(resolved)
@@ -281,7 +281,7 @@ func _unpack_zip_image() -> String:
 	if z.kind != "image" or z.image["method"] == 0:
 		return ""
 	var size: int = z.image["usize"]
-	_temp_dir = _resolve_path("user://import_tmp")
+	_temp_dir = Paths.absolute("user://import_tmp")
 	remove_dir_recursive(_temp_dir)  # left over from a crash
 	if _ensure_dir(_temp_dir) != OK:
 		return "Cannot make room to unpack the disc image from the zip."
@@ -780,15 +780,6 @@ static func _replace_ext(rel_path: String, new_ext: String) -> String:
 	if dot > slash:
 		return rel_path.substr(0, dot + 1) + new_ext
 	return rel_path + "." + new_ext
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p
 
 
 ## Inspects source metadata without inflating cab payloads.

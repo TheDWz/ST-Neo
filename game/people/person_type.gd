@@ -44,13 +44,7 @@ static func from_pairs(section_id: String, pairs: Array) -> PersonType:
 	var person := PersonType.new()
 	person.id = section_id.strip_edges()
 
-	var kv: Dictionary = {}
-	for pair_var: Variant in pairs:
-		if not pair_var is Array or (pair_var as Array).size() < 2:
-			continue
-		var pair := pair_var as Array
-		if pair[0] is String and pair[1] is String:
-			kv[String(pair[0]).strip_edges().to_lower()] = String(pair[1])
+	var kv := KvText.pairs_to_dict(pairs)
 	person.raw = kv
 
 	person.name = String(kv.get("name", ""))

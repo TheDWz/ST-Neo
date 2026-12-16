@@ -30,7 +30,7 @@ func _notification(what: int) -> void:
 ## Connects to `sim.grounds` and `session` and syncs all existing paths and decorations.
 func setup(import_dir: String, session: BuildSession, sim: SchoolSim, seed_value: int = 1) -> void:
 	clear()
-	_import_dir = _resolve_path(import_dir)
+	_import_dir = Paths.absolute(import_dir)
 	_session = session
 	_sim = sim
 	_rng.seed = seed_value
@@ -296,12 +296,3 @@ func _read_nodes(nodes_path: String) -> Array:
 			out = parsed as Array
 	_nodes_cache[nodes_path] = out
 	return out
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

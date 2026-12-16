@@ -41,7 +41,7 @@ var raw: Dictionary = {}
 ## Loads every action point definition under <import_dir>/buildings/actionpoints, keyed by path.
 static func load_all(import_dir: String) -> Dictionary:
 	var defs: Dictionary = {}
-	var root := _resolve_path(import_dir)
+	var root := Paths.absolute(import_dir)
 	var ap_root := root.path_join("buildings").path_join("actionpoints")
 	if not DirAccess.dir_exists_absolute(ap_root):
 		push_warning("ActionPointDef: missing directory %s" % ap_root)
@@ -122,7 +122,7 @@ static func _load_file(path: String, def_path: String) -> ActionPointDef:
 		if not (row[0] is String and row[1] is Array):
 			continue
 		var section := String(row[0]).strip_edges().to_lower()
-		var kv := _pairs_to_dict(row[1] as Array)
+		var kv := KvText.pairs_to_dict(row[1] as Array)
 		if section == "pointinfo":
 			point_info = kv
 			has_point_info = true
@@ -145,17 +145,6 @@ static func _is_animation_section(section_lower: String) -> bool:
 	if not section_lower.begins_with("animation"):
 		return false
 	return section_lower.trim_prefix("animation").is_valid_int()
-
-
-static func _pairs_to_dict(pairs: Array) -> Dictionary:
-	var kv: Dictionary = {}
-	for pair_var: Variant in pairs:
-		if not pair_var is Array or (pair_var as Array).size() < 2:
-			continue
-		var pair := pair_var as Array
-		if pair[0] is String and pair[1] is String:
-			kv[String(pair[0]).strip_edges().to_lower()] = String(pair[1])
-	return kv
 
 
 ## Splits a node's text into a lower-case head line plus lower-case key = value fields.
@@ -200,12 +189,3 @@ static func _read_nodes(path: String) -> Array:
 		push_warning("ActionPointDef: invalid JSON in %s" % path)
 		return []
 	return parsed as Array
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

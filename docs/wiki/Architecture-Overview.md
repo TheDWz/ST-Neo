@@ -77,7 +77,7 @@ Ways to override it:
 - **Tests:** they read the `ST_IMPORT` environment variable.
 - **Dev tools:** the `game/tools/*.gd` scripts take `<import_dir>` as an argument.
 
-Loaders never hard-code the location. They take the import directory as a parameter and turn `user://` into an absolute path with a `_resolve_path()` helper. See [Import Pipeline](Import-Pipeline).
+Loaders never hard-code the location. They take the import directory as a parameter and turn `user://` into an absolute path with `Paths.absolute()` (`util/paths.gd`). See [Import Pipeline](Import-Pipeline).
 
 ## Two UIs on one game
 

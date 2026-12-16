@@ -79,7 +79,7 @@ static func default_visible(node_name: String) -> bool:
 func set_import_dir(dir: String) -> void:
 	_bind_ui()
 	import_dir = dir
-	_resolved_import_dir = _resolve_path(dir)
+	_resolved_import_dir = Paths.absolute(dir)
 	_clear_current_model()
 	_entries = Catalog.scan(_resolved_import_dir)
 	_rebuild_catalog_tree(_filter_edit.text)
@@ -367,12 +367,3 @@ static func _import_dir_from_args() -> String:
 			if not value.is_empty():
 				return value
 	return _DEFAULT_IMPORT_DIR
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

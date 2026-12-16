@@ -61,6 +61,19 @@ static func parse(text: String) -> Array:
 
 ## Removes block and line comments, but only outside double quotes. Newlines inside a block
 ## comment are kept so the surrounding line structure does not change.
+## A section's [[key, value], ...] pairs (as the importer saves them) as key -> value, keys lower-cased and trimmed.
+## Rows that aren't two strings are skipped.
+static func pairs_to_dict(pairs: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for pair_var: Variant in pairs:
+		if not pair_var is Array or (pair_var as Array).size() < 2:
+			continue
+		var pair := pair_var as Array
+		if pair[0] is String and pair[1] is String:
+			out[String(pair[0]).strip_edges().to_lower()] = String(pair[1])
+	return out
+
+
 static func _strip_comments(text: String) -> String:
 	var out := ""
 	var i := 0

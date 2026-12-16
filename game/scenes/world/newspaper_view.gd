@@ -47,7 +47,7 @@ var _open := false
 ## Loads both layouts and the imported event/newspaper text into `import_root`. False (after
 ## UiScreen's push_error) when a layout is missing.
 func setup(import_root: String) -> bool:
-	var root := _resolve_path(import_root)
+	var root := Paths.absolute(import_root)
 	_paper = UiScreen.load_screen(root, SCREEN)
 	if _paper == null:
 		return false
@@ -232,14 +232,3 @@ func _on_description_pressed(widget_name: String, _instance: int) -> void:
 			purchase_requested.emit(_slot)
 		"Cancel":
 			close_description()
-
-
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p

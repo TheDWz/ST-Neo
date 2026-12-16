@@ -71,14 +71,7 @@ static func from_pairs(section_id: String, def_group: String, decoration: bool, 
 	def.group = def_group
 	def.is_decoration = decoration
 
-	var kv: Dictionary = {}
-	for pair_var: Variant in pairs:
-		if not pair_var is Array or (pair_var as Array).size() < 2:
-			continue
-		var pair := pair_var as Array
-		if pair[0] is String and pair[1] is String:
-			var key_lower := String(pair[0]).strip_edges().to_lower()
-			kv[key_lower] = String(pair[1])
+	var kv := KvText.pairs_to_dict(pairs)
 	def.raw = kv
 
 	def.unique_name = String(kv.get("uniquename", ""))

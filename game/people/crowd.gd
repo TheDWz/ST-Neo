@@ -63,7 +63,7 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 	_illness_rng.seed = seed_value + 1
 	models = PersonModels.new(import_dir, world)
 	_icons = _load_icons(_import_dir)
-	var ap_root := _resolve_path(_import_dir).path_join("buildings").path_join("actionpoints")
+	var ap_root := Paths.absolute(_import_dir).path_join("buildings").path_join("actionpoints")
 	if not _import_dir.is_empty() and DirAccess.dir_exists_absolute(ap_root):
 		_targets.ap_defs = ActionPointDef.load_all(_import_dir)
 	_routes.setup(session, nav, world, _rng)
@@ -969,15 +969,6 @@ func _pick_weighted_animation(ap: ActionPointDef) -> String:
 		if roll < acc:
 			return n
 	return String(ap.animations[0].get("name", ""))
-
-
-static func _resolve_path(path: String) -> String:
-	var p := path
-	if p.begins_with("user://") or p.begins_with("res://"):
-		p = ProjectSettings.globalize_path(p)
-	if p.length() > 1 and p.ends_with("/"):
-		p = p.trim_suffix("/")
-	return p
 
 
 ## Loads the original's thought-bubble icons (those the import has). Decoded .tex PNGs are stored
