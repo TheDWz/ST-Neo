@@ -180,13 +180,12 @@ func test_slider_track_and_fill_have_height() -> void:
 
 func test_star_row_drops_slivers() -> void:
 	# Ratings 0.00-0.05 used to clip the first star to a sliver the engine rejects ("triangulation failed").
-	var star_row := ModernHud.StarRow
-	var star := ModernHud.StarRow._star(Vector2(7.5, 7.0), 7.0)
+	var star := ModernStarRow._star(Vector2(7.5, 7.0), 7.0)
 	for n in 11:
 		var value := n * 0.005
-		var polys := star_row.fill_polygons(star, 15.0, 14.0, 0, value)
+		var polys := ModernStarRow.fill_polygons(star, 15.0, 14.0, 0, value)
 		check(polys.is_empty(), "rating %.3f draws no sliver" % value)
-	var full := star_row.fill_polygons(star, 15.0, 14.0, 0, 0.5)
+	var full := ModernStarRow.fill_polygons(star, 15.0, 14.0, 0, 0.5)
 	check(not full.is_empty(), "a half-filled first star still draws")
 	for poly: PackedVector2Array in full:
 		check(not Geometry2D.triangulate_polygon(poly).is_empty(), "a half-filled star's polygon triangulates")
