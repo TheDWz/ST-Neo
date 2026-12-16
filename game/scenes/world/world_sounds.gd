@@ -138,8 +138,6 @@ func end_carry() -> void:
 	_cancel("dangle")
 	if _carry_player != null:
 		if is_instance_valid(_carry_player):
-			if _carry_player.get_parent() != null:
-				_carry_player.get_parent().remove_child(_carry_player)
 			_carry_player.free()
 		_carry_player = null
 
@@ -267,8 +265,6 @@ func _start_3d_loop(path: String, kind: String, at: Vector3, sound: Dictionary) 
 
 func _free_3d(player: AudioStreamPlayer3D) -> void:
 	if is_instance_valid(player):
-		if player.get_parent() != null:
-			player.get_parent().remove_child(player)
 		player.free()
 
 

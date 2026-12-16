@@ -75,8 +75,6 @@ func refusal() -> String:
 func clear() -> void:
 	moving = 0
 	if node != null:
-		if node.get_parent() != null:
-			node.get_parent().remove_child(node)
 		node.free()
 		node = null
 	tint = null

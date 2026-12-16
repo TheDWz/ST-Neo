@@ -242,8 +242,6 @@ func sync_illness(import_dir: String, rng: RandomNumberGenerator, game_dt: float
 func clear_illness_emitter() -> void:
 	_illness_stem = ""
 	if _illness_emitter != null and is_instance_valid(_illness_emitter):
-		if _illness_emitter.get_parent() != null:
-			_illness_emitter.get_parent().remove_child(_illness_emitter)
 		_illness_emitter.free()
 	_illness_emitter = null
 

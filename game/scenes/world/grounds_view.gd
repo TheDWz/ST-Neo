@@ -280,8 +280,6 @@ func _clear_leaf_emitters(id: int) -> void:
 		return
 	for em: PsysEmitter in _leaf_emitters[id] as Array:
 		if is_instance_valid(em):
-			if em.get_parent() != null:
-				em.get_parent().remove_child(em)
 			em.free()
 	_leaf_emitters.erase(id)
 

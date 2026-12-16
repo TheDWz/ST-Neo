@@ -151,8 +151,6 @@ func _select(entry: Dictionary) -> bool:
 
 func _clear_emitter() -> void:
 	if _current_emitter != null:
-		if _current_emitter.get_parent() != null:
-			_current_emitter.get_parent().remove_child(_current_emitter)
 		_current_emitter.free()
 		_current_emitter = null
 

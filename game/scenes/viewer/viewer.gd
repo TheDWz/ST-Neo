@@ -325,8 +325,6 @@ func _clear_current_model() -> void:
 	if _clip_row != null:
 		_clip_row.visible = false
 	if _current_model != null:
-		if _current_model.get_parent() != null:
-			_current_model.get_parent().remove_child(_current_model)
 		_current_model.free()
 		_current_model = null
 	if _parts_tree != null:

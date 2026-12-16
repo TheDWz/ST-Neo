@@ -71,8 +71,6 @@ func clear_occupants() -> void:
 		var state := _occupants[person] as Dictionary
 		var node := state.get("node") as Node3D
 		if node != null and is_instance_valid(node):
-			if node.get_parent() != null:
-				node.get_parent().remove_child(node)
 			node.free()
 	_illness_emitters.clear()  # freed with their occupant nodes
 	_occupants.clear()
@@ -228,8 +226,6 @@ func _remove_illness_emitter(person: Person) -> void:
 	if not em_var is PsysEmitter or not is_instance_valid(em_var):
 		return
 	var em := em_var as PsysEmitter
-	if em.get_parent() != null:
-		em.get_parent().remove_child(em)
 	em.free()
 
 
@@ -608,8 +604,6 @@ func _remove_person(person: Person) -> void:
 	_illness_emitters.erase(person)  # freed with the occupant node
 	var node := state.get("node") as Node3D
 	if node != null and is_instance_valid(node):
-		if node.get_parent() != null:
-			node.get_parent().remove_child(node)
 		node.free()
 
 

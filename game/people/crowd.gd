@@ -122,20 +122,14 @@ func clear() -> void:
 
 	for view: PersonView in _views.values():
 		if is_instance_valid(view):
-			if view.get_parent() != null:
-				view.get_parent().remove_child(view)
 			view.free()
 	_views.clear()
 	for view: PersonView in _leaving:
 		if is_instance_valid(view):
-			if view.get_parent() != null:
-				view.get_parent().remove_child(view)
 			view.free()
 	_leaving.clear()
 	for em: Variant in _worker_fx.values():  # untyped: freeing the views above may have freed their emitters
 		if is_instance_valid(em):
-			if em.get_parent() != null:
-				em.get_parent().remove_child(em)
 			em.free()
 	_worker_fx.clear()
 	_targets.reset()
@@ -198,8 +192,6 @@ func advance(game_dt: float) -> void:
 			continue
 		if view.step(game_dt):
 			_leaving.remove_at(i)
-			if view.get_parent() != null:
-				view.get_parent().remove_child(view)
 			view.free()
 
 
@@ -359,8 +351,6 @@ func _on_fired(member: Person) -> void:
 	_clear_worker_fx(view)
 	_errands.erase(view)
 	if is_instance_valid(view):
-		if view.get_parent() != null:
-			view.get_parent().remove_child(view)
 		view.free()
 
 
@@ -938,8 +928,6 @@ func _clear_worker_fx(view: PersonView) -> void:
 	var em := _worker_fx[view] as PsysEmitter
 	_worker_fx.erase(view)
 	if is_instance_valid(em):
-		if em.get_parent() != null:
-			em.get_parent().remove_child(em)
 		em.free()
 
 

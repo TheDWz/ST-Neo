@@ -235,8 +235,6 @@ func _clear_disaster() -> void:
 	_disaster_emitters.clear()
 	if _disaster_root != null:
 		if is_instance_valid(_disaster_root):
-			if _disaster_root.get_parent() != null:
-				_disaster_root.get_parent().remove_child(_disaster_root)
 			_disaster_root.free()
 		_disaster_root = null
 
@@ -366,8 +364,6 @@ func _remove_fire(id: int) -> void:
 	var root: Node3D = (_fires[id] as Dictionary)["root"]
 	_fires.erase(id)
 	if root != null and is_instance_valid(root):
-		if root.get_parent() != null:
-			root.get_parent().remove_child(root)
 		root.free()
 
 
@@ -420,8 +416,6 @@ func _remove_wrench(id: int) -> void:
 	var root: Node3D = (_wrenches[id] as Dictionary)["root"]
 	_wrenches.erase(id)
 	if root != null and is_instance_valid(root):
-		if root.get_parent() != null:
-			root.get_parent().remove_child(root)
 		root.free()
 
 

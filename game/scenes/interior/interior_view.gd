@@ -233,8 +233,6 @@ func clear() -> void:
 	_import_dir = ""
 	if _room_scene != null:
 		if is_instance_valid(_room_scene):
-			if _room_scene.get_parent() != null:
-				_room_scene.get_parent().remove_child(_room_scene)
 			_room_scene.free()
 		_room_scene = null
 	_current_def = null
@@ -501,8 +499,6 @@ func _remove_stat_emitter(key: Variant) -> void:
 	if not is_instance_valid(em_var):
 		return
 	var em := em_var as PsysEmitter
-	if em.get_parent() != null:
-		em.get_parent().remove_child(em)
 	em.free()
 
 

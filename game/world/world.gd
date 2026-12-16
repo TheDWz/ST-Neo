@@ -120,8 +120,6 @@ func clear_scenario() -> void:
 	_sun_dir = null
 	for node in [_terrain_root, _attachments_root, _sky_root, _environment_node, _sun]:
 		if node != null:
-			if node.get_parent() != null:
-				node.get_parent().remove_child(node)
 			node.free()
 	_terrain_root = null
 	_attachments_root = null
@@ -219,8 +217,6 @@ func shadow_level() -> float:
 ## from each terrain .glb's .nodes.json sidecar.
 func add_attachments() -> void:
 	if _attachments_root != null:
-		if _attachments_root.get_parent() != null:
-			_attachments_root.get_parent().remove_child(_attachments_root)
 		_attachments_root.free()
 		_attachments_root = null
 	_has_camera_bounds = false

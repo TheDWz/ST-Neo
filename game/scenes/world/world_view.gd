@@ -2321,22 +2321,16 @@ func _clear_session() -> void:
 	if _grounds_view != null:
 		if is_instance_valid(_grounds_view):
 			_grounds_view.clear()
-			if _grounds_view.get_parent() != null:
-				_grounds_view.get_parent().remove_child(_grounds_view)
 			_grounds_view.free()
 		_grounds_view = null
 	if _events_view != null:
 		if is_instance_valid(_events_view):
 			_events_view.clear()
-			if _events_view.get_parent() != null:
-				_events_view.get_parent().remove_child(_events_view)
 			_events_view.free()
 		_events_view = null
 	if _crowd != null:
 		if is_instance_valid(_crowd):
 			_crowd.clear()
-			if _crowd.get_parent() != null:
-				_crowd.get_parent().remove_child(_crowd)
 			_crowd.free()
 		_crowd = null
 	if is_instance_valid(_world_sounds):  # also reached from NOTIFICATION_PREDELETE
@@ -2370,8 +2364,6 @@ func _clear_session() -> void:
 			_session.placed.disconnect(_on_buildings_changed)
 		if _session.removed.is_connected(_on_buildings_removed):
 			_session.removed.disconnect(_on_buildings_removed)
-		if _session.get_parent() != null:
-			_session.get_parent().remove_child(_session)
 		_session.free()
 		_session = null
 		painter.session = null
@@ -2400,8 +2392,6 @@ func _clear_hire_ghost() -> void:
 		_world_sounds.end_carry()
 	if _hire_ghost != null:
 		if is_instance_valid(_hire_ghost):
-			if _hire_ghost.get_parent() != null:
-				_hire_ghost.get_parent().remove_child(_hire_ghost)
 			_hire_ghost.free()
 		_hire_ghost = null
 	_hire_ghost_mat = null

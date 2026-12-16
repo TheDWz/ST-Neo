@@ -64,8 +64,6 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		for n: Node in [_root, ground]:
 			if is_instance_valid(n):
-				if n.get_parent() != null:
-					n.get_parent().remove_child(n)
 				n.free()
 
 
