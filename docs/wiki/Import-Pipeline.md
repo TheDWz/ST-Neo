@@ -97,7 +97,7 @@ Some files are imported but not read by game code yet, for example `html/` and `
 
 ## Import versions and re-importing
 
-`ImportJob.IMPORTER_VERSION` is currently `19`.
+`ImportJob.IMPORTER_VERSION` is currently `20`.
 
 - **`has_current_import(out_dir)`** checks that `manifest.json` exists and has that version, without needing the disc. The importer screen uses it to skip straight to the shell.
 - **`is_current(source, out_dir)`** also checks that the source lists exactly the same `Data/` paths and byte sizes as the manifest. If it does, `run()` returns the stored `report.json`, and the UI shows "Already imported" with an "Import again" button.

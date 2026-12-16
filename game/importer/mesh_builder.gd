@@ -19,6 +19,12 @@ const BLEND_PREFIX := "st_blend_"
 ## A material lit by lightmap page N is named st_lm_N_ (the exporter may append digits to repeated names): glTF keeps
 ## UV2 but not the lightmap, which load_glb puts back from the <mesh>_ltmap.mob folder beside the .glb.
 const LM_PREFIX := "st_lm_"
+const ALPHA_NONE := 0
+const ALPHA_CUTOUT := 1
+const ALPHA_SOFT := 2
+## A pixel is part-transparent when its alpha is strictly between these.
+const _SOFT_ALPHA_MIN := 15
+const _SOFT_ALPHA_MAX := 240
 
 
 static func to_godot(v: Vector3) -> Vector3:
@@ -36,21 +42,39 @@ static func local_to_transform(local: PackedFloat32Array) -> Transform3D:
 	return Transform3D(_TO_GODOT_BASIS * r_t * _FROM_GODOT_BASIS, _TO_GODOT_BASIS * t)
 
 
-static func _texture_has_alpha(tex: Texture2D, cache: Dictionary) -> bool:
+## How a texture uses alpha: ALPHA_NONE, ALPHA_CUTOUT (hard edges, drawn with a scissor) or ALPHA_SOFT (most pixels
+## part-transparent, such as the light falling through classroom windows: the original blends these, and a scissor
+## would draw them solid). Cached by texture.
+static func _texture_alpha(tex: Texture2D, cache: Dictionary) -> int:
 	var id := tex.get_instance_id()
 	if cache.has(id):
 		return cache[id]
 	var img := tex.get_image()
-	var has_alpha := false
-	if img != null:
-		if img.is_compressed():
-			var copy := img.duplicate() as Image
-			if copy != null and copy.decompress() == OK:
-				has_alpha = copy.detect_alpha() != Image.ALPHA_NONE
-		else:
-			has_alpha = img.detect_alpha() != Image.ALPHA_NONE
-	cache[id] = has_alpha
-	return has_alpha
+	if img != null and img.is_compressed():
+		img = img.duplicate() as Image
+		if img.decompress() != OK:
+			img = null
+	var kind := ALPHA_NONE
+	if img != null and img.detect_alpha() != Image.ALPHA_NONE:
+		var soft := 0
+		for y in img.get_height():
+			for x in img.get_width():
+				var a := img.get_pixel(x, y).a8
+				if a > _SOFT_ALPHA_MIN and a < _SOFT_ALPHA_MAX:
+					soft += 1
+		kind = ALPHA_SOFT if soft * 2 >= img.get_width() * img.get_height() else ALPHA_CUTOUT
+	cache[id] = kind
+	return kind
+
+
+## A layer drawn over what is below it ("mul" or "add"): texture only, no lighting. Additive layers (light beams, glows)
+## are weighted by the texture's alpha, which is mostly low: without it they add their full colour and look solid.
+static func _set_blend(mat: BaseMaterial3D, blend: String) -> void:
+	mat.vertex_color_use_as_albedo = false
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MUL if blend == "mul" else BaseMaterial3D.BLEND_MODE_ADD
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if blend == "mul" else BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 
 
 static func _make_material(mat_id: int, lm_page: int, textures: Array[Texture2D],
@@ -62,17 +86,17 @@ static func _make_material(mat_id: int, lm_page: int, textures: Array[Texture2D]
 		var tex := textures[mat_id]
 		mat.albedo_texture = tex
 		var blend: String = tex.get_meta("blend", "")
-		if not blend.is_empty():  # a layer drawn over what is below it: texture only, no lighting
-			mat.vertex_color_use_as_albedo = false
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.blend_mode = BaseMaterial3D.BLEND_MODE_MUL if blend == "mul" else BaseMaterial3D.BLEND_MODE_ADD
-			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		if not blend.is_empty():
+			_set_blend(mat, blend)
 			# glTF has no mul/add blend: load_glb restores it by name (the exporter may append digits)
 			mat.resource_name = BLEND_PREFIX + blend
 			return mat
-		if _texture_has_alpha(tex, alpha_cache):
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			mat.alpha_scissor_threshold = 0.5
+		match _texture_alpha(tex, alpha_cache):
+			ALPHA_CUTOUT:
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				mat.alpha_scissor_threshold = 0.5
+			ALPHA_SOFT:
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if lm_page >= 0 and lm_page < lightmaps.size() and lightmaps[lm_page] != null:
 		mat.detail_enabled = true
 		mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
@@ -447,12 +471,7 @@ static func load_glb(path: String) -> Node3D:
 				continue
 			if not mat.resource_name.begins_with(BLEND_PREFIX):
 				continue
-			mat.blend_mode = BaseMaterial3D.BLEND_MODE_MUL if mat.resource_name.trim_prefix(BLEND_PREFIX).begins_with("mul") \
-					else BaseMaterial3D.BLEND_MODE_ADD
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.vertex_color_use_as_albedo = false
+			_set_blend(mat, "mul" if mat.resource_name.trim_prefix(BLEND_PREFIX).begins_with("mul") else "add")
 	_hide_lods(scene)
 	MeshAnimations.restore(scene)
 	return scene
