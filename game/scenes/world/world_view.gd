@@ -2760,7 +2760,7 @@ func _handle_viewport_input(event: InputEvent) -> void:
 			if hit is Vector3:
 				set_hire_ground_point(hit as Vector3)
 		elif placement.node != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0 and not TouchInput.active:
-			var hit: Variant = _ground_point_at(_viewport.get_mouse_position())
+			var hit: Variant = _ground_point_at(_viewport_pos_from_event(mm.position))
 			if hit is Vector3:
 				set_ghost_ground_point(hit as Vector3)
 	elif event is InputEventMouseButton:
@@ -2782,8 +2782,7 @@ func _handle_viewport_input(event: InputEvent) -> void:
 					if hit is Vector3:
 						confirm_hire_at(hit as Vector3)
 				else:
-					var hit: Variant = _ground_point_at(_viewport_pos_from_event(mb.position) if TouchInput.active \
-							else _viewport.get_mouse_position())
+					var hit: Variant = _ground_point_at(_viewport_pos_from_event(mb.position))
 					if placement.node != null:
 						if hit is Vector3:
 							set_ghost_ground_point(hit as Vector3)
