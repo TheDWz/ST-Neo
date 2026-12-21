@@ -15,6 +15,9 @@ const _OFFICE_BUILDING_NAMES := {
 	"Landscaper": "Landscaping",
 }
 
+## The dice candidates are rolled with (WorldView: its multiplayer player's own while a game is shared); null for the
+## school's.
+var dice := Callable()
 var _ui_built := false
 var _type_select: OptionButton = null
 var _candidate_title: Label = null
@@ -128,7 +131,20 @@ func current_type() -> String:
 	return _current_type
 
 
-## Refreshes the hired staff list from `sim.staff`, and replaces any already-hired candidate.
+## `candidate` from the displayed pool was hired (the school hires a copy): a new one takes its slot, so it can't be
+## hired twice.
+func take_candidate(candidate: Person) -> void:
+	var i := _candidates.find(candidate)
+	if i < 0 or _sim == null:
+		return
+	var replacement := _sim.candidates(_current_type, 1, _dice())
+	if not replacement.is_empty():
+		_assign_candidate_name(replacement[0], i)
+		_candidates[i] = replacement[0]
+	_update_candidate_card()
+
+
+## Refreshes the hired staff list from `sim.staff`.
 func refresh_hired() -> void:
 	_ensure_ui()
 	var prev_selected := selected_hired()
@@ -137,13 +153,6 @@ func refresh_hired() -> void:
 	if _sim == null:
 		_fire_button.disabled = true
 		return
-	# If a candidate from the displayed pool was just hired, replace that slot so it can't be re-hired.
-	for i in _candidates.size():
-		if _sim.staff.has(_candidates[i]):
-			var replacement := _sim.candidates(_current_type, 1)
-			if not replacement.is_empty():
-				_assign_candidate_name(replacement[0], i)
-				_candidates[i] = replacement[0]
 	_update_candidate_card()
 
 	var reselect := -1
@@ -329,12 +338,16 @@ func _rebuild_staff_types() -> void:
 		_update_candidate_card()
 
 
+func _dice() -> RandomNumberGenerator:
+	return dice.call() if dice.is_valid() else null
+
+
 func _roll_candidates(staff_type: String) -> void:
 	_current_type = staff_type
 	_candidates.clear()
 	_candidate_index = 0
 	if _sim != null and not staff_type.is_empty():
-		_candidates = _sim.candidates(staff_type, CANDIDATE_COUNT)
+		_candidates = _sim.candidates(staff_type, CANDIDATE_COUNT, _dice())
 		for i in _candidates.size():
 			_assign_candidate_name(_candidates[i], i)
 	_update_candidate_card()
@@ -345,7 +358,8 @@ func _assign_candidate_name(p: Person, slot_index: int) -> void:
 		return
 	var role := _display_staff_type(p.type.type if p.type != null else _current_type)
 	if not _surnames.is_empty() and _sim != null:
-		var surname := _surnames[_sim.rng.randi_range(0, _surnames.size() - 1)]
+		var r: RandomNumberGenerator = _dice() if _dice() != null else _sim.rng
+		var surname := _surnames[r.randi_range(0, _surnames.size() - 1)]
 		var title := "Ms." if (p.type != null and p.type.gender.to_lower() == "female") else "Mr."
 		p.name = "%s %s" % [title, surname]
 	else:

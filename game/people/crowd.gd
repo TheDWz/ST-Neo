@@ -27,6 +27,8 @@ const _GROUNDS_ACTION_MIN := 3.5
 ## The character models shown on the lot, shared with an open interior.
 var models := PersonModels.new()
 
+## Where a walk's newly entered cell goes (the school's path wear; WorldNet records it on a multiplayer host).
+var on_stepped := Callable()
 var _import_dir := ""
 var _world: World = null
 var _session: BuildSession = null
@@ -72,6 +74,7 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 		_targets.ap_defs = _sim.action_points()
 	_routes.setup(session, nav, world, _rng)
 	_last_phase = _session.clock.phase()
+	on_stepped = _sim.grounds.stepped_on
 
 	for link: Array in _links():
 		(link[0] as Signal).connect(link[1])
@@ -166,7 +169,7 @@ func advance(game_dt: float) -> void:
 			var cell := _session.grid.cell_at(view.current_xz())
 			if view.last_cell != cell:
 				if view.last_cell != PersonView.NO_CELL:
-					_sim.grounds.stepped_on(cell)
+					on_stepped.call(cell)
 				view.last_cell = cell
 		if _worker_fx.has(view):
 			var em := _worker_fx[view] as PsysEmitter
@@ -264,6 +267,13 @@ func student_views() -> Array[PersonView]:
 	for p: Person in _views:
 		if not p.is_staff:
 			out.append(_views[p] as PersonView)
+	return out
+
+
+## Every figure on the lot, those walking off after leaving included (CrowdMirror).
+func all_views() -> Array[PersonView]:
+	var out: Array[PersonView] = []
+	out.assign(_views.values().filter(is_instance_valid) + _leaving.filter(is_instance_valid))
 	return out
 
 

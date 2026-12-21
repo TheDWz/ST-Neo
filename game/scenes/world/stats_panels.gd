@@ -10,6 +10,8 @@ const _STATUS_KEYS := ["Healthy", "Injured", "Sick", "Lice", "Food Poison"]
 
 var person: Person
 var building_id := 0
+## Does a player action (WorldView._act): ("treat" / "detain" / "expel", [person id]).
+var act := Callable()
 var _sim: SchoolSim
 var _screens: Dictionary = {}
 var _screen: UiScreen
@@ -270,9 +272,9 @@ func run_command(index: int) -> void:
 	if person == null or _sim == null or index < 0 or not bool(student_commands()[index]["enabled"]):
 		return
 	match index:
-		0: _sim.health.treat(person)
-		2: _sim.detain(person)
-		3: _sim.expel(person)
+		0: act.call("treat", [person.id])
+		2: act.call("detain", [person.id])
+		3: act.call("expel", [person.id])
 
 
 ## Everything a modern window shows about the selection, or {} with none:

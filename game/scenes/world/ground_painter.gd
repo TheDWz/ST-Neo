@@ -20,6 +20,8 @@ var session: BuildSession
 var nav: NavGrid
 ## Plays a UI sound by name (WorldView._ui_sound): the bulldozer once per drag that erases something.
 var sound := Callable()
+## Does a player action (WorldView._act: "paint" [cell, kind, style] or "unpaint" [cell]); unset, painting is done here.
+var act := Callable()
 ## What is being painted: GroundTiles.PATH, GRASS, FLOWERS or ERASE; "" when not painting.
 var kind := ""
 ## The path style (0 for anything but paths).
@@ -249,7 +251,7 @@ func _smart_route(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 
 func _apply(cell: Vector2i) -> bool:
 	if kind == ERASE:
-		if session.unpaint(cell):
+		if act.call("unpaint", [cell]) if act.is_valid() else session.unpaint(cell):
 			if nav != null:
 				nav.refresh_cell(cell)
 			if _tiles == 0 and sound.is_valid():
@@ -264,7 +266,7 @@ func _apply(cell: Vector2i) -> bool:
 		_refusal = reason
 		return false
 	var money_before := session.ledger.money
-	if not session.paint(cell, kind, style):
+	if not (act.call("paint", [cell, kind, style]) if act.is_valid() else session.paint(cell, kind, style)):
 		_refusal = "blocked"
 		return false
 	if nav != null:

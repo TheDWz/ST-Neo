@@ -13,6 +13,8 @@ const _APPEARANCES := 5
 const _MODEL_PAGE := ["faces", "BlueArrowLeft", "BlueArrowRight", "OrangeArrowLeft", "OrangeArrowRight", "Next"]
 const _TRAIT_WIDGETS := ["IQ", "Athletics", "Friendly", "Looks", "Rowdy", "Clumsy"]
 
+## Does a player action (WorldView._act); unset, the student is made here.
+var act := Callable()
 var _screen: UiScreen
 var _sim: SchoolSim
 var _default_name := ""
@@ -101,7 +103,11 @@ func _on_pressed(wname: String, _instance: int) -> void:
 			var body := _sim.people.get_type(_BODY_TYPES[_body])
 			if body != null:
 				var student_name := _student_name.strip_edges()
-				_sim.create_student(body, _default_name if student_name.is_empty() else student_name, _traits, _appearance)
+				var made := _default_name if student_name.is_empty() else student_name
+				if act.is_valid():
+					act.call("create_student", [body.id, made, Array(_traits), _appearance])
+				else:
+					_sim.create_student(body, made, _traits, _appearance)
 				student_created.emit()
 		_:
 			if not _personality:

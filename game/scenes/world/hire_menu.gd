@@ -64,6 +64,12 @@ func setup(screen: UiScreen, import_dir: String, staff: StaffPanel) -> void:
 	set_open(false)
 
 
+## Passes WorldView._act on to the create-student menu.
+func set_act(act: Callable) -> void:
+	if _student_menu != null:
+		_student_menu.act = act
+
+
 func set_sim(sim: SchoolSim) -> void:
 	set_open(false)
 	if _student_menu != null:

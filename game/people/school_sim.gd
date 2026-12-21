@@ -273,14 +273,16 @@ static func step_student(s: Person, teacher: Person, idle: bool, r: SimRules, dt
 	s.happiness = clampf(s.happiness, 0.0, 100.0)
 
 
-## Hire candidates of a staff type ("Teacher", "Coach", ...), rolled like the original's dialog.
-func candidates(staff_type: String, count: int = 5) -> Array[Person]:
+## Hire candidates of a staff type ("Teacher", "Coach", ...), rolled like the original's dialog, from `dice` (the
+## school's rng when null; a multiplayer player's own, so looking at candidates doesn't change the shared school).
+func candidates(staff_type: String, count: int = 5, dice: RandomNumberGenerator = null) -> Array[Person]:
 	var out: Array[Person] = []
 	var types := people.staff_of_type(staff_type)
+	var r := dice if dice != null else rng
 	if types.is_empty():
 		return out
 	for i in count:
-		out.append(Person.roll_staff(types[rng.randi_range(0, types.size() - 1)], rng))
+		out.append(Person.roll_staff(types[r.randi_range(0, types.size() - 1)], r))
 	return out
 
 

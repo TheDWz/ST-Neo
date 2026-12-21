@@ -31,6 +31,8 @@ const _BUBBLE_HEIGHT := 2.25
 const _ILLNESS_HEIGHT := 2.25  # same head clearance as the thought bubble
 const _BUBBLE_PIXEL_SIZE := 0.0085
 const _WAYPOINT_EPS := 0.05
+## How far (seconds) a guest's animation may run from the host's before it is put back in step.
+const _MIRROR_DRIFT := 0.25
 
 const NO_CELL := Vector2i(-1, -1)
 var person: Person = null
@@ -58,6 +60,9 @@ var _illness_stem := ""
 var _path := PackedVector2Array()
 var _path_idx := 0
 var _moving := false
+var _mirror_from := Vector2.ZERO  # a multiplayer guest's glide from the last place the host sent to the next
+var _mirror_to := Vector2.ZERO
+var _mirror_t := 1.0
 
 
 ## Attaches `model_inst` (a duplicated character scene) and sets up animation clips and bubble.
@@ -329,6 +334,34 @@ func step(game_dt: float) -> bool:
 	_ensure_clip(_idle_clip)
 	_advance_anim(game_dt, 1.0)
 	return true
+
+
+## Multiplayer guest (CrowdMirror): the host's figure. Glides from where it stands to `xz` (jumps when it comes out of
+## or goes into a building), faces `yaw`, plays `clip` from about `at` seconds, and is hidden inside unless `shown`.
+func mirror(xz: Vector2, yaw: float, clip: String, at: float, shown: bool) -> void:
+	_path = PackedVector2Array()
+	_path_idx = 0
+	_mirror_from = current_xz() if visible == shown else xz
+	_mirror_to = xz
+	_mirror_t = 0.0
+	_moving = _mirror_from.distance_squared_to(xz) > 1e-6
+	rotation.y = yaw
+	if visible != shown:
+		visible = shown
+		_update_bubble()
+	if _anim != null and _anim.has_animation(clip) \
+			and (_active_clip != clip or absf(_anim.current_animation_position - at) > _MIRROR_DRIFT):
+		_active_clip = clip
+		_anim.play(clip)
+		_anim.seek(at, true)
+
+
+## Multiplayer guest: moves `game_dt` along the glide (which takes `glide` game seconds) and the animation.
+func mirror_step(game_dt: float, glide: float) -> void:
+	if _mirror_t < 1.0 and glide > 0.0:
+		_mirror_t = minf(1.0, _mirror_t + game_dt / glide)
+		place_at(_mirror_from.lerp(_mirror_to, _mirror_t))
+	_advance_anim(game_dt, clampf(walk_speed() / BASE_WALK_CLIP_SPEED, 0.5, 2.0) if _moving else 1.0)
 
 
 ## Faces a horizontal direction vector (dx, dz). Imported character rigs face +X in model space.

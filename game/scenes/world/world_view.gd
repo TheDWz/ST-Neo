@@ -204,6 +204,7 @@ var _events_view: EventView = null
 var _grounds_view: GroundsView = null
 var _brackets: SelectionBrackets = null  # around the selected building or the building ghost
 var _hiring_candidate: Person = null
+var _net: WorldNet = null  # multiplayer (docs/multiplayer.md); every player action goes through it (_act)
 var _moving_staff: Person
 var _hire_ghost: Node3D = null
 var _hire_ghost_mat: StandardMaterial3D = null
@@ -276,6 +277,10 @@ func _process(delta: float) -> void:
 		_camera.pad_input_active = _pad_camera_active()
 	_pad_follow_centre()
 	step(delta)
+	if _net != null and _net.is_guest():
+		_net.play_back()
+		if _crowd != null and _session != null:
+			CrowdMirror.advance(_crowd, delta * _session.clock.speed, _session.clock.speed)
 	_sync_touch_bar()
 	if _hud != null and _hud.is_visible_in_tree():
 		_update_hud_tooltip(delta)
@@ -284,8 +289,10 @@ func _process(delta: float) -> void:
 ## Advances the clock, SchoolSim, Crowd, and HUD by `real_delta` real seconds (scaled by speed).
 func step(real_delta: float) -> void:
 	_bind()
-	if _session == null:
+	if _session == null or _net.holds_time():
 		return
+	_net.begin_step(real_delta)
+	var speed := _session.clock.speed
 	var prev_total := _session.clock.total_seconds
 	var prev_day := _session.clock.day
 	var prev_time_of_day := _session.clock.time_of_day
@@ -299,7 +306,7 @@ func step(real_delta: float) -> void:
 	if game_dt > 0.0:
 		if _sim != null:
 			_sim.advance(game_dt)
-		if _crowd != null:
+		if _crowd != null and not _net.is_guest():  # a guest shows the host's people (CrowdMirror)
 			_crowd.advance(game_dt)
 		if _challenge != null and _challenge.tick(_sim):
 			_on_challenge_finished()
@@ -313,6 +320,7 @@ func step(real_delta: float) -> void:
 		_sync_stats_preview()
 		_sync_preview_occupants(game_dt)
 	_refresh_hud()
+	_net.end_step(real_delta, speed)
 
 
 # docs/audio.md 2.3-2.4: day 0 makes no calls. Day 1 is shifted: out at the change, in 20 s later, out after a
@@ -583,6 +591,22 @@ func select_level(unique_name: String) -> bool:
 func save_game(save_name: String) -> Error:
 	if _session == null or _sim == null or _crowd == null:
 		return ERR_UNCONFIGURED
+	if _net != null and _net.is_guest():
+		return ERR_UNAUTHORIZED  # only the host saves a shared school
+	return SaveGame.save(save_name, _level_name, _session.clock.day, _session.ledger.money,
+			_sim.students.size(), _school_state(), "", Mods.loaded_list())
+
+
+## The school as a SaveGame.load_save() result, for a multiplayer guest to load ({} without a school).
+func school_save() -> Dictionary:
+	if _session == null or _sim == null or _crowd == null:
+		return {}
+	return {"info": {"name": "Multiplayer", "level": _level_name, "day": _session.clock.day,
+			"money": _session.ledger.money, "students": _sim.students.size(), "mods": Mods.loaded_list()},
+			"state": _school_state()}
+
+
+func _school_state() -> Dictionary:
 	var state := {"session": _session.to_dict(), "sim": _sim.to_dict(), "crowd": _crowd.to_dict()}
 	if _challenge != null:
 		state["challenge"] = _challenge.to_dict()
@@ -591,8 +615,9 @@ func save_game(save_name: String) -> Error:
 	var mod_states := Mods.save_states()
 	if not mod_states.is_empty():
 		state["mods"] = mod_states
-	return SaveGame.save(save_name, _level_name, _session.clock.day, _session.ledger.money,
-			_sim.students.size(), state, "", Mods.loaded_list())
+	if _net != null and not _net.entries.is_empty():
+		state["activity"] = _net.entries.duplicate(true)
+	return state
 
 
 ## Starts the level `save` (a SaveGame.load_save() result) was made on and puts the saved school back in it.
@@ -623,6 +648,7 @@ func load_game(save: Dictionary, challenge: ChallengeRun = null) -> bool:
 		for p: Dictionary in _stories.pending_popups():  # popups the save was waiting on
 			_on_story_popup(p["story"], p["step"], p["title"], p["text"], p["choices"])
 	Mods.load_states(state.get("mods", {}))
+	_net.load_log(state.get("activity", []))
 	# The archive restarts at every load (docs/newspaper.md): its one issue is dated to the loaded day.
 	for issue in _sim.news.issues:
 		issue["day"] = maxi(_session.clock.day, 1)
@@ -704,6 +730,7 @@ func _on_story_popup(story_id: String, step_id: String, title: String, text: Str
 		choices: PackedStringArray) -> void:
 	var win := ModernWindow.new("Story", title, 420.0)
 	win.name = "StoryPopup"
+	win.set_meta("story", [story_id, step_id])
 	(win.find_child("Close", true, false) as Control).visible = false
 	var message := win.label(&"BodyLabel", text)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -713,10 +740,68 @@ func _on_story_popup(story_id: String, step_id: String, title: String, text: Str
 		var btn := win.primary(labels[i]) if i == 0 else win.button(labels[i])
 		btn.pressed.connect(func() -> void:
 			win.closed.emit()
-			if _stories != null:
-				_stories.choose(story_id, step_id, i))
+			_act("story", [story_id, step_id, i]))
 		win.body.add_child(btn)
 	open_mod_window(win)
+
+
+## Closes the popup of story `story_id`'s step `step_id` if it is open (another player chose in it).
+func close_story_popup(story_id: String, step_id: String) -> void:
+	for win in find_children("StoryPopup*", "ModernWindow", true, false):
+		if win.get_meta("story", []) == [story_id, step_id] and win.is_visible_in_tree():
+			(win as ModernWindow).closed.emit()
+
+
+## A player action (WorldNet.apply's ops). Offline or hosting it happens now and its result comes back; as a
+## multiplayer guest it goes to the host and the result is true.
+func _act(op: String, args: Array) -> Variant:
+	_bind()
+	return _net.act(op, args)
+
+
+## This school's multiplayer side (WorldNet): the activity log, and the connection while one is open.
+func get_net() -> WorldNet:
+	_bind()
+	return _net
+
+
+## Opens this school to other players (docs/multiplayer.md). Returns OK or why not.
+func open_multiplayer(player_name: String, port := NetSession.PORT) -> Error:
+	_bind()
+	if _session == null:
+		return ERR_UNCONFIGURED
+	if _net.is_host():
+		return OK
+	var session := NetSession.new()
+	session.name = "Multiplayer"
+	add_child(session)
+	session.player_name = player_name
+	session.compatibility = NetSession.compatibility_here()
+	var err := session.host(port)
+	if err != OK:
+		session.queue_free()
+		return err
+	_net.attach(session)
+	_net.add_log(NetSession.HOST_ID, "opened the school to multiplayer")
+	return OK
+
+
+## Closes the school to other players (the host) or leaves it (a guest).
+func close_multiplayer() -> void:
+	_bind()
+	if _net.net == null:
+		return
+	var session := _net.net
+	_net.detach()
+	session.close()
+	if session.get_parent() == self:
+		session.queue_free()
+
+
+## A multiplayer guest: `session` is connected and this view has loaded the host's school, taken after its tick `tick`.
+func join_multiplayer(session: NetSession, tick: int) -> void:
+	_bind()
+	_net.attach(session, tick)
 
 
 ## The modern HUD, or null in the Original UI (for code mods: ModGame.hud()).
@@ -1017,7 +1102,7 @@ func create_havoc(kind: String) -> bool:
 	if _sim == null:
 		return false
 	var kind_name := kind.strip_edges().to_lower()
-	var ok := _sim.events.start(kind_name)
+	var ok: bool = _act("havoc", [kind_name])
 	_refresh_havoc_menu()
 	return ok
 
@@ -1044,7 +1129,7 @@ func buy_event(slot: int) -> bool:
 		_refresh_events_menu()
 		_refresh_newspaper()
 		return false
-	var ok := _sim.offers.buy(slot)
+	var ok: bool = _act("buy_event", [slot])
 	_refresh_events_menu()
 	_refresh_newspaper()
 	if not ok:
@@ -1066,7 +1151,8 @@ func open_newspaper() -> bool:
 	_newspaper_resume_speed = _session.clock.speed
 	if _session.clock.speed != 0:
 		_resume_speed = _session.clock.speed
-	_session.clock.speed = 0
+	if not _net.is_guest():  # a guest reading the paper doesn't stop everyone's game
+		_select_speed(0)
 	if modern:  # under a modern theme the paper is a window of the modern HUD
 		_modern_news_shown = _sim.news.issues.size() - 1 if _sim != null else -1
 		_open_modern_report("newspaper")
@@ -1089,9 +1175,8 @@ func close_newspaper() -> void:
 
 
 func _resume_after_newspaper() -> void:
-	if _session != null:
-		_session.clock.speed = _newspaper_resume_speed
-		_refresh_hud_speed(_newspaper_resume_speed)
+	if _session != null and not _net.is_guest():
+		_select_speed(_newspaper_resume_speed)
 	_refresh_hud(true)
 
 
@@ -1170,10 +1255,10 @@ func confirm_hire_at(p: Vector3) -> bool:
 		return false
 	var candidate := _hiring_candidate
 	var centre := _session.grid.centre_of(cell)
-	_crowd.set_next_hire_position(centre)
 	_clear_hire_ghost()
-	if not _sim.hire(candidate):
+	if not _act("hire", [candidate, centre]):
 		return false  # the sim has put its refusal on the ticker
+	_staff_panel.take_candidate(candidate)
 	_set_status("Hired %s" % candidate.display_name())
 	return true
 
@@ -1191,7 +1276,7 @@ func fire_staff(member: Person) -> bool:
 	if _sim == null or member == null or not _sim.staff.has(member):
 		return false
 	var label_name := member.display_name()
-	_sim.fire(member)
+	_act("fire", [member.id])
 	_set_status("Fired %s" % label_name)
 	return true
 
@@ -1267,15 +1352,16 @@ func confirm_placement(keep_tool: bool) -> int:
 		return 0
 	if placement.moving != 0:
 		var moved := placement.moving
-		if not _session.relocate(moved, placement.cell, placement.rot):
+		if not _act("move", [moved, placement.cell, placement.rot]):
 			return 0
 		_ui_sound("place_building")
 		cancel_placement()
 		select_building(moved)
 		return moved
 	var def := placement.def
-	var id := _session.place(def, placement.cell, placement.rot)
-	if id <= 0:
+	var placed: Variant = _act("place", [def.id, placement.cell, placement.rot])
+	var id := 0 if placed is bool else int(placed)  # a multiplayer guest's request is true: the host places it
+	if id <= 0 and not (placed is bool and placed):
 		return 0
 	_ui_sound("place_building")  # buildings and decorations alike (docs/audio.md Q7, measured)
 	_world_sounds.building_selected(def)  # the original auto-selects a placed building (audio.md Q7)
@@ -1354,7 +1440,8 @@ func request_bulldoze_at(p: Vector3) -> bool:
 func _sell_building(building_id: int) -> int:
 	if _session == null or building_id <= 0:
 		return -1
-	var refund := _session.remove(building_id)
+	var sold: Variant = _act("sell", [building_id])
+	var refund := 0 if sold is bool else int(sold)
 	if refund >= 0:
 		_set_status("Sold for $%d" % refund)
 	return refund
@@ -1391,6 +1478,8 @@ func _bind() -> void:
 	if _bound:
 		return
 	_bound = true
+	_net = WorldNet.new(self)
+	painter.act = _act
 	_world_sounds = WorldSounds.new()
 	_world_sounds.name = "WorldSounds"
 	add_child(_world_sounds)
@@ -1591,6 +1680,7 @@ func _load_imported_hud() -> void:
 		_stats_panels = _StatsPanels.new()
 		_hud.add_child(_stats_panels)
 		_stats_panels.setup(_load_world_screen, _resolved_import_dir, _building_display_name)
+		_stats_panels.act = _act
 		_stats_panels.action_requested.connect(_on_stats_action)
 		_stats_panels.set_screens_visible(_ui_theme == ModernTheme.ORIGINAL)
 		_stats_lists = _StatsLists.new()
@@ -1706,6 +1796,7 @@ func _load_imported_menus() -> void:
 		_hire_menu = _HireMenu.new()
 		_hire_screen.add_child(_hire_menu)
 		_hire_menu.setup(_hire_screen, _resolved_import_dir, _staff_panel)
+		_hire_menu.set_act(_act)
 		_hire_menu.hire_requested.connect(_on_menu_hire_requested)
 		_hire_menu.hire_refused.connect(_on_menu_hire_refused)
 		_hire_menu.havoc_requested.connect(_on_menu_havoc_requested)
@@ -2232,6 +2323,7 @@ func _load_level_at(index: int) -> bool:
 	_crowd.name = "People"
 	_world.add_child(_crowd)
 	_crowd.setup(_resolved_import_dir, _world, _session, _sim, _nav, randi())
+	_net.hook_school()
 
 	_events_view = EventView.new()
 	_events_view.name = "Events"
@@ -2251,6 +2343,7 @@ func _load_level_at(index: int) -> bool:
 	_select_speed(1)
 	_build_panel.setup(_resolved_import_dir, _session.catalog, _session.rules)
 	_staff_panel.setup(_resolved_import_dir, _sim)
+	_staff_panel.dice = func() -> RandomNumberGenerator: return _net.ui_rng if _net.active() else null
 	if _build_menu != null:
 		_build_menu.set_session(_session)
 	if _hire_menu != null:
@@ -2430,13 +2523,26 @@ func _select_speed(speed: int) -> void:
 	if speed > 0 and ((_sim != null and _sim.bankrupt) or (_bankruptcy_dialog != null and _bankruptcy_dialog.is_open())
 			or (_objectives_dialog != null and _objectives_dialog.is_forced())):
 		speed = 0
+	if _session == null:
+		return
+	if _net != null and _net.is_guest():  # the host decides (WorldNet._speed_request); the next tick shows it
+		if speed != _session.clock.speed:
+			_net.act("speed", [speed])
+		_show_speed(_session.clock.speed)
+		return
+	if speed == 0 and _session.clock.speed > 0:
+		_resume_speed = _session.clock.speed
+	_session.clock.speed = speed
+	_show_speed(speed)
+	if _net != null:
+		_net.speed_changed(speed)
+
+
+## Shows `speed` on the speed buttons without changing the game's.
+func _show_speed(speed: int) -> void:
 	if _speed_buttons.has(speed):
 		(_speed_buttons[speed] as Button).set_pressed_no_signal(true)
-	if _session != null:
-		if speed == 0 and _session.clock.speed > 0:
-			_resume_speed = _session.clock.speed
-		_session.clock.speed = speed
-		_refresh_hud_speed(speed)
+	_refresh_hud_speed(speed)
 
 
 func _toggle_pause() -> void:
