@@ -18,7 +18,7 @@ signal request_received(peer: int, op: String, args: Array)
 signal ticks_received(ticks: Array)
 ## A fresh copy of the school after the host's tick `tick` (guest, after a checksum mismatch).
 signal resync_received(save: Dictionary, tick: int)
-## Player `peer`'s pointer and tool (everyone): {"at": Vector2 ground point or null, "tool": String}.
+## Player `peer`'s pointer and tool (everyone): {"at": Vector3 ground point or null, "tool": String}.
 signal cursor_received(peer: int, data: Dictionary)
 ## The host refused one of this guest's requests.
 signal request_refused(reason: String)
@@ -79,7 +79,6 @@ func join(address: String, port := PORT) -> Error:
 	return OK
 
 
-## Leaves (a guest) or closes the school to everyone (the host).
 # The connection's messages go to wherever this node is: it moves (the join window hands it to the school).
 func _enter_tree() -> void:
 	if _api != null:
@@ -100,6 +99,7 @@ func _notification(what: int) -> void:
 			_peer.close()
 
 
+## Leaves (a guest) or closes the school to everyone (the host).
 func close() -> void:
 	if _api != null:
 		_api.multiplayer_peer = null
@@ -221,7 +221,8 @@ func _hello(info: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _welcome(save: PackedByteArray, tick: int) -> void:
-	joined.emit(_unpack_save(save), tick)
+	# Deferred: opening the school moves this node, which the multiplayer can't take mid-poll (it crashes).
+	joined.emit.call_deferred(_unpack_save(save), tick)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -257,13 +258,16 @@ func _refused_request(reason: String) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request(op: String, args: Array) -> void:
-	if is_host():
-		request_received.emit(_api.get_remote_sender_id(), op, args)
+	var from := _api.get_remote_sender_id()
+	if is_host() and players.has(from):  # connected isn't enough: only players the host let in
+		request_received.emit(from, op, args)
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _cursor(data: Dictionary) -> void:
 	var from := _api.get_remote_sender_id()
+	if not players.has(from):
+		return
 	if is_host():  # guests only hear the host: pass it on
 		for peer: int in players:
 			if peer != HOST_ID and peer != from:

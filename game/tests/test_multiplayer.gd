@@ -4,6 +4,7 @@ extends TestCase
 ## both players' actions reach both schools, and they stay the same as time runs; the pause rules.
 
 const _WORLD := preload("res://scenes/world/world_view.tscn")
+const _SHELL := preload("res://scenes/shell/shell.tscn")
 
 
 func _import() -> String:
@@ -114,6 +115,8 @@ func test_a_guest_shares_the_hosts_school() -> void:
 	host.call("_select_speed", 1)
 	var resyncs := []
 	gn.resyncing.connect(func(on: bool) -> void: resyncs.append(on))
+	await _run(host, guest, 1)  # both at the same tick: the host kept going while the guest loaded
+	check_eq(gn.tick, hn.tick, "the guest caught up")
 	check_eq(gn.checksum(), hn.checksum(), "the guest starts with the host's school")
 
 	var s: BuildSession = host.call("get_build_session")
@@ -320,3 +323,209 @@ func _button(win: Node, text: String) -> Button:
 		if (b as Button).text == text:
 			return b
 	return null
+
+
+# Has `view`'s school note every non-empty answer to "who stands outdoors" as {person id: place}.
+func _note_outdoor(view: Control) -> Array:
+	var comments: SchoolComments = (view.call("get_school_sim") as SchoolSim).banners.comments
+	var answer := comments.outdoor_positions
+	var seen := []
+	comments.outdoor_positions = func() -> Dictionary:
+		var found: Dictionary = answer.call()
+		var by_id := {}
+		for p: Person in found:
+			by_id[p.id] = found[p]
+		if not by_id.is_empty():
+			seen.append(by_id)
+		return found
+	return seen
+
+
+func test_the_guests_school_hears_who_stands_outdoors() -> void:
+	if _import().is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var pair := await _pair(5)
+	if pair[1] == null:
+		await _close(pair)
+		return
+	var host: Control = pair[0]
+	var guest: Control = pair[1]
+	_place(host, "MathSmall", Vector2i(44, 165))
+	var s: BuildSession = host.call("get_build_session")
+	var sim: SchoolSim = host.call("get_school_sim")
+	var nav: NavGrid = host.call("get_nav_grid")
+	host.call("_act", "hire", [sim.candidates("Teacher", 1, (host.call("get_net") as WorldNet).ui_rng)[0],
+			s.grid.centre_of(nav.nearest_walkable(Vector2i(46, 172)))])
+	host.call("_select_speed", 3)
+	var on_host := _note_outdoor(host)
+	var on_guest := _note_outdoor(guest)
+	for i in 60:
+		await _run(host, guest, 20)
+		if on_host.size() >= 3:
+			break
+	check(not on_host.is_empty(), "the host's school asked who stands outdoors")
+	check_eq(on_guest, on_host, "the guest's school got the same answers")
+	await _close(pair)
+
+
+func test_only_admitted_players_may_act() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var host := NetSession.new()
+	tree.root.add_child(host)
+	host.compatibility = {"version": "1", "importer": "1", "mods": []}
+	check_eq(host.host(_port(6)), OK, "the host opens")
+	var asked := []
+	host.request_received.connect(func(_peer: int, op: String, _args: Array) -> void: asked.append(op))
+	var stranger := NetSession.new()
+	tree.root.add_child(stranger)
+	stranger.compatibility = {"version": "2", "importer": "1", "mods": []}
+	var sent := []  # asks for something the moment it connects, before and after the host turns it away
+	stranger.join("127.0.0.1", _port(6))
+	var api: SceneMultiplayer = stranger.get("_api")
+	api.connected_to_server.connect(func() -> void:
+		stranger.request("sell", [1])
+		sent.append(true))
+	for i in 120:
+		await _frames(1)
+	check(not sent.is_empty(), "the stranger asked")
+	check_eq(asked, [], "the host ignored it")
+	for n: NetSession in [stranger, host]:
+		n.close()
+		n.queue_free()
+	await _frames(2)
+
+
+func test_a_resting_pointer_stays_shown() -> void:
+	if _import().is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var pair := await _pair(7)
+	if pair[1] == null:
+		await _close(pair)
+		return
+	var session: NetSession = pair[2]
+	var hn: WorldNet = (pair[0] as Control).call("get_net")
+	var mine := WorldCursors.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(mine)
+	(pair[1] as Control).set_process(false)  # only `mine` sends
+	(pair[0] as Control).set_process(false)
+	for i in 80:  # 4 seconds without moving
+		mine.tick(0.05, session, Vector3(5, 0, 5), "")
+		await _frames(1)
+		hn.frame(0.05)
+	var cursors: WorldCursors = (pair[0] as Control).get("_world").get_node_or_null("Cursors")
+	var marker: Dictionary = cursors.markers().get(session.my_id(), {}) if cursors != null else {}
+	check(not marker.is_empty() and (marker["node"] as Node3D).visible, "a pointer at rest is still shown")
+	if not marker.is_empty():
+		check((marker["node"] as Node3D).position.is_equal_approx(Vector3(5, 0, 5)), "where it is")
+		var label: Label3D = marker["label"]
+		var cam: GameCamera = (pair[0] as Control).get("_camera")
+		for fov: float in [cam.min_fov, cam.max_fov]:  # the lens is a few degrees: a label once filled the screen
+			cam.fov = rad_to_deg(fov)
+			hn.frame(0.05)
+			var line := label.font_size * label.pixel_size * label.global_basis.get_scale().y
+			var view := 2.0 * cam.distance * tan(fov * 0.5)
+			check(line / view > 0.01 and line / view < 0.05, "its label is a readable size at any zoom (%.3f)" % (line / view))
+	mine.queue_free()
+	await _close(pair)
+
+
+func test_a_refused_guest_is_told_and_staff_can_be_moved() -> void:
+	if _import().is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var pair := await _pair(8)
+	if pair[1] == null:
+		await _close(pair)
+		return
+	var host: Control = pair[0]
+	var guest: Control = pair[1]
+	var hn: WorldNet = host.call("get_net")
+	var gn: WorldNet = guest.call("get_net")
+	var resyncs := []
+	gn.resyncing.connect(func(on: bool) -> void: resyncs.append(on))
+	host.call("_select_speed", 1)
+	guest.call("_select_speed", 3)
+	await _run(host, guest, 4)
+	await _frames(10)
+	check(String(guest.call("get_ticker_text")).contains("Only the host"), "the guest reads why its speed was refused")
+	check(not String(host.call("get_ticker_text")).contains("Only the host"), "the host doesn't")
+
+	var s: BuildSession = host.call("get_build_session")
+	var sim: SchoolSim = host.call("get_school_sim")
+	var nav: NavGrid = host.call("get_nav_grid")
+	check(_place_first(host, s, func(d: BuildingDef) -> bool:
+			return d.unique_name.begins_with(SchoolSim.OFFICE_OF["Janitor"]), Vector2i(64, 130)), "a janitor's office fits")
+	host.call("_act", "hire", [sim.candidates("Janitor", 1, hn.ui_rng)[0],
+			s.grid.centre_of(nav.nearest_walkable(Vector2i(46, 172)))])
+	check_eq(sim.staff.size(), 1, "a janitor is hired")
+	if not sim.staff.is_empty():
+		await _run(host, guest, 2)
+		var to := nav.nearest_walkable(Vector2i(80, 180))
+		guest.call("_act", "relocate_staff", [sim.staff[0].id, to])
+		await _frames(10)
+		var at := (host.get("_crowd") as Crowd).view_of(sim.staff[0]).current_xz()
+		check(at.distance_to(s.grid.centre_of(to)) < 3.0, "a guest moved the janitor on the host")
+		await _run(host, guest, 20)  # past a checksum
+		check_eq(gn.tick, hn.tick, "in step")
+		check_eq(gn.checksum(), hn.checksum(), "and the schools still match")
+		check_eq(resyncs, [], "without a fresh copy")
+	await _close(pair)
+
+
+# The way players really join: the main menu's window, which goes as the shell opens the school. Kept last: when the
+# connection moves inside its own callback, Godot crashes.
+func test_joining_from_the_main_menu() -> void:
+	if _import().is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var host := _view()
+	host.call("select_level", "Farmland")
+	check_eq(host.call("open_multiplayer", "Hosty", _port(9)), OK, "the host opens the school")
+	DirAccess.make_dir_recursive_absolute(tmp_dir())
+	UserSettings.path = tmp_dir().path_join("mp_shell.cfg")
+	var shell: Control = _SHELL.instantiate()
+	shell.set("import_dir", _import())
+	(Engine.get_main_loop() as SceneTree).root.add_child(shell)
+	await _frames(5)
+	shell.call("_open_multiplayer")
+	await _frames(2)
+	var win: ModernMultiplayerWindow = shell.find_children("*", "ModernMultiplayerWindow", true, false)[0]
+	win.call("_join", "127.0.0.1:%d" % _port(9))
+	var guest: Control = null
+	for i in 400:
+		await _frames(1)
+		for c in shell.get_children():
+			if c.has_method("get_net"):
+				guest = c
+		if guest != null:
+			break
+	check(guest != null, "the host's school opens")
+	if guest != null:
+		var gn: WorldNet = guest.call("get_net")
+		var hn: WorldNet = host.call("get_net")
+		check(gn.is_guest(), "as a guest")
+		var resyncs := []
+		gn.resyncing.connect(func(on: bool) -> void: resyncs.append(on))
+		(host.call("get_build_session") as BuildSession).unlocks_enforced = false
+		(guest.call("get_build_session") as BuildSession).unlocks_enforced = false
+		_place(host, "Port_o_potty", Vector2i(52, 150))  # the clock starts
+		for i in 4:
+			await _run(host, guest, 20)
+			await _frames(10)
+		await _run(host, guest, 1)
+		check_eq(resyncs, [], "never needing a fresh copy")
+		check_eq(gn.tick, hn.tick, "in step with the host")
+		check_eq(gn.checksum(), hn.checksum(), "with the same school")
+		guest.emit_signal("quit_requested")
+		for i in 120:
+			await _frames(1)
+			if hn.net.players.size() == 1:
+				break
+		check_eq(hn.net.players.size(), 1, "quitting to the menu leaves the host's school")
+	host.call("close_multiplayer")
+	shell.queue_free()
+	host.queue_free()
+	await _frames(3)
+	UserSettings.path = "user://settings.cfg"

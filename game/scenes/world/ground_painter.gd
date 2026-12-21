@@ -251,6 +251,8 @@ func _smart_route(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 
 func _apply(cell: Vector2i) -> bool:
 	if kind == ERASE:
+		if session.ground.tile_at(cell).is_empty():
+			return false
 		if act.call("unpaint", [cell]) if act.is_valid() else session.unpaint(cell):
 			if nav != null:
 				nav.refresh_cell(cell)

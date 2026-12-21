@@ -390,7 +390,6 @@ func _follow_size(node: Node, restyle: Callable) -> void:
 	node.tree_exiting.connect(func() -> void: viewport.size_changed.disconnect(restyle))  # a node may follow twice
 
 
-# The mods list (ModernModsList) in a modern window over ST-Neo's settings page; closing it shows the page again.
 # Settings > Multiplayer...: join a school by its host's address; the host's school opens here once let in.
 func _open_multiplayer() -> void:
 	var win := ModernMultiplayerWindow.new()
@@ -401,6 +400,7 @@ func _open_multiplayer() -> void:
 		_start_world("", save, null, session, tick))
 
 
+# The mods list (ModernModsList) in a modern window over ST-Neo's settings page; closing it shows the page again.
 func _open_mods() -> void:
 	var win := ModernWindow.new("ST-Neo", "Mods", 560.0)
 	win.body.add_child(ModernModsList.new(win))

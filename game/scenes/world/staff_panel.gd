@@ -131,7 +131,7 @@ func current_type() -> String:
 	return _current_type
 
 
-## `candidate` from the displayed pool was hired (the school hires a copy): a new one takes its slot, so it can't be
+## `candidate` from the displayed pool was hired: a new one takes its slot, so it can't be
 ## hired twice.
 func take_candidate(candidate: Person) -> void:
 	var i := _candidates.find(candidate)

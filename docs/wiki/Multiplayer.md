@@ -10,7 +10,8 @@ Up to four players share one school over the network, connecting straight to the
   `address:port` for another port) and press **Join**. The host's school opens.
 - Everyone needs the same ST-Neo version, a game-file import from the same importer version, and the same mods.
   A guest who differs is told what differs and not let in.
-- Only the host saves the school. When the host closes it, guests keep playing their copy alone.
+- Only the host saves the school. When the host closes it, guests are told and keep playing
+  their copy alone; it isn't autosaved, so save it to keep it.
 
 ### The network
 
@@ -27,6 +28,7 @@ Up to four players share one school over the network, connecting straight to the
 - The host can pause and unpause at any time.
 - A guest can pause, and unpause only a pause they made. If they leave while it's paused, the pause is the host's.
 - The host's **Guests may pause** switch takes pausing away from all guests.
+- A guest whose pause or speed request is refused is told why where the ticker is, on their screen only.
 - A guest reading the newspaper doesn't pause the game for everyone; the host's does.
 
 ### The activity log
@@ -55,7 +57,8 @@ lockstep on that:
 - **Hire candidates** are rolled from each player's own dice, not the school's, so looking at candidates changes
   nothing shared.
 - **Checks:** every 5 s the host sends a checksum of the school. A guest whose school differs asks for a fresh copy and
-  loads it ("Resyncing"). This has not been seen to happen except in tests that cause it.
+  loads it ("Resyncing with the host..."). Between two x86 PCs this has only been seen in tests that cause it; a PC
+  with a phone (ARM) is untested, and their maths libraries may round differently.
 
 Code: `net/net_session.gd` (connection, handshake, messages), `scenes/world/world_net.gd` (actions, ticks, pausing,
 the log), `people/crowd_mirror.gd` (guests' people). Tests: `tests/test_multiplayer.gd` (a host and a guest in one

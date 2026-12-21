@@ -7,10 +7,13 @@ extends Node3D
 const SEND_SECONDS := 0.1
 ## A pointer not heard from for this long is hidden: it left the lot, or the player is in a menu.
 const QUIET_SECONDS := 2.0
+const _REPEAT_SECONDS := 0.5  # a pointer that rests is sent again this often, so it stays shown (and lost ones heal)
+const _VIEW_UNITS := 40.0  # a marker is built for a view this many units tall, and scaled to the camera's
 const _GLIDE := 12.0  # how fast a marker closes on the last place heard, per second
 
 var _markers := {}  # peer -> {"node": Node3D, "label": Label3D, "to": Vector3, "age": float}
 var _since := 0.0
+var _since_sent := 0.0
 var _sent := {}
 
 
@@ -20,25 +23,30 @@ func show_cursor(net: NetSession, peer: int, data: Dictionary) -> void:
 		return
 	if not _markers.has(peer):
 		_markers[peer] = _marker(net.color_of(peer))
-		(_markers[peer]["node"] as Node3D).position = data["at"] if data["at"] is Vector3 else Vector3.ZERO
 	var m: Dictionary = _markers[peer]
+	var at: Variant = data.get("at")
 	var tool := String(data.get("tool", ""))
 	(m["label"] as Label3D).text = net.name_of(peer) + ("\n" + tool if not tool.is_empty() else "")
-	m["age"] = 0.0 if data["at"] is Vector3 else QUIET_SECONDS
-	if data["at"] is Vector3:
-		m["to"] = data["at"]
+	if at is Vector3:
+		if float(m["age"]) >= QUIET_SECONDS:  # back after a while: appear there, don't glide across the lot
+			(m["node"] as Node3D).position = at
+		m["to"] = at
+	m["age"] = 0.0 if at is Vector3 else QUIET_SECONDS
 
 
-## Sends this player's pointer (`at`, the lot point under it, or null; `tool`, what they are doing) when it changed,
-## and moves and ages the others'.
+## Sends this player's pointer (`at`, the lot point under it, or null; `tool`, what they are doing) when it changed or
+## rests, and moves and ages the others'.
 func tick(delta: float, net: NetSession, at: Variant, tool: String) -> void:
 	_since += delta
+	_since_sent += delta
 	if _since >= SEND_SECONDS:
 		_since = 0.0
 		var d := {"at": at, "tool": tool}
-		if d != _sent:
+		if d != _sent or at != null and _since_sent >= _REPEAT_SECONDS:
 			_sent = d
+			_since_sent = 0.0
 			net.send_cursor(d)
+	var size := _view_height() / _VIEW_UNITS
 	for peer: int in _markers.keys():
 		var m: Dictionary = _markers[peer]
 		var node: Node3D = m["node"]
@@ -48,7 +56,18 @@ func tick(delta: float, net: NetSession, at: Variant, tool: String) -> void:
 			continue
 		m["age"] = float(m["age"]) + delta
 		node.visible = float(m["age"]) < QUIET_SECONDS
+		node.scale = Vector3.ONE * size
 		node.position = node.position.lerp(m.get("to", node.position), minf(1.0, delta * _GLIDE))
+
+
+# How much of the lot the camera shows from top to bottom, in metres. (Label3D.fixed_size can't be used: the game's
+# camera is far away with a lens of a few degrees, which would blow a label up to fill the screen.)
+func _view_height() -> float:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return _VIEW_UNITS
+	var focus: float = (cam as GameCamera).distance if cam is GameCamera else cam.global_position.length()
+	return maxf(1.0, 2.0 * focus * tan(deg_to_rad(cam.fov) * 0.5))
 
 
 ## The markers shown now, by peer (tests).
@@ -76,11 +95,11 @@ func _marker(color: Color) -> Dictionary:
 	var label := Label3D.new()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
-	label.fixed_size = true
-	label.pixel_size = 0.0012
-	label.font_size = 28
-	label.outline_size = 8
+	label.pixel_size = 0.013
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM  # its second line grows upward, off the disc
+	label.font_size = 56
+	label.outline_size = 16
 	label.modulate = color.lightened(0.3)
-	label.position.y = 1.2
+	label.position.y = 1.0
 	node.add_child(label)
-	return {"node": node, "label": label, "age": 0.0}
+	return {"node": node, "label": label, "age": QUIET_SECONDS}

@@ -204,6 +204,8 @@ var _events_view: EventView = null
 var _grounds_view: GroundsView = null
 var _brackets: SelectionBrackets = null  # around the selected building or the building ghost
 var _hiring_candidate: Person = null
+var _notice := ""  # a multiplayer message on the ticker's place (show_notice)
+var _notice_until := 0  # Time.get_ticks_msec()
 var _net: WorldNet = null  # multiplayer (docs/multiplayer.md); every player action goes through it (_act)
 var _moving_staff: Person
 var _hire_ghost: Node3D = null
@@ -288,7 +290,6 @@ func step(real_delta: float) -> void:
 	_bind()
 	if _session == null or _net.holds_time():
 		return
-	_net.begin_step(real_delta)
 	var speed := _session.clock.speed
 	var prev_total := _session.clock.total_seconds
 	var prev_day := _session.clock.day
@@ -1122,6 +1123,8 @@ func get_ticker_history() -> PackedStringArray:
 
 ## The banner on the ticker now, "" when it is blank.
 func get_ticker_text() -> String:
+	if Time.get_ticks_msec() < _notice_until:
+		return _notice
 	return _sim.banners.ticker.current if _sim != null else ""
 
 
@@ -1143,7 +1146,8 @@ func buy_event(slot: int) -> bool:
 	if not ok:
 		_set_status("Not enough money.")
 		return false
-	_set_status("%s!" % String(EVENT_NAMES[event_id]))
+	if not _net.is_guest():  # the host may still refuse; its ticker says so
+		_set_status("%s!" % String(EVENT_NAMES[event_id]))
 	return true
 
 
@@ -1267,7 +1271,8 @@ func confirm_hire_at(p: Vector3) -> bool:
 	if not _act("hire", [candidate, centre]):
 		return false  # the sim has put its refusal on the ticker
 	_staff_panel.take_candidate(candidate)
-	_set_status("Hired %s" % candidate.display_name())
+	if not _net.is_guest():
+		_set_status("Hired %s" % candidate.display_name())
 	return true
 
 
@@ -1285,7 +1290,8 @@ func fire_staff(member: Person) -> bool:
 		return false
 	var label_name := member.display_name()
 	_act("fire", [member.id])
-	_set_status("Fired %s" % label_name)
+	if not _net.is_guest():
+		_set_status("Fired %s" % label_name)
 	return true
 
 
@@ -1449,7 +1455,9 @@ func _sell_building(building_id: int) -> int:
 	if _session == null or building_id <= 0:
 		return -1
 	var sold: Variant = _act("sell", [building_id])
-	var refund := 0 if sold is bool else int(sold)
+	if sold is bool:
+		return 0  # a guest's request: the refund is the host's to give
+	var refund := int(sold)
 	if refund >= 0:
 		_set_status("Sold for $%d" % refund)
 	return refund
@@ -2825,7 +2833,7 @@ func _handle_viewport_input(event: InputEvent) -> void:
 			if ground is Vector3:
 				var cell := _session.grid.cell_at(Vector2(ground.x, ground.z))
 				var member := _moving_staff
-				if _crowd.relocate_staff(member, cell):
+				if _act("relocate_staff", [member.id, cell]):
 					_ui_sound("place_building")
 					cancel_placement()
 					select_person(member)
@@ -3166,6 +3174,21 @@ func _on_people_changed(_student: Person) -> void:
 
 
 ## A note that isn't a banner (the original shows none): the status line only.
+## Shows `text` where the ticker is for a few seconds, to this player only. The ticker itself is part of the school,
+## which must stay the same for every player.
+func show_notice(text: String) -> void:
+	_notice = text
+	_notice_until = Time.get_ticks_msec() + 5000
+	if _hud != null:
+		_hud.set_text("ticker", text)
+	get_tree().create_timer(5.1).timeout.connect(_end_notice)
+
+
+func _end_notice() -> void:
+	if _hud != null and _sim != null:
+		_hud.set_text("ticker", get_ticker_text())
+
+
 func _set_status(message: String) -> void:
 	_status_label.text = message
 

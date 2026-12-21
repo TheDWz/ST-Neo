@@ -5,7 +5,7 @@ extends RefCounted
 ## it is applied at once, on a guest it goes to the host as a request. The host records each step (real seconds,
 ## speed, the actions applied before it, what the crowd fed the school during it) and sends them in batches; a guest
 ## plays them back in order and never moves time itself, so both run the same steps on the same school. People are
-## not simulated on a guest: it shows the host's (Crowd.snapshot), so they match exactly.
+## not simulated on a guest: it shows the host's (CrowdMirror), so they match exactly.
 
 ## A line was added to the activity log: {"day", "time", "who", "text"}.
 signal log_added(entry: Dictionary)
@@ -26,7 +26,7 @@ const _ARG_TYPES := {
 	"hire": [TYPE_DICTIONARY, TYPE_VECTOR2], "fire": [TYPE_INT], "expel": [TYPE_INT], "treat": [TYPE_INT],
 	"detain": [TYPE_INT], "create_student": [TYPE_STRING, TYPE_STRING, TYPE_ARRAY, TYPE_INT],
 	"buy_event": [TYPE_INT], "havoc": [TYPE_STRING], "story": [TYPE_STRING, TYPE_STRING, TYPE_INT],
-	"speed": [TYPE_INT], "resync": [],
+	"speed": [TYPE_INT], "resync": [], "relocate_staff": [TYPE_INT, TYPE_VECTOR2I],
 }
 
 var net: NetSession = null
@@ -115,6 +115,7 @@ func attach(session: NetSession, at_tick := 0) -> void:
 	net.resync_received.connect(_on_resync)
 	net.players_changed.connect(_on_players_changed)
 	net.ended.connect(_on_ended)
+	net.request_refused.connect(_on_refused)
 	net.cursor_received.connect(func(peer: int, data: Dictionary) -> void: _cursor_node().show_cursor(net, peer, data))
 	_inbox.append_array(net.held_ticks)
 	net.held_ticks.clear()
@@ -131,7 +132,7 @@ func attach(session: NetSession, at_tick := 0) -> void:
 func detach() -> void:
 	if net != null:
 		for sig: Signal in [net.request_received, net.ticks_received, net.resync_received, net.players_changed,
-				net.ended, net.cursor_received]:
+				net.ended, net.request_refused, net.cursor_received]:
 			for c: Dictionary in sig.get_connections():
 				if (c["callable"] as Callable).get_object() == self:
 					sig.disconnect(c["callable"])
@@ -215,6 +216,9 @@ func apply(op: String, args: Array) -> Variant:
 				"treat": sim.health.treat(p)
 				"detain": sim.detain(p)
 			return ok
+		"relocate_staff":  # only the host's people walk; guests are shown where they are
+			var p := _person(int(args[0]))
+			return is_guest() or p != null and (_view.get("_crowd") as Crowd).relocate_staff(p, args[1])
 		"create_student":
 			var type := sim.people.get_type(String(args[0]))
 			if type == null:
@@ -239,12 +243,6 @@ func apply(op: String, args: Array) -> Variant:
 
 
 # --- host
-
-## Host: before WorldView advances by `real_delta`. Notes the step; its actions are the ones applied since the last.
-func begin_step(_real_delta: float) -> void:
-	_outdoor = []
-	_stepped = []
-
 
 ## Host: after WorldView advanced by `real_delta` at `speed`. Adds the step to the batch and sends the batch when due.
 func end_step(real_delta: float, speed: int) -> void:
@@ -385,11 +383,11 @@ func _speed_request(peer: int, speed: int) -> String:
 	if peer == NetSession.HOST_ID:
 		_view.call("_select_speed", speed)
 		return ""
+	if speed == 0 and clock.speed == 0:
+		return ""  # a guest's school also asks when it stops by itself (bankrupt, a challenge's end)
 	if not net.guests_may_pause:
 		return "The host has turned off pausing for guests."
 	if speed == 0:
-		if clock.speed == 0:
-			return ""
 		paused_by = peer
 		_view.call("_select_speed", 0)
 		add_log(peer, "paused the game")
@@ -431,11 +429,15 @@ func _on_players_changed() -> void:
 func _on_ended(reason: String) -> void:
 	var session := net
 	detach()
-	_view.call("_set_status", reason + " You are playing on alone.")
+	_view.call("show_notice", reason + " You are playing on alone; save to keep this school.")
 	session.queue_free()
 
 
 # --- guest
+
+func _on_refused(reason: String) -> void:
+	_view.call("show_notice", reason)
+
 
 func _on_ticks(ticks: Array) -> void:
 	_inbox.append_array(ticks)
@@ -456,13 +458,13 @@ func play_back() -> void:
 
 func _play(t: Dictionary) -> void:
 	tick = int(t["n"])
+	_outdoor = t.get("out", [])
 	for a: Array in t["acts"]:
 		apply(String(a[0]), a[1])
 	for e: Dictionary in t["log"]:
 		_append_log(e)
 	var session: BuildSession = _view.get("_session")
 	session.clock.speed = int(t["speed"])
-	_outdoor = t.get("out", [])
 	var dt := float(t["dt"])
 	if dt > 0.0:
 		_playing = true
@@ -478,6 +480,7 @@ func _play(t: Dictionary) -> void:
 		print("Multiplayer: the school drifted from the host's at tick %d; asking for a fresh copy" % tick)
 		_waiting_for = tick
 		resyncing.emit(true)
+		_view.call("show_notice", "Resyncing with the host...")
 		net.request("resync", [])
 
 
@@ -560,7 +563,7 @@ func _describe(op: String, args: Array) -> String:
 		"create_student":
 			return "created the student %s" % String(args[1])
 		"buy_event":
-			var id := sim.offers.slots[int(args[0])] if int(args[0]) < sim.offers.slots.size() else 0
+			var id := sim.offers.slots[int(args[0])] if range(sim.offers.slots.size()).has(args[0]) else 0
 			var names: Dictionary = _view.get_script().get_script_constant_map()["EVENT_NAMES"]
 			return "bought %s" % String(names.get(id, "an event")) if id != 0 else ""
 		"havoc":
