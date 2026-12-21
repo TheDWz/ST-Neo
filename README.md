@@ -39,9 +39,10 @@ click: see [docs/touch.md](docs/touch.md).
 
 ## Status
 
-**The current release is 1.2.2.** 1.0 (December 2026) was the first public release, 1.1 added full controller
-support, 1.2 added mods, 1.2.1 fixed an Android crash and added save import and export, and 1.2.2 updates itself
-from inside the game and lets mods have settings. The whole game plays: Instant Action on Farmland, Beach and City, the 27
+**The current release is 1.2.3.** 1.0 (December 2026) was the first public release, 1.1 added full controller
+support, 1.2 added mods, 1.2.1 fixed an Android crash and added save import and export, 1.2.2 updates itself
+from inside the game and lets mods have settings, and 1.2.3 fixes see-through effects in interiors and makes nurse
+and detention visits trips. The whole game plays: Instant Action on Farmland, Beach and City, the 27
 challenges, the tutorial, saving and loading, students and staff with their needs, classes, comments and
 newspaper, disasters, fires and illness, building interiors, the original's music, sounds and interface, and the
 star rating and report card, matched against the original wherever it could be measured. On top of the
