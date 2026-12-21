@@ -507,3 +507,56 @@ func test_farmland_break_errands_and_mid_break_sale() -> void:
 	check_eq(session.clock.day, 2, "advanced cleanly into Day 2 after mid-break sale")
 
 	view.free()
+
+
+# A student sent to the nurse mid-class walks to the office, waits inside out of sight, and comes back out
+# cured and heading for class once the visit ends.
+func test_farmland_nurse_visit_walks_there_and_back() -> void:
+	var imp_dir := OS.get_environment("ST_IMPORT")
+	if imp_dir.is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	var view: Control = (load(_WORLD_VIEW_SCENE_PATH) as PackedScene).instantiate()
+	view.call("set_import_dir", imp_dir)
+	check(bool(view.call("select_level", "Farmland")), "select Farmland")
+	var session: BuildSession = view.call("get_build_session")
+	var sim: SchoolSim = view.call("get_school_sim")
+	var nav: NavGrid = view.call("get_nav_grid")
+	var crowd: Crowd = view.call("get_crowd")
+	var y := (view.call("get_world") as World).start_point().y
+	session.unlocks_enforced = false
+	sim.health.disable()
+	var math_id := _place_via_view(view, session, session.catalog.by_unique_name("MathSmall"), Vector2i(44, 165), y)
+	var nurse_def := session.catalog.by_unique_name("NursesOfficeSmall")
+	var nurse_id := _place_via_view(view, session, nurse_def,
+			_find_free_cell(session, nurse_def, nav.entrance_cell(math_id) + Vector2i(6, 2)), y)
+	check(math_id > 0 and nurse_id > 0, "classroom and nurse's office placed")
+	var teacher := sim.candidates("Teacher", 1)[0]
+	var drop := session.grid.centre_of(nav.nearest_walkable(nav.entrance_cell(math_id) + Vector2i(2, 3)))
+	check(bool(view.call("begin_hire", teacher)) and bool(view.call("confirm_hire_at", Vector3(drop.x, y, drop.y))),
+			"teacher hired")
+	for _i in int(session.clock.day0_length * 2.0) + 40:
+		view.call("step", 0.5)
+	check(sim.students.size() > 0 and session.clock.phase() == "class", "Day 1 class with students")
+	if sim.students.is_empty():
+		view.free()
+		return
+
+	var s := sim.students[0]
+	s.illness = SchoolHealth.FLU
+	sim.health.treat(s)
+	var sv := crowd.view_of(s)
+	check_eq(sv.state, PersonView.State.WALKING_TO_ERRAND, "the sent student sets off")
+	var went_in := false
+	var t := 0.0
+	while s.visit_left > 0.0 and t < SchoolSim.VISIT_SECONDS + 5.0:
+		view.call("step", 0.5)
+		t += 0.5
+		went_in = went_in or (sv.state == PersonView.State.IN_ERRAND and sv.errand_building_id == nurse_id
+				and not sv.visible)
+	check(went_in, "the student went inside the nurse's office")
+	view.call("step", 1.0)
+	check_eq([s.illness, sv.visible, sv.errand_kind], [0, true, ""], "back out, cured")
+	check(sv.state == PersonView.State.WALKING_TO_CLASS or sv.state == PersonView.State.IN_CLASS,
+			"heading back to class (state %d)" % sv.state)
+	view.free()

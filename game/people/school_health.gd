@@ -156,16 +156,16 @@ func _sick(kind: int) -> int:
 	return n
 
 
-# True with a working nurse's office placed.
+# True for a sick student not already away, with a working nurse's office placed.
 func can_treat(student: Person) -> bool:
-	return student != null and _sim.students.has(student) and student.illness > 0 and _nurse()
+	return student != null and _sim.students.has(student) and student.illness > 0 and student.visit_left <= 0.0 \
+			and _nurse()
 
 
-# shortcut: takes effect at once; in the original the student walks to the building first. Add the walk
-# with the errands.
+## Sends `student` to the nurse's office: cured when the visit ends (SchoolSim.start_visit).
 func treat(student: Person) -> void:
 	if can_treat(student):
-		student.illness = 0
+		_sim.start_visit(student, _sim.working_building("NursesOffice"), "nurse")
 	elif student != null and _sim.students.has(student) and student.illness > 0:
 		_sim.banners.post(SchoolBanners.NEED_NURSE, false)
 
@@ -181,8 +181,4 @@ func has_nurse() -> bool:
 
 
 func _nurse() -> bool:
-	for id: int in _sim.session.placed_ids():
-		var def := _sim.session.def_of(id)
-		if def.unique_name.begins_with("NursesOffice") and _sim.condition(id) > Ledger.WORN_OUT:
-			return true
-	return false
+	return _sim.working_building("NursesOffice") > 0

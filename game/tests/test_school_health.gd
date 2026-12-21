@@ -222,3 +222,58 @@ func test_sick_students_gain_no_academics() -> void:
 	check(well.academics > 50.0, "the healthy classmate with the same teacher learns: %.2f" % well.academics)
 	session.free()
 	world.free()
+
+
+# Sent to the nurse or detention, a student is away VISIT_SECONDS (through a break) and the cure or obedience
+# comes at the end; a sold building ends its visit with no effect.
+func test_sent_students_are_away_then_cured_or_obedient() -> void:
+	var import_dir := OS.get_environment("ST_IMPORT")
+	if import_dir.is_empty():
+		skip("ST_IMPORT not set")
+		return
+	var world := World.new()
+	check(world.load_scenario(import_dir, "Farmland"), "load Farmland")
+	var session := BuildSession.new()
+	session.setup(import_dir, world)
+	session.unlocks_enforced = false
+	var sim := SchoolSim.new()
+	sim.setup(session, PeopleCatalog.load_from(import_dir), 3)
+	sim.health.disable()
+	sim.detention_rate = 0.0
+	var nurse_id := session.place(session.catalog.by_unique_name("NursesOfficeSmall"), session.grid.size / 2, 0)
+	var jail_id := session.place(session.catalog.by_unique_name("DetentionCenterSmall"),
+			session.grid.size / 2 + Vector2i(14, 0), 0)
+	check(nurse_id > 0 and jail_id > 0, "nurse's office and detention center placed")
+	var sick := _student()
+	sick.illness = SchoolHealth.FLU
+	var rowdy := _student()
+	rowdy.obedience = 20.0
+	sim.students.append(sick)
+	sim.students.append(rowdy)
+	session.clock.advance(session.clock.day0_length + 60.0)
+	sim.advance(60.0)
+
+	check(sim.health.can_treat(sick), "a sick student can be sent")
+	sim.health.treat(sick)
+	sim.detain(rowdy)
+	check_eq([sick.goal_kind, sick.goal_building, rowdy.goal_kind, rowdy.goal_building],
+			["nurse", nurse_id, "detention", jail_id], "both are sent to their building")
+	check(not sim.health.can_treat(sick), "no second send while away")
+	for t in int(SchoolSim.VISIT_SECONDS) - 1:
+		session.clock.advance(1.0)
+		sim.advance(1.0)
+	check_eq(session.clock.phase(), "break", "the visits run into the break")
+	check_eq([sick.illness, sick.goal_kind, rowdy.obedience < 50.0], [SchoolHealth.FLU, "nurse", true],
+			"still sick and rowdy, and the break didn't take the visit")
+	session.clock.advance(2.0)
+	sim.advance(2.0)
+	check_eq([sick.illness, rowdy.obedience > 99.0, sick.goal_kind, rowdy.goal_kind, sick.visit_left],
+			[0, true, "", "", 0.0], "cured and obedient once back")
+
+	sick.illness = SchoolHealth.LICE
+	sim.health.treat(sick)
+	session.remove(nurse_id)
+	sim.advance(1.0)
+	check_eq([sick.illness, sick.goal_kind], [SchoolHealth.LICE, ""], "the office sold: the visit ends, no cure")
+	session.free()
+	world.free()

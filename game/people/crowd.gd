@@ -13,6 +13,10 @@ const _EXTERIOR_ERRAND_MIN := 3.5
 const _EXTERIOR_ERRAND_MAX := 6.5
 const _ENTRANCE_ERRAND_MIN := 3.5
 const _ENTRANCE_ERRAND_MAX := 5.0
+## Player-sent visits (SchoolSim.start_visit): the student waits inside until the school ends the visit,
+## checking this often (game seconds).
+const _VISIT_KINDS: Array[String] = ["nurse", "detention"]
+const _VISIT_POLL := 0.5
 const _FOOD_ENTRANCE_CAPACITY := 4
 ## SodaMachine/GetFood.ini uses ActionPointType 19 (VENDING_EAT_POINT).
 const _KIND_VENDING_EAT := 19
@@ -69,15 +73,8 @@ func setup(import_dir: String, world: World, session: BuildSession, sim: SchoolS
 	_routes.setup(session, nav, world, _rng)
 	_last_phase = _session.clock.phase()
 
-	_sim.enrolled.connect(_on_enrolled)
-	_sim.left.connect(_on_left)
-	_sim.hired.connect(_on_hired)
-	_sim.fired.connect(_on_fired)
-	_sim.grounds.job_started.connect(_on_grounds_job_started)
-	_sim.grounds.job_finished.connect(_on_grounds_job_finished)
-	_session.placed.connect(_on_building_placed)
-	_session.removed.connect(_on_building_removed)
-	_session.relocated.connect(_on_building_relocated)
+	for link: Array in _links():
+		(link[0] as Signal).connect(link[1])
 	_sim.banners.comments.outdoor_positions = _outdoor_positions
 
 	for s in _sim.students:
@@ -96,29 +93,21 @@ func _outdoor_positions() -> Dictionary:
 	return out
 
 
+# The school's and the session's signals the crowd follows: [signal, handler].
+func _links() -> Array:
+	return [[_sim.enrolled, _on_enrolled], [_sim.left, _on_left], [_sim.hired, _on_hired], [_sim.fired, _on_fired],
+			[_sim.visit_started, _on_visit_started], [_sim.grounds.job_started, _on_grounds_job_started],
+			[_sim.grounds.job_finished, _on_grounds_job_finished], [_session.placed, _on_building_placed],
+			[_session.removed, _on_building_removed], [_session.relocated, _on_building_relocated]]
+
+
 ## Disconnects signals, removes all character nodes, and frees cached mesh templates.
 func clear() -> void:
-	if _sim != null:
+	if _sim != null and _session != null:
 		_sim.banners.comments.outdoor_positions = Callable()
-		if _sim.enrolled.is_connected(_on_enrolled):
-			_sim.enrolled.disconnect(_on_enrolled)
-		if _sim.left.is_connected(_on_left):
-			_sim.left.disconnect(_on_left)
-		if _sim.hired.is_connected(_on_hired):
-			_sim.hired.disconnect(_on_hired)
-		if _sim.fired.is_connected(_on_fired):
-			_sim.fired.disconnect(_on_fired)
-		if _sim.grounds.job_started.is_connected(_on_grounds_job_started):
-			_sim.grounds.job_started.disconnect(_on_grounds_job_started)
-		if _sim.grounds.job_finished.is_connected(_on_grounds_job_finished):
-			_sim.grounds.job_finished.disconnect(_on_grounds_job_finished)
-	if _session != null:
-		if _session.placed.is_connected(_on_building_placed):
-			_session.placed.disconnect(_on_building_placed)
-		if _session.removed.is_connected(_on_building_removed):
-			_session.removed.disconnect(_on_building_removed)
-		if _session.relocated.is_connected(_on_building_relocated):
-			_session.relocated.disconnect(_on_building_relocated)
+		for link: Array in _links():
+			if (link[0] as Signal).is_connected(link[1]):
+				(link[0] as Signal).disconnect(link[1])
 
 	for view: PersonView in _views.values():
 		if is_instance_valid(view):
@@ -236,6 +225,8 @@ func _restore_view(view: PersonView, e: Dictionary, phase: String) -> void:
 		view.state = PersonView.State.IN_CLASS
 		view.target_room_id = room
 		view.set_inside(true)
+	elif p.visit_left > 0.0 and _session.def_of(p.goal_building) != null:
+		_start_visit(view)
 	elif state in [PersonView.State.WALKING_TO_ERRAND, PersonView.State.QUEUING_ERRAND,
 			PersonView.State.USING_ERRAND, PersonView.State.IN_ERRAND] and phase == "break" \
 			and p.goal_building > 0 and not p.goal_kind.is_empty() and _session.def_of(p.goal_building) != null:
@@ -408,7 +399,7 @@ func _on_phase_changed(phase: String) -> void:
 	if phase == "class":
 		for p: Person in _views:
 			var view := _views[p] as PersonView
-			if _is_grounds_errand(view):
+			if _is_grounds_errand(view) or _is_visit(view):
 				continue
 			var had_errand := _errands.has(view) or view.errand_building_id > 0 \
 					or view.state == PersonView.State.WALKING_TO_ERRAND \
@@ -429,21 +420,12 @@ func _on_phase_changed(phase: String) -> void:
 		_erase_non_grounds_errands()
 		for p: Person in _views:
 			var view := _views[p] as PersonView
-			if _is_grounds_errand(view):
+			if _is_grounds_errand(view) or _is_visit(view):
 				continue
 			var stagger := _rng.randf_range(0.0, _BREAK_STAGGER_MAX)
-			var exited_class := false
 			if _is_teacher(p) and view.target_room_id > 0:
 				continue  # the original's teachers spend the break at their room's TEACHER_IDLE point
-			if view.state == PersonView.State.IN_CLASS or view.state == PersonView.State.WALKING_TO_CLASS:
-				var exit_room := view.target_room_id
-				if view.state == PersonView.State.IN_CLASS:
-					view.set_inside(false)
-					var door := _nav.entrance_cell(exit_room)
-					if door.x >= 0:
-						view.place_at(_session.grid.centre_of(door))
-				view.target_room_id = 0
-				exited_class = true
+			var exited_class := _leave_class(view)
 			if not p.is_staff and p.goal_building > 0 and not p.goal_kind.is_empty() \
 					and _session.def_of(p.goal_building) != null:
 				_start_errand(view, p.goal_building, p.goal_kind, stagger)
@@ -615,6 +597,8 @@ func _on_errand_arrived(view: PersonView, phase: String) -> void:
 	if _is_grounds_errand(view):
 		_begin_grounds_action(view)
 		return
+	if _visit_step(view, phase):
+		return
 	if not _errands.has(view) or phase != "break":
 		_release_errand(view, false)
 		_resume_after_errand(view, phase)
@@ -664,8 +648,7 @@ func _begin_using_target(view: PersonView, target: ErrandTargets.Target) -> void
 	else:
 		view.place_at(target.pos)
 		view.state = PersonView.State.USING_ERRAND
-		var ap := target.def
-		var clip := _pick_weighted_animation(ap)
+		var clip := target.def.pick_animation(_rng) if target.def != null else ""
 		var clip_len := view.clip_duration(clip)
 		var dur := clampf(clip_len, _EXTERIOR_ERRAND_MIN, _EXTERIOR_ERRAND_MAX) if clip_len > 0.0 \
 				else _rng.randf_range(_EXTERIOR_ERRAND_MIN, _EXTERIOR_ERRAND_MAX)
@@ -673,6 +656,8 @@ func _begin_using_target(view: PersonView, target: ErrandTargets.Target) -> void
 
 
 func _on_errand_used(view: PersonView, phase: String) -> void:
+	if _visit_step(view, phase):
+		return
 	if _is_grounds_errand(view):
 		_clear_worker_fx(view)
 		_drop_errand(view)
@@ -705,6 +690,61 @@ func _on_errand_used(view: PersonView, phase: String) -> void:
 					return
 	_drop_errand(view)
 	_resume_after_errand(view, phase)
+
+
+# Takes `view` out of class (to its room's door when inside); true if it was in or heading to class.
+func _leave_class(view: PersonView) -> bool:
+	if view.state != PersonView.State.IN_CLASS and view.state != PersonView.State.WALKING_TO_CLASS:
+		return false
+	if view.state == PersonView.State.IN_CLASS:
+		view.set_inside(false)
+		var door := _nav.entrance_cell(view.target_room_id)
+		if door.x >= 0:
+			view.place_at(_session.grid.centre_of(door))
+	view.target_room_id = 0
+	return true
+
+
+func _on_visit_started(p: Person) -> void:
+	var view := view_of(p)
+	if view != null:
+		_start_visit(view)
+
+
+# Walks the student out of whatever they were doing to the door of their visit's building.
+func _start_visit(view: PersonView) -> void:
+	_release_errand(view, true)
+	_leave_class(view)
+	var p := view.person
+	var door := _nav.entrance_cell(p.goal_building)
+	if door.x < 0:
+		_start_wander(view, 0.0)
+		return
+	view.state = PersonView.State.WALKING_TO_ERRAND
+	view.errand_building_id = p.goal_building
+	view.errand_kind = p.goal_kind
+	view.wait_time = 0.0
+	view.set_path(_routes.to_point(view.current_xz(), door, _session.grid.centre_of(door)))
+
+
+func _is_visit(view: PersonView) -> bool:
+	return view.errand_kind in _VISIT_KINDS
+
+
+# At a visit's door or after a wait inside: stays in while the school keeps the student there, else comes
+# out. False when `view` isn't on a visit.
+func _visit_step(view: PersonView, phase: String) -> bool:
+	if not _is_visit(view):
+		return false
+	var p := view.person
+	if p.visit_left > 0.0 and p.goal_kind == view.errand_kind and p.goal_building == view.errand_building_id:
+		view.state = PersonView.State.IN_ERRAND
+		view.set_inside(true)
+		view.wait_time = _VISIT_POLL
+	else:
+		_release_errand(view, true)
+		_resume_after_errand(view, phase)
+	return true
 
 
 func _resume_after_errand(view: PersonView, phase: String) -> void:
@@ -840,7 +880,8 @@ func _start_grounds_job(view: PersonView, job: Dictionary) -> void:
 			facing = f.normalized() if f.length_squared() > 1e-6 else _targets.inward_direction(building_id, pos)
 			var pt_cell := _session.grid.cell_at(pos)
 			approach = pt_cell if _session.walkable(pt_cell) else _nav.nearest_walkable(pt_cell)
-			var ap_clip := _pick_weighted_animation(pt["def"] as ActionPointDef)
+			var ap := pt["def"] as ActionPointDef
+			var ap_clip := ap.pick_animation(_rng) if ap != null else ""
 			if not ap_clip.is_empty():
 				clip = ap_clip
 			else:
@@ -929,34 +970,6 @@ func _clear_worker_fx(view: PersonView) -> void:
 	_worker_fx.erase(view)
 	if is_instance_valid(em):
 		em.free()
-
-
-func _pick_weighted_animation(ap: ActionPointDef) -> String:
-	if ap == null or ap.animations.is_empty():
-		return ""
-	var total := 0
-	for entry: Dictionary in ap.animations:
-		var n := String(entry.get("name", ""))
-		var w := maxi(0, int(entry.get("weight", 0)))
-		if not n.is_empty() and w > 0:
-			total += w
-	if total <= 0:
-		for entry: Dictionary in ap.animations:
-			var n := String(entry.get("name", ""))
-			if not n.is_empty():
-				return n
-		return ""
-	var roll := _rng.randi_range(0, total - 1)
-	var acc := 0
-	for entry: Dictionary in ap.animations:
-		var n := String(entry.get("name", ""))
-		var w := maxi(0, int(entry.get("weight", 0)))
-		if n.is_empty() or w <= 0:
-			continue
-		acc += w
-		if roll < acc:
-			return n
-	return String(ap.animations[0].get("name", ""))
 
 
 ## Loads the original's thought-bubble icons (those the import has). Decoded .tex PNGs are stored

@@ -8,6 +8,8 @@ signal left(student: Person)
 signal hired(member: Person)
 signal fired(member: Person)
 signal bankruptcy_changed(days_left: int)
+## The player sent `student` to the nurse or to detention (Person.goal_kind "nurse" / "detention").
+signal visit_started(student: Person)
 
 ## Days the player gets to recover from a negative balance before losing the school.
 const BANKRUPTCY_DAYS := 3
@@ -54,6 +56,10 @@ const NEED_MET_HAPPINESS := 2.5
 ## shortcut: a daily roll weighted by disobedience; the original's trigger (SendToDetentionChance on
 ## some misbehaviour) is not known.
 const DETENTION_RATE := 0.1
+## A player-sent trip to the nurse or detention, walk included: the student misses class and the cure or
+## obedience comes when it ends. shortcut: the original's stay was not measured (saves show a sent student
+## sitting in the Nurses Office and cured by the next day); a little under half a class here.
+const VISIT_SECONDS := 30.0
 ## Entertainment: a controlled run (same 8 students, a Fun 4 teacher) went from -0.9 happiness a day to
 ## +4.2 once an Arcade (EntertainmentBonus 0.5) stood on the lot: +5 a day over the 30 s break.
 ## Only the Entertainment group counts: a Port-O-Potty's bonus of 4.0 gave nothing.
@@ -184,6 +190,7 @@ func advance(dt: float) -> void:
 	_repair(dt)
 	if students.is_empty():
 		return
+	_step_visits(dt)
 	var phase := session.clock.phase()
 	if phase != _last_phase:
 		if phase == "break":
@@ -204,10 +211,12 @@ func advance(dt: float) -> void:
 	banners.comments.step_students(students, teacher_of, in_class, dt)
 	for i in students.size():
 		var taught: Person = teacher_of[i] if in_class and i < teacher_of.size() else null
-		# Sick students skip their stat gains in class (they still decay).
-		step_student(students[i], null if students[i].illness != 0 else taught,
+		# Sick students and those away on a visit skip their stat gains in class (they still decay).
+		if students[i].illness != 0 or students[i].visit_left > 0.0:
+			taught = null
+		step_student(students[i], taught,
 				teacher_of.is_empty(), rules, dt, condition(room_of[i]) if i < room_of.size() else 1.0)
-		if taught != null and students[i].illness == 0 and i < room_of.size():
+		if taught != null and i < room_of.size():
 			_step_subject(students[i], room_of[i], dt)
 	for s: Person in students.duplicate():
 		if s.wants_to_leave():
@@ -428,15 +437,13 @@ func teachers_of_classes() -> Array[Person]:
 ## The students at their room `room` now: in a taught seat of it during class, on an errand to it otherwise.
 func students_in(room: int) -> Array[Person]:
 	var out: Array[Person] = []
-	if session.clock.phase() == "class":
-		var rooms := _room_of_seats()
-		for i in mini(rooms.size(), students.size()):
-			if rooms[i] == room:
-				out.append(students[i])
-	else:
-		for s in students:
-			if s.goal_building == room:
-				out.append(s)
+	var in_class := session.clock.phase() == "class"
+	var rooms: Array[int] = _room_of_seats() if in_class else ([] as Array[int])
+	for i in students.size():
+		var s := students[i]
+		var at := s.goal_building if not in_class or s.visit_left > 0.0 else (rooms[i] if i < rooms.size() else 0)
+		if at == room:
+			out.append(s)
 	return out
 
 
@@ -543,6 +550,8 @@ func _send_on_errands() -> void:
 			"restrooms": restrooms.append(id)
 	var nurse := health.has_nurse()
 	for s in students:
+		if s.visit_left > 0.0:
+			continue
 		s.goal_building = 0
 		s.goal_kind = ""
 		# A need with no building to meet it makes the student remark on it (docs/comments.md).
@@ -566,6 +575,8 @@ func _send_on_errands() -> void:
 func _finish_errands() -> void:
 	health.after_meals()
 	for s in students:
+		if s.visit_left > 0.0:
+			continue
 		if s.goal_kind == "wee":
 			s.bladder = 0.0
 		elif s.goal_kind == "eat":
@@ -658,21 +669,52 @@ func entertainment() -> float:
 
 ## Whether a working detention center can take students.
 func has_detention() -> bool:
+	return working_building("DetentionCenter") > 0
+
+
+## The first placed building whose unique name starts with `prefix` and isn't worn out, or 0.
+func working_building(prefix: String) -> int:
 	for id: int in session.placed_ids():
-		if session.def_of(id).unique_name.begins_with("DetentionCenter") and condition(id) > Ledger.WORN_OUT:
-			return true
-	return false
+		if session.def_of(id).unique_name.begins_with(prefix) and condition(id) > Ledger.WORN_OUT:
+			return id
+	return 0
 
 
-# shortcut: takes effect at once; in the original the student walks to the building first. Add the walk
-# with the errands.
+## Sends `student` to detention: obedience 100 when the visit ends.
 func detain(student: Person) -> void:
 	if not students.has(student):
 		return
-	if has_detention():
-		student.obedience = 100.0
+	var id := working_building("DetentionCenter")
+	if id > 0:
+		start_visit(student, id, "detention")
 	else:
 		banners.post(SchoolBanners.NEED_DETENTION, false)
+
+
+## Sends `student` to building `id` for VISIT_SECONDS ("nurse" or "detention"), replacing any errand.
+func start_visit(student: Person, id: int, kind: String) -> void:
+	student.goal_building = id
+	student.goal_kind = kind
+	student.visit_left = VISIT_SECONDS
+	visit_started.emit(student)
+
+
+# Counts down visits; one ends with its effect if its building is still there.
+func _step_visits(dt: float) -> void:
+	for s in students:
+		if s.visit_left <= 0.0:
+			continue
+		s.visit_left -= dt
+		if s.visit_left > 0.0 and session.def_of(s.goal_building) != null:
+			continue
+		if session.def_of(s.goal_building) != null:
+			if s.goal_kind == "nurse":
+				s.illness = 0
+			elif s.goal_kind == "detention":
+				s.obedience = 100.0
+		s.visit_left = 0.0
+		s.goal_building = 0
+		s.goal_kind = ""
 
 
 ## With a working detention building, each student may be sent, more likely the less obedient they

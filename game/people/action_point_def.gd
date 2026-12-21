@@ -38,6 +38,22 @@ var path := ""
 var raw: Dictionary = {}
 
 
+## One of the point's animations, picked by weight with `rng`; the first named one when none has a weight.
+func pick_animation(rng: RandomNumberGenerator) -> String:
+	var named := animations.filter(func(e: Dictionary) -> bool: return not String(e.get("name", "")).is_empty())
+	var total := 0
+	for e: Dictionary in named:
+		total += maxi(0, int(e.get("weight", 0)))
+	if total <= 0:
+		return String(named[0]["name"]) if not named.is_empty() else ""
+	var roll := rng.randi_range(0, total - 1)
+	for e: Dictionary in named:
+		roll -= maxi(0, int(e.get("weight", 0)))
+		if roll < 0:
+			return String(e["name"])
+	return ""
+
+
 ## Loads every action point definition under <import_dir>/buildings/actionpoints, keyed by path.
 static func load_all(import_dir: String) -> Dictionary:
 	var defs: Dictionary = {}

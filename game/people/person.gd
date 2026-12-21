@@ -25,9 +25,11 @@ var hunger := 0.0
 var bladder := 0.0
 ## Illness as the original's saves code it: 0 healthy, 1 injured, 2 flu, 3 lice, 4 food poisoning.
 var illness := 0
-## This break's errand: a building id to visit and why ("eat" or "wee"); 0 and "" when none.
+## This break's errand: a building id to visit and why ("eat" or "wee"); 0 and "" when none. A player-sent
+## visit ("nurse" or "detention") uses the same pair and lasts visit_left game seconds, across phases.
 var goal_building := 0
 var goal_kind := ""
+var visit_left := 0.0
 ## Comment remarks (SchoolComments): category -> game time of the latest one. Only the latest counts.
 var remarks: Dictionary = {}
 ## Game seconds until the next teacher rating and the next gym/entertainment remark (SchoolComments).
@@ -62,7 +64,8 @@ func to_dict() -> Dictionary:
 	return {"id": id, "type": type.id if type != null else "", "name": name, "is_staff": is_staff,
 			"appearance": appearance, "traits": Array(traits), "obedience": obedience, "academics": academics,
 			"athletics": athletics, "happiness": happiness, "hunger": hunger, "bladder": bladder,
-			"illness": illness, "goal_building": goal_building, "goal_kind": goal_kind, "remarks": marks,
+			"illness": illness, "goal_building": goal_building, "goal_kind": goal_kind, "visit_left": visit_left,
+			"remarks": marks,
 			"staff_wait": staff_wait, "need_wait": need_wait, "history": history.duplicate(true),
 			"remark_wait": remark_wait, "path_sum": path_sum, "path_count": path_count, "fun": fun,
 			"strictness": strictness, "skill": skill, "salary": salary}
@@ -84,6 +87,7 @@ static func from_dict(d: Dictionary, catalog: PeopleCatalog) -> Person:
 	for stat: String in ["illness", "goal_building", "path_count", "fun", "strictness", "skill", "salary"]:
 		p.set(stat, int(d[stat]))
 	p.goal_kind = String(d["goal_kind"])
+	p.visit_left = float(d.get("visit_left", 0.0))  # saves from before visits have none
 	for key: String in d["remarks"]:
 		p.remarks[int(key)] = float(d["remarks"][key])
 	for h: Dictionary in d["history"]:

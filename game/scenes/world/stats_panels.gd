@@ -258,7 +258,7 @@ func status_text() -> String:
 ## The student commands, in the command menu's order: {"label", "enabled"}. "Goof Off" is never enabled
 ## (the original lists it too).
 func student_commands() -> Array[Dictionary]:
-	var enabled := [_sim.health.can_treat(person), false, _sim.has_detention(), true]
+	var enabled := [_sim.health.can_treat(person), false, _sim.has_detention() and person.visit_left <= 0.0, true]
 	var list: Array[Dictionary] = []
 	for i in _COMMAND_KEYS.size():
 		list.append({"label": _text.lookup(_COMMAND_KEYS[i]), "enabled": enabled[i]})
