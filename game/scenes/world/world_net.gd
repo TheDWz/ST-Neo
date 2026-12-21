@@ -11,6 +11,8 @@ extends RefCounted
 signal log_added(entry: Dictionary)
 ## The guest is waiting for (true) or has loaded (false) a fresh copy of the school.
 signal resyncing(on: bool)
+## Multiplayer opened or closed, or a player joined or left (ModernMultiplayerWindow).
+signal changed
 
 ## How often the host sends its ticks, people and cursors (real seconds).
 const BATCH_SECONDS := 0.1
@@ -48,6 +50,8 @@ var _batch_age := 0.0
 var _check_age := 0.0
 var _inbox: Array = []  # guest: ticks to play back
 var _waiting_for := -1  # guest: ticks up to this one are in the copy being loaded
+var _cursors: WorldCursors = null  # the other players' pointers, under the level's world
+var _names: Dictionary = {}  # host: peer -> name, to log who joined and left
 var _paint_runs: Dictionary = {}  # host: peer -> {"kind", "n", "idle"}, a stroke not yet logged
 
 
@@ -73,6 +77,33 @@ func holds_time() -> bool:
 	return is_guest() and not _playing
 
 
+## Each frame (WorldView._process): a guest plays the ticks that came and shows the host's people; everyone sends
+## their pointer and shows the others'.
+func frame(delta: float) -> void:
+	if not active():
+		return
+	var session: BuildSession = _view.get("_session")
+	if is_guest():
+		play_back()
+		if _view.get("_crowd") != null and session != null:
+			CrowdMirror.advance(_view.get("_crowd"), delta * session.clock.speed, session.clock.speed)
+	var vp: SubViewport = _view.get("_viewport")
+	if session != null and vp != null:
+		_cursor_node().tick(delta, net, _view.call("_ground_point_at", vp.get_mouse_position()),
+				String(_view.call("cursor_tool")))
+
+
+func _cursor_node() -> WorldCursors:
+	var world: Node3D = _view.get("_world")
+	if not is_instance_valid(_cursors) or _cursors.get_parent() != world:
+		if is_instance_valid(_cursors):
+			_cursors.queue_free()
+		_cursors = WorldCursors.new()
+		_cursors.name = "Cursors"
+		world.add_child(_cursors)
+	return _cursors
+
+
 ## Starts using `session` (hosting, or a guest whose school was just loaded after the host's tick `at_tick`).
 func attach(session: NetSession, at_tick := 0) -> void:
 	net = session
@@ -82,22 +113,36 @@ func attach(session: NetSession, at_tick := 0) -> void:
 	net.request_received.connect(_on_request)
 	net.ticks_received.connect(_on_ticks)
 	net.resync_received.connect(_on_resync)
+	net.players_changed.connect(_on_players_changed)
+	net.ended.connect(_on_ended)
+	net.cursor_received.connect(func(peer: int, data: Dictionary) -> void: _cursor_node().show_cursor(net, peer, data))
+	_inbox.append_array(net.held_ticks)
+	net.held_ticks.clear()
+	_names = {}
+	for peer: int in net.players:
+		_names[peer] = net.name_of(peer)
 	if is_host():
 		net.school_for_guest = _school_for_guest
 	hook_school()
+	changed.emit()
 
 
 ## Stops using the connection (the school stays as it is).
 func detach() -> void:
 	if net != null:
-		for sig: Signal in [net.request_received, net.ticks_received, net.resync_received]:
+		for sig: Signal in [net.request_received, net.ticks_received, net.resync_received, net.players_changed,
+				net.ended, net.cursor_received]:
 			for c: Dictionary in sig.get_connections():
 				if (c["callable"] as Callable).get_object() == self:
 					sig.disconnect(c["callable"])
 		net.school_for_guest = Callable()
 	net = null
 	paused_by = 0
+	if is_instance_valid(_cursors):
+		_cursors.queue_free()
+	_cursors = null
 	hook_school()
+	changed.emit()
 
 
 ## Points the school's inputs from the crowd (where people stand, the paths they walk on) at this player's role:
@@ -367,6 +412,29 @@ func speed_changed(speed: int) -> void:
 		paused_by = NetSession.HOST_ID
 
 
+func _on_players_changed() -> void:
+	if is_host():
+		for peer: int in net.players:
+			if not _names.has(peer):
+				_names[peer] = net.name_of(peer)
+				add_log(peer, "joined")
+		for peer: int in _names.keys():
+			if not net.players.has(peer):
+				add_log(peer, "left")
+				_names.erase(peer)
+				if paused_by == peer:
+					paused_by = NetSession.HOST_ID  # their pause is the host's to lift now
+	changed.emit()
+
+
+# The host closed the school (or the connection broke): a guest plays on alone with its copy.
+func _on_ended(reason: String) -> void:
+	var session := net
+	detach()
+	_view.call("_set_status", reason + " You are playing on alone.")
+	session.queue_free()
+
+
 # --- guest
 
 func _on_ticks(ticks: Array) -> void:
@@ -445,7 +513,8 @@ func _on_resync(save: Dictionary, at_tick: int) -> void:
 func add_log(peer: int, text: String) -> void:
 	var clock := (_view.get("_session") as BuildSession).clock
 	var who := net.name_of(peer) if active() else "You"
-	var e := {"day": clock.day, "time": clock.time_of_day, "who": who, "text": text}
+	var who_name: String = _names.get(peer, who) if is_host() else who
+	var e := {"day": clock.day, "time": clock.time_of_day, "who": who_name, "text": text}
 	_append_log(e)
 	if is_host():
 		_log_pending.append(e)

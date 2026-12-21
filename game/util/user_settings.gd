@@ -53,6 +53,26 @@ static func set_original_intro(on: bool) -> Error:
 	return _write("intro", "play_original", on)
 
 
+## The name other players see in multiplayer (docs/multiplayer.md).
+static func player_name() -> String:
+	var v: Variant = _read("multiplayer", "name", "")
+	return v if v is String and not (v as String).is_empty() else "Player"
+
+
+static func set_player_name(value: String) -> Error:
+	return _write("multiplayer", "name", value)
+
+
+## The address last joined, offered again.
+static func last_host() -> String:
+	var v: Variant = _read("multiplayer", "last_host", "")
+	return v if v is String else ""
+
+
+static func set_last_host(value: String) -> Error:
+	return _write("multiplayer", "last_host", value)
+
+
 static func window_mode() -> WindowMode:
 	var v: Variant = _read("display", "mode", WindowMode.WINDOWED)
 	return v as WindowMode if v is int and v >= 0 and v <= WindowMode.BORDERLESS else WindowMode.WINDOWED

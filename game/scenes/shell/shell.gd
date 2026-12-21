@@ -391,6 +391,16 @@ func _follow_size(node: Node, restyle: Callable) -> void:
 
 
 # The mods list (ModernModsList) in a modern window over ST-Neo's settings page; closing it shows the page again.
+# Settings > Multiplayer...: join a school by its host's address; the host's school opens here once let in.
+func _open_multiplayer() -> void:
+	var win := ModernMultiplayerWindow.new()
+	_popup(win, "MultiplayerDim")
+	win.join_ready.connect(func(session: NetSession, save: Dictionary, tick: int) -> void:
+		session.reparent(self)  # the window goes; the connection stays for the school
+		win.closed.emit()
+		_start_world("", save, null, session, tick))
+
+
 func _open_mods() -> void:
 	var win := ModernWindow.new("ST-Neo", "Mods", 560.0)
 	win.body.add_child(ModernModsList.new(win))
@@ -481,6 +491,8 @@ func _on_widget_pressed(widget_name: String, instance: int) -> void:
 						_open_mods()
 					"updates":
 						_check_updates_now()
+					"multiplayer":
+						_open_multiplayer()
 		"shell/tutorial":
 			if widget_name == "next" or widget_name == "prev":
 				_tutorial_page += 1 if widget_name == "next" else -1
@@ -613,7 +625,9 @@ func _start_saved_world() -> void:
 
 # With `save` (a SaveGame.load_save() result) the saved school is put back into the level; with `challenge` that
 # challenge's school is started.
-func _start_world(level_name: String, save := {}, challenge: ChallengeRun = null) -> void:
+## `guest`: a multiplayer connection whose host's school `save` is (taken after the host's tick `tick`).
+func _start_world(level_name: String, save := {}, challenge: ChallengeRun = null, guest: NetSession = null,
+		tick := 0) -> void:
 	Music.music_load()
 	var showing_progress := _show_screen("loadprogress")
 	if showing_progress:
@@ -624,7 +638,7 @@ func _start_world(level_name: String, save := {}, challenge: ChallengeRun = null
 	var view := _WORLD_SCENE.instantiate()
 	view.set_import_dir(import_dir)
 	view.get_world().shadows = UserSettings.shadows()
-	view.autosave = true
+	view.autosave = guest == null  # only the host saves a shared school
 	var opened: bool
 	if challenge != null:
 		opened = view.start_challenge(challenge)
@@ -637,12 +651,18 @@ func _start_world(level_name: String, save := {}, challenge: ChallengeRun = null
 				_set_wrapped_text("description", "Could not open %s." % challenge.name)
 		elif save.is_empty() and _show_screen("instantaction"):
 			_set_wrapped_text("description", "Could not open %s." % level_name)
+		elif guest != null:
+			guest.queue_free()
+			_show_screen("main")
 		elif not save.is_empty() and _show_screen("loadgame"):
 			_set_wrapped_text("save_info", "Could not open that save.")
 		return
 	_close_screen()
 	view.quit_requested.connect(_on_world_quit.bind(view))
 	add_child(view)
+	if guest != null:
+		guest.reparent(view)
+		view.join_multiplayer(guest, tick)
 	Music.map_music(String(view.get_world().get_settings().get("music", "")))
 
 

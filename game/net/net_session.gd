@@ -42,15 +42,20 @@ var compatibility: Dictionary = {}
 ## Host: makes the school to send a joining guest, as {"save": {info, state}, "tick": int}.
 var school_for_guest := Callable()
 
+## Ticks that came before anything listened (a joining guest loads the school in between); WorldNet takes them.
+var held_ticks: Array = []
+## The port hosted on.
+var port := PORT
 var _api: SceneMultiplayer = null
 var _peer: ENetMultiplayerPeer = null
 
 
 ## Opens this school to guests on UDP `port`. Returns OK or the error.
-func host(port := PORT) -> Error:
+func host(on_port := PORT) -> Error:
 	close()
+	port = on_port
 	_peer = ENetMultiplayerPeer.new()
-	var err := _peer.create_server(port, MAX_GUESTS)
+	var err := _peer.create_server(on_port, MAX_GUESTS)
 	if err != OK:
 		_peer = null
 		return err
@@ -75,15 +80,31 @@ func join(address: String, port := PORT) -> Error:
 
 
 ## Leaves (a guest) or closes the school to everyone (the host).
-# Freed with its school (a guest back to the menu): the other players see it leave at once, not after a timeout.
+# The connection's messages go to wherever this node is: it moves (the join window hands it to the school).
+func _enter_tree() -> void:
+	if _api != null:
+		get_tree().set_multiplayer(_api, get_path())
+
+
 func _exit_tree() -> void:
-	close()
+	if _api != null:
+		get_tree().set_multiplayer(null, get_path())
+
+
+# Freed with its school (a guest back to the menu): the connection goes too.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		if _api != null:
+			_api.multiplayer_peer = null
+		if _peer != null:
+			_peer.close()
 
 
 func close() -> void:
 	if _api != null:
 		_api.multiplayer_peer = null
-		get_tree().set_multiplayer(null, get_path())
+		if is_inside_tree():
+			get_tree().set_multiplayer(null, get_path())
 	if _peer != null:
 		_peer.close()
 	_api = null
@@ -108,6 +129,11 @@ func my_id() -> int:
 ## The name of player `peer`, "Host" for the host when unnamed.
 func name_of(peer: int) -> String:
 	return String(players.get(peer, {}).get("name", "Player %d" % peer))
+
+
+## Player `peer`'s colour (their cursor, their dot in the players list).
+func color_of(peer: int) -> Color:
+	return COLORS[int(players.get(peer, {}).get("color", 0)) % COLORS.size()]
 
 
 ## What a guest must share with the host: this build's version, its import's importer version and the mods on.
@@ -201,7 +227,7 @@ func _welcome(save: PackedByteArray, tick: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _refuse(reason: String) -> void:
 	refused.emit(reason)
-	close()
+	_close_soon()
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -213,7 +239,10 @@ func _players(list: Dictionary, may_pause: bool) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _ticks(packed: PackedByteArray) -> void:
-	ticks_received.emit(_unpack(packed))
+	if ticks_received.get_connections().is_empty():
+		held_ticks.append_array(_unpack(packed))  # the guest's school is still loading
+	else:
+		ticks_received.emit(_unpack(packed))
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -264,13 +293,19 @@ func _on_connected() -> void:
 
 
 func _on_connection_failed() -> void:
-	close()
+	_close_soon()
 	refused.emit("Could not reach the host. Check the address, and that UDP port %d is open on the host." % PORT)
 
 
 func _on_server_gone() -> void:
-	close()
+	_close_soon()
 	ended.emit("The host closed the school.")
+
+
+# Inside the connection's own callbacks the multiplayer can't go yet (it is mid-poll): off now, closed after.
+func _close_soon() -> void:
+	role = Role.OFF
+	close.call_deferred()
 
 
 func _on_peer_connected(_peer_id: int) -> void:

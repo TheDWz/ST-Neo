@@ -73,6 +73,10 @@ In-app updates (`UpdateCheck`, `ModernUpdateWindow`, docs/PLAYING.md) find files
 `ST-Neo-arm64.apk`, `ST-Neo.apk`, `ST-Neo.exe`, `ST-Neo.x86_64`. Keep those names on every release, and sign APKs
 with the release key, or players' updates break.
 
+Multiplayer (after 1.2.3) is lockstep: the host's ticks drive every guest's copy of the school, which must stay
+bit-identical; see `docs/multiplayer.md`. Anything new that changes the school from a player's input must go through
+`WorldView._act()` and `WorldNet.apply()`, or guests drift; `tests/test_multiplayer.gd` catches drift.
+
 M11 (modern UI parity) is done: `docs/plans/m11-modern-parity.md`. The modern HUD now has the Paths card and
 paint bar (`ModernPathsWindow`, `ModernPaintBar`), the School window (`ModernSchoolWindow`, list rules shared with the
 original's lists in `StatsLists.rows`), the School report (`ModernReportWindow`) and the ticker pin. A modern list

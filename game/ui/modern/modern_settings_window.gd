@@ -12,6 +12,8 @@ signal save_requested
 signal exit_requested
 signal theme_requested(id: String)
 signal reimport_requested
+## Multiplayer... was pressed (WorldView opens ModernMultiplayerWindow).
+signal multiplayer_requested
 
 const _SCREEN_KEY := "shell/optionsmenu"  # the original's options screen: its radios, done
 const _OPTIONS_KEY := "ingameui/optionsmenu"  # the in-game Options menu: save, exit
@@ -171,6 +173,9 @@ func _neo_page(theme_id: String) -> Control:
 	intro.button_pressed = UserSettings.original_intro()
 	intro.toggled.connect(func(on: bool) -> void: UserSettings.set_original_intro(on))
 	page_box.add_child(_switch_row("Play the original intro", intro))
+	var multiplayer_btn := button("Multiplayer...")
+	multiplayer_btn.pressed.connect(multiplayer_requested.emit)
+	page_box.add_child(multiplayer_btn)
 	var reimport_btn := button("Re-import the game files")
 	reimport_btn.pressed.connect(reimport_requested.emit)
 	page_box.add_child(reimport_btn)

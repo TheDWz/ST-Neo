@@ -277,10 +277,7 @@ func _process(delta: float) -> void:
 		_camera.pad_input_active = _pad_camera_active()
 	_pad_follow_centre()
 	step(delta)
-	if _net != null and _net.is_guest():
-		_net.play_back()
-		if _crowd != null and _session != null:
-			CrowdMirror.advance(_crowd, delta * _session.clock.speed, _session.clock.speed)
+	_net.frame(delta)
 	_sync_touch_bar()
 	if _hud != null and _hud.is_visible_in_tree():
 		_update_hud_tooltip(delta)
@@ -757,6 +754,17 @@ func close_story_popup(story_id: String, step_id: String) -> void:
 func _act(op: String, args: Array) -> Variant:
 	_bind()
 	return _net.act(op, args)
+
+
+## What this player is doing, for the other players' view of their pointer ("" when only looking).
+func cursor_tool() -> String:
+	if not painter.kind.is_empty():
+		return "Painting " + painter.kind
+	if placement.def != null:
+		return ("Moving " if placement.moving != 0 else "Placing ") + _building_display_name(placement.def)
+	if _hiring_candidate != null:
+		return "Hiring"
+	return "Bulldozing" if _bulldozing else ""
 
 
 ## This school's multiplayer side (WorldNet): the activity log, and the connection while one is open.
@@ -3786,6 +3794,8 @@ func _open_modern_settings() -> void:
 		_modern_hud.close_dialog()
 		_ask_sure(_on_bankruptcy_quit))
 	win.theme_requested.connect(_on_modern_theme_requested)
+	win.multiplayer_requested.connect(func() -> void:
+		_modern_hud.open_dialog(ModernMultiplayerWindow.new(self)))
 	win.reimport_requested.connect(func() -> void:
 		_modern_hud.close_dialog()
 		_ask_sure(_reimport))

@@ -237,10 +237,10 @@ func test_neo_settings_rows_press_on_their_label_and_a_phone_has_no_window_block
 	var page := NeoSettingsPage.build(import_dir)
 	check(page.widget("radial", 0)._has_point(Vector2(200, 15)), "a point on the row's label hits its radio")
 	check(not page.widget("radial", 0)._has_point(Vector2(400, 15)), "past the label it does not")
-	check(page.widget("radial", 12) != null, "a desktop has all thirteen rows")
+	check(page.widget("radial", 13) != null, "a desktop has all fourteen rows")
 	NeoSettingsPage.android = true
 	var phone := NeoSettingsPage.build(import_dir)
-	check(phone.widget("radial", 9) == null and phone.widget("radial", 8) != null, "a phone has nine rows")
+	check(phone.widget("radial", 10) == null and phone.widget("radial", 9) != null, "a phone has ten rows")
 	var window := Window.new()
 	NeoSettingsPage.refresh(phone)
 	check_eq(NeoSettingsPage.press(phone, 5, window), "reimport", "and its keys follow the rows (Re-import, moved up)")

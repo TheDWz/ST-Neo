@@ -34,6 +34,7 @@ const _ROWS: Array[Dictionary] = [
 	{"key": "export_logs", "at": Vector2(420, 370), "text": "Export logs"},
 	{"key": "updates", "at": Vector2(420, 410), "text": "Check for updates"},
 	{"key": "mods", "at": Vector2(36, 450), "text": "Mods..."},
+	{"key": "multiplayer", "at": Vector2(420, 450), "text": "Multiplayer..."},
 ]
 const _HEADINGS := [
 	["UI SIZE", Vector2(36, 108)], ["WINDOW", Vector2(420, 108)],
@@ -43,7 +44,7 @@ const _HEADINGS := [
 const _WINDOW_KEYS := ["windowed", "fullscreen", "borderless"]
 const _GAME_FILES_UP := {
 	"reimport": Vector2(420, 150), "export_logs": Vector2(420, 190), "updates": Vector2(420, 230),
-	"mods": Vector2(420, 270),
+	"mods": Vector2(420, 270), "multiplayer": Vector2(420, 310),
 }
 ## The rows and headings this page shows (the Android build's rows and headings, set by build()): a phone has no
 ## window to size, so the Window block goes and Game files moves up into its place.
@@ -162,8 +163,8 @@ static func _texts() -> Array:
 	for i in ANDROID_NOTE.size():
 		out.append({"name": "note%d" % i, "rect": [36, 410 + i * 24, 360, 24], "font": _FONT, "size": 16,
 				"color": "#14286e", "align": "left"})
-	# The status line, under the Game files rows (on a phone, under Mods... at their foot).
-	var below: Vector2 = _rows[_row("mods" if android else "updates")]["at"] + Vector2(0, 40)
+	# The status line, under the Game files rows' foot (Multiplayer...).
+	var below: Vector2 = _rows[_row("multiplayer")]["at"] + Vector2(0, 40)
 	out.append({"name": "status", "rect": [below.x, below.y, 340, 60], "font": _FONT, "size": 16, "color": "#14286e",
 			"align": "left"})
 	return out
@@ -202,7 +203,7 @@ static func _row(key: String) -> int:
 
 
 ## Radio `instance` was pressed: store the setting, apply it, redraw. Returns the key of a row only the shell can act
-## on ("updates", "mods", "reimport"), else "".
+## on ("updates", "mods", "reimport", "multiplayer"), else "".
 static func press(screen: UiScreen, instance: int, window: Window) -> String:
 	var key: String = _rows[instance]["key"]
 	screen.set_text("status", "")
@@ -224,7 +225,7 @@ static func press(screen: UiScreen, instance: int, window: Window) -> String:
 		"export_logs":
 			var result := GameLog.export_for_player()
 			screen.set_text("status", "Logs saved in Downloads." if result[0] else String(result[1]))
-		"updates", "mods", "reimport":
+		"updates", "mods", "reimport", "multiplayer":
 			return key
 	if key in ["windowed", "fullscreen", "borderless"]:
 		UserSettings.apply_window(window)  # not the size: a window the player resized stays that size

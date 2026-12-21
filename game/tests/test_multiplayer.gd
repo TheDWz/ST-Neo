@@ -18,7 +18,7 @@ static func _port(test: int) -> int:
 func _view() -> Control:
 	var v: Control = _WORLD.instantiate()
 	v.call("set_import_dir", _import())
-	v.set_process(false)  # time moves only where the test steps it
+	v.set_process(false)  # (Godot turns it back on at _ready: a guest plays ticks and sends its pointer each frame)
 	(Engine.get_main_loop() as SceneTree).root.add_child(v)
 	return v
 
@@ -236,3 +236,87 @@ func test_a_drifted_guest_gets_a_fresh_copy() -> void:
 	check_eq(gn.tick, hn.tick, "and plays on")
 	check_eq(gn.checksum(), hn.checksum(), "matching the host's school")
 	await _close(pair)
+
+
+func test_the_window_opens_a_school_and_a_guest_joins_through_it() -> void:
+	if _import().is_empty():
+		skip("ST_IMPORT is not set")
+		return
+	DirAccess.make_dir_recursive_absolute(tmp_dir())
+	UserSettings.path = tmp_dir().path_join("mp_settings.cfg")  # the join remembers the address
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var host := _view()
+	host.call("select_level", "Farmland")
+	var win := ModernMultiplayerWindow.new(host)
+	root.add_child(win)
+	var open := _button(win, "Open to Multiplayer")
+	check(open != null, "the window offers Open to Multiplayer")
+	if open == null:
+		host.free()
+		win.free()
+		return
+	check_eq(host.call("open_multiplayer", "Hosty", _port(3)), OK, "the school opens")  # the button's, on a test port
+	await _frames(1)
+	check(_button(win, "Close to Multiplayer") != null, "the window shows the open school")
+	var hn: WorldNet = host.call("get_net")
+	host.call("_select_speed", 1)
+
+	var joiner := ModernMultiplayerWindow.new()
+	root.add_child(joiner)
+	var got := []
+	joiner.join_ready.connect(func(s: NetSession, save: Dictionary, tick: int) -> void: got.append_array([s, save, tick]))
+	joiner.call("_join", "127.0.0.1:%d" % _port(3))
+	for i in 300:
+		await _frames(1)
+		if not got.is_empty():
+			break
+	check(not got.is_empty(), "the join window gets the school")
+	if got.is_empty():
+		await _close([host, null, NetSession.new()])
+		joiner.free()
+		win.free()
+		return
+	var session: NetSession = got[0]
+	session.reparent(root)
+	joiner.free()
+	for i in 6:  # the host plays on while the guest loads: those ticks wait for it
+		host.call("step", 0.5)
+		await _frames(2)
+	var guest := _view()
+	check(bool(guest.call("load_game", got[1])), "the guest loads it")
+	guest.call("join_multiplayer", session, got[2])
+	await _run(host, guest, 6)
+	var gn: WorldNet = guest.call("get_net")
+	check_eq(gn.tick, hn.tick, "the guest played the ticks sent while it loaded")
+	check_eq(gn.checksum(), hn.checksum(), "and has the host's school")
+	check(hn.entries.any(func(e: Dictionary) -> bool: return e["text"] == "joined" and e["who"] == "Player"),
+			"the log says who joined")
+
+	guest.call("begin_hire", (guest.call("get_school_sim") as SchoolSim).candidates("Teacher", 1, gn.ui_rng)[0])
+	check_eq(guest.call("cursor_tool"), "Hiring", "the guest is hiring")
+	for i in 30:
+		await _frames(1)
+		hn.frame(0.016)
+	var cursors: WorldCursors = host.get("_world").get_node_or_null("Cursors")
+	check(cursors != null and cursors.markers().has(session.my_id()), "the host sees the guest's pointer")
+	if cursors != null and cursors.markers().has(session.my_id()):
+		check(String((cursors.markers()[session.my_id()]["label"] as Label3D).text).contains("Hiring"),
+				"with what the guest is doing")
+
+	host.call("close_multiplayer")
+	for i in 120:
+		await _frames(1)
+		if not gn.active():
+			break
+	check(not gn.active(), "a guest whose host closes plays on alone")
+	check(guest.call("save_game", "mp_test") != ERR_UNAUTHORIZED, "and may save its copy")
+	win.free()
+	await _close([host, guest, session])
+	UserSettings.path = "user://settings.cfg"
+
+
+func _button(win: Node, text: String) -> Button:
+	for b in win.find_children("*", "Button", true, false):
+		if (b as Button).text == text:
+			return b
+	return null

@@ -116,6 +116,12 @@ Every download is checked against the size and SHA-256 GitHub lists for that rel
 
 Settings are saved as soon as you change them.
 
+## Multiplayer
+
+Up to four players can share a school over the network. The host opens it from Settings > ST-Neo > Multiplayer...
+in a school (modern interface); the others join from Settings > Multiplayer... on the main menu with the host's
+address. The host's computer must let in UDP port 24680. See `docs/multiplayer.md`.
+
 ## Controls
 
 Mouse:
