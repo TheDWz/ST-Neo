@@ -67,10 +67,6 @@ func _notification(what: int) -> void:
 				n.free()
 
 
-func _process(delta: float) -> void:
-	clock.advance(delta)
-
-
 ## Everything the session holds as plain values: money, the calendar, the lot's cells, the ground and
 ## each placed building (its def, cell, turn and age).
 func to_dict() -> Dictionary:

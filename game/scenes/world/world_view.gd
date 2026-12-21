@@ -2288,8 +2288,6 @@ func _load_level_at(index: int) -> bool:
 	_session = BuildSession.new()
 	_session.name = "BuildSession"
 	add_child(_session)
-	# WorldView.step() advances clock, SchoolSim, and Crowd together in lockstep.
-	_session.set_process(false)
 	if DirAccess.dir_exists_absolute(_resolved_import_dir.path_join("buildings")):
 		_session.setup(_resolved_import_dir, _world)
 	else:

@@ -360,3 +360,30 @@ func test_load_game_info_falls_back_to_the_level_unique_name() -> void:
 	shell.free()
 	ImportJob.remove_dir_recursive(saves)
 	SaveGame.dir = "user://saves"
+
+
+# The shell loads a school before it is in the tree, where Godot turns _process back on at _ready: nothing but
+# WorldView.step() may move the clock (days once ran twice as fast in every game started from the menu).
+func test_only_the_world_view_moves_the_clock() -> void:
+	var shell := await _open_shell()
+	if shell == null:
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	await shell.call("_start_world", "Farmland")
+	var view: Control = null
+	for c in shell.get_children():
+		if c.has_method("get_build_session"):
+			view = c
+	check(view != null, "the school opens")
+	if view != null:
+		await tree.process_frame
+		view.set_process(false)
+		var clock: SchoolClock = (view.call("get_build_session") as BuildSession).clock
+		clock.start()
+		for i in 10:
+			await tree.process_frame
+		check_eq(clock.total_seconds, 0.0, "the clock waits for the world view")
+		view.call("step", 0.5)
+		check_eq(clock.total_seconds, 0.5, "and moves by its step")
+	shell.queue_free()
+	await tree.process_frame
