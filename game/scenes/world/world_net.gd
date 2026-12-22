@@ -502,8 +502,13 @@ func _played_outdoor() -> Dictionary:
 func _on_resync(save: Dictionary, at_tick: int) -> void:
 	if not is_guest():
 		return
+	var camera: GameCamera = _view.get("_camera")
+	var at := camera.target
+	var zoom := camera.zoom_fov
 	if _view.call("load_game", save):
 		tick = at_tick
+		camera.zoom_fov = zoom  # loading shows the map's start; this player was looking elsewhere
+		camera.focus(at)
 		load_log(save["state"].get("activity", []))
 	_waiting_for = -1
 	hook_school()

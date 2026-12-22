@@ -107,12 +107,21 @@ static func roll_student(student_type: PersonType, rng: RandomNumberGenerator,
 		for i in TRAITS.size():
 			var r: Vector2i = student_type.traits.get(TRAITS[i], Vector2i(1, 10))
 			p.traits[i] = rng.randi_range(r.x, r.y)
-	p.academics = clampf(7.8 * p.traits[0] - 6.7 + rng.randfn(0.0, 5.0), 1.0, 100.0)
-	p.athletics = clampf(11.1 * p.traits[1] - 2.5 + rng.randfn(0.0, 3.0), 1.0, 100.0)
+	p.academics = clampf(7.8 * p.traits[0] - 6.7 + _normal(rng, 5.0), 1.0, 100.0)
+	p.athletics = clampf(11.1 * p.traits[1] - 2.5 + _normal(rng, 3.0), 1.0, 100.0)
 	# Fitted on the saves: arrival obedience rises with Rowdy (slot 4), surprising as that is.
-	p.obedience = clampf(9.1 * p.traits[4] + 2.0 + rng.randfn(0.0, 4.0), 1.0, 100.0)
+	p.obedience = clampf(9.1 * p.traits[4] + 2.0 + _normal(rng, 4.0), 1.0, 100.0)
 	p.happiness = 55.0
 	return p
+
+
+# A bell-shaped roll around 0 (twelve even rolls added up). Not randfn(): it uses the system's log and cos, which
+# round differently on Windows, Linux and phones, so a multiplayer guest's students came out different.
+static func _normal(rng: RandomNumberGenerator, deviation: float) -> float:
+	var sum := -6.0
+	for i in 12:
+		sum += rng.randf()
+	return sum * deviation
 
 
 ## A hire candidate of `staff_type`: attributes rolled 0-10, salary from the least-squares fit of

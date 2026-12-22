@@ -228,6 +228,11 @@ func test_a_drifted_guest_gets_a_fresh_copy() -> void:
 	gn.resyncing.connect(func(on: bool) -> void: resyncs.append(on))
 	host.call("_select_speed", 1)
 	(guest.call("get_build_session") as BuildSession).ledger.money += 1  # something only the guest has
+	var camera: GameCamera = guest.get("_camera")
+	camera.edge_pan_margin = -1.0  # the headless pointer rests on an edge
+	camera.zoom_fov = camera.min_fov
+	camera.focus(camera.target + Vector3(12, 0, 9))
+	var looking_at := camera.target
 	await _run(host, guest, 12)  # past a checksum
 	for i in 300:
 		await _frames(1)
@@ -235,6 +240,7 @@ func test_a_drifted_guest_gets_a_fresh_copy() -> void:
 		if resyncs == [true, false]:
 			break
 	check_eq(resyncs, [true, false], "the guest notices and loads a fresh copy")
+	check_eq([camera.target, camera.zoom_fov], [looking_at, camera.min_fov], "still looking where it was")
 	await _run(host, guest, 4)
 	check_eq(gn.tick, hn.tick, "and plays on")
 	check_eq(gn.checksum(), hn.checksum(), "matching the host's school")
@@ -529,3 +535,17 @@ func test_joining_from_the_main_menu() -> void:
 	host.queue_free()
 	await _frames(3)
 	UserSettings.path = "user://settings.cfg"
+
+
+# randfn(), rotated() and the like use the system's log, sin and cos, which round differently on Windows, Linux and
+# phones: a guest on another system drifts. The school must not roll with them (its own people only: the crowd is the
+# host's alone).
+func test_the_school_uses_no_system_dependent_maths() -> void:
+	var banned := RegEx.create_from_string("\\b(randfn|rotated|sin|cos|tan|atan2?|asin|acos|exp|log|pow)\\(|\\*\\*")
+	for dir: String in ["res://people", "res://sim", "res://build"]:
+		for file in DirAccess.get_files_at(dir):
+			if not file.ends_with(".gd") or dir == "res://people" and not (file.begins_with("school_")
+					or file in ["person.gd", "grounds_keeping.gd"]):
+				continue
+			for line in FileAccess.get_file_as_string(dir.path_join(file)).split("\n"):
+				check(banned.search(line.get_slice("#", 0)) == null, "%s: %s" % [file, line.strip_edges()])

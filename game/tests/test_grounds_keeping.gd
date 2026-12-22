@@ -133,11 +133,13 @@ func test_wear_rates_replay_oracle_and_no_school_penalty() -> void:
 		sim.grounds.set_path_condition(c, 1.0)
 	sim.grounds.stepped_on(path_cells[3])
 	sim.grounds.stepped_on(Vector2i(-5, -5))  # not a path: ignored
+	var wear := 0.0  # 0.11 a day for each student there: one may drop out during it
 	for _t in 100:
 		session.clock.advance(1.0)
+		wear += sim.students.size() * 0.11 / 100.0
 		sim.advance(1.0)
-	check(sim.grounds.path_condition(path_cells[3]) < 0.1,  # a day of 10 students wears 1.1 in all
-			"the walked tile takes the wear (got %.3f)" % sim.grounds.path_condition(path_cells[3]))
+	check(absf(sim.grounds.path_condition(path_cells[3]) - maxf(0.0, 1.0 - wear)) < 0.02,
+			"the walked tile takes the wear (got %.3f, %.3f worn)" % [sim.grounds.path_condition(path_cells[3]), wear])
 	check_eq(sim.grounds.worn_paths().size(), 1, "and no other tile")
 
 	# Verify dirty paths have no effect on facilities() or star_rating() (oracle finding).

@@ -137,7 +137,15 @@ func _aim_tornado() -> void:
 	var edges := [Vector2(lerpf(lo.x, hi.x, t), lo.y), Vector2(lerpf(lo.x, hi.x, t), hi.y),
 			Vector2(lo.x, lerpf(lo.y, hi.y, t)), Vector2(hi.x, lerpf(lo.y, hi.y, t))]
 	tornado_xz = edges[rng.randi_range(0, 3)]
-	tornado_dir = Vector2.RIGHT.rotated(rng.randf_range(0.0, TAU))
+	# A point in a circle, not an angle: sin and cos round differently between systems (multiplayer guests drift).
+	var x := 0.0
+	var y := 0.0
+	var length_sq := 0.0
+	while length_sq < 0.01 or length_sq > 1.0:
+		x = rng.randf_range(-1.0, 1.0)
+		y = rng.randf_range(-1.0, 1.0)
+		length_sq = x * x + y * y
+	tornado_dir = Vector2(x / sqrt(length_sq), y / sqrt(length_sq))
 
 
 # Lot space, the same as LotGrid.corner_of (placed nodes sit under a parent at the origin).

@@ -57,8 +57,10 @@ lockstep on that:
 - **Hire candidates** are rolled from each player's own dice, not the school's, so looking at candidates changes
   nothing shared.
 - **Checks:** every 5 s the host sends a checksum of the school. A guest whose school differs asks for a fresh copy and
-  loads it ("Resyncing with the host..."). Between two x86 PCs this has only been seen in tests that cause it; a PC
-  with a phone (ARM) is untested, and their maths libraries may round differently.
+  loads it ("Resyncing with the host..."), keeping its view where it was.
+- **No system maths:** `log`, `sin`, `cos`, `randfn()` and `rotated()` round differently on Windows, Linux and phones, so
+  the school's simulation must not use them (`Person._normal` and the tornado's aim show how). In 1.2.4 this made guests
+  on another system resync at random as students enrolled. A PC with a phone (ARM) is still untested.
 
 Code: `net/net_session.gd` (connection, handshake, messages), `scenes/world/world_net.gd` (actions, ticks, pausing,
 the log), `people/crowd_mirror.gd` (guests' people). Tests: `tests/test_multiplayer.gd` (a host and a guest in one
