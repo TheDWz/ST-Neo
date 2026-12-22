@@ -231,6 +231,20 @@ func test_hire_window_shows_candidates_and_hires_the_picked_one() -> void:
 	hud.free()
 
 
+# Clicking a tab rebuilds the rows. The freed ones were kept, and the next theme refresh hung a release build.
+func test_hire_window_forgets_its_freed_rows() -> void:
+	var hud := _hud("glass")
+	var win := ModernHireWindow.new()
+	hud.open_dialog(win)
+	for i in 5:
+		win.set_state(_hire_state([_candidate("Cook %d" % i, false, [0, 0, 0], "$250 / day")], 0))
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	hud.apply_theme("glass", 0)  # an error here fails the test
+	var sized: Dictionary = win.get("_sized")
+	check(sized.keys().all(func(c: Variant) -> bool: return is_instance_valid(c)), "no freed control is kept")
+	hud.free()
+
+
 func test_hire_window_refuses_with_the_reason_and_sounds_like_the_original() -> void:
 	var hud := _hud("aero")
 	var win := ModernHireWindow.new()

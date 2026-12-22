@@ -562,16 +562,17 @@ static func clear(box: Container) -> void:
 func _rescale() -> void:
 	var s := scale_of(self)
 	custom_minimum_size.x = width_px * s
+	# Rebuilt rows leave freed controls behind as keys. A typed loop over those hangs or crashes a release build.
+	for sizes: Dictionary in [_sized, _separations, _grids, _icons]:
+		for control: Variant in sizes.keys():
+			if not is_instance_valid(control):
+				sizes.erase(control)
 	for control: Control in _sized:
-		if is_instance_valid(control):
-			control.custom_minimum_size = (_sized[control] as Vector2) * s
+		control.custom_minimum_size = (_sized[control] as Vector2) * s
 	for box: BoxContainer in _separations:
-		if is_instance_valid(box):
-			separate(box, roundi(float(_separations[box]) * s))
+		separate(box, roundi(float(_separations[box]) * s))
 	for g: GridContainer in _grids:
-		if is_instance_valid(g):
-			g.add_theme_constant_override("h_separation", roundi((_grids[g] as Vector2).x * s))
-			g.add_theme_constant_override("v_separation", roundi((_grids[g] as Vector2).y * s))
+		g.add_theme_constant_override("h_separation", roundi((_grids[g] as Vector2).x * s))
+		g.add_theme_constant_override("v_separation", roundi((_grids[g] as Vector2).y * s))
 	for btn: Button in _icons:
-		if is_instance_valid(btn):
-			btn.icon = ModernIcons.texture(_icons[btn][0], roundi(float(_icons[btn][1]) * s))
+		btn.icon = ModernIcons.texture(_icons[btn][0], roundi(float(_icons[btn][1]) * s))
